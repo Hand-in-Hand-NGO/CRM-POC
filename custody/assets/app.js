@@ -1496,7 +1496,7 @@
     views.home = function () {
         current = null;
         var secs = mySections();
-        var html = '<div class="home-wrap"><div class="home-hello">أهلًا <b>' + esc(S.user.name) + '</b>، اختار القسم اللي عايز تدخله</div><div class="home-tiles">' +
+        var html = '<div class="home-wrap"><div class="home-tiles">' +
             secs.map(function (s) {
                 var info = SECTION_INFO[s.key];
                 return '<a class="home-tile" href="#' + s.first + '" style="--tile:' + info.color + '"><span class="home-icon"><i class="fa ' + info.icon + '"></i></span>' +

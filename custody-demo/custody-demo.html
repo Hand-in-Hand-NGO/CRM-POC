@@ -609,8 +609,7 @@ form.filters .filter-actions { padding-top: 4px; border-top: 1px solid var(--hih
 .header-section { color: var(--hih-header-text); font-weight: 600; font-size: 13px; }
 body.on-home .main-sidebar { display: none; }
 body.on-home .content-wrapper { margin-right: 0; }
-.home-wrap { max-width: 1100px; margin: 30px auto; text-align: center; }
-.home-hello { font-size: 17px; color: var(--vs-text-dim); margin-bottom: 26px; }
+.home-wrap { max-width: 1100px; margin: 50px auto 30px; text-align: center; }
 .home-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; }
 .home-tile { --tile: var(--hih-primary); width: 300px; background: #fff; border: 1px solid var(--vs-border); border-top: 5px solid var(--tile); border-radius: 14px;
     padding: 30px 22px 24px; display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--vs-text); text-decoration: none !important;
@@ -3796,7 +3795,7 @@ window.CUSTODY_TYPES = {
     views.home = function () {
         current = null;
         var secs = mySections();
-        var html = '<div class="home-wrap"><div class="home-hello">أهلًا <b>' + esc(S.user.name) + '</b>، اختار القسم اللي عايز تدخله</div><div class="home-tiles">' +
+        var html = '<div class="home-wrap"><div class="home-tiles">' +
             secs.map(function (s) {
                 var info = SECTION_INFO[s.key];
                 return '<a class="home-tile" href="#' + s.first + '" style="--tile:' + info.color + '"><span class="home-icon"><i class="fa ' + info.icon + '"></i></span>' +
