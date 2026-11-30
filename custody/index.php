@@ -46,7 +46,6 @@ page_head(cfg('app_name'));
         <ul class="sidebar-menu" id="menu">
             <li data-view="dashboard"><a href="#dashboard"><i class="fa fa-dashboard"></i> <span>لوحة المتابعة</span></a></li>
             <li data-view="custody"><a href="#custody"><i class="fa fa-exchange"></i> <span>العهد</span></a></li>
-            <li data-view="handovers"><a href="#handovers"><i class="fa fa-file-text-o"></i> <span>السندات والتوقيعات</span></a></li>
             <li data-view="items"><a href="#items"><i class="fa fa-cubes"></i> <span>الأصناف والأصول</span></a></li>
             <li data-view="employees"><a href="#employees"><i class="fa fa-users"></i> <span>الموظفين</span></a></li>
             <li data-view="data" class="edit-only"><a href="#data"><i class="fa fa-file-excel-o"></i> <span>استيراد وتصدير Excel</span></a></li>

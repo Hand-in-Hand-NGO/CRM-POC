@@ -343,6 +343,18 @@
             $c.find('.f-count').html(n ? '<span class="badge">' + n + ' فلتر</span>' : '');
         }
 
+        // فلاتر جاهزة جاية من رابط (مثلًا كارت "بانتظار التوقيع" في لوحة المتابعة)
+        if (cfg.filters && S.preset && S.preset.view === location.hash.slice(1)) {
+            $.each(S.preset.values, function (k, v) {
+                var $in = $c.find('form.filters [name="' + k + '"]');
+                if ($in.is(':radio')) {
+                    $in.filter('[value="' + v + '"]').prop('checked', true);
+                    $in.closest('.f-toggle').find('label').each(function () { $(this).toggleClass('active', $(this).find('input').prop('checked')); });
+                } else $in.val(v);
+            });
+            S.preset = null;
+        }
+
         function load() {
             if (cfg.filters) countFilters();
             var f = applied = cfg.filters ? formData($c.find('form.filters')) : {};
@@ -433,8 +445,8 @@
         return api('dashboard', null, 'GET', !!background).then(function (d) {
             if (background && current) return;
             var st = d.by_status;
-            var kpi = function (num, lbl, icon, href) {
-                return '<a class="vs-kpi' + (num ? '' : ' zero') + '" href="' + (href || '#') + '"><span class="num">' + esc(num) + '</span><span class="lbl"><i class="fa ' + icon + '"></i> ' + esc(lbl) + '</span></a>';
+            var kpi = function (num, lbl, icon, href, preset) {
+                return '<a class="vs-kpi' + (num ? '' : ' zero') + '" href="' + (href || '#') + '"' + (preset ? " data-preset='" + esc(JSON.stringify(preset)) + "'" : '') + '><span class="num">' + esc(num) + '</span><span class="lbl"><i class="fa ' + icon + '"></i> ' + esc(lbl) + '</span></a>';
             };
             var html = '<div class="page-head"><h3><i class="fa fa-dashboard"></i> لوحة المتابعة</h3><div class="page-actions">' +
                 (canEdit() ? '<button class="btn btn-primary btn-action" data-act="assign"><i class="fa fa-plus"></i> تسليم عهدة جديدة</button>' : '') + '</div></div>';
@@ -450,7 +462,7 @@
                 kpi(st['متاحة'] || 0, 'متاحة بالمخزن', 'fa-check', '#items') +
                 kpi(st['صيانة'] || 0, 'في الصيانة', 'fa-wrench', '#items') +
                 kpi((st['تالفة'] || 0) + (st['مفقودة'] || 0), 'تالفة / مفقودة', 'fa-exclamation-triangle', '#items') +
-                kpi(d.pending_ack, 'سندات بانتظار توقيع الموظف', 'fa-pencil', '#handovers') +
+                kpi(d.pending_ack, 'سندات بانتظار توقيع الموظف', 'fa-pencil', '#custody', { ack: 'pending' }) +
                 kpi(d.employees_with_custody, 'موظفين لديهم عهدة', 'fa-users', '#employees') +
                 kpi(money(d.active_value), 'قيمة العهد القائمة', 'fa-money', '#custody') +
                 '</div>';
@@ -534,26 +546,6 @@
         var rows = current.rows().filter(function (r) { return ids.indexOf(+r.id) >= 0; });
         return rows;
     }
-
-    views.handovers = function () {
-        current = listView({
-            title: 'السندات والتوقيعات', icon: 'fa-file-text-o', action: 'handovers.list',
-            filters:
-                fText('doc', 'رقم السند', 'مثال: TS-2026-00012', true) +
-                fText('emp', 'الموظف', 'اسم الموظف أو كوده') +
-                fToggle('type', 'نوع السند', [['', 'الكل', 'all'], ['out', 'تسليم', 'on'], ['in', 'مرتجع', 'off']], '') +
-                ackToggle() +
-                fDates('تاريخ السند'),
-            toolbar: '<button class="btn btn-success btn-sm btn-action" data-export="handovers"><i class="fa fa-file-excel-o"></i> اكسيل</button>',
-            head: '<th>رقم السند</th><th>النوع</th><th>الموظف</th><th>القسم</th><th>التاريخ</th><th>عدد الأصناف</th><th>التوقيع</th><th>بواسطة</th><th>إجراءات</th>',
-            row: function (h) {
-                return '<tr class="' + (h.type === 'out' ? 'row-new' : 'row-maint') + '"><td class="key">' + esc(h.doc_no) + '</td><td>' + (h.type === 'out' ? 'تسليم' : 'مرتجع') + '</td><td>' + esc(h.employee_name) +
-                    '</td><td>' + esc(h.department || '-') + '</td><td>' + esc(h.doc_date) + '</td><td>' + h.items_count + '</td><td>' + ackLabel(h.ack_at, h.paper_signed_on) + (h.ack_name ? '<br><small>' + esc(h.ack_name) + '</small>' : '') + '</td><td>' + esc(h.created_by_name || '') +
-                    '</td><td class="nowrap"><button class="btn btn-default btn-xs" data-act="handover" data-id="' + h.id + '"><i class="fa fa-eye"></i> عرض</button> ' +
-                    '<button class="btn btn-default btn-xs" data-act="print-h" data-id="' + h.id + '"><i class="fa fa-print"></i> طباعة</button></td></tr>';
-            }
-        });
-    };
 
     views.items = function () {
         current = listView({
@@ -1510,6 +1502,8 @@
     });
 
     // بطاقات الأنواع في لوحة المتابعة تفتح صفحة العهد على تبويب النوع
+    $(document).on('click', '[data-preset]', function () { S.preset = { view: ($(this).attr('href') || '').slice(1), values: $(this).data('preset') }; });
+
     $(document).on('click', '[data-tab-link]', function () { S.tabs['custody.list'] = String($(this).data('tab-link')); });
 
     $(document).on('click', '[data-copy]', function (e) { e.preventDefault(); copyText($(this).data('copy'), $(this)); });
