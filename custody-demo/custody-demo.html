@@ -694,6 +694,9 @@ form.filters .spec-filters .filter-item { max-width: none; }
 .sp-step.active { opacity: 1; border-color: #1d2733; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
 .sp-end .sp-step { padding: 4px 10px; }
 @media (max-width: 767px) { .status-path .sp-end { margin-right: 0; padding-right: 0; border-right: 0; } }
+.st-sign { background: #7b5ea7; }
+.sign-steps { background: #f4f0fa; border: 1px solid #d9cdee; border-right: 5px solid #7b5ea7; border-radius: 10px; padding: 10px 14px; margin: 10px 0; color: #4a3570; }
+.sign-steps ol { margin: 6px 0; padding-right: 20px; }
 
 .demo-badge{background:#ff6a00;color:#fff;border-radius:10px;padding:2px 10px;font-size:11px;font-weight:700;margin-left:6px}
 </style>
@@ -1328,14 +1331,14 @@ window.CUSTODY_TYPES = {
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v11';
+    var KEY = 'custody-demo-v12';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
     var TYPES = {};   // بيتبني من DB.types (نفس جدول item_types)، وبيتعدّل من إعدادات الأصناف
     // حالة العهدة (نفس lib.php)
-    var ST_STORE = 'المخزن', ST_SERVICE = 'في الخدمة', ST_MAINT = 'جاري الصيانة', ST_SCRAP = 'هالك', ST_LOST = 'مفقودة';
-    var STATUSES = [ST_STORE, ST_SERVICE, ST_MAINT, ST_SCRAP, ST_LOST], ASSIGNED = [ST_SERVICE, ST_MAINT], MANUAL = [ST_STORE, ST_SCRAP, ST_LOST];
+    var ST_STORE = 'المخزن', ST_SIGN = 'جاري التوقيع', ST_SERVICE = 'في الخدمة', ST_MAINT = 'جاري الصيانة', ST_SCRAP = 'هالك', ST_LOST = 'مفقودة';
+    var STATUSES = [ST_STORE, ST_SIGN, ST_SERVICE, ST_MAINT, ST_SCRAP, ST_LOST], ASSIGNED = [ST_SIGN, ST_SERVICE, ST_MAINT], MANUAL = [ST_STORE, ST_SCRAP, ST_LOST];
     var CONDITIONS = ['جديد', 'جيد', 'مستعمل', 'يحتاج صيانة', 'تالف'];
     // نفس ROLES و PERMS و SECTIONS في lib.php
     var ROLES = { admin: 'مدير النظام', user: 'مستخدم' };
@@ -1509,15 +1512,12 @@ window.CUSTODY_TYPES = {
     }
     // نفس ack_filter_sql: signed (أي توقيع) / esign / paper / pending
     function ackOk(ackAt, paperScan, ack) {
-        if (ack === 'signed') return !!(ackAt || paperScan);
-        if (ack === 'esign') return !!ackAt;
-        if (ack === 'paper') return !!paperScan;
+        if (ack === 'signed' || ack === 'paper') return !!(ackAt || paperScan);
         if (ack === 'pending') return !ackAt && !paperScan;
         return true;
     }
     function ackText(ackAt, paperOn) {
-        if (ackAt && paperOn) return 'موقّع إلكترونيًا وورقيًا';
-        return ackAt ? 'موقّع إلكترونيًا' : (paperOn ? 'موقّع ورقيًا' : 'بانتظار التوقيع');
+        return paperOn ? 'موقّع (الإقرار مرفوع)' : (ackAt ? 'موقّع (قديم)' : 'بانتظار التوقيع');
     }
     // نفس serial_heading في lib.php
     function serialHeading(types) {
@@ -1554,7 +1554,7 @@ window.CUSTODY_TYPES = {
             var cond = CONDITIONS.indexOf(l.condition) >= 0 ? l.condition : it.item_condition;
             DB.custody.push({ id: nextId('custody'), item_id: it.id, employee_id: emp.id, out_handover_id: hid, in_handover_id: null, assigned_at: date, condition_out: cond,
                 notes_out: str(l.notes, 500), returned_at: null, condition_in: null, notes_in: null });
-            it.status = ST_SERVICE; it.item_condition = cond;
+            it.status = ST_SIGN; it.item_condition = cond;   // لحد ما الإقرار الموقّع يترفع
         });
         log('تسليم عهدة', 'handover', hid, emp.name + ' - ' + Object.keys(seen).length + ' صنف');
         return hid;
@@ -1585,10 +1585,10 @@ window.CUSTODY_TYPES = {
         return hid;
     }
 
-    function sign(hid, name, sig) {
+    // بيانات تجريبية: الموظف وقّع على الإقرار الورقي، والإقرار اترفع Scan
+    function sign(hid) {
         var h = byId('handovers', hid);
-        h.ack_at = now(); h.ack_name = name; h.ack_ip = '192.168.1.' + (20 + hid); h.ack_signature = sig || fakeSignature(name);
-        log('توقيع الموظف', 'handover', hid, h.doc_no + ' - ' + name, true);
+        storeScan(hid, { signed_on: h.doc_date, notes: '', source: 'images', pages: 1, originals: [{ name: 'iqrar-' + h.doc_no + '.jpg', mime: 'image/jpeg', size: 175000 }] }, samplePdf(h));
     }
 
     function handoverItems(h) {
@@ -1602,7 +1602,7 @@ window.CUSTODY_TYPES = {
         var h = byId('handovers', id); if (!h) fail('السند غير موجود', 404);
         var e = byId('employees', h.employee_id);
         var v = $.extend({}, h, { employee_name: e.name, employee_code: e.code, department: e.department, job_title: e.job_title, phone: e.phone, national_id: e.national_id,
-            created_by_name: userName(h.created_by), items: handoverItems(h), sign_url: signUrl(h.token), has_signature: !!h.ack_signature, scans: scansView(h.id) });
+            created_by_name: userName(h.created_by), items: handoverItems(h), scans: scansView(h.id) });
         if (!withSig) delete v.ack_signature;
         return v;
     }
@@ -1964,16 +1964,12 @@ window.CUSTODY_TYPES = {
         }).map(function (h) {
             var e = byId('employees', h.employee_id);
             var sc = h.paper_scan_id ? byId('scans', h.paper_scan_id) : null;
-            return { id: h.id, doc_no: h.doc_no, type: h.type, doc_date: h.doc_date, notes: h.notes, ack_at: h.ack_at, ack_name: h.ack_name, token: h.token, created_at: h.created_at,
+            return { id: h.id, doc_no: h.doc_no, type: h.type, doc_date: h.doc_date, notes: h.notes, ack_at: h.ack_at, ack_name: h.ack_name, created_at: h.created_at,
                 paper_scan_id: h.paper_scan_id, paper_signed_on: h.paper_signed_on, paper_uploaded_at: sc ? sc.uploaded_at : null, paper_by_name: sc ? userName(sc.uploaded_by) : null,
                 employee_name: e.name, department: e.department, created_by_name: userName(h.created_by), items_count: handoverItems(h).length };
         });
     };
     A['handovers.get'] = function (p) { return handoverView(+p.id); };
-    A['handovers.renew_link'] = function (p) {
-        var h = byId('handovers', p.id); if (h.ack_at) fail('السند موقّع بالفعل');
-        h.token = token(); log('تجديد رابط التوقيع', 'handover', h.id, h.doc_no); return handoverView(h.id);
-    };
 
     A['users.list'] = function () { return DB.users.map(function (u) { var c = copy(u), e = u.employee_id ? byId('employees', u.employee_id) : null; delete c.password; c.perms = userPerms(u); c.employee_name = e ? e.name : null; c.employee_code = e ? e.code : null; return c; }); };
     A['users.employee_options'] = function () {
@@ -2026,8 +2022,8 @@ window.CUSTODY_TYPES = {
             return def.fields.map(function (f) { var v = r.specs[f.key]; return $.isArray(v) ? v.join('، ') : (v || ''); });
         };
         if (p.what === 'handovers') {
-            csv('handovers-' + today() + '.csv', ['رقم السند', 'النوع', 'التاريخ', 'الموظف', 'القسم', 'عدد الأصناف', 'حالة التوقيع', 'وقت التوقيع الإلكتروني', 'الاسم في التوقيع الإلكتروني', 'تاريخ التوقيع الورقي', 'رفع الإقرار', 'وقت رفع الإقرار', 'بواسطة'],
-                A['handovers.list'](p).map(function (h) { return [h.doc_no, h.type === 'out' ? 'تسليم' : 'مرتجع', h.doc_date, h.employee_name, h.department, h.items_count, ackText(h.ack_at, h.paper_signed_on), h.ack_at, h.ack_name, h.paper_signed_on, h.paper_by_name, h.paper_uploaded_at, h.created_by_name]; }));
+            csv('handovers-' + today() + '.csv', ['رقم السند', 'النوع', 'التاريخ', 'الموظف', 'القسم', 'عدد الأصناف', 'حالة التوقيع', 'تاريخ التوقيع على الإقرار', 'رفع الإقرار', 'وقت رفع الإقرار', 'بواسطة'],
+                A['handovers.list'](p).map(function (h) { return [h.doc_no, h.type === 'out' ? 'تسليم' : 'مرتجع', h.doc_date, h.employee_name, h.department, h.items_count, ackText(h.ack_at, h.paper_signed_on), h.paper_signed_on, h.paper_by_name, h.paper_uploaded_at, h.created_by_name]; }));
         } else if (p.what === 'custody') {
             csv('custody-' + today() + '.csv', ['رقم سند التسليم', 'كود الموظف', 'الموظف', 'القسم', 'كود الأصل', 'الصنف'].concat(specHeads, ['القيمة', 'تاريخ التسليم', 'الحالة عند التسليم', 'توقيع الموظف', 'تاريخ المرتجع', 'الحالة عند المرتجع', 'رقم سند المرتجع', 'حالة العهدة الحالية']),
                 specFilter(custodyRows(p), p).map(function (r) { return [r.out_doc_no, r.employee_code, r.employee_name, r.department, r.code, r.item_name].concat(specCells(r), [r.value, r.assigned_at, r.condition_out, ackText(r.out_ack_at, r.out_paper_on), r.returned_at, r.condition_in, r.in_doc_no, r.item_status]); }));
@@ -2148,6 +2144,8 @@ window.CUSTODY_TYPES = {
             pdf_size: Math.round((pdfDataUrl.length - pdfDataUrl.indexOf(',') - 1) * 3 / 4), snapshot: snapshotOf(h), uploaded_by: (DB.sess || {}).uid || 1, uploaded_at: at }, meta));
         if (cur) { cur.replaced_by = id; cur.replaced_at = at; }
         h.paper_scan_id = id; h.paper_signed_on = meta.signed_on;
+        // حالة العهدة: أصناف سند التسليم اللي لسه مع الموظف بتتحول من "جاري التوقيع" لـ "في الخدمة" أوتوماتيك
+        if (h.type === 'out') DB.custody.forEach(function (c) { var it = byId('items', c.item_id); if (c.out_handover_id === hid && !c.in_handover_id && it.status === ST_SIGN) it.status = ST_SERVICE; });
         putScanFile(id, pdfDataUrl);
         log(cur ? 'تصحيح الإقرار الموقّع' : 'رفع الإقرار الموقّع', 'handover', hid, h.doc_no + ' — الإصدار ' + (cur ? cur.version + 1 : 1) + ' — توقيع ' + meta.signed_on + (meta.reason ? ' — السبب: ' + meta.reason : ''));
         return id;
@@ -2327,7 +2325,6 @@ window.CUSTODY_TYPES = {
         var items = DB.custody.filter(function (c) { return c.employee_id === e.id && !c.in_handover_id; }).reverse().map(function (c) {
             var ho = byId('handovers', c.out_handover_id);
             return decorate($.extend({}, c, itemFields(byId('items', c.item_id)), { item_name: byId('items', c.item_id).name, out_doc_no: ho.doc_no, out_ack_at: ho.ack_at, out_paper_on: ho.paper_signed_on,
-                sign_url: !ho.ack_at && !ho.paper_signed_on ? signUrl(ho.token) : null,
                 open_requests: DB.maint.filter(function (m) { return m.custody_id === c.id && (m.status === 'new' || m.status === 'in_progress'); }).length }));
         });
         return { employee: { name: e.name, code: e.code, department: e.department, job_title: e.job_title }, items: items,
@@ -2336,6 +2333,7 @@ window.CUSTODY_TYPES = {
     A['my.maintenance_add'] = function (p) {
         var e = portalEmployee(), c = byId('custody', p.custody_id);
         if (!c || c.employee_id !== e.id || c.in_handover_id) fail('الجهاز ده مش في عهدتك دلوقتي، حدّث الصفحة');
+        if (byId('items', c.item_id).status === ST_SIGN) fail('الجهاز ده لسه مستني توقيعك على إقرار الاستلام الورقي. بعد ما مسؤول العهد يرفع الإقرار الموقّع تقدر تطلب صيانة');
         var problem = String(p.problem || '').trim().slice(0, 1000);
         if (problem.length < 5) fail('اكتب المشكلة بالتفصيل (5 حروف على الأقل)');
         if (DB.maint.some(function (m) { return m.custody_id === c.id && (m.status === 'new' || m.status === 'in_progress'); })) fail('فيه طلب صيانة مفتوح للجهاز ده بالفعل، استنى رد مسؤول العهد');
@@ -2390,7 +2388,7 @@ window.CUSTODY_TYPES = {
         'maint.list': 'maint', 'maint.update': 'maint', 'users.employee_options': 'users',
         'users.list': 'users', 'users.save': 'users', 'log.list': 'log', 'types.list': 'settings', 'types.save': 'settings', 'types.delete': 'settings', 'types.reorder': 'settings',
         'employees.delete': 'delete', 'items.delete': 'delete', 'data.import_preview': 'excel', 'data.import_commit': 'excel',
-        'employees.save': 'edit', 'items.save': 'edit', 'custody.assign': 'edit', 'custody.return': 'edit', 'custody.transfer': 'edit', 'handovers.renew_link': 'edit', 'handovers.paper_upload': 'edit' };
+        'employees.save': 'edit', 'items.save': 'edit', 'custody.assign': 'edit', 'custody.return': 'edit', 'custody.transfer': 'edit', 'handovers.paper_upload': 'edit' };
     function need(action) {
         if (PUBLIC[action]) return;
         var u = sessUser();
@@ -2751,18 +2749,19 @@ window.CUSTODY_TYPES = {
     }
 
     // حالة العهدة: المخزن ← في الخدمة ⇄ جاري الصيانة، وبالمرتجع: المخزن / هالك / مفقودة
-    var ST = { store: 'المخزن', service: 'في الخدمة', maint: 'جاري الصيانة', scrap: 'هالك', lost: 'مفقودة' };
-    var STATUS_STYLE = { 'المخزن': ['st-store', 'fa-archive'], 'في الخدمة': ['st-service', 'fa-user'], 'جاري الصيانة': ['st-maint', 'fa-wrench'], 'هالك': ['st-scrap', 'fa-trash'], 'مفقودة': ['st-lost', 'fa-question-circle'] };
+    var ST = { store: 'المخزن', sign: 'جاري التوقيع', service: 'في الخدمة', maint: 'جاري الصيانة', scrap: 'هالك', lost: 'مفقودة' };
+    var STATUS_STYLE = { 'المخزن': ['st-store', 'fa-archive'], 'جاري التوقيع': ['st-sign', 'fa-pencil'], 'في الخدمة': ['st-service', 'fa-user'], 'جاري الصيانة': ['st-maint', 'fa-wrench'], 'هالك': ['st-scrap', 'fa-trash'], 'مفقودة': ['st-lost', 'fa-question-circle'] };
     function statusLabel(s) {
         var x = STATUS_STYLE[s] || ['st-lost', 'fa-circle'];
         return '<span class="label st-label ' + x[0] + '"><i class="fa ' + x[1] + '"></i> ' + esc(s) + '</span>';
     }
-    function isAssigned(s) { return s === ST.service || s === ST.maint; }
+    function isAssigned(s) { return s === ST.sign || s === ST.service || s === ST.maint; }
 
+    // التوقيع ورقي بس: السند موقّع لما الإقرار الموقّع يترفع عليه (at = توقيع قديم قبل إلغاء التوقيع الإلكتروني)
     function ackLabel(at, paper) {
-        var html = at ? '<span class="label label-success" title="' + esc(at) + '"><i class="fa fa-check"></i> موقّع إلكترونيًا</span>' : '';
-        if (paper) html += (html ? ' ' : '') + '<span class="label label-paper" title="تاريخ التوقيع الورقي ' + esc(paper) + '"><i class="fa fa-file-pdf-o"></i> موقّع ورقيًا</span>';
-        return html || '<span class="label label-warning"><i class="fa fa-clock-o"></i> بانتظار التوقيع</span>';
+        if (paper) return '<span class="label label-paper" title="تاريخ التوقيع ' + esc(paper) + '"><i class="fa fa-file-pdf-o"></i> موقّع — الإقرار مرفوع</span>';
+        if (at) return '<span class="label label-success" title="' + esc(at) + '"><i class="fa fa-check"></i> موقّع (قديم)</span>';
+        return '<span class="label label-warning"><i class="fa fa-clock-o"></i> بانتظار التوقيع</span>';
     }
 
     function fmtSize(b) {
@@ -2883,7 +2882,7 @@ window.CUSTODY_TYPES = {
     }
 
     function ackToggle() {
-        return fToggle('ack', 'توقيع الموظف', [['', 'الكل', 'all'], ['signed', 'موقّع (أي توقيع)', 'on'], ['esign', 'إلكترونيًا', 'on'], ['paper', 'ورقيًا', 'on'], ['pending', 'بانتظار التوقيع', 'off']], '');
+        return fToggle('ack', 'توقيع الموظف', [['', 'الكل', 'all'], ['signed', 'موقّع (الإقرار مرفوع)', 'on'], ['pending', 'بانتظار التوقيع', 'off']], '');
     }
 
     // ------------------------------------------------------------ فلاتر المواصفات (الحقول اللي متعلّم عليها «فلتر» في إعدادات الأصناف)
@@ -3172,7 +3171,7 @@ window.CUSTODY_TYPES = {
                 kpi(st[ST.store] || 0, 'في المخزن', 'fa-archive', '#items', { status: ST.store }) +
                 kpi(st[ST.maint] || 0, 'جاري الصيانة', 'fa-wrench', '#custody', { item_status: ST.maint }) +
                 kpi((st[ST.scrap] || 0) + (st[ST.lost] || 0), 'هالك / مفقودة', 'fa-exclamation-triangle', '#items') +
-                kpi(d.pending_ack, 'سندات بانتظار توقيع الموظف', 'fa-pencil', '#custody', { ack: 'pending' }) +
+                kpi(st[ST.sign] || 0, 'جاري التوقيع (مستني الإقرار)', 'fa-pencil', '#custody', { item_status: ST.sign }) +
                 kpi(d.employees_with_custody, 'موظفين لديهم عهدة', 'fa-users', '#employees') +
                 kpi(money(d.active_value), 'قيمة العهد القائمة', 'fa-money', '#custody') +
                 '</div>';
@@ -3216,7 +3215,7 @@ window.CUSTODY_TYPES = {
                 fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true) +
                 fText('item', 'الصنف', 'الماركة أو الموديل أو أي مواصفة') +
                 fText('doc', 'رقم السند', 'سند التسليم أو المرتجع', true) +
-                fToggle('item_status', 'حالة العهدة', [['', 'الكل', 'all'], [ST.service, ST.service, 'on'], [ST.maint, ST.maint, 'off']], '') +
+                fToggle('item_status', 'حالة العهدة', [['', 'الكل', 'all'], [ST.sign, ST.sign, 'off'], [ST.service, ST.service, 'on'], [ST.maint, ST.maint, 'off']], '') +
                 fToggle('state', 'التسليم', [['all', 'الكل', 'all'], ['active', 'مع الموظف دلوقتي', 'on'], ['returned', 'المرتجعة', 'off']], 'active') +
                 ackToggle() +
                 fDates('تاريخ التسليم'),
@@ -3252,7 +3251,8 @@ window.CUSTODY_TYPES = {
                             return '<a class="sp-step ' + x[0] + (onPage && cur === s ? ' active' : '') + '" href="' + (onPage ? '#custody' : '#items') + '" data-sp="' + (onPage ? s : '') + '"' +
                                 (onPage ? '' : " data-preset='" + esc(JSON.stringify({ status: s })) + "'") + '><i class="fa ' + x[1] + '"></i><b>' + (n[s] || 0) + '</b><span>' + esc(s) + '</span></a>';
                         };
-                        $c.find('.status-path').html('<div class="sp-main">' + step(ST.store) + '<i class="fa fa-arrow-left sp-arrow"></i>' + step(ST.service, true) +
+                        $c.find('.status-path').html('<div class="sp-main">' + step(ST.store) + '<i class="fa fa-arrow-left sp-arrow"></i>' + step(ST.sign, true) +
+                            '<i class="fa fa-arrow-left sp-arrow"></i>' + step(ST.service, true) +
                             '<i class="fa fa-exchange sp-arrow"></i>' + step(ST.maint, true) + '</div><div class="sp-end"><span class="info-label">بالمرتجع بيرجع المخزن، أو:</span>' + step(ST.scrap) + step(ST.lost) + '</div>');
                     });
                 };
@@ -3512,7 +3512,7 @@ window.CUSTODY_TYPES = {
             title: 'سجل العمليات', icon: 'fa-history', action: 'log.list',
             head: '<th>التاريخ</th><th>المستخدم</th><th>العملية</th><th>التفاصيل</th>',
             row: function (l) {
-                return '<tr><td class="nowrap">' + esc(l.created_at) + '</td><td>' + esc(l.user_name || 'الموظف (رابط التوقيع)') +
+                return '<tr><td class="nowrap">' + esc(l.created_at) + '</td><td>' + esc(l.user_name || 'الموظف (توقيع قديم)') +
                     (l.impersonator_name ? '<div class="text-muted small"><i class="fa fa-user-secret"></i> بالنيابة بواسطة: ' + esc(l.impersonator_name) + '</div>' : '') +
                     '</td><td>' + esc(l.action) + '</td><td>' + esc(l.details || '') + '</td></tr>';
             }
@@ -3666,8 +3666,14 @@ window.CUSTODY_TYPES = {
             }).join('') + '</tbody></table></div>' +
             (h.notes ? '<p><span class="info-label">ملاحظات:</span> ' + esc(h.notes) + '</p>' : '');
         var cur = currentScan(h);
-        if (h.ack_at) {
-            body += '<div class="alert alert-success"><i class="fa fa-check-circle"></i> وقّع الموظف إلكترونيًا <b>' + esc(h.ack_name) + '</b> بتاريخ ' + dt(h.ack_at) + ' من ' + dt(h.ack_ip || '') + '</div>';
+        if (h.ack_at && !cur) {
+            body += '<div class="alert alert-success"><i class="fa fa-check-circle"></i> السند ده اتوقّع قبل إلغاء التوقيع الإلكتروني (' + esc(h.ack_name || '') + ' — ' + dt(h.ack_at) + ')</div>';
+        }
+        // مسار التسليم: اطبع الإقرار ← الموظف يوقّع ← ارفع الـ Scan ← الأصناف تبقى "في الخدمة"
+        if (out && !cur && !h.ack_at) {
+            body += '<div class="sign-steps"><b><i class="fa fa-pencil"></i> الأصناف دي «جاري التوقيع»</b>' +
+                '<ol><li>اطبع نموذج الإقرار (الزرار تحت) ببيانات الموظف.</li><li>الموظف يوقّع على الإقرار.</li><li>اعمل Scan أو صوّره، وارفعه من «رفع الإقرار الموقّع».</li></ol>' +
+                'أول ما الإقرار يترفع، حالة العهدة بتتحول أوتوماتيك لـ «في الخدمة».</div>';
         }
         body += paperBox(h, cur);
         var footer = '<button class="btn btn-default btn-action" data-act="print-h" data-id="' + h.id + '" title="النموذج الأصلي للطباعة والتوقيع، وليس النسخة الموقّعة"><i class="fa fa-print"></i> طباعة نموذج الإقرار</button>' +
@@ -4146,7 +4152,7 @@ window.CUSTODY_TYPES = {
                 fg(4, 'المكان / المخزن', '<input class="form-control" name="location" list="dlLoc" value="' + esc(i.location || '') + '">' + datalist('dlLoc', S.lookups.locations)) +
                 fg(4, 'الحالة الفنية', '<select class="form-control" name="item_condition">' + options(S.meta.conditions, i.item_condition) + '</select>') +
                 fg(4, 'العمر الافتراضي', lifeInput(i.useful_life_months, type)) +
-                fg(4, 'حالة العهدة', assigned ? '<p class="form-control-static">' + statusLabel(i.status) + ' <small class="info-label">' + (i.status === ST.maint ? 'بترجع «في الخدمة» لما الـ IT يخلّص الصيانة' : 'بتتغير بالمرتجع') + '</small></p>'
+                fg(4, 'حالة العهدة', assigned ? '<p class="form-control-static">' + statusLabel(i.status) + ' <small class="info-label">' + (i.status === ST.maint ? 'بترجع «في الخدمة» لما الـ IT يخلّص الصيانة' : i.status === ST.sign ? 'بتبقى «في الخدمة» أول ما الإقرار الموقّع يترفع على سند التسليم' : 'بتتغير بالمرتجع') + '</small></p>'
                     : '<select class="form-control" name="status">' + options(S.meta.manual_statuses.concat(S.meta.manual_statuses.indexOf(i.status) < 0 ? [i.status] : []), i.status) + '</select>' +
                     '<small class="info-label">«مفقودة» بتقفل الصنف، ومدير النظام بس اللي يرجعه للمخزن</small>') +
                 fg(12, 'ملاحظات', '<textarea class="form-control" name="notes" rows="2">' + esc(i.notes || '') + '</textarea>') + '</form>';
@@ -4345,8 +4351,9 @@ window.CUSTODY_TYPES = {
                     '<div class="my-item-body"><div><span class="info-label">' + esc(keyLabel(it.type)) + ':</span> <span dir="ltr">' + esc(it.serial_no || '-') + '</span></div>' + spec +
                     (it.accessories_text ? '<div><span class="info-label">الملحقات اللي استلمتها:</span> ' + esc(it.accessories_text) + '</div>' : '') +
                     '<div><span class="info-label">تاريخ الاستلام:</span> ' + dt(it.assigned_at) + ' · <span class="info-label">السند:</span> <span dir="ltr">' + esc(it.out_doc_no) + '</span></div>' +
-                    '<div class="my-ack">' + ackLabel(it.out_ack_at, it.out_paper_on) + (it.sign_url ? ' <a class="btn btn-warning btn-xs btn-action" href="' + esc(it.sign_url) + '" target="_blank"><i class="fa fa-pencil"></i> وقّع على السند</a>' : '') + '</div></div>' +
-                    '<div class="my-item-foot">' + (+it.open_requests ? '<span class="label label-warning"><i class="fa fa-wrench"></i> فيه طلب صيانة مفتوح</span>'
+                    '<div class="my-ack">' + ackLabel(it.out_ack_at, it.out_paper_on) + '</div></div>' +
+                    '<div class="my-item-foot">' + (it.item_status === ST.sign ? '<span class="info-label"><i class="fa fa-pencil"></i> وقّع على إقرار الاستلام الورقي عند مسؤول العهد، وبعدها تقدر تطلب صيانة</span>'
+                        : +it.open_requests ? '<span class="label label-warning"><i class="fa fa-wrench"></i> فيه طلب صيانة مفتوح</span>'
                         : '<button class="btn btn-danger btn-sm btn-action" data-maint="' + it.id + '"><i class="fa fa-wrench"></i> طلب صيانة</button>') + '</div></div>';
             }).join('') + '</div>' : '<div class="box-table empty">مفيش أصناف في عهدتك دلوقتي</div>';
             html += '<div class="vs-chart-card my-requests"><div class="vs-group-label"><i class="fa fa-wrench"></i> طلبات الصيانة بتاعتي</div>' +

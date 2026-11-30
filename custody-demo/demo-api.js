@@ -1,14 +1,14 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v11';
+    var KEY = 'custody-demo-v12';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
     var TYPES = {};   // بيتبني من DB.types (نفس جدول item_types)، وبيتعدّل من إعدادات الأصناف
     // حالة العهدة (نفس lib.php)
-    var ST_STORE = 'المخزن', ST_SERVICE = 'في الخدمة', ST_MAINT = 'جاري الصيانة', ST_SCRAP = 'هالك', ST_LOST = 'مفقودة';
-    var STATUSES = [ST_STORE, ST_SERVICE, ST_MAINT, ST_SCRAP, ST_LOST], ASSIGNED = [ST_SERVICE, ST_MAINT], MANUAL = [ST_STORE, ST_SCRAP, ST_LOST];
+    var ST_STORE = 'المخزن', ST_SIGN = 'جاري التوقيع', ST_SERVICE = 'في الخدمة', ST_MAINT = 'جاري الصيانة', ST_SCRAP = 'هالك', ST_LOST = 'مفقودة';
+    var STATUSES = [ST_STORE, ST_SIGN, ST_SERVICE, ST_MAINT, ST_SCRAP, ST_LOST], ASSIGNED = [ST_SIGN, ST_SERVICE, ST_MAINT], MANUAL = [ST_STORE, ST_SCRAP, ST_LOST];
     var CONDITIONS = ['جديد', 'جيد', 'مستعمل', 'يحتاج صيانة', 'تالف'];
     // نفس ROLES و PERMS و SECTIONS في lib.php
     var ROLES = { admin: 'مدير النظام', user: 'مستخدم' };
@@ -182,15 +182,12 @@
     }
     // نفس ack_filter_sql: signed (أي توقيع) / esign / paper / pending
     function ackOk(ackAt, paperScan, ack) {
-        if (ack === 'signed') return !!(ackAt || paperScan);
-        if (ack === 'esign') return !!ackAt;
-        if (ack === 'paper') return !!paperScan;
+        if (ack === 'signed' || ack === 'paper') return !!(ackAt || paperScan);
         if (ack === 'pending') return !ackAt && !paperScan;
         return true;
     }
     function ackText(ackAt, paperOn) {
-        if (ackAt && paperOn) return 'موقّع إلكترونيًا وورقيًا';
-        return ackAt ? 'موقّع إلكترونيًا' : (paperOn ? 'موقّع ورقيًا' : 'بانتظار التوقيع');
+        return paperOn ? 'موقّع (الإقرار مرفوع)' : (ackAt ? 'موقّع (قديم)' : 'بانتظار التوقيع');
     }
     // نفس serial_heading في lib.php
     function serialHeading(types) {
@@ -227,7 +224,7 @@
             var cond = CONDITIONS.indexOf(l.condition) >= 0 ? l.condition : it.item_condition;
             DB.custody.push({ id: nextId('custody'), item_id: it.id, employee_id: emp.id, out_handover_id: hid, in_handover_id: null, assigned_at: date, condition_out: cond,
                 notes_out: str(l.notes, 500), returned_at: null, condition_in: null, notes_in: null });
-            it.status = ST_SERVICE; it.item_condition = cond;
+            it.status = ST_SIGN; it.item_condition = cond;   // لحد ما الإقرار الموقّع يترفع
         });
         log('تسليم عهدة', 'handover', hid, emp.name + ' - ' + Object.keys(seen).length + ' صنف');
         return hid;
@@ -258,10 +255,10 @@
         return hid;
     }
 
-    function sign(hid, name, sig) {
+    // بيانات تجريبية: الموظف وقّع على الإقرار الورقي، والإقرار اترفع Scan
+    function sign(hid) {
         var h = byId('handovers', hid);
-        h.ack_at = now(); h.ack_name = name; h.ack_ip = '192.168.1.' + (20 + hid); h.ack_signature = sig || fakeSignature(name);
-        log('توقيع الموظف', 'handover', hid, h.doc_no + ' - ' + name, true);
+        storeScan(hid, { signed_on: h.doc_date, notes: '', source: 'images', pages: 1, originals: [{ name: 'iqrar-' + h.doc_no + '.jpg', mime: 'image/jpeg', size: 175000 }] }, samplePdf(h));
     }
 
     function handoverItems(h) {
@@ -275,7 +272,7 @@
         var h = byId('handovers', id); if (!h) fail('السند غير موجود', 404);
         var e = byId('employees', h.employee_id);
         var v = $.extend({}, h, { employee_name: e.name, employee_code: e.code, department: e.department, job_title: e.job_title, phone: e.phone, national_id: e.national_id,
-            created_by_name: userName(h.created_by), items: handoverItems(h), sign_url: signUrl(h.token), has_signature: !!h.ack_signature, scans: scansView(h.id) });
+            created_by_name: userName(h.created_by), items: handoverItems(h), scans: scansView(h.id) });
         if (!withSig) delete v.ack_signature;
         return v;
     }
@@ -637,16 +634,12 @@
         }).map(function (h) {
             var e = byId('employees', h.employee_id);
             var sc = h.paper_scan_id ? byId('scans', h.paper_scan_id) : null;
-            return { id: h.id, doc_no: h.doc_no, type: h.type, doc_date: h.doc_date, notes: h.notes, ack_at: h.ack_at, ack_name: h.ack_name, token: h.token, created_at: h.created_at,
+            return { id: h.id, doc_no: h.doc_no, type: h.type, doc_date: h.doc_date, notes: h.notes, ack_at: h.ack_at, ack_name: h.ack_name, created_at: h.created_at,
                 paper_scan_id: h.paper_scan_id, paper_signed_on: h.paper_signed_on, paper_uploaded_at: sc ? sc.uploaded_at : null, paper_by_name: sc ? userName(sc.uploaded_by) : null,
                 employee_name: e.name, department: e.department, created_by_name: userName(h.created_by), items_count: handoverItems(h).length };
         });
     };
     A['handovers.get'] = function (p) { return handoverView(+p.id); };
-    A['handovers.renew_link'] = function (p) {
-        var h = byId('handovers', p.id); if (h.ack_at) fail('السند موقّع بالفعل');
-        h.token = token(); log('تجديد رابط التوقيع', 'handover', h.id, h.doc_no); return handoverView(h.id);
-    };
 
     A['users.list'] = function () { return DB.users.map(function (u) { var c = copy(u), e = u.employee_id ? byId('employees', u.employee_id) : null; delete c.password; c.perms = userPerms(u); c.employee_name = e ? e.name : null; c.employee_code = e ? e.code : null; return c; }); };
     A['users.employee_options'] = function () {
@@ -699,8 +692,8 @@
             return def.fields.map(function (f) { var v = r.specs[f.key]; return $.isArray(v) ? v.join('، ') : (v || ''); });
         };
         if (p.what === 'handovers') {
-            csv('handovers-' + today() + '.csv', ['رقم السند', 'النوع', 'التاريخ', 'الموظف', 'القسم', 'عدد الأصناف', 'حالة التوقيع', 'وقت التوقيع الإلكتروني', 'الاسم في التوقيع الإلكتروني', 'تاريخ التوقيع الورقي', 'رفع الإقرار', 'وقت رفع الإقرار', 'بواسطة'],
-                A['handovers.list'](p).map(function (h) { return [h.doc_no, h.type === 'out' ? 'تسليم' : 'مرتجع', h.doc_date, h.employee_name, h.department, h.items_count, ackText(h.ack_at, h.paper_signed_on), h.ack_at, h.ack_name, h.paper_signed_on, h.paper_by_name, h.paper_uploaded_at, h.created_by_name]; }));
+            csv('handovers-' + today() + '.csv', ['رقم السند', 'النوع', 'التاريخ', 'الموظف', 'القسم', 'عدد الأصناف', 'حالة التوقيع', 'تاريخ التوقيع على الإقرار', 'رفع الإقرار', 'وقت رفع الإقرار', 'بواسطة'],
+                A['handovers.list'](p).map(function (h) { return [h.doc_no, h.type === 'out' ? 'تسليم' : 'مرتجع', h.doc_date, h.employee_name, h.department, h.items_count, ackText(h.ack_at, h.paper_signed_on), h.paper_signed_on, h.paper_by_name, h.paper_uploaded_at, h.created_by_name]; }));
         } else if (p.what === 'custody') {
             csv('custody-' + today() + '.csv', ['رقم سند التسليم', 'كود الموظف', 'الموظف', 'القسم', 'كود الأصل', 'الصنف'].concat(specHeads, ['القيمة', 'تاريخ التسليم', 'الحالة عند التسليم', 'توقيع الموظف', 'تاريخ المرتجع', 'الحالة عند المرتجع', 'رقم سند المرتجع', 'حالة العهدة الحالية']),
                 specFilter(custodyRows(p), p).map(function (r) { return [r.out_doc_no, r.employee_code, r.employee_name, r.department, r.code, r.item_name].concat(specCells(r), [r.value, r.assigned_at, r.condition_out, ackText(r.out_ack_at, r.out_paper_on), r.returned_at, r.condition_in, r.in_doc_no, r.item_status]); }));
@@ -821,6 +814,8 @@
             pdf_size: Math.round((pdfDataUrl.length - pdfDataUrl.indexOf(',') - 1) * 3 / 4), snapshot: snapshotOf(h), uploaded_by: (DB.sess || {}).uid || 1, uploaded_at: at }, meta));
         if (cur) { cur.replaced_by = id; cur.replaced_at = at; }
         h.paper_scan_id = id; h.paper_signed_on = meta.signed_on;
+        // حالة العهدة: أصناف سند التسليم اللي لسه مع الموظف بتتحول من "جاري التوقيع" لـ "في الخدمة" أوتوماتيك
+        if (h.type === 'out') DB.custody.forEach(function (c) { var it = byId('items', c.item_id); if (c.out_handover_id === hid && !c.in_handover_id && it.status === ST_SIGN) it.status = ST_SERVICE; });
         putScanFile(id, pdfDataUrl);
         log(cur ? 'تصحيح الإقرار الموقّع' : 'رفع الإقرار الموقّع', 'handover', hid, h.doc_no + ' — الإصدار ' + (cur ? cur.version + 1 : 1) + ' — توقيع ' + meta.signed_on + (meta.reason ? ' — السبب: ' + meta.reason : ''));
         return id;
@@ -1000,7 +995,6 @@
         var items = DB.custody.filter(function (c) { return c.employee_id === e.id && !c.in_handover_id; }).reverse().map(function (c) {
             var ho = byId('handovers', c.out_handover_id);
             return decorate($.extend({}, c, itemFields(byId('items', c.item_id)), { item_name: byId('items', c.item_id).name, out_doc_no: ho.doc_no, out_ack_at: ho.ack_at, out_paper_on: ho.paper_signed_on,
-                sign_url: !ho.ack_at && !ho.paper_signed_on ? signUrl(ho.token) : null,
                 open_requests: DB.maint.filter(function (m) { return m.custody_id === c.id && (m.status === 'new' || m.status === 'in_progress'); }).length }));
         });
         return { employee: { name: e.name, code: e.code, department: e.department, job_title: e.job_title }, items: items,
@@ -1009,6 +1003,7 @@
     A['my.maintenance_add'] = function (p) {
         var e = portalEmployee(), c = byId('custody', p.custody_id);
         if (!c || c.employee_id !== e.id || c.in_handover_id) fail('الجهاز ده مش في عهدتك دلوقتي، حدّث الصفحة');
+        if (byId('items', c.item_id).status === ST_SIGN) fail('الجهاز ده لسه مستني توقيعك على إقرار الاستلام الورقي. بعد ما مسؤول العهد يرفع الإقرار الموقّع تقدر تطلب صيانة');
         var problem = String(p.problem || '').trim().slice(0, 1000);
         if (problem.length < 5) fail('اكتب المشكلة بالتفصيل (5 حروف على الأقل)');
         if (DB.maint.some(function (m) { return m.custody_id === c.id && (m.status === 'new' || m.status === 'in_progress'); })) fail('فيه طلب صيانة مفتوح للجهاز ده بالفعل، استنى رد مسؤول العهد');
@@ -1063,7 +1058,7 @@
         'maint.list': 'maint', 'maint.update': 'maint', 'users.employee_options': 'users',
         'users.list': 'users', 'users.save': 'users', 'log.list': 'log', 'types.list': 'settings', 'types.save': 'settings', 'types.delete': 'settings', 'types.reorder': 'settings',
         'employees.delete': 'delete', 'items.delete': 'delete', 'data.import_preview': 'excel', 'data.import_commit': 'excel',
-        'employees.save': 'edit', 'items.save': 'edit', 'custody.assign': 'edit', 'custody.return': 'edit', 'custody.transfer': 'edit', 'handovers.renew_link': 'edit', 'handovers.paper_upload': 'edit' };
+        'employees.save': 'edit', 'items.save': 'edit', 'custody.assign': 'edit', 'custody.return': 'edit', 'custody.transfer': 'edit', 'handovers.paper_upload': 'edit' };
     function need(action) {
         if (PUBLIC[action]) return;
         var u = sessUser();

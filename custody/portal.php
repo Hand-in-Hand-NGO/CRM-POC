@@ -46,16 +46,10 @@ function my_custody()
 {
     $e = portal_employee();
     $items = decorate_items(q_all("SELECT c.*, i.code, i.type, i.name AS item_name, i.status AS item_status, i.brand, i.model, i.serial_no, i.value, i.specs, i.linked_sim_id,
-            ho.doc_no AS out_doc_no, ho.ack_at AS out_ack_at, ho.paper_signed_on AS out_paper_on, ho.token AS out_token,
+            ho.doc_no AS out_doc_no, ho.ack_at AS out_ack_at, ho.paper_signed_on AS out_paper_on,
             (SELECT COUNT(*) FROM maintenance_requests m WHERE m.custody_id = c.id AND m.status IN ('new', 'in_progress')) AS open_requests
         FROM custody c JOIN items i ON i.id = c.item_id JOIN handovers ho ON ho.id = c.out_handover_id
         WHERE c.employee_id = ? AND c.in_handover_id IS NULL ORDER BY c.assigned_at DESC, c.id DESC", [$e['id']]));
-    foreach ($items as &$it) {
-        // رابط التوقيع للسند اللي لسه مستني توقيعه بس (السند بتاع الموظف نفسه)
-        $it['sign_url'] = !$it['out_ack_at'] && !$it['out_paper_on'] ? sign_url($it['out_token']) : null;
-        unset($it['out_token']);
-    }
-    unset($it);
     return [
         'employee' => ['name' => $e['name'], 'code' => $e['code'], 'department' => $e['department'], 'job_title' => $e['job_title']],
         'items' => $items,
@@ -74,6 +68,9 @@ function my_maintenance_add()
     $problem = trim(mb_substr((string)in('problem', ''), 0, 1000));
     if (mb_strlen($problem) < 5) {
         fail('اكتب المشكلة بالتفصيل (5 حروف على الأقل)');
+    }
+    if (q_val('SELECT status FROM items WHERE id = ?', [$c['item_id']]) === ST_SIGN) {
+        fail('الجهاز ده لسه مستني توقيعك على إقرار الاستلام الورقي. بعد ما مسؤول العهد يرفع الإقرار الموقّع تقدر تطلب صيانة');
     }
     $priority = in_str('priority', 16) === 'عاجل' ? 'عاجل' : 'عادي';
     if (q_val("SELECT COUNT(*) FROM maintenance_requests WHERE custody_id = ? AND status IN ('new', 'in_progress')", [$c['id']])) {

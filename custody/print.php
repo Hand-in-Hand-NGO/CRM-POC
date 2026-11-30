@@ -113,13 +113,7 @@ page_head($title);
         <div class="sheet-signs">
             <div>
                 <div class="info-label"><?= $h['type'] === 'out' ? 'المستلم (الموظف)' : 'المسلِّم (الموظف)' ?></div>
-                <?php if ($h['ack_at']): ?>
-                    <img class="sig-img" src="<?= h($h['ack_signature']) ?>" alt="">
-                    <div><b><?= h($h['ack_name']) ?></b></div>
-                    <small class="info-label">وُقّع إلكترونيًا <span class="d"><?= h($h['ack_at']) ?></span></small>
-                <?php else: ?>
-                    <div class="sig-line"></div><div>الاسم: <?= h($h['employee_name']) ?></div>
-                <?php endif; ?>
+                <div class="sig-line"></div><div>الاسم: <?= h($h['employee_name']) ?></div>
             </div>
             <div>
                 <div class="info-label">مسؤول العهد</div>

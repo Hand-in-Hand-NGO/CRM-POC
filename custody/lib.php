@@ -4,14 +4,16 @@
 $CONFIG = require __DIR__ . '/config.php';
 date_default_timezone_set($CONFIG['timezone']);
 
-// حالة العهدة: المخزن ← في الخدمة (بالتسليم) ⇄ جاري الصيانة (من طلب الصيانة) ← المخزن / هالك / مفقودة (بالمرتجع)
+// حالة العهدة: المخزن ← جاري التوقيع (بسند التسليم) ← في الخدمة (أول ما الإقرار الموقّع يترفع)
+// ⇄ جاري الصيانة (من طلب الصيانة) ← المخزن / هالك / مفقودة (بالمرتجع)
 const ST_STORE = 'المخزن';
+const ST_SIGN = 'جاري التوقيع';
 const ST_SERVICE = 'في الخدمة';
 const ST_MAINT = 'جاري الصيانة';
 const ST_SCRAP = 'هالك';
 const ST_LOST = 'مفقودة';
-const ITEM_STATUSES = [ST_STORE, ST_SERVICE, ST_MAINT, ST_SCRAP, ST_LOST];
-const ASSIGNED_STATUSES = [ST_SERVICE, ST_MAINT];       // الصنف في عهدة موظف، وبيتغير بالمرتجع بس
+const ITEM_STATUSES = [ST_STORE, ST_SIGN, ST_SERVICE, ST_MAINT, ST_SCRAP, ST_LOST];
+const ASSIGNED_STATUSES = [ST_SIGN, ST_SERVICE, ST_MAINT];       // الصنف في عهدة موظف، وبيتغير بالمرتجع بس
 const MANUAL_STATUSES = [ST_STORE, ST_SCRAP, ST_LOST];  // اللي بيتختار بإيدك للصنف اللي مش في عهدة حد، ووقت المرتجع
 const ITEM_CONDITIONS = ['جديد', 'جيد', 'مستعمل', 'يحتاج صيانة', 'تالف'];
 // مدير النظام: كل الصلاحيات دايمًا. المستخدم: الصلاحيات اللي تتحدد له من صفحة المستخدمين
@@ -80,7 +82,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 12;
+const SCHEMA_VERSION = 13;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -193,6 +195,11 @@ function install_schema(PDO $pdo, $driver)
             // الأجهزة اللي عليها طلب صيانة الـ IT بدأ فيه وهي لسه مع الموظف: "جاري الصيانة"
             $pdo->prepare("UPDATE items SET status = ? WHERE status = ? AND id IN (SELECT m.item_id FROM maintenance_requests m
                 JOIN custody c ON c.id = m.custody_id AND c.in_handover_id IS NULL WHERE m.status = 'in_progress')")->execute([ST_MAINT, ST_SERVICE]);
+        }
+        if ($v < 13) {
+            // الإصدار 13: التوقيع ورقي بس. الأصناف اللي مع موظف وسند تسليمها لسه مالوش إقرار موقّع (ولا توقيع قديم) بقت "جاري التوقيع"
+            $pdo->prepare('UPDATE items SET status = ? WHERE status = ? AND id IN (SELECT c.item_id FROM custody c JOIN handovers h ON h.id = c.out_handover_id
+                WHERE c.in_handover_id IS NULL AND h.paper_scan_id IS NULL AND h.ack_at IS NULL)')->execute([ST_SIGN, ST_SERVICE]);
         }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;
@@ -421,24 +428,19 @@ function session_end_message()
 }
 
 // حالة توقيع الموظف على السند: إلكتروني (من الرابط) و/أو ورقي (إقرار موقّع مرفوع)
+// التوقيع ورقي بس (الإقرار الموقّع بيترفع Scan). ack_at فاضل للسندات القديمة اللي اتوقّعت قبل كده بس
 function ack_status_text($ackAt, $paperOn)
 {
-    if ($ackAt && $paperOn) {
-        return 'موقّع إلكترونيًا وورقيًا';
-    }
-    return $ackAt ? 'موقّع إلكترونيًا' : ($paperOn ? 'موقّع ورقيًا' : 'بانتظار التوقيع');
+    return $paperOn ? 'موقّع (الإقرار مرفوع)' : ($ackAt ? 'موقّع (قديم)' : 'بانتظار التوقيع');
 }
 
-// شرط SQL لفلتر التوقيع: signed (أي توقيع) / esign / paper / pending
+// شرط SQL لفلتر التوقيع: signed / pending
 function ack_filter_sql($ack, $alias)
 {
     switch ($ack) {
         case 'signed':
-            return "($alias.ack_at IS NOT NULL OR $alias.paper_scan_id IS NOT NULL)";
-        case 'esign':
-            return "$alias.ack_at IS NOT NULL";
         case 'paper':
-            return "$alias.paper_scan_id IS NOT NULL";
+            return "($alias.ack_at IS NOT NULL OR $alias.paper_scan_id IS NOT NULL)";
         case 'pending':
             return "($alias.ack_at IS NULL AND $alias.paper_scan_id IS NULL)";
     }
@@ -570,10 +572,6 @@ function base_url()
     return ($https ? 'https' : 'http') . '://' . $host . $dir;
 }
 
-function sign_url($token)
-{
-    return base_url() . '/sign.php?t=' . urlencode($token);
-}
 
 function doc_no($type, $id, $date)
 {

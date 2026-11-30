@@ -459,7 +459,7 @@ function custody_query()
     }
     return spec_filter(decorate_items(q_all("SELECT c.*, i.code, i.type, i.name AS item_name, i.status AS item_status, i.serial_no, i.brand, i.model, i.value, i.specs, i.linked_sim_id,
             e.name AS employee_name, e.code AS employee_code, e.department,
-            ho.doc_no AS out_doc_no, ho.ack_at AS out_ack_at, ho.paper_signed_on AS out_paper_on, ho.token AS out_token,
+            ho.doc_no AS out_doc_no, ho.ack_at AS out_ack_at, ho.paper_signed_on AS out_paper_on,
             hi.doc_no AS in_doc_no, hi.ack_at AS in_ack_at, hi.paper_signed_on AS in_paper_on
         FROM custody c
         JOIN items i ON i.id = c.item_id
@@ -523,7 +523,8 @@ function do_assign($employeeId, array $lines, $date, $notes)
             'condition_out' => $cond,
             'notes_out' => mb_substr(trim((string)($line['notes'] ?? '')), 0, 500),
         ]);
-        update('items', $itemId, ['status' => ST_SERVICE, 'item_condition' => $cond]);
+        // بيفضل "جاري التوقيع" لحد ما الإقرار الموقّع يترفع على السند
+        update('items', $itemId, ['status' => ST_SIGN, 'item_condition' => $cond]);
     }
     log_activity('تسليم عهدة', 'handover', $hid, $emp['name'] . ' - ' . count($seen) . ' صنف');
     return $hid;
@@ -610,7 +611,7 @@ function handovers_query()
         $params[] = $to;
     }
     $where = implode(' AND ', $where);
-    return q_all("SELECT h.id, h.doc_no, h.type, h.doc_date, h.notes, h.ack_at, h.ack_name, h.token, h.created_at, h.paper_scan_id, h.paper_signed_on,
+    return q_all("SELECT h.id, h.doc_no, h.type, h.doc_date, h.notes, h.ack_at, h.ack_name, h.created_at, h.paper_scan_id, h.paper_signed_on,
             e.name AS employee_name, e.department, u.name AS created_by_name, s.uploaded_at AS paper_uploaded_at, su.name AS paper_by_name,
             (SELECT COUNT(*) FROM custody c WHERE c.out_handover_id = h.id OR c.in_handover_id = h.id) AS items_count
         FROM handovers h JOIN employees e ON e.id = h.employee_id LEFT JOIN users u ON u.id = h.created_by
@@ -626,9 +627,7 @@ function handover_view($id)
         fail('السند غير موجود', 404);
     }
     $h['items'] = handover_items($id, $h['type']);
-    $h['sign_url'] = sign_url($h['token']);
-    $h['has_signature'] = !empty($h['ack_signature']);
-    unset($h['ack_signature']);
+    unset($h['ack_signature'], $h['token']);
     $h['scans'] = handover_scans_view($id);
     return $h;
 }
@@ -1178,20 +1177,6 @@ function handle($action)
             need('view');
             return handover_view(in_int('id'));
 
-        case 'handovers.renew_link':
-            need('edit');
-            $id = in_int('id');
-            $h = q_one('SELECT * FROM handovers WHERE id = ?', [$id]);
-            if (!$h) {
-                fail('السند غير موجود', 404);
-            }
-            if ($h['ack_at']) {
-                fail('السند موقّع بالفعل');
-            }
-            update('handovers', $id, ['token' => bin2hex(random_bytes(20))]);
-            log_activity('تجديد رابط التوقيع', 'handover', $id, $h['doc_no']);
-            return handover_view($id);
-
         // ---------- users
         case 'users.list':
             need('users');
@@ -1371,11 +1356,11 @@ function handle($action)
             if ($what === 'handovers') {
                 $rows = array_map(function ($h) {
                     return [$h['doc_no'], $h['type'] === 'out' ? 'تسليم' : 'مرتجع', $h['doc_date'], $h['employee_name'], $h['department'], $h['items_count'],
-                        ack_status_text($h['ack_at'], $h['paper_signed_on']), $h['ack_at'], $h['ack_name'], $h['paper_signed_on'], $h['paper_by_name'], $h['paper_uploaded_at'],
+                        ack_status_text($h['ack_at'], $h['paper_signed_on']), $h['paper_signed_on'], $h['paper_by_name'], $h['paper_uploaded_at'],
                         $h['created_by_name']];
                 }, handovers_query());
                 csv_out('handovers-' . today() . '.csv', ['رقم السند', 'النوع', 'التاريخ', 'الموظف', 'القسم', 'عدد الأصناف', 'حالة التوقيع',
-                    'وقت التوقيع الإلكتروني', 'الاسم في التوقيع الإلكتروني', 'تاريخ التوقيع الورقي', 'رفع الإقرار', 'وقت رفع الإقرار', 'بواسطة'], $rows);
+                    'تاريخ التوقيع على الإقرار', 'رفع الإقرار', 'وقت رفع الإقرار', 'بواسطة'], $rows);
             }
             if ($what === 'custody') {
                 $rows = array_map(function ($r) use ($specCells) {

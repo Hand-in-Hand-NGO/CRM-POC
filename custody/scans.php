@@ -486,6 +486,10 @@ function save_paper_scan()
         if ($st->rowCount() !== 1) {
             throw new ApiError('الإقرار اتغير من مستخدم تاني. افتح السند من جديد', 409);
         }
+        // حالة العهدة: أصناف سند التسليم اللي لسه مع الموظف بتتحول من "جاري التوقيع" لـ "في الخدمة" أوتوماتيك
+        if ($h['type'] === 'out') {
+            q('UPDATE items SET status = ? WHERE status = ? AND id IN (SELECT item_id FROM custody WHERE out_handover_id = ? AND in_handover_id IS NULL)', [ST_SERVICE, ST_SIGN, $id]);
+        }
         $details = $h['doc_no'] . ' — ' . $h['employee_name'] . ' — إصدار ' . $version . ' — تاريخ التوقيع ' . $signedOn . ' — ' . ($pages ? $pages . ' صفحة' : 'PDF');
         log_activity($current ? 'استبدال الإقرار الموقّع' : 'توثيق توقيع ورقي', 'handover', $id, $details . ($current ? ' — السبب: ' . $reason : ''));
         db()->commit();

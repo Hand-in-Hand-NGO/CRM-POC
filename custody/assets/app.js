@@ -159,18 +159,19 @@
     }
 
     // حالة العهدة: المخزن ← في الخدمة ⇄ جاري الصيانة، وبالمرتجع: المخزن / هالك / مفقودة
-    var ST = { store: 'المخزن', service: 'في الخدمة', maint: 'جاري الصيانة', scrap: 'هالك', lost: 'مفقودة' };
-    var STATUS_STYLE = { 'المخزن': ['st-store', 'fa-archive'], 'في الخدمة': ['st-service', 'fa-user'], 'جاري الصيانة': ['st-maint', 'fa-wrench'], 'هالك': ['st-scrap', 'fa-trash'], 'مفقودة': ['st-lost', 'fa-question-circle'] };
+    var ST = { store: 'المخزن', sign: 'جاري التوقيع', service: 'في الخدمة', maint: 'جاري الصيانة', scrap: 'هالك', lost: 'مفقودة' };
+    var STATUS_STYLE = { 'المخزن': ['st-store', 'fa-archive'], 'جاري التوقيع': ['st-sign', 'fa-pencil'], 'في الخدمة': ['st-service', 'fa-user'], 'جاري الصيانة': ['st-maint', 'fa-wrench'], 'هالك': ['st-scrap', 'fa-trash'], 'مفقودة': ['st-lost', 'fa-question-circle'] };
     function statusLabel(s) {
         var x = STATUS_STYLE[s] || ['st-lost', 'fa-circle'];
         return '<span class="label st-label ' + x[0] + '"><i class="fa ' + x[1] + '"></i> ' + esc(s) + '</span>';
     }
-    function isAssigned(s) { return s === ST.service || s === ST.maint; }
+    function isAssigned(s) { return s === ST.sign || s === ST.service || s === ST.maint; }
 
+    // التوقيع ورقي بس: السند موقّع لما الإقرار الموقّع يترفع عليه (at = توقيع قديم قبل إلغاء التوقيع الإلكتروني)
     function ackLabel(at, paper) {
-        var html = at ? '<span class="label label-success" title="' + esc(at) + '"><i class="fa fa-check"></i> موقّع إلكترونيًا</span>' : '';
-        if (paper) html += (html ? ' ' : '') + '<span class="label label-paper" title="تاريخ التوقيع الورقي ' + esc(paper) + '"><i class="fa fa-file-pdf-o"></i> موقّع ورقيًا</span>';
-        return html || '<span class="label label-warning"><i class="fa fa-clock-o"></i> بانتظار التوقيع</span>';
+        if (paper) return '<span class="label label-paper" title="تاريخ التوقيع ' + esc(paper) + '"><i class="fa fa-file-pdf-o"></i> موقّع — الإقرار مرفوع</span>';
+        if (at) return '<span class="label label-success" title="' + esc(at) + '"><i class="fa fa-check"></i> موقّع (قديم)</span>';
+        return '<span class="label label-warning"><i class="fa fa-clock-o"></i> بانتظار التوقيع</span>';
     }
 
     function fmtSize(b) {
@@ -291,7 +292,7 @@
     }
 
     function ackToggle() {
-        return fToggle('ack', 'توقيع الموظف', [['', 'الكل', 'all'], ['signed', 'موقّع (أي توقيع)', 'on'], ['esign', 'إلكترونيًا', 'on'], ['paper', 'ورقيًا', 'on'], ['pending', 'بانتظار التوقيع', 'off']], '');
+        return fToggle('ack', 'توقيع الموظف', [['', 'الكل', 'all'], ['signed', 'موقّع (الإقرار مرفوع)', 'on'], ['pending', 'بانتظار التوقيع', 'off']], '');
     }
 
     // ------------------------------------------------------------ فلاتر المواصفات (الحقول اللي متعلّم عليها «فلتر» في إعدادات الأصناف)
@@ -580,7 +581,7 @@
                 kpi(st[ST.store] || 0, 'في المخزن', 'fa-archive', '#items', { status: ST.store }) +
                 kpi(st[ST.maint] || 0, 'جاري الصيانة', 'fa-wrench', '#custody', { item_status: ST.maint }) +
                 kpi((st[ST.scrap] || 0) + (st[ST.lost] || 0), 'هالك / مفقودة', 'fa-exclamation-triangle', '#items') +
-                kpi(d.pending_ack, 'سندات بانتظار توقيع الموظف', 'fa-pencil', '#custody', { ack: 'pending' }) +
+                kpi(st[ST.sign] || 0, 'جاري التوقيع (مستني الإقرار)', 'fa-pencil', '#custody', { item_status: ST.sign }) +
                 kpi(d.employees_with_custody, 'موظفين لديهم عهدة', 'fa-users', '#employees') +
                 kpi(money(d.active_value), 'قيمة العهد القائمة', 'fa-money', '#custody') +
                 '</div>';
@@ -624,7 +625,7 @@
                 fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true) +
                 fText('item', 'الصنف', 'الماركة أو الموديل أو أي مواصفة') +
                 fText('doc', 'رقم السند', 'سند التسليم أو المرتجع', true) +
-                fToggle('item_status', 'حالة العهدة', [['', 'الكل', 'all'], [ST.service, ST.service, 'on'], [ST.maint, ST.maint, 'off']], '') +
+                fToggle('item_status', 'حالة العهدة', [['', 'الكل', 'all'], [ST.sign, ST.sign, 'off'], [ST.service, ST.service, 'on'], [ST.maint, ST.maint, 'off']], '') +
                 fToggle('state', 'التسليم', [['all', 'الكل', 'all'], ['active', 'مع الموظف دلوقتي', 'on'], ['returned', 'المرتجعة', 'off']], 'active') +
                 ackToggle() +
                 fDates('تاريخ التسليم'),
@@ -660,7 +661,8 @@
                             return '<a class="sp-step ' + x[0] + (onPage && cur === s ? ' active' : '') + '" href="' + (onPage ? '#custody' : '#items') + '" data-sp="' + (onPage ? s : '') + '"' +
                                 (onPage ? '' : " data-preset='" + esc(JSON.stringify({ status: s })) + "'") + '><i class="fa ' + x[1] + '"></i><b>' + (n[s] || 0) + '</b><span>' + esc(s) + '</span></a>';
                         };
-                        $c.find('.status-path').html('<div class="sp-main">' + step(ST.store) + '<i class="fa fa-arrow-left sp-arrow"></i>' + step(ST.service, true) +
+                        $c.find('.status-path').html('<div class="sp-main">' + step(ST.store) + '<i class="fa fa-arrow-left sp-arrow"></i>' + step(ST.sign, true) +
+                            '<i class="fa fa-arrow-left sp-arrow"></i>' + step(ST.service, true) +
                             '<i class="fa fa-exchange sp-arrow"></i>' + step(ST.maint, true) + '</div><div class="sp-end"><span class="info-label">بالمرتجع بيرجع المخزن، أو:</span>' + step(ST.scrap) + step(ST.lost) + '</div>');
                     });
                 };
@@ -920,7 +922,7 @@
             title: 'سجل العمليات', icon: 'fa-history', action: 'log.list',
             head: '<th>التاريخ</th><th>المستخدم</th><th>العملية</th><th>التفاصيل</th>',
             row: function (l) {
-                return '<tr><td class="nowrap">' + esc(l.created_at) + '</td><td>' + esc(l.user_name || 'الموظف (رابط التوقيع)') +
+                return '<tr><td class="nowrap">' + esc(l.created_at) + '</td><td>' + esc(l.user_name || 'الموظف (توقيع قديم)') +
                     (l.impersonator_name ? '<div class="text-muted small"><i class="fa fa-user-secret"></i> بالنيابة بواسطة: ' + esc(l.impersonator_name) + '</div>' : '') +
                     '</td><td>' + esc(l.action) + '</td><td>' + esc(l.details || '') + '</td></tr>';
             }
@@ -1074,8 +1076,14 @@
             }).join('') + '</tbody></table></div>' +
             (h.notes ? '<p><span class="info-label">ملاحظات:</span> ' + esc(h.notes) + '</p>' : '');
         var cur = currentScan(h);
-        if (h.ack_at) {
-            body += '<div class="alert alert-success"><i class="fa fa-check-circle"></i> وقّع الموظف إلكترونيًا <b>' + esc(h.ack_name) + '</b> بتاريخ ' + dt(h.ack_at) + ' من ' + dt(h.ack_ip || '') + '</div>';
+        if (h.ack_at && !cur) {
+            body += '<div class="alert alert-success"><i class="fa fa-check-circle"></i> السند ده اتوقّع قبل إلغاء التوقيع الإلكتروني (' + esc(h.ack_name || '') + ' — ' + dt(h.ack_at) + ')</div>';
+        }
+        // مسار التسليم: اطبع الإقرار ← الموظف يوقّع ← ارفع الـ Scan ← الأصناف تبقى "في الخدمة"
+        if (out && !cur && !h.ack_at) {
+            body += '<div class="sign-steps"><b><i class="fa fa-pencil"></i> الأصناف دي «جاري التوقيع»</b>' +
+                '<ol><li>اطبع نموذج الإقرار (الزرار تحت) ببيانات الموظف.</li><li>الموظف يوقّع على الإقرار.</li><li>اعمل Scan أو صوّره، وارفعه من «رفع الإقرار الموقّع».</li></ol>' +
+                'أول ما الإقرار يترفع، حالة العهدة بتتحول أوتوماتيك لـ «في الخدمة».</div>';
         }
         body += paperBox(h, cur);
         var footer = '<button class="btn btn-default btn-action" data-act="print-h" data-id="' + h.id + '" title="النموذج الأصلي للطباعة والتوقيع، وليس النسخة الموقّعة"><i class="fa fa-print"></i> طباعة نموذج الإقرار</button>' +
@@ -1554,7 +1562,7 @@
                 fg(4, 'المكان / المخزن', '<input class="form-control" name="location" list="dlLoc" value="' + esc(i.location || '') + '">' + datalist('dlLoc', S.lookups.locations)) +
                 fg(4, 'الحالة الفنية', '<select class="form-control" name="item_condition">' + options(S.meta.conditions, i.item_condition) + '</select>') +
                 fg(4, 'العمر الافتراضي', lifeInput(i.useful_life_months, type)) +
-                fg(4, 'حالة العهدة', assigned ? '<p class="form-control-static">' + statusLabel(i.status) + ' <small class="info-label">' + (i.status === ST.maint ? 'بترجع «في الخدمة» لما الـ IT يخلّص الصيانة' : 'بتتغير بالمرتجع') + '</small></p>'
+                fg(4, 'حالة العهدة', assigned ? '<p class="form-control-static">' + statusLabel(i.status) + ' <small class="info-label">' + (i.status === ST.maint ? 'بترجع «في الخدمة» لما الـ IT يخلّص الصيانة' : i.status === ST.sign ? 'بتبقى «في الخدمة» أول ما الإقرار الموقّع يترفع على سند التسليم' : 'بتتغير بالمرتجع') + '</small></p>'
                     : '<select class="form-control" name="status">' + options(S.meta.manual_statuses.concat(S.meta.manual_statuses.indexOf(i.status) < 0 ? [i.status] : []), i.status) + '</select>' +
                     '<small class="info-label">«مفقودة» بتقفل الصنف، ومدير النظام بس اللي يرجعه للمخزن</small>') +
                 fg(12, 'ملاحظات', '<textarea class="form-control" name="notes" rows="2">' + esc(i.notes || '') + '</textarea>') + '</form>';
@@ -1753,8 +1761,9 @@
                     '<div class="my-item-body"><div><span class="info-label">' + esc(keyLabel(it.type)) + ':</span> <span dir="ltr">' + esc(it.serial_no || '-') + '</span></div>' + spec +
                     (it.accessories_text ? '<div><span class="info-label">الملحقات اللي استلمتها:</span> ' + esc(it.accessories_text) + '</div>' : '') +
                     '<div><span class="info-label">تاريخ الاستلام:</span> ' + dt(it.assigned_at) + ' · <span class="info-label">السند:</span> <span dir="ltr">' + esc(it.out_doc_no) + '</span></div>' +
-                    '<div class="my-ack">' + ackLabel(it.out_ack_at, it.out_paper_on) + (it.sign_url ? ' <a class="btn btn-warning btn-xs btn-action" href="' + esc(it.sign_url) + '" target="_blank"><i class="fa fa-pencil"></i> وقّع على السند</a>' : '') + '</div></div>' +
-                    '<div class="my-item-foot">' + (+it.open_requests ? '<span class="label label-warning"><i class="fa fa-wrench"></i> فيه طلب صيانة مفتوح</span>'
+                    '<div class="my-ack">' + ackLabel(it.out_ack_at, it.out_paper_on) + '</div></div>' +
+                    '<div class="my-item-foot">' + (it.item_status === ST.sign ? '<span class="info-label"><i class="fa fa-pencil"></i> وقّع على إقرار الاستلام الورقي عند مسؤول العهد، وبعدها تقدر تطلب صيانة</span>'
+                        : +it.open_requests ? '<span class="label label-warning"><i class="fa fa-wrench"></i> فيه طلب صيانة مفتوح</span>'
                         : '<button class="btn btn-danger btn-sm btn-action" data-maint="' + it.id + '"><i class="fa fa-wrench"></i> طلب صيانة</button>') + '</div></div>';
             }).join('') + '</div>' : '<div class="box-table empty">مفيش أصناف في عهدتك دلوقتي</div>';
             html += '<div class="vs-chart-card my-requests"><div class="vs-group-label"><i class="fa fa-wrench"></i> طلبات الصيانة بتاعتي</div>' +
