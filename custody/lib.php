@@ -4,7 +4,15 @@
 $CONFIG = require __DIR__ . '/config.php';
 date_default_timezone_set($CONFIG['timezone']);
 
-const ITEM_STATUSES = ['متاحة', 'مسلمة', 'صيانة', 'تالفة', 'مفقودة', 'مكهنة'];
+// حالة العهدة: المخزن ← في الخدمة (بالتسليم) ⇄ جاري الصيانة (من طلب الصيانة) ← المخزن / هالك / مفقودة (بالمرتجع)
+const ST_STORE = 'المخزن';
+const ST_SERVICE = 'في الخدمة';
+const ST_MAINT = 'جاري الصيانة';
+const ST_SCRAP = 'هالك';
+const ST_LOST = 'مفقودة';
+const ITEM_STATUSES = [ST_STORE, ST_SERVICE, ST_MAINT, ST_SCRAP, ST_LOST];
+const ASSIGNED_STATUSES = [ST_SERVICE, ST_MAINT];       // الصنف في عهدة موظف، وبيتغير بالمرتجع بس
+const MANUAL_STATUSES = [ST_STORE, ST_SCRAP, ST_LOST];  // اللي بيتختار بإيدك للصنف اللي مش في عهدة حد، ووقت المرتجع
 const ITEM_CONDITIONS = ['جديد', 'جيد', 'مستعمل', 'يحتاج صيانة', 'تالف'];
 // مدير النظام: كل الصلاحيات دايمًا. المستخدم: الصلاحيات اللي تتحدد له من صفحة المستخدمين
 const ROLES = ['admin' => 'مدير النظام', 'user' => 'مستخدم'];
@@ -72,7 +80,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 11;
+const SCHEMA_VERSION = 12;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -176,6 +184,15 @@ function install_schema(PDO $pdo, $driver)
                     $up->execute([json_encode($def, JSON_UNESCAPED_UNICODE), $r['type_key']]);
                 }
             }
+        }
+        if ($v < 12) {
+            // الإصدار 12: حالة العهدة بالمسميات الجديدة
+            foreach (['متاحة' => ST_STORE, 'مسلمة' => ST_SERVICE, 'صيانة' => ST_MAINT, 'تالفة' => ST_SCRAP, 'مكهنة' => ST_SCRAP] as $from => $to) {
+                $pdo->prepare('UPDATE items SET status = ? WHERE status = ?')->execute([$to, $from]);
+            }
+            // الأجهزة اللي عليها طلب صيانة الـ IT بدأ فيه وهي لسه مع الموظف: "جاري الصيانة"
+            $pdo->prepare("UPDATE items SET status = ? WHERE status = ? AND id IN (SELECT m.item_id FROM maintenance_requests m
+                JOIN custody c ON c.id = m.custody_id AND c.in_handover_id IS NULL WHERE m.status = 'in_progress')")->execute([ST_MAINT, ST_SERVICE]);
         }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;
@@ -697,7 +714,7 @@ function life_info(array $row)
     return array_merge($out, [
         'life_state' => $state, 'life_start' => $start, 'life_end' => date('Y-m-d', $t1), 'life_days_left' => $daysLeft, 'life_pct' => round($pct * 100),
         'book_value' => $value === null ? null : round($value * (1 - $pct), 2), 'monthly_depreciation' => $value === null ? null : round($value / $life, 2),
-        'life_alert' => in_array($state, ['soon', 'expired'], true) && !in_array($row['status'], ['مكهنة', 'مفقودة'], true),
+        'life_alert' => in_array($state, ['soon', 'expired'], true) && !in_array($row['status'], [ST_SCRAP, ST_LOST], true),
     ]);
 }
 

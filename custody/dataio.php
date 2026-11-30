@@ -77,8 +77,8 @@ function dx_spec()
         $cols[] = ['key' => 'useful_life_months', 'title' => 'العمر الافتراضي (شهور)', 'kind' => 'number', 'width' => 12,
             'help' => 'للإهلاك. فاضي = المعتاد للنوع' . (!empty($def['life_months']) ? ' (' . (int)$def['life_months'] . ' شهر)' : '') . '. مثال: 36 = 3 سنين'];
         $cols[] = ['key' => 'item_condition', 'title' => 'الحالة الفنية', 'kind' => 'list', 'list' => ITEM_CONDITIONS, 'width' => 13, 'help' => 'فاضي = جيد للصنف الجديد'];
-        $cols[] = ['key' => 'status', 'title' => 'الوضع', 'kind' => 'list', 'list' => ITEM_STATUSES, 'width' => 11,
-            'help' => 'فاضي = متاحة للصنف الجديد. «مسلمة» بتتحدد لوحدها من ورقة العهد ومتتكتبش بإيدك'];
+        $cols[] = ['key' => 'status', 'title' => 'حالة العهدة', 'kind' => 'list', 'list' => ITEM_STATUSES, 'width' => 13,
+            'help' => 'فاضي = المخزن للصنف الجديد. «في الخدمة» بتتحدد لوحدها من ورقة العهد، و«جاري الصيانة» من طلبات الصيانة، ومتتكتبش بإيدك'];
         $cols[] = ['key' => 'location', 'title' => 'المكان', 'width' => 16];
         $cols[] = ['key' => 'notes', 'title' => 'ملاحظات', 'width' => 24, 'max' => 2000];
         $cols[] = $ro('name', 'اسم الصنف', 24);
@@ -92,7 +92,7 @@ function dx_spec()
         ['key' => 'employee_code', 'title' => 'كود الموظف *', 'head' => 'req', 'width' => 14, 'ltr' => true, 'max' => 64,
             'help' => 'موظف موجود في النظام أو في ورقة الموظفين'],
         ['key' => 'item', 'title' => 'كود الأصل أو الرقم التسلسلي *', 'head' => 'req', 'width' => 20, 'ltr' => true, 'max' => 190,
-            'help' => 'صنف موجود في النظام أو في أوراق الأصناف، وحالته «متاحة» ومش في عهدة حد'],
+            'help' => 'صنف موجود في النظام أو في أوراق الأصناف، وحالته «المخزن» ومش في عهدة حد'],
         ['key' => 'assigned_at', 'title' => 'تاريخ التسليم *', 'head' => 'req', 'kind' => 'date', 'width' => 13],
         ['key' => 'condition_out', 'title' => 'الحالة عند التسليم', 'kind' => 'list', 'list' => ITEM_CONDITIONS, 'width' => 17,
             'help' => 'فاضي = الحالة الفنية الحالية للصنف'],
@@ -225,7 +225,7 @@ function dx_info_sheet($kind)
         '4. التواريخ بالشكل 2026-10-29 (سنة-شهر-يوم). مقبول كمان 29/10/2026 أو تاريخ Excel عادي.',
         '5. الأكواد والأرقام التسلسلية وIMEI وTID وMID وأرقام الموبايل والرقم القومي بتتكتب كنص علشان الأصفار اللي في أولها ماتضيعش. الأعمدة متنسقة نص جاهز، ولو بتلصق من ملف تاني استخدم «لصق القيم فقط».',
         '6. الربط بين الأوراق بالأكواد مش بأرقام الصفوف: العهدة بتشاور على «كود الموظف» و«كود الأصل» أو الرقم التسلسلي، وماكينة POS بتشاور على كود الشريحة أو رقم الخط.',
-        '7. عهدة جديدة: في ورقة «العهد» سيب «رقم سند التسليم» فاضي. صفوف نفس الموظف بنفس التاريخ بتتجمع في سند تسليم واحد «بانتظار التوقيع». الصنف لازم يكون «متاحة» ومش في عهدة حد.',
+        '7. عهدة جديدة: في ورقة «العهد» سيب «رقم سند التسليم» فاضي. صفوف نفس الموظف بنفس التاريخ بتتجمع في سند تسليم واحد «بانتظار التوقيع». الصنف لازم يكون «المخزن» ومش في عهدة حد.',
         '8. الخلية الفاضية معناها «من غير تغيير» ومابتمسحش قيمة موجودة. وغياب أي سجل من الملف مابيمسحوش من النظام.',
         '9. التوقيعات وحالة التوقيع والإقرارات الموقّعة وكلمات المرور والصلاحيات مابتتستوردش من الملف. ورقة «السندات» للمراجعة بس. مرتجع العهد بيتعمل من النظام.',
         '10. قبل الحفظ النظام بيعرض معاينة: الجديد والموجود والتعديلات والأخطاء برقم الصف والعمود. ولو فيه خطأ واحد مفيش أي حاجة بتتحفظ.',
@@ -762,15 +762,15 @@ function dx_plan(array $data, $mode)
                     $P->err($key, $n, $code !== '' ? 'code' : 'serial_no', 'نوع «' . $def['label'] . '» متوقف حاليًا، ومينفعش تضيف أصناف جديدة منه. تقدر تعدّل الموجود بس');
                     continue;
                 }
-                if ($v['status'] === 'مسلمة') {
-                    $P->err($key, $n, 'status', 'الوضع «مسلمة» بيتحدد لوحده لما الصنف يتسلّم من ورقة العهد. اكتب «متاحة» أو سيبه فاضي');
+                if (in_array($v['status'], ASSIGNED_STATUSES, true)) {
+                    $P->err($key, $n, 'status', 'حالة «' . $v['status'] . '» بتتحدد لوحدها (من ورقة العهد أو طلبات الصيانة). اكتب «المخزن» أو سيبها فاضية');
                     continue;
                 }
                 $idx = count($P->ops['item_new']);
                 $P->ops['item_new'][] = ['row' => $n, 'sheet' => $key, 'type' => $t, 'code' => $code, 'cols' => $cols, 'specs' => $specs,
                     'purchase_date' => $v['purchase_date'] ?: null, 'value' => $v['value'] === '' ? null : $v['value'], 'useful_life_months' => $lifeV === '' ? null : (int)$lifeV,
-                    'item_condition' => $v['item_condition'] ?: 'جيد', 'status' => $v['status'] ?: 'متاحة', 'location' => $v['location'], 'notes' => $v['notes']];
-                $ref = ['id' => null, 'new' => $idx, 'type' => $t, 'status' => $v['status'] ?: 'متاحة', 'label' => $label[0] . ' ' . $label[1]];
+                    'item_condition' => $v['item_condition'] ?: 'جيد', 'status' => $v['status'] ?: ST_STORE, 'location' => $v['location'], 'notes' => $v['notes']];
+                $ref = ['id' => null, 'new' => $idx, 'type' => $t, 'status' => $v['status'] ?: ST_STORE, 'label' => $label[0] . ' ' . $label[1]];
                 if ($code !== '') {
                     $itemRef['c:' . $code] = $ref;
                 }
@@ -825,8 +825,12 @@ function dx_plan(array $data, $mode)
                 }
             }
             if ($upd && $changes) {
-                if (isset($set['status']) && ($ex['status'] === 'مسلمة' || $set['status'] === 'مسلمة')) {
-                    $P->err($key, $n, 'status', $ex['status'] === 'مسلمة' ? 'الصنف في عهدة موظف، ووضعه بيتغير بالمرتجع من النظام بس' : 'الوضع «مسلمة» بيتحدد لوحده من ورقة العهد');
+                if ($ex['status'] === ST_LOST) {
+                    $P->err($key, $n, $code !== '' ? 'code' : 'serial_no', 'الصنف ' . $ex['code'] . ' مفقود، ومينفعش يتعدل. مدير النظام بس يقدر يرجعه للمخزن من النظام');
+                    continue;
+                }
+                if (isset($set['status']) && (in_array($ex['status'], ASSIGNED_STATUSES, true) || in_array($set['status'], ASSIGNED_STATUSES, true))) {
+                    $P->err($key, $n, 'status', in_array($ex['status'], ASSIGNED_STATUSES, true) ? 'الصنف في عهدة موظف، وحالته بتتغير بالمرتجع أو الصيانة من النظام بس' : 'حالة «' . $set['status'] . '» بتتحدد لوحدها من ورقة العهد أو طلبات الصيانة');
                     continue;
                 }
                 if (isset($set['serial_no']) && isset($iBySerial[$set['serial_no']]) && (int)$iBySerial[$set['serial_no']]['id'] !== (int)$ex['id']) {
@@ -1005,8 +1009,8 @@ function dx_plan(array $data, $mode)
             $P->err('custody', $n, 'employee_code', 'الموظف ' . $emp['name'] . ' موقوف، ومينفعش يستلم عهدة');
             continue;
         }
-        if ($item['status'] !== 'متاحة') {
-            $P->err('custody', $n, 'item', 'حالة الصنف «' . $item['status'] . '» ولا يمكن تسليمه. لازم تكون «متاحة»');
+        if ($item['status'] !== ST_STORE) {
+            $P->err('custody', $n, 'item', 'حالة الصنف «' . $item['status'] . '» ولا يمكن تسليمه. لازم يكون في «المخزن»');
             continue;
         }
         if ($v['assigned_at'] > today()) {
@@ -1151,7 +1155,7 @@ function dx_apply(DxPlan $P, $fileName)
         }
         unset($line);
         $empId = $empIds[$group[0]['employee_code']] ?? null;
-        // نفس قواعد التسليم من النظام: الموظف نشط والصنف متاحة
+        // نفس قواعد التسليم من النظام: الموظف نشط والصنف في المخزن
         $hid = do_assign($empId, $lines, $group[0]['date'], 'مستورد من ملف Excel: ' . mb_substr($fileName, 0, 150));
         $docs[] = q_val('SELECT doc_no FROM handovers WHERE id = ?', [$hid]);
     }

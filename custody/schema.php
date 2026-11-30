@@ -54,7 +54,7 @@ return [
         purchase_date VARCHAR(10),
         value DECIMAL(12,2),
         item_condition VARCHAR(32) NOT NULL DEFAULT 'جيد',
-        status VARCHAR(32) NOT NULL DEFAULT 'متاحة',
+        status VARCHAR(32) NOT NULL DEFAULT 'المخزن',
         location VARCHAR(190),
         useful_life_months INT,
         specs TEXT,

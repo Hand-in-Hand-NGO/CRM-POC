@@ -45,7 +45,7 @@ function maint_rows($where, array $params)
 function my_custody()
 {
     $e = portal_employee();
-    $items = decorate_items(q_all("SELECT c.*, i.code, i.type, i.name AS item_name, i.brand, i.model, i.serial_no, i.value, i.specs, i.linked_sim_id,
+    $items = decorate_items(q_all("SELECT c.*, i.code, i.type, i.name AS item_name, i.status AS item_status, i.brand, i.model, i.serial_no, i.value, i.specs, i.linked_sim_id,
             ho.doc_no AS out_doc_no, ho.ack_at AS out_ack_at, ho.paper_signed_on AS out_paper_on, ho.token AS out_token,
             (SELECT COUNT(*) FROM maintenance_requests m WHERE m.custody_id = c.id AND m.status IN ('new', 'in_progress')) AS open_requests
         FROM custody c JOIN items i ON i.id = c.item_id JOIN handovers ho ON ho.id = c.out_handover_id
@@ -130,6 +130,14 @@ function maint_update()
     $response = trim(mb_substr((string)in('response', ''), 0, 1000));
     $code = q_val('SELECT code FROM items WHERE id = ?', [$m['item_id']]);
     $row = ['handled_by' => current_user()['id'], 'updated_at' => now(), 'response' => $response !== '' ? $response : $m['response']];
+    // حالة العهدة: بتبقى "جاري الصيانة" لما الـ IT يبدأ، وترجع "في الخدمة" لما الطلب يتقفل
+    $active = (bool)q_val('SELECT id FROM custody WHERE id = ? AND in_handover_id IS NULL', [$m['custody_id']]);
+    $itemStatus = q_val('SELECT status FROM items WHERE id = ?', [$m['item_id']]);
+    $back = function () use ($m, $active, $itemStatus) {
+        if ($active && $itemStatus === ST_MAINT) {
+            update('items', $m['item_id'], ['status' => ST_SERVICE]);
+        }
+    };
     if ($op === 'diagnose') {
         $fault = trim(mb_substr((string)in('fault', ''), 0, 1000));
         $days = in_int('expected_days');
@@ -139,8 +147,14 @@ function maint_update()
         if (!$days || $days < 1 || $days > 365) {
             fail('مدة الصيانة المتوقعة من 1 لـ 365 يوم');
         }
+        if (!$active) {
+            fail('الجهاز ده اترجع من الموظف، ومينفعش تبدأ صيانته من الطلب ده. ارفض الطلب');
+        }
         $row += ['fault' => $fault, 'expected_days' => $days, 'status' => 'in_progress', 'started_at' => $m['started_at'] ?: now()];
         update('maintenance_requests', $m['id'], $row);
+        if ($itemStatus === ST_SERVICE) {
+            update('items', $m['item_id'], ['status' => ST_MAINT]);
+        }
         log_activity('تحديد عطل الصيانة', 'maintenance', $m['id'], $code . ' — ' . $fault . ' — ' . $days . ' يوم');
     } elseif ($op === 'finish') {
         if (!$m['fault'] && trim((string)in('fault', '')) === '') {
@@ -151,6 +165,7 @@ function maint_update()
         }
         $row += ['status' => 'done', 'closed_at' => now(), 'started_at' => $m['started_at'] ?: now()];
         update('maintenance_requests', $m['id'], $row);
+        $back();
         log_activity('إنهاء الصيانة', 'maintenance', $m['id'], $code . ' — ' . maint_days($m['created_at'], now()) . ' يوم');
     } elseif ($op === 'reject') {
         if ($response === '') {
@@ -158,6 +173,7 @@ function maint_update()
         }
         $row += ['status' => 'rejected', 'closed_at' => now()];
         update('maintenance_requests', $m['id'], $row);
+        $back();
         log_activity('رفض طلب صيانة', 'maintenance', $m['id'], $code . ' — ' . $response);
     } else {
         fail('إجراء غير معروف');

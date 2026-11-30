@@ -1,12 +1,14 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v10';
+    var KEY = 'custody-demo-v11';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
     var TYPES = {};   // بيتبني من DB.types (نفس جدول item_types)، وبيتعدّل من إعدادات الأصناف
-    var STATUSES = ['متاحة', 'مسلمة', 'صيانة', 'تالفة', 'مفقودة', 'مكهنة'];
+    // حالة العهدة (نفس lib.php)
+    var ST_STORE = 'المخزن', ST_SERVICE = 'في الخدمة', ST_MAINT = 'جاري الصيانة', ST_SCRAP = 'هالك', ST_LOST = 'مفقودة';
+    var STATUSES = [ST_STORE, ST_SERVICE, ST_MAINT, ST_SCRAP, ST_LOST], ASSIGNED = [ST_SERVICE, ST_MAINT], MANUAL = [ST_STORE, ST_SCRAP, ST_LOST];
     var CONDITIONS = ['جديد', 'جيد', 'مستعمل', 'يحتاج صيانة', 'تالف'];
     // نفس ROLES و PERMS و SECTIONS في lib.php
     var ROLES = { admin: 'مدير النظام', user: 'مستخدم' };
@@ -107,15 +109,22 @@
         var h5 = assign(6, [{ item_id: 8 }], today(-6), 'جهاز الاستقبال');
         storeScan(h5, { signed_on: today(-5), notes: 'اتعمل Scan من النسخة الورقية', source: 'images', pages: 1,
             originals: [{ name: 'iqrar-page1.jpg', mime: 'image/jpeg', size: 182000 }] }, samplePdf(byId('handovers', h5)));
-        var r = doReturn([{ custody_id: DB.custody.filter(function (c) { return c.item_id === 6; })[0].id, condition: 'يحتاج صيانة', status: 'صيانة', notes: 'الشاشة مكسورة' }], today(-2), '');
+        var r = doReturn([{ custody_id: DB.custody.filter(function (c) { return c.item_id === 6; })[0].id, condition: 'يحتاج صيانة', status: ST_STORE, notes: 'الشاشة مكسورة' }], today(-2), '');
         sign(r, 'سارة إبراهيم');
         // طلبات صيانة تجريبية من "عهدتي"
         var c2 = DB.custody.filter(function (c) { return c.item_id === 2 && !c.in_handover_id; })[0];
         DB.maint.push({ id: nextId('maint'), item_id: 2, employee_id: 4, custody_id: c2.id, requested_by: 7, problem: 'الكيبورد فيه زراير مش شغالة (حرف الألف والباء)', priority: 'عادي', status: 'new', response: '', fault: null, expected_days: null, started_at: null, handled_by: null, created_at: today(-1) + ' 10:15:00', updated_at: null, closed_at: null });
+        // طلب صيانة الـ IT بدأ فيه: الجهاز "جاري الصيانة"
+        var c3 = DB.custody.filter(function (c) { return c.item_id === 3 && !c.in_handover_id; })[0];
+        DB.maint.push({ id: nextId('maint'), item_id: 3, employee_id: 5, custody_id: c3.id, requested_by: null, problem: 'الجهاز بيفصل لوحده بعد نص ساعة شغل', priority: 'عاجل', status: 'in_progress', response: 'الجهاز معانا في الـ IT', fault: 'المروحة مسدودة والجهاز بيسخن', expected_days: 2, started_at: today(-1) + ' 12:00:00', handled_by: 5, created_at: today(-2) + ' 09:30:00', updated_at: today(-1) + ' 12:00:00', closed_at: null });
+        byId('items', 3).status = ST_MAINT;
+        // أصناف هالكة ومفقودة علشان المسار يبان كامل
+        byId('items', 7).status = ST_SCRAP; byId('items', 9).status = ST_LOST;
         var c1 = DB.custody.filter(function (c) { return c.item_id === 1 && !c.in_handover_id; })[0];
         DB.maint.push({ id: nextId('maint'), item_id: 1, employee_id: 1, custody_id: c1.id, requested_by: 6, problem: 'البطارية بتخلص بسرعة جدًا', priority: 'عادي', status: 'done', response: 'اتغيرت البطارية', fault: 'البطارية ضعفت (صحتها 40%) ومحتاجة تتغير', expected_days: 3, started_at: today(-19) + ' 11:00:00', handled_by: 5, created_at: today(-20) + ' 09:00:00', updated_at: today(-16) + ' 13:00:00', closed_at: today(-16) + ' 13:00:00' });
         var c8 = DB.custody.filter(function (c) { return c.item_id === 8 && !c.in_handover_id; })[0];
         DB.maint.push({ id: nextId('maint'), item_id: 8, employee_id: 6, custody_id: c8.id, requested_by: null, problem: 'الويندوز بيعمل ريستارت لوحده', priority: 'عاجل', status: 'in_progress', response: 'استلمنا الجهاز، وهنسلّمه بعد التسطيب', fault: 'ويندوز بايظ ومحتاج تسطيب من جديد', expected_days: 2, started_at: today(-4) + ' 12:00:00', handled_by: 5, created_at: today(-5) + ' 09:30:00', updated_at: today(-4) + ' 12:00:00', closed_at: null });
+        byId('items', 8).status = ST_MAINT;
         DB.log = [];
         log('إنشاء البيانات التجريبية', null, null, '');
         save();
@@ -164,7 +173,7 @@
         var r = byId('items', id);
         return r ? ((r.serial_no || '') + (r.brand ? ' - ' + r.brand : '')).trim() + ' (' + r.code + ')' : '';
     }
-    function itemFields(it) { return { code: it.code, type: it.type, name: it.name, brand: it.brand, model: it.model, serial_no: it.serial_no, value: it.value, specs: it.specs, linked_sim_id: it.linked_sim_id || null }; }
+    function itemFields(it) { return { item_status: it.status, code: it.code, type: it.type, name: it.name, brand: it.brand, model: it.model, serial_no: it.serial_no, value: it.value, specs: it.specs, linked_sim_id: it.linked_sim_id || null }; }
     // لتعديل صنف موجود من البيانات التجريبية
     function rawCols(id) { var it = byId('items', id); return { brand: it.brand, model: it.model, serial_no: it.serial_no }; }
     function editable(id) {
@@ -209,7 +218,7 @@
         lines.forEach(function (l) {
             var it = byId('items', l.item_id);
             if (!it) fail('صنف غير موجود');
-            if (it.status !== 'متاحة') fail('الصنف ' + it.code + ' - ' + it.name + ' حالته (' + it.status + ') ولا يمكن تسليمه');
+            if (it.status !== ST_STORE) fail('الصنف ' + it.code + ' - ' + it.name + ' حالته (' + it.status + ') ولا يمكن تسليمه. اللي في المخزن بس هو اللي بيتسلّم');
         });
         var hid = createHandover('out', emp.id, date, notes), seen = {};
         lines.forEach(function (l) {
@@ -218,7 +227,7 @@
             var cond = CONDITIONS.indexOf(l.condition) >= 0 ? l.condition : it.item_condition;
             DB.custody.push({ id: nextId('custody'), item_id: it.id, employee_id: emp.id, out_handover_id: hid, in_handover_id: null, assigned_at: date, condition_out: cond,
                 notes_out: str(l.notes, 500), returned_at: null, condition_in: null, notes_in: null });
-            it.status = 'مسلمة'; it.item_condition = cond;
+            it.status = ST_SERVICE; it.item_condition = cond;
         });
         log('تسليم عهدة', 'handover', hid, emp.name + ' - ' + Object.keys(seen).length + ' صنف');
         return hid;
@@ -232,15 +241,18 @@
             if (!c || c.in_handover_id) fail('أحد الأصناف مرتجع بالفعل، حدّث الصفحة');
             if (empId !== null && empId !== c.employee_id) fail('سند المرتجع يجب أن يكون لموظف واحد');
             if (date < c.assigned_at) fail('تاريخ المرتجع قبل تاريخ التسليم');
+            var ci = byId('items', c.item_id);
+            if (ci.status === ST_MAINT) fail('الجهاز ' + ci.code + ' - ' + ci.name + ' جاري الصيانة دلوقتي. استنى لحد ما الـ IT يدوس «تم إنهاء الصيانة»');
             empId = c.employee_id; rows.push([c, l]);
         });
         var hid = createHandover('in', empId, date, notes);
         rows.forEach(function (r) {
             var c = r[0], l = r[1];
             var cond = CONDITIONS.indexOf(l.condition) >= 0 ? l.condition : 'جيد';
-            var st = (STATUSES.indexOf(l.status) >= 0 && l.status !== 'مسلمة') ? l.status : 'متاحة';
+            var st = MANUAL.indexOf(l.status) >= 0 ? l.status : ST_STORE;
             c.in_handover_id = hid; c.returned_at = date; c.condition_in = cond; c.notes_in = str(l.notes, 500);
             var it = byId('items', c.item_id); it.status = st; it.item_condition = cond;
+            DB.maint.forEach(function (m) { if (m.custody_id === c.id && m.status === 'new') $.extend(m, { status: 'rejected', response: 'الجهاز اترجع من الموظف قبل ما الصيانة تبدأ', closed_at: now(), updated_at: now() }); });
         });
         log('مرتجع عهدة', 'handover', hid, byId('employees', empId).name + ' - ' + rows.length + ' صنف');
         return hid;
@@ -302,6 +314,9 @@
     }
 
     function custodyRows(p) {
+        return custodyRowsAll(p).filter(function (r) { return STATUSES.indexOf(p.item_status) < 0 || r.item_status === p.item_status; });
+    }
+    function custodyRowsAll(p) {
         var state = p.state || 'active', q = str(p.q);
         return DB.custody.slice().reverse().map(function (c) {
             var it = byId('items', c.item_id), e = byId('employees', c.employee_id), ho = byId('handovers', c.out_handover_id), hi = c.in_handover_id ? byId('handovers', c.in_handover_id) : null;
@@ -355,7 +370,7 @@
         var v = i.value === null || i.value === undefined || i.value === '' ? null : +i.value;
         return $.extend(out, { life_state: state, life_start: start, life_end: end, life_days_left: left, life_pct: Math.round(pct * 100),
             book_value: v === null ? null : Math.round(v * (1 - pct) * 100) / 100, monthly_depreciation: v === null ? null : Math.round(v / life * 100) / 100,
-            life_alert: (state === 'soon' || state === 'expired') && ['مكهنة', 'مفقودة'].indexOf(i.status) < 0 });
+            life_alert: (state === 'soon' || state === 'expired') && [ST_SCRAP, ST_LOST].indexOf(i.status) < 0 });
     }
 
     function itemRows(p) {
@@ -407,7 +422,7 @@
         var u = sessUser(), imp = u && DB.sess.imp ? byId('users', DB.sess.imp) : null;
         return { user: u ? { id: u.id, username: u.username, name: u.name, role: u.role, perms: userPerms(u), employee_id: u.employee_id || null, must_change: 0 } : null, perms: PERMS, sections: SECTIONS, maint_statuses: MAINT_STATUSES,
             impersonator: imp ? { id: imp.id, name: imp.name } : null, csrf: 'demo', session: sessionInfo(),
-            app_name: 'العهد الإلكترونية', org_name: 'Hand in Hand', statuses: STATUSES, conditions: CONDITIONS, roles: ROLES, today: today(), life_warn_months: LIFE_WARN_MONTHS, types: TYPES, scan_limits: SCAN_LIMITS,
+            app_name: 'العهد الإلكترونية', org_name: 'Hand in Hand', statuses: STATUSES, manual_statuses: MANUAL, conditions: CONDITIONS, roles: ROLES, today: today(), life_warn_months: LIFE_WARN_MONTHS, types: TYPES, scan_limits: SCAN_LIMITS,
             active_types: Object.keys(activeTypes()), used_types: Object.keys(TYPES).filter(function (t) { return activeTypes()[t] || DB.items.some(function (i) { return i.type === t; }); }) };
     };
     A['auth.session'] = function () {
@@ -458,7 +473,7 @@
         var active = DB.custody.filter(function (c) { return !c.in_handover_id; });
         var types = {}; DB.items.forEach(function (i) {
             var t = types[i.type] = types[i.type] || { type: i.type, name: TYPES[i.type].label, total: 0, assigned: 0, available: 0 };
-            t.total++; if (i.status === 'مسلمة') t.assigned++; if (i.status === 'متاحة') t.available++;
+            t.total++; if (ASSIGNED.indexOf(i.status) >= 0) t.assigned++; if (i.status === ST_STORE) t.available++;
         });
         var deps = {}; active.forEach(function (c) { var e = byId('employees', c.employee_id), n = e.department || 'بدون قسم'; deps[n] = deps[n] || { name: n, n: 0, value: 0 }; deps[n].n++; deps[n].value += +byId('items', c.item_id).value || 0; });
         var srt = function (k) { return function (a, b) { return b[k] - a[k]; }; };
@@ -558,8 +573,9 @@
             item_condition: str(p.item_condition, 32) || 'جيد', location: str(p.location), notes: str(p.notes, 2000),
             useful_life_months: (function () { var m = p.useful_life_months; if (m === '' || m === undefined || m === null || !+m) return null; m = parseInt(m, 10); if (!(m >= 1 && m <= 600)) fail('العمر الافتراضي من شهر لـ 50 سنة'); return m; })() });
         var st = str(p.status, 32);
-        if (old && old.status === 'مسلمة') st = 'مسلمة';
-        else if (st === 'مسلمة' || STATUSES.indexOf(st) < 0) st = old ? old.status : 'متاحة';
+        if (old && old.status === ST_LOST) fail('الصنف ده مفقود، ومينفعش يتعدل. مدير النظام بس يقدر يرجعه للمخزن الأول');
+        if (old && ASSIGNED.indexOf(old.status) >= 0) st = old.status;
+        else if (MANUAL.indexOf(st) < 0 && !(old && st === old.status)) st = old ? old.status : ST_STORE;
         row.status = st;
         if (row.code && DB.items.some(function (i) { return i.code === row.code && i.id !== id; })) fail('كود الأصل مستخدم لصنف آخر');
         var dup = row.serial_no && DB.items.filter(function (i) { return i.serial_no === row.serial_no && i.id !== id; })[0];
@@ -577,8 +593,16 @@
             return { id: s.id, code: s.code, serial_no: s.serial_no, brand: s.brand, status: s.status, linked_id: d ? d.id : null, linked_code: d ? d.code : null };
         });
     };
+    A['items.status_counts'] = function () {
+        var n = {}; STATUSES.forEach(function (s) { n[s] = 0; }); DB.items.forEach(function (i) { n[i.status] = (n[i.status] || 0) + 1; }); return n;
+    };
+    A['items.restore'] = function (p) {
+        var it = byId('items', p.id); if (!it || it.status !== ST_LOST) fail('الصنف ده مش مفقود، حدّث الصفحة');
+        it.status = ST_STORE; log('إرجاع صنف مفقود للمخزن', 'item', it.id, it.code + ' ' + it.name); return { ok: true };
+    };
     A['items.delete'] = function (p) {
-        if (DB.custody.some(function (c) { return c.item_id === +p.id; })) fail('لا يمكن حذف صنف له سجل تسليم، يمكنك تغيير حالته إلى مكهنة');
+        if (DB.custody.some(function (c) { return c.item_id === +p.id; })) fail('لا يمكن حذف صنف له سجل تسليم، يمكنك تغيير حالته إلى هالك');
+        if ((byId('items', p.id) || {}).status === ST_LOST) fail('الصنف ده مفقود، ومينفعش معاه أي إجراء غير إن مدير النظام يرجعه للمخزن');
         var dev = DB.items.filter(function (x) { return x.linked_sim_id === +p.id; })[0];
         if (dev) fail('هذه الشريحة مرتبطة بالجهاز ' + dev.code + '، ألغِ الربط من بيانات الجهاز أولًا');
         DB.items = DB.items.filter(function (i) { return i.id !== +p.id; }); log('حذف صنف', 'item', +p.id); return { ok: true };
@@ -678,10 +702,10 @@
             csv('handovers-' + today() + '.csv', ['رقم السند', 'النوع', 'التاريخ', 'الموظف', 'القسم', 'عدد الأصناف', 'حالة التوقيع', 'وقت التوقيع الإلكتروني', 'الاسم في التوقيع الإلكتروني', 'تاريخ التوقيع الورقي', 'رفع الإقرار', 'وقت رفع الإقرار', 'بواسطة'],
                 A['handovers.list'](p).map(function (h) { return [h.doc_no, h.type === 'out' ? 'تسليم' : 'مرتجع', h.doc_date, h.employee_name, h.department, h.items_count, ackText(h.ack_at, h.paper_signed_on), h.ack_at, h.ack_name, h.paper_signed_on, h.paper_by_name, h.paper_uploaded_at, h.created_by_name]; }));
         } else if (p.what === 'custody') {
-            csv('custody-' + today() + '.csv', ['رقم سند التسليم', 'كود الموظف', 'الموظف', 'القسم', 'كود الأصل', 'الصنف'].concat(specHeads, ['القيمة', 'تاريخ التسليم', 'الحالة عند التسليم', 'توقيع الموظف', 'تاريخ المرتجع', 'الحالة عند المرتجع', 'رقم سند المرتجع']),
-                specFilter(custodyRows(p), p).map(function (r) { return [r.out_doc_no, r.employee_code, r.employee_name, r.department, r.code, r.item_name].concat(specCells(r), [r.value, r.assigned_at, r.condition_out, ackText(r.out_ack_at, r.out_paper_on), r.returned_at, r.condition_in, r.in_doc_no]); }));
+            csv('custody-' + today() + '.csv', ['رقم سند التسليم', 'كود الموظف', 'الموظف', 'القسم', 'كود الأصل', 'الصنف'].concat(specHeads, ['القيمة', 'تاريخ التسليم', 'الحالة عند التسليم', 'توقيع الموظف', 'تاريخ المرتجع', 'الحالة عند المرتجع', 'رقم سند المرتجع', 'حالة العهدة الحالية']),
+                specFilter(custodyRows(p), p).map(function (r) { return [r.out_doc_no, r.employee_code, r.employee_name, r.department, r.code, r.item_name].concat(specCells(r), [r.value, r.assigned_at, r.condition_out, ackText(r.out_ack_at, r.out_paper_on), r.returned_at, r.condition_in, r.in_doc_no, r.item_status]); }));
         } else if (p.what === 'items') {
-            csv('items-' + today() + '.csv', ['كود الأصل', 'الصنف'].concat(specHeads, ['تاريخ الشراء', 'القيمة', 'العمر الافتراضي (شهور)', 'نهاية العمر الافتراضي', 'حالة الإهلاك', 'القيمة الدفترية الحالية', 'الحالة الفنية', 'الوضع', 'في عهدة', 'المكان', 'ملاحظات']),
+            csv('items-' + today() + '.csv', ['كود الأصل', 'الصنف'].concat(specHeads, ['تاريخ الشراء', 'القيمة', 'العمر الافتراضي (شهور)', 'نهاية العمر الافتراضي', 'حالة الإهلاك', 'القيمة الدفترية الحالية', 'الحالة الفنية', 'حالة العهدة', 'في عهدة', 'المكان', 'ملاحظات']),
                 specFilter(itemRows(p), p).map(function (r) { return [r.code, r.name].concat(specCells(r), [r.purchase_date, r.value, r.life_months, r.life_end, { ok: 'سليم', soon: 'قرب يخلص', expired: 'خلص', none: '' }[r.life_state], r.book_value, r.item_condition, r.status, r.holder_name, r.location, r.notes]); }));
         } else {
             csv('employees-' + today() + '.csv', ['الكود', 'الاسم', 'الرقم القومي', 'القسم', 'الوظيفة', 'الفرع', 'الموبايل', 'البريد', 'الحالة', 'عدد أصناف العهدة', 'قيمة العهدة'],
@@ -1009,19 +1033,24 @@
         if (!(m.status === 'new' || m.status === 'in_progress')) fail('الطلب ده اتقفل بالفعل');
         var resp = String(p.response || '').trim().slice(0, 1000), code = byId('items', m.item_id).code;
         var row = { handled_by: sessUser().id, updated_at: now(), response: resp || m.response };
+        // حالة العهدة: "جاري الصيانة" لما الـ IT يبدأ، وترجع "في الخدمة" لما الطلب يتقفل
+        var mc = byId('custody', m.custody_id), active = mc && !mc.in_handover_id, mit = byId('items', m.item_id);
+        var back = function () { if (active && mit.status === ST_MAINT) mit.status = ST_SERVICE; };
         if (p.op === 'diagnose') {
             var fault = String(p.fault || '').trim().slice(0, 1000), days = +p.expected_days;
             if (fault.length < 3) fail('اكتب العطل');
             if (!days || days < 1 || days > 365) fail('مدة الصيانة المتوقعة من 1 لـ 365 يوم');
+            if (!active) fail('الجهاز ده اترجع من الموظف، ومينفعش تبدأ صيانته من الطلب ده. ارفض الطلب');
             $.extend(m, row, { fault: fault, expected_days: days, status: 'in_progress', started_at: m.started_at || now() });
+            if (mit.status === ST_SERVICE) mit.status = ST_MAINT;
             log('تحديد عطل الصيانة', 'maintenance', m.id, code + ' — ' + fault + ' — ' + days + ' يوم');
         } else if (p.op === 'finish') {
             if (!m.fault) fail('حدد العطل الأول قبل إنهاء الصيانة');
-            $.extend(m, row, { status: 'done', closed_at: now(), started_at: m.started_at || now() });
+            $.extend(m, row, { status: 'done', closed_at: now(), started_at: m.started_at || now() }); back();
             log('إنهاء الصيانة', 'maintenance', m.id, code);
         } else if (p.op === 'reject') {
             if (!resp) fail('اكتب سبب رفض الطلب علشان يوصل للموظف');
-            $.extend(m, row, { status: 'rejected', closed_at: now() });
+            $.extend(m, row, { status: 'rejected', closed_at: now() }); back();
             log('رفض طلب صيانة', 'maintenance', m.id, code + ' — ' + resp);
         } else fail('إجراء غير معروف');
         return { ok: true };
@@ -1030,7 +1059,7 @@
     // صلاحيات نفس need() في api.php
     var PUBLIC = { 'auth.me': 1, 'auth.session': 1, 'auth.login': 1, 'auth.logout': 1, 'auth.stop_impersonation': 1 };
     // الصلاحية المطلوبة لكل إجراء (اللي مش موجود هنا = الدخول على نظام العهد)
-    var NEED = { 'sync.version': 'login', 'auth.change_password': 'login', 'auth.impersonate': 'admin', 'my.custody': 'self', 'my.maintenance_add': 'self',
+    var NEED = { 'sync.version': 'login', 'auth.change_password': 'login', 'auth.impersonate': 'admin', 'items.restore': 'admin', 'my.custody': 'self', 'my.maintenance_add': 'self',
         'maint.list': 'maint', 'maint.update': 'maint', 'users.employee_options': 'users',
         'users.list': 'users', 'users.save': 'users', 'log.list': 'log', 'types.list': 'settings', 'types.save': 'settings', 'types.delete': 'settings', 'types.reorder': 'settings',
         'employees.delete': 'delete', 'items.delete': 'delete', 'data.import_preview': 'excel', 'data.import_commit': 'excel',

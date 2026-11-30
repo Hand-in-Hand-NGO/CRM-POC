@@ -158,10 +158,14 @@
         return '<datalist id="' + id + '">' + list.map(function (v) { return '<option value="' + esc(v) + '">'; }).join('') + '</datalist>';
     }
 
+    // حالة العهدة: المخزن ← في الخدمة ⇄ جاري الصيانة، وبالمرتجع: المخزن / هالك / مفقودة
+    var ST = { store: 'المخزن', service: 'في الخدمة', maint: 'جاري الصيانة', scrap: 'هالك', lost: 'مفقودة' };
+    var STATUS_STYLE = { 'المخزن': ['st-store', 'fa-archive'], 'في الخدمة': ['st-service', 'fa-user'], 'جاري الصيانة': ['st-maint', 'fa-wrench'], 'هالك': ['st-scrap', 'fa-trash'], 'مفقودة': ['st-lost', 'fa-question-circle'] };
     function statusLabel(s) {
-        var cls = { 'متاحة': 'success', 'مسلمة': 'primary', 'صيانة': 'warning', 'تالفة': 'danger', 'مفقودة': 'danger', 'مكهنة': 'default' }[s] || 'default';
-        return '<span class="label label-' + cls + '">' + esc(s) + '</span>';
+        var x = STATUS_STYLE[s] || ['st-lost', 'fa-circle'];
+        return '<span class="label st-label ' + x[0] + '"><i class="fa ' + x[1] + '"></i> ' + esc(s) + '</span>';
     }
+    function isAssigned(s) { return s === ST.service || s === ST.maint; }
 
     function ackLabel(at, paper) {
         var html = at ? '<span class="label label-success" title="' + esc(at) + '"><i class="fa fa-check"></i> موقّع إلكترونيًا</span>' : '';
@@ -561,7 +565,7 @@
             if (dashTypes.length > 1) html += '<div class="type-kpis">' + dashTypes.map(function (t) {
                 var r = d.by_type.filter(function (x) { return x.type === t; })[0] || { total: 0, assigned: 0, available: 0 };
                 return '<a class="type-kpi type-' + t + '" style="border-right-color:' + typeColor(t) + '" href="#custody" data-tab-link="' + t + '"><i class="fa ' + typeDef(t).icon + '" style="color:' + typeColor(t) + '"></i><div><b>' + esc(typeDef(t).plural) + '</b>' +
-                    '<span>' + r.assigned + ' في العهدة · ' + r.available + ' متاحة · ' + r.total + ' إجمالي</span></div></a>';
+                    '<span>' + r.assigned + ' في الخدمة · ' + r.available + ' في المخزن · ' + r.total + ' إجمالي</span></div></a>';
             }).join('') + '</div>';
             if (d.maint_new && has('maint')) html += '<a class="maint-alert" href="#maintenance" data-preset=\'' + esc(JSON.stringify({ status: 'new' })) + '\'><i class="fa fa-wrench"></i> فيه <b>' + d.maint_new +
                 '</b> طلب صيانة جديد من الموظفين مستني ردك <span class="btn btn-warning btn-xs btn-action">عرض الطلبات</span></a>';
@@ -572,17 +576,17 @@
                 '<span class="btn btn-danger btn-xs btn-action">عرض الأصناف</span></a>';
             html += '<div class="vs-kpi-grid kpi-6">' +
                 kpi(d.items_total, 'إجمالي الأصناف', 'fa-cubes', '#items') +
-                kpi(st['مسلمة'] || 0, 'في عهدة الموظفين', 'fa-exchange', '#custody') +
-                kpi(st['متاحة'] || 0, 'متاحة بالمخزن', 'fa-check', '#items') +
-                kpi(st['صيانة'] || 0, 'في الصيانة', 'fa-wrench', '#items') +
-                kpi((st['تالفة'] || 0) + (st['مفقودة'] || 0), 'تالفة / مفقودة', 'fa-exclamation-triangle', '#items') +
+                kpi(st[ST.service] || 0, 'في الخدمة (مع الموظفين)', 'fa-user', '#custody', { item_status: ST.service }) +
+                kpi(st[ST.store] || 0, 'في المخزن', 'fa-archive', '#items', { status: ST.store }) +
+                kpi(st[ST.maint] || 0, 'جاري الصيانة', 'fa-wrench', '#custody', { item_status: ST.maint }) +
+                kpi((st[ST.scrap] || 0) + (st[ST.lost] || 0), 'هالك / مفقودة', 'fa-exclamation-triangle', '#items') +
                 kpi(d.pending_ack, 'سندات بانتظار توقيع الموظف', 'fa-pencil', '#custody', { ack: 'pending' }) +
                 kpi(d.employees_with_custody, 'موظفين لديهم عهدة', 'fa-users', '#employees') +
                 kpi(money(d.active_value), 'قيمة العهد القائمة', 'fa-money', '#custody') +
                 '</div>';
             html += '<div class="dash-grid' + (dashTypes.length > 1 ? '' : ' single') + '">';
             if (dashTypes.length > 1) html += '<div class="vs-chart-card"><div class="vs-group-label">الأصناف حسب النوع</div>' + barTable(d.by_type.map(function (c) {
-                return { name: c.name, value: +c.total, part: +c.assigned, note: c.assigned + ' في العهدة · ' + c.available + ' متاحة' };
+                return { name: c.name, value: +c.total, part: +c.assigned, note: c.assigned + ' في الخدمة · ' + c.available + ' في المخزن' };
             })) + '</div>';
             html += '<div class="vs-chart-card"><div class="vs-group-label">العهد القائمة حسب القسم</div>' + barTable(d.by_department.map(function (c) {
                 return { name: c.name, value: +c.n, note: c.n + ' صنف — ' + money(c.value) };
@@ -620,7 +624,8 @@
                 fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true) +
                 fText('item', 'الصنف', 'الماركة أو الموديل أو أي مواصفة') +
                 fText('doc', 'رقم السند', 'سند التسليم أو المرتجع', true) +
-                fToggle('state', 'حالة العهدة', [['all', 'الكل', 'all'], ['active', 'القائمة', 'on'], ['returned', 'المرتجعة', 'off']], 'active') +
+                fToggle('item_status', 'حالة العهدة', [['', 'الكل', 'all'], [ST.service, ST.service, 'on'], [ST.maint, ST.maint, 'off']], '') +
+                fToggle('state', 'التسليم', [['all', 'الكل', 'all'], ['active', 'مع الموظف دلوقتي', 'on'], ['returned', 'المرتجعة', 'off']], 'active') +
                 ackToggle() +
                 fDates('تاريخ التسليم'),
             toolbar: (canEdit() ? '<button class="btn btn-warning btn-sm btn-action" data-act="return-selected"><i class="fa fa-undo"></i> مرتجع المحدد</button> ' +
@@ -628,22 +633,47 @@
                 '<button class="btn btn-success btn-sm btn-action" data-export="custody"><i class="fa fa-file-excel-o"></i> اكسيل</button>',
             head: function (t) {
                 return check + '<th>الموظف</th><th>القسم</th><th>كود الأصل</th>' + (t ? '<th>الصنف</th>' + typeHeads(t) : '<th>النوع</th><th>الصنف</th><th>' + keyLabel('') + '</th><th>المواصفات والملحقات</th>') +
-                    '<th>تاريخ التسليم</th><th>سند التسليم</th><th>التوقيع</th><th>المرتجع</th>';
+                    '<th>حالة العهدة</th><th>تاريخ التسليم</th><th>سند التسليم</th><th>التوقيع</th><th>المرتجع</th>';
             },
             row: function (r, t) {
-                var active = !r.in_handover_id;
-                return '<tr class="' + (active ? '' : 'row-returned') + '">' +
-                    (canEdit() ? '<td>' + (active ? '<input type="checkbox" class="row-check" value="' + r.id + '" data-emp="' + r.employee_id + '">' : '') + '</td>' : '') +
+                var active = !r.in_handover_id, inMaint = active && r.item_status === ST.maint;
+                return '<tr class="' + (active ? '' : 'row-returned') + (r.item_status === ST.lost ? ' row-lost' : '') + '">' +
+                    (canEdit() ? '<td>' + (active ? '<input type="checkbox" class="row-check" value="' + r.id + '" data-emp="' + r.employee_id + '"' + (inMaint ? ' disabled title="الجهاز جاري الصيانة، ومينفعش مرتجع أو نقل لحد ما الـ IT يخلّص"' : '') + '>' : '') + '</td>' : '') +
                     '<td><a href="#" data-act="employee" data-id="' + r.employee_id + '">' + esc(r.employee_name) + '</a></td><td>' + esc(r.department || '-') + '</td>' +
                     '<td class="key"><a href="#" data-act="item" data-id="' + r.item_id + '">' + esc(r.code) + '</a></td>' +
                     (t ? '<td>' + esc(r.item_name) + '</td>' + typeCells(r, t)
                         : '<td>' + typeBadge(r) + '</td><td>' + esc(r.item_name) + '</td><td dir="ltr">' + esc(r.serial_no || '-') + '</td><td class="details-cell">' + itemDetails(r) + '</td>') +
+                    '<td>' + (active ? statusLabel(r.item_status) : '<small class="info-label">دلوقتي:</small> ' + statusLabel(r.item_status)) + '</td>' +
                     '<td>' + esc(r.assigned_at) + '</td>' +
                     '<td><a href="#" data-act="handover" data-id="' + r.out_handover_id + '">' + esc(r.out_doc_no) + '</a></td><td>' + ackLabel(r.out_ack_at, r.out_paper_on) + '</td>' +
-                    '<td>' + (active ? '<span class="label label-primary">قائمة</span>' : dt(r.returned_at) + ' <a href="#" data-act="handover" data-id="' + r.in_handover_id + '">' + esc(r.in_doc_no) + '</a>') + '</td></tr>';
+                    '<td>' + (active ? '-' : dt(r.returned_at) + ' <a href="#" data-act="handover" data-id="' + r.in_handover_id + '">' + esc(r.in_doc_no) + '</a>') + '</td></tr>';
             },
             init: function ($c) {
-                $c.on('change', '.check-all', function () { $c.find('.row-check').prop('checked', this.checked); });
+                $c.on('change', '.check-all', function () { $c.find('.row-check:not(:disabled)').prop('checked', this.checked); });
+                // مسار حالة العهدة: عدد الأصناف في كل حالة، وبالضغط بيفلتر (المخزن والهالك والمفقود في صفحة الأصناف)
+                $c.find('.page-head').after('<div class="status-path"></div>');
+                var drawPath = function () {
+                    api('items.status_counts', null, 'GET', true).then(function (n) {
+                        var cur = $c.find('[name=item_status]:checked').val() || '';
+                        var step = function (s, onPage) {
+                            var x = STATUS_STYLE[s];
+                            return '<a class="sp-step ' + x[0] + (onPage && cur === s ? ' active' : '') + '" href="' + (onPage ? '#custody' : '#items') + '" data-sp="' + (onPage ? s : '') + '"' +
+                                (onPage ? '' : " data-preset='" + esc(JSON.stringify({ status: s })) + "'") + '><i class="fa ' + x[1] + '"></i><b>' + (n[s] || 0) + '</b><span>' + esc(s) + '</span></a>';
+                        };
+                        $c.find('.status-path').html('<div class="sp-main">' + step(ST.store) + '<i class="fa fa-arrow-left sp-arrow"></i>' + step(ST.service, true) +
+                            '<i class="fa fa-exchange sp-arrow"></i>' + step(ST.maint, true) + '</div><div class="sp-end"><span class="info-label">بالمرتجع بيرجع المخزن، أو:</span>' + step(ST.scrap) + step(ST.lost) + '</div>');
+                    });
+                };
+                drawPath();
+                $c.on('click', '.sp-step[data-sp]', function (e) {
+                    var s = $(this).data('sp');
+                    if (!s) return;
+                    e.preventDefault();
+                    var $in = $c.find('[name=item_status][value="' + (($c.find('[name=item_status]:checked').val() === s) ? '' : s) + '"]');
+                    $c.find('[name=state][value=active]').prop('checked', true).closest('.f-toggle').find('label').each(function () { $(this).toggleClass('active', $(this).find('input').prop('checked')); });
+                    $in.prop('checked', true).trigger('change');
+                });
+                $c.on('change', '[name=item_status]', function () { setTimeout(drawPath); });
             }
         });
     };
@@ -671,25 +701,28 @@
                 fText('code', 'كود الأصل', 'مثال: LT-00012', true) +
                 fText('item', 'الصنف', 'الماركة أو الموديل أو أي مواصفة') +
                 fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true) +
-                fSelect('status', 'الوضع', options(S.meta.statuses, '', 'كل الحالات')) +
+                fSelect('status', 'حالة العهدة', options(S.meta.statuses, '', 'كل الحالات')) +
                 fText('holder', 'في عهدة', 'اسم الموظف أو كوده') +
                 fSelect('location', 'المكان / المخزن', options(S.lookups.locations, '', 'كل الأماكن')) +
                 lifeToggle(),
             toolbar: '<button class="btn btn-success btn-sm btn-action" data-export="items"><i class="fa fa-file-excel-o"></i> اكسيل</button>',
             head: function (t) {
                 return '<th>كود الأصل</th>' + (t ? '<th>الصنف</th>' + typeHeads(t) : '<th>النوع</th><th>الصنف</th><th>' + keyLabel('') + '</th><th>المواصفات والملحقات</th>') +
-                    '<th>القيمة</th><th>العمر الافتراضي</th><th>الحالة الفنية</th><th>الوضع</th><th>في عهدة</th><th>إجراءات</th>';
+                    '<th>القيمة</th><th>العمر الافتراضي</th><th>الحالة الفنية</th><th>حالة العهدة</th><th>في عهدة</th><th>إجراءات</th>';
             },
             row: function (i, t) {
-                return '<tr' + (i.life_alert ? ' class="row-life-' + i.life_state + '"' : '') + '><td class="key">' + esc(i.code) + '</td>' +
+                var lost = i.status === ST.lost;
+                return '<tr class="' + (lost ? 'row-lost' : i.life_alert ? 'row-life-' + i.life_state : '') + '"><td class="key">' + esc(i.code) + '</td>' +
                     (t ? '<td>' + esc(i.name) + '</td>' + typeCells(i, t)
                         : '<td>' + typeBadge(i) + '</td><td>' + esc(i.name) + '</td><td dir="ltr">' + esc(i.serial_no || '-') + '</td><td class="details-cell">' + itemDetails(i) + '</td>') +
                     '<td>' + money(i.value) + '</td><td>' + lifeCell(i) + '</td><td>' + esc(i.item_condition) + '</td><td>' + statusLabel(i.status) + '</td><td>' +
                     (i.holder_id ? '<a href="#" data-act="employee" data-id="' + i.holder_id + '">' + esc(i.holder_name) + '</a><br><small class="info-label">منذ ' + dt(i.assigned_at) + '</small>' : '-') +
                     '</td><td class="nowrap"><button class="btn btn-default btn-xs" data-act="item" data-id="' + i.id + '"><i class="fa fa-history"></i> السجل</button> ' +
+                    // المفقودة: مفيش أي إجراء غير إن مدير النظام يرجعها للمخزن
+                    (lost ? (isAdmin() ? '<button class="btn btn-default btn-xs" data-act="item-restore" data-id="' + i.id + '" data-code="' + esc(i.code) + '"><i class="fa fa-undo"></i> إرجاع للمخزن</button>' : '') :
                     (canEdit() ? '<button class="btn btn-primary btn-xs" data-act="item-edit" data-id="' + i.id + '"><i class="fa fa-pencil"></i> تعديل</button> ' : '') +
-                    (canEdit() && i.status === 'متاحة' ? '<button class="btn btn-success btn-xs" data-act="assign" data-item="' + i.id + '"><i class="fa fa-share"></i> تسليم</button> ' : '') +
-                    (canDelete() ? '<button class="btn btn-danger btn-xs" data-act="item-delete" data-id="' + i.id + '"><i class="fa fa-trash"></i></button>' : '') + '</td></tr>';
+                    (canEdit() && i.status === ST.store ? '<button class="btn btn-success btn-xs" data-act="assign" data-item="' + i.id + '"><i class="fa fa-share"></i> تسليم</button> ' : '') +
+                    (canDelete() ? '<button class="btn btn-danger btn-xs" data-act="item-delete" data-id="' + i.id + '"><i class="fa fa-trash"></i></button>' : '')) + '</td></tr>';
             }
         });
     };
@@ -1262,7 +1295,7 @@
             language: { noResults: function () { return 'لا توجد أصناف متاحة مطابقة'; }, searching: function () { return 'جاري البحث...'; } },
             ajax: {
                 url: 'api.php', dataType: 'json', delay: 250,
-                data: function (p) { return { action: 'items.list', q: p.term || '', status: 'متاحة', type: asType }; },
+                data: function (p) { return { action: 'items.list', q: p.term || '', status: ST.store, type: asType }; },
                 processResults: function (r) {
                     return {
                         results: r.data.slice(0, 50).map(function (i) {
@@ -1318,11 +1351,11 @@
             '<div class="row">' + (transfer ? '<div class="col-sm-6 form-group"><label>نقل إلى الموظف</label><select class="form-control" id="toEmp"></select></div>' : '') +
             '<div class="col-sm-3 form-group"><label>' + (transfer ? 'تاريخ النقل' : 'تاريخ المرتجع') + '</label><input class="form-control" type="date" name="date" value="' + S.meta.today + '" required></div></div>' +
             '<div class="table-scroll"><table class="table table-bordered table-condensed" id="retLines"><thead><tr>' + typeTh() + '<th>كود الأصل</th><th>الصنف</th><th>' + keyLabel('') + '</th><th>الحالة عند الاستلام</th>' +
-            (transfer ? '' : '<th>الوضع بعد المرتجع</th>') + '<th>ملاحظات</th></tr></thead><tbody>' +
+            (transfer ? '' : '<th>حالة العهدة بعد المرتجع</th>') + '<th>ملاحظات</th></tr></thead><tbody>' +
             rows.map(function (r) {
                 return '<tr data-id="' + r.id + '">' + typeTd(r) + '<td>' + esc(r.code) + '</td><td>' + esc(r.item_name) + (r.accessories_text ? '<br><small class="info-label">الملحقات: ' + esc(r.accessories_text) + '</small>' : '') +
                     '</td><td dir="ltr">' + esc(r.serial_no || '-') + '</td><td><select class="form-control input-sm l-cond">' + options(S.meta.conditions, r.condition_out || 'جيد') + '</select></td>' +
-                    (transfer ? '' : '<td><select class="form-control input-sm l-status">' + options(S.meta.statuses.filter(function (s) { return s !== 'مسلمة'; }), 'متاحة') + '</select></td>') +
+                    (transfer ? '' : '<td><select class="form-control input-sm l-status">' + options(S.meta.manual_statuses, ST.store) + '</select></td>') +
                     '<td><input class="form-control input-sm l-notes"></td></tr>';
             }).join('') + '</tbody></table></div>' +
             '<div class="form-group"><label>ملاحظات السند</label><textarea class="form-control" name="notes" rows="2"></textarea></div></form>';
@@ -1368,10 +1401,10 @@
                 '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr>' + (canEdit() ? '<th></th>' : '') + typeTh() + '<th>كود الأصل</th><th>الصنف</th><th>' + keyLabel('') + '</th><th>المواصفات والملحقات</th><th>القيمة</th><th>تاريخ التسليم</th><th>السند</th><th>التوقيع</th><th>المرتجع</th></tr></thead><tbody>' +
                 (d.custody.length ? d.custody.map(function (c) {
                     var act = !c.in_handover_id;
-                    return '<tr class="' + (act ? '' : 'row-returned') + '">' + (canEdit() ? '<td>' + (act ? '<input type="checkbox" class="emp-check" value="' + c.id + '">' : '') + '</td>' : '') +
+                    return '<tr class="' + (act ? '' : 'row-returned') + '">' + (canEdit() ? '<td>' + (act ? '<input type="checkbox" class="emp-check" value="' + c.id + '"' + (c.item_status === ST.maint ? ' disabled title="الجهاز جاري الصيانة"' : '') + '>' : '') + '</td>' : '') +
                         typeTd(c) + '<td>' + esc(c.code) + '</td><td>' + esc(c.item_name) + '</td><td dir="ltr">' + esc(c.serial_no || '-') + '</td><td class="details-cell">' + itemDetails(c) + '</td><td>' + money(c.value) + '</td><td>' + esc(c.assigned_at) +
                         '</td><td><a href="#" data-act="handover" data-id="' + c.out_handover_id + '">' + esc(c.out_doc_no) + '</a></td><td>' + ackLabel(c.out_ack_at, c.out_paper_on) + '</td><td>' +
-                        (act ? '<span class="label label-primary">قائمة</span>' : dt(c.returned_at) + ' — ' + esc(c.in_doc_no)) + '</td></tr>';
+                        (act ? statusLabel(c.item_status) : dt(c.returned_at) + ' — ' + esc(c.in_doc_no)) + '</td></tr>';
                 }).join('') : '<tr><td colspan="12" class="empty">لا يوجد سجل عهد لهذا الموظف</td></tr>') + '</tbody></table></div>';
             var acc = d.account;
             body = '<div class="emp-account">' + (acc ? '<i class="fa fa-id-badge"></i> حساب دخول "عهدتي": <b dir="ltr">' + esc(acc.username) + '</b>' + (+acc.active ? '' : ' <span class="label label-default">موقوف</span>')
@@ -1502,9 +1535,9 @@
 
     function itemForm(id, presetType) {
         var load = id ? api('items.get', { id: id }, 'GET').then(function (d) { return d.item; })
-            : $.Deferred().resolve({ type: presetType || (current && current.tab && activeKeys().indexOf(current.tab()) >= 0 && current.tab()) || activeKeys()[0], status: 'متاحة', item_condition: 'جديد', specs: {} }).promise();
+            : $.Deferred().resolve({ type: presetType || (current && current.tab && activeKeys().indexOf(current.tab()) >= 0 && current.tab()) || activeKeys()[0], status: ST.store, item_condition: 'جديد', specs: {} }).promise();
         load.then(function (i) {
-            var type = i.type, assigned = i.status === 'مسلمة';
+            var type = i.type, assigned = isAssigned(i.status);
             var typePicker = id ? '<p class="form-control-static">' + typeBadge(i) + ' <small class="info-label">نوع الصنف لا يتغير بعد إضافته</small></p>'
                 : activeKeys().length === 1 ? '<p class="form-control-static">' + typeBadge(i) + '</p>'
                 : '<div class="btn-group" id="itType">' + activeKeys().map(function (t) {
@@ -1521,8 +1554,9 @@
                 fg(4, 'المكان / المخزن', '<input class="form-control" name="location" list="dlLoc" value="' + esc(i.location || '') + '">' + datalist('dlLoc', S.lookups.locations)) +
                 fg(4, 'الحالة الفنية', '<select class="form-control" name="item_condition">' + options(S.meta.conditions, i.item_condition) + '</select>') +
                 fg(4, 'العمر الافتراضي', lifeInput(i.useful_life_months, type)) +
-                fg(4, 'الوضع', assigned ? '<p class="form-control-static">' + statusLabel('مسلمة') + ' <small class="info-label">يتغير بالمرتجع</small></p>'
-                    : '<select class="form-control" name="status">' + options(S.meta.statuses.filter(function (s) { return s !== 'مسلمة'; }), i.status) + '</select>') +
+                fg(4, 'حالة العهدة', assigned ? '<p class="form-control-static">' + statusLabel(i.status) + ' <small class="info-label">' + (i.status === ST.maint ? 'بترجع «في الخدمة» لما الـ IT يخلّص الصيانة' : 'بتتغير بالمرتجع') + '</small></p>'
+                    : '<select class="form-control" name="status">' + options(S.meta.manual_statuses.concat(S.meta.manual_statuses.indexOf(i.status) < 0 ? [i.status] : []), i.status) + '</select>' +
+                    '<small class="info-label">«مفقودة» بتقفل الصنف، ومدير النظام بس اللي يرجعه للمخزن</small>') +
                 fg(12, 'ملاحظات', '<textarea class="form-control" name="notes" rows="2">' + esc(i.notes || '') + '</textarea>') + '</form>';
             var title = function () { return '<i class="fa ' + typeDef(type).icon + '"></i> ' + (id ? 'تعديل ' : 'إضافة ') + esc(typeDef(type).label); };
             var $m = modal(title(), body, saveFooter(), 'modal-lg');
@@ -1715,7 +1749,7 @@
                     var v = specCell(it, f.key);
                     return v === '-' ? '' : '<div><span class="info-label">' + esc(f.label) + ':</span> ' + v + '</div>';
                 }).join('') : '';
-                return '<div class="my-item"><div class="my-item-head">' + typeBadge(it) + ' <b>' + esc(it.item_name) + '</b><span class="my-code" dir="ltr">' + esc(it.code) + '</span></div>' +
+                return '<div class="my-item"><div class="my-item-head">' + typeBadge(it) + ' <b>' + esc(it.item_name) + '</b> ' + statusLabel(it.item_status) + '<span class="my-code" dir="ltr">' + esc(it.code) + '</span></div>' +
                     '<div class="my-item-body"><div><span class="info-label">' + esc(keyLabel(it.type)) + ':</span> <span dir="ltr">' + esc(it.serial_no || '-') + '</span></div>' + spec +
                     (it.accessories_text ? '<div><span class="info-label">الملحقات اللي استلمتها:</span> ' + esc(it.accessories_text) + '</div>' : '') +
                     '<div><span class="info-label">تاريخ الاستلام:</span> ' + dt(it.assigned_at) + ' · <span class="info-label">السند:</span> <span dir="ltr">' + esc(it.out_doc_no) + '</span></div>' +
@@ -1896,6 +1930,11 @@
             case 'user-impersonate':
                 confirmBox('ستدخل النظام باسم "' + $t.data('name') + '" وبصلاحياته فقط. متابعة؟').then(function () {
                     api('auth.impersonate', { id: id }).then(function () { location.hash = 'dashboard'; location.reload(); });
+                });
+                break;
+            case 'item-restore':
+                confirmBox('إرجاع الصنف ' + $t.data('code') + ' من «مفقودة» للمخزن؟ العملية هتتسجل في سجل العمليات باسمك.').then(function () {
+                    api('items.restore', { id: id }).then(function () { $('#modal').modal('hide'); toast('الصنف رجع للمخزن'); refresh(); });
                 });
                 break;
             case 'item-delete':

@@ -349,12 +349,16 @@ function save_item()
     if (!in_array($row['item_condition'], ITEM_CONDITIONS, true)) {
         fail('حالة الصنف غير صحيحة');
     }
-    // حالة "مسلمة" تتغير فقط من خلال سندات التسليم والمرتجع
+    // حالة العهدة: "في الخدمة" و"جاري الصيانة" بيتغيروا من التسليم والمرتجع والصيانة بس.
+    // المفقودة مالهاش أي إجراء غير إن مدير النظام يرجعها للمخزن (items.restore)
+    if ($old && $old['status'] === ST_LOST) {
+        fail('الصنف ده مفقود، ومينفعش يتعدل. مدير النظام بس يقدر يرجعه للمخزن الأول');
+    }
     $status = in_str('status', 32);
-    if ($old && $old['status'] === 'مسلمة') {
-        $status = 'مسلمة';
-    } elseif ($status === 'مسلمة' || !in_array($status, ITEM_STATUSES, true)) {
-        $status = $old ? $old['status'] : 'متاحة';
+    if ($old && in_array($old['status'], ASSIGNED_STATUSES, true)) {
+        $status = $old['status'];
+    } elseif (!in_array($status, MANUAL_STATUSES, true) && !($old && $status === $old['status'])) {
+        $status = $old ? $old['status'] : ST_STORE;
     }
     $row['status'] = $status;
     if ($row['code'] !== '' && q_val('SELECT id FROM items WHERE code = ? AND id <> ?', [$row['code'], $id ?: 0])) {
@@ -449,7 +453,11 @@ function custody_query()
         $params[] = $to;
     }
     $where = implode(' AND ', $where);
-    return spec_filter(decorate_items(q_all("SELECT c.*, i.code, i.type, i.name AS item_name, i.serial_no, i.brand, i.model, i.value, i.specs, i.linked_sim_id,
+    if (in_array($s = in_str('item_status', 32), ITEM_STATUSES, true)) {
+        $where .= ' AND i.status = ?';
+        $params[] = $s;
+    }
+    return spec_filter(decorate_items(q_all("SELECT c.*, i.code, i.type, i.name AS item_name, i.status AS item_status, i.serial_no, i.brand, i.model, i.value, i.specs, i.linked_sim_id,
             e.name AS employee_name, e.code AS employee_code, e.department,
             ho.doc_no AS out_doc_no, ho.ack_at AS out_ack_at, ho.paper_signed_on AS out_paper_on, ho.token AS out_token,
             hi.doc_no AS in_doc_no, hi.ack_at AS in_ack_at, hi.paper_signed_on AS in_paper_on
@@ -500,8 +508,8 @@ function do_assign($employeeId, array $lines, $date, $notes)
         if (!$item) {
             fail('صنف غير موجود');
         }
-        if ($item['status'] !== 'متاحة') {
-            fail("الصنف {$item['code']} - {$item['name']} حالته ({$item['status']}) ولا يمكن تسليمه");
+        if ($item['status'] !== ST_STORE) {
+            fail("الصنف {$item['code']} - {$item['name']} حالته ({$item['status']}) ولا يمكن تسليمه. اللي في المخزن بس هو اللي بيتسلّم");
         }
         $cond = (string)($line['condition'] ?? $item['item_condition']);
         if (!in_array($cond, ITEM_CONDITIONS, true)) {
@@ -515,7 +523,7 @@ function do_assign($employeeId, array $lines, $date, $notes)
             'condition_out' => $cond,
             'notes_out' => mb_substr(trim((string)($line['notes'] ?? '')), 0, 500),
         ]);
-        update('items', $itemId, ['status' => 'مسلمة', 'item_condition' => $cond]);
+        update('items', $itemId, ['status' => ST_SERVICE, 'item_condition' => $cond]);
     }
     log_activity('تسليم عهدة', 'handover', $hid, $emp['name'] . ' - ' . count($seen) . ' صنف');
     return $hid;
@@ -539,6 +547,10 @@ function do_return(array $lines, $date, $notes)
         if ($date < $c['assigned_at']) {
             fail('تاريخ المرتجع قبل تاريخ التسليم');
         }
+        $it = q_one('SELECT code, name, status FROM items WHERE id = ?', [$c['item_id']]);
+        if ($it['status'] === ST_MAINT) {
+            fail("الجهاز {$it['code']} - {$it['name']} جاري الصيانة دلوقتي. استنى لحد ما الـ IT يدوس «تم إنهاء الصيانة»");
+        }
         $employeeId = (int)$c['employee_id'];
         $rows[] = [$c, $line];
     }
@@ -548,9 +560,9 @@ function do_return(array $lines, $date, $notes)
         if (!in_array($cond, ITEM_CONDITIONS, true)) {
             $cond = 'جيد';
         }
-        $status = (string)($line['status'] ?? 'متاحة');
-        if ($status === 'مسلمة' || !in_array($status, ITEM_STATUSES, true)) {
-            $status = 'متاحة';
+        $status = (string)($line['status'] ?? ST_STORE);
+        if (!in_array($status, MANUAL_STATUSES, true)) {
+            $status = ST_STORE;
         }
         update('custody', $c['id'], [
             'in_handover_id' => $hid,
@@ -559,6 +571,9 @@ function do_return(array $lines, $date, $notes)
             'notes_in' => mb_substr(trim((string)($line['notes'] ?? '')), 0, 500),
         ]);
         update('items', $c['item_id'], ['status' => $status, 'item_condition' => $cond]);
+        // طلبات الصيانة اللي لسه ماتبدأتش على الجهاز ده بتتقفل، لأنه رجع من الموظف
+        q("UPDATE maintenance_requests SET status = 'rejected', response = ?, closed_at = ?, updated_at = ? WHERE custody_id = ? AND status = 'new'",
+            ['الجهاز اترجع من الموظف قبل ما الصيانة تبدأ', now(), now(), $c['id']]);
     }
     $emp = q_val('SELECT name FROM employees WHERE id = ?', [$employeeId]);
     log_activity('مرتجع عهدة', 'handover', $hid, $emp . ' - ' . count($rows) . ' صنف');
@@ -828,6 +843,7 @@ function handle($action)
                 'app_name' => cfg('app_name'),
                 'org_name' => cfg('org_name'),
                 'statuses' => ITEM_STATUSES,
+                'manual_statuses' => MANUAL_STATUSES,
                 'conditions' => ITEM_CONDITIONS,
                 'roles' => ROLES,
                 'perms' => PERMS,
@@ -964,8 +980,8 @@ function handle($action)
                 'by_type' => array_map(function ($r) {
                     return ['type' => $r['type'], 'name' => type_label($r['type']), 'total' => (int)$r['total'], 'assigned' => (int)$r['assigned'], 'available' => (int)$r['available']];
                 }, q_all("SELECT type, COUNT(*) AS total,
-                        SUM(CASE WHEN status = 'مسلمة' THEN 1 ELSE 0 END) AS assigned,
-                        SUM(CASE WHEN status = 'متاحة' THEN 1 ELSE 0 END) AS available
+                        SUM(CASE WHEN status IN ('" . ST_SERVICE . "', '" . ST_MAINT . "') THEN 1 ELSE 0 END) AS assigned,
+                        SUM(CASE WHEN status = '" . ST_STORE . "' THEN 1 ELSE 0 END) AS available
                     FROM items GROUP BY type ORDER BY total DESC")),
                 'by_department' => q_all("SELECT COALESCE(NULLIF(e.department, ''), 'بدون قسم') AS name, COUNT(*) AS n, COALESCE(SUM(i.value),0) AS value
                     FROM custody c JOIN employees e ON e.id = c.employee_id JOIN items i ON i.id = c.item_id
@@ -1057,11 +1073,35 @@ function handle($action)
             return q_all('SELECT s.id, s.code, s.serial_no, s.brand, s.status, d.id AS linked_id, d.code AS linked_code
                 FROM items s LEFT JOIN items d ON d.linked_sim_id = s.id WHERE s.type = ? ORDER BY s.code', [$refType]);
 
+        case 'items.status_counts':
+            // عدد الأصناف في كل حالة عهدة (مسار العهدة في صفحة العهد)
+            need('view');
+            $n = array_fill_keys(ITEM_STATUSES, 0);
+            foreach (q_all('SELECT status, COUNT(*) AS n FROM items GROUP BY status') as $r) {
+                $n[$r['status']] = (int)$r['n'];
+            }
+            return $n;
+
+        case 'items.restore':
+            // إرجاع صنف مفقود للمخزن: لمدير النظام بس
+            need('admin');
+            $id = in_int('id');
+            $it = q_one('SELECT code, name, status FROM items WHERE id = ?', [$id]);
+            if (!$it || $it['status'] !== ST_LOST) {
+                fail('الصنف ده مش مفقود، حدّث الصفحة');
+            }
+            update('items', $id, ['status' => ST_STORE]);
+            log_activity('إرجاع صنف مفقود للمخزن', 'item', $id, $it['code'] . ' ' . $it['name'] . (in_str('notes', 500) !== '' ? ' — ' . in_str('notes', 500) : ''));
+            return ['ok' => true];
+
         case 'items.delete':
             need('delete');
             $id = in_int('id');
             if (q_val('SELECT COUNT(*) FROM custody WHERE item_id = ?', [$id])) {
-                fail('لا يمكن حذف صنف له سجل تسليم، يمكنك تغيير حالته إلى مكهنة');
+                fail('لا يمكن حذف صنف له سجل تسليم، يمكنك تغيير حالته إلى هالك');
+            }
+            if (q_val('SELECT status FROM items WHERE id = ?', [$id]) === ST_LOST) {
+                fail('الصنف ده مفقود، ومينفعش معاه أي إجراء غير إن مدير النظام يرجعه للمخزن');
             }
             if ($dev = q_val('SELECT code FROM items WHERE linked_sim_id = ?', [$id])) {
                 fail('هذه الشريحة مرتبطة بالجهاز ' . $dev . '، ألغِ الربط من بيانات الجهاز أولًا');
@@ -1340,10 +1380,10 @@ function handle($action)
             if ($what === 'custody') {
                 $rows = array_map(function ($r) use ($specCells) {
                     return array_merge([$r['out_doc_no'], $r['employee_code'], $r['employee_name'], $r['department'], $r['code'], $r['item_name']], $specCells($r),
-                        [$r['value'], $r['assigned_at'], $r['condition_out'], ack_status_text($r['out_ack_at'], $r['out_paper_on']), $r['returned_at'], $r['condition_in'], $r['in_doc_no']]);
+                        [$r['value'], $r['assigned_at'], $r['condition_out'], ack_status_text($r['out_ack_at'], $r['out_paper_on']), $r['returned_at'], $r['condition_in'], $r['in_doc_no'], $r['item_status']]);
                 }, custody_query());
                 csv_out('custody-' . today() . '.csv', array_merge(['رقم سند التسليم', 'كود الموظف', 'الموظف', 'القسم', 'كود الأصل', 'الصنف'], $specHeads,
-                    ['القيمة', 'تاريخ التسليم', 'الحالة عند التسليم', 'توقيع الموظف', 'تاريخ المرتجع', 'الحالة عند المرتجع', 'رقم سند المرتجع']), $rows);
+                    ['القيمة', 'تاريخ التسليم', 'الحالة عند التسليم', 'توقيع الموظف', 'تاريخ المرتجع', 'الحالة عند المرتجع', 'رقم سند المرتجع', 'حالة العهدة الحالية']), $rows);
             }
             if ($what === 'items') {
                 $rows = array_map(function ($r) use ($specCells) {
@@ -1354,7 +1394,7 @@ function handle($action)
                 }, items_query());
                 csv_out('items-' . today() . '.csv', array_merge(['كود الأصل', 'الصنف'], $specHeads,
                     ['تاريخ الشراء', 'القيمة', 'العمر الافتراضي (شهور)', 'نهاية العمر الافتراضي', 'حالة الإهلاك', 'القيمة الدفترية الحالية',
-                        'الحالة الفنية', 'الوضع', 'في عهدة', 'المكان', 'ملاحظات']), $rows);
+                        'الحالة الفنية', 'حالة العهدة', 'في عهدة', 'المكان', 'ملاحظات']), $rows);
             }
             if ($what === 'employees') {
                 $rows = array_map(function ($r) {
@@ -1398,7 +1438,7 @@ try {
             }
             fail('انتهت صلاحية الصفحة، أعد تحميلها', 419);
         }
-    } elseif (!in_array($action, ['auth.me', 'auth.session', 'dashboard', 'lookups', 'employees.list', 'employees.get', 'items.list', 'items.get',
+    } elseif (!in_array($action, ['auth.me', 'auth.session', 'dashboard', 'lookups', 'employees.list', 'employees.get', 'items.list', 'items.get', 'items.status_counts',
         'custody.list', 'handovers.list', 'handovers.get', 'users.list', 'log.list', 'export', 'items.ref_options', 'types.list', 'my.custody', 'maint.list', 'users.employee_options', 'handovers.scan_file', 'sync.version',
         'data.export', 'data.template', 'data.import_report'], true)) {
         fail('طريقة الطلب غير مسموحة', 405);
