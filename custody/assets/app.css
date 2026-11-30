@@ -251,3 +251,34 @@ a.vs-kpi:hover { border-color: var(--vs-accent); }
 .color-pick { display: flex; gap: 8px; padding-top: 4px; }
 .color-pick button { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #ccc; }
 .color-pick button.active { box-shadow: 0 0 0 3px #333; }
+
+/* ---------- الفلاتر (نفس شكل فلاتر صفحة الزيارات) ---------- */
+.filters-panel .f-head { cursor: pointer; user-select: none; }
+.filters-panel .f-head .badge { background: var(--hih-primary); color: #fff !important; font-weight: 600; margin-right: 6px; }
+.filters-panel .f-chevron { margin-top: 3px; color: var(--hih-header-text); }
+form.filters { display: block; }
+form.filters .filter-item { display: block; margin-bottom: 12px; max-width: 560px; }
+form.filters .filter-item.fw-select { max-width: 420px; }
+form.filters .filter-item.fw-toggle { max-width: 620px; }
+form.filters .filter-item.fw-dates { max-width: 640px; }
+form.filters .filter-item .control-label { display: block; text-align: right; margin-bottom: 5px; font-weight: bold; }
+form.filters .filter-inline { display: flex; align-items: center; gap: 4px; }
+form.filters .filter-inline > .filter-field { flex: 1 1 0; min-width: 0; }
+form.filters .filter-inline > .btn-group { flex: 0 0 auto; display: flex; white-space: nowrap; }
+form.filters .filter-inline > .btn-group > .btn { float: none; margin: 0 2px !important; padding: 6px 9px; font-size: 12px; border-radius: 10px !important; }
+form.filters .filter-item .form-control { width: 100%; }
+form.filters .f-dates { display: flex; align-items: center; gap: 6px; }
+form.filters .f-dates .form-control { flex: 1 1 0; min-width: 0; }
+form.filters .box-content { padding: 8px 12px 10px; }
+form.filters .f-toggle { table-layout: auto; }
+form.filters .f-toggle .btn { font-size: 12.5px; padding: 6px 8px; white-space: nowrap; }
+form.filters .f-toggle input[type=radio] { position: absolute; opacity: 0; pointer-events: none; }
+form.filters .f-toggle .btn-all.active { background: var(--hih-toggle-all); border-color: var(--hih-toggle-all); color: #fff; }
+form.filters .f-toggle .btn-on.active { background: var(--hih-toggle-on); border-color: var(--hih-toggle-on); color: #fff; }
+form.filters .f-toggle .btn-off.active { background: var(--hih-toggle-off); border-color: var(--hih-toggle-off); color: #fff; }
+form.filters .filter-actions { padding-top: 4px; border-top: 1px solid var(--hih-box-border); margin-top: 4px; padding-top: 10px; }
+@media (max-width: 767px) {
+    form.filters .filter-item { max-width: none; }
+    form.filters .filter-inline { flex-wrap: wrap; }
+    form.filters .f-toggle { display: flex; flex-wrap: wrap; }
+}

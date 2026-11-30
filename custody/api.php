@@ -58,6 +58,20 @@ function like($s)
     return '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $s) . '%';
 }
 
+// فلتر نصي منفرد (من خانات الفلاتر): يدوّر بالقيمة في عمود أو أكتر
+function like_filter(array &$where, array &$params, $key, array $cols)
+{
+    if (($s = in_str($key)) === '') {
+        return;
+    }
+    $where[] = '(' . implode(' OR ', array_map(function ($c) {
+        return "$c LIKE ? ESCAPE '!'";
+    }, $cols)) . ')';
+    foreach ($cols as $c) {
+        $params[] = like($s);
+    }
+}
+
 function csv_out($filename, array $headers, array $rows)
 {
     header('Content-Type: text/csv; charset=utf-8');
@@ -84,6 +98,10 @@ function employee_filters(&$params)
         $where[] = "(e.name LIKE ? ESCAPE '!' OR e.code LIKE ? ESCAPE '!' OR e.national_id LIKE ? ESCAPE '!' OR e.phone LIKE ? ESCAPE '!')";
         array_push($params, like($s), like($s), like($s), like($s));
     }
+    like_filter($where, $params, 'name', ['e.name']);
+    like_filter($where, $params, 'code', ['e.code']);
+    like_filter($where, $params, 'nid', ['e.national_id']);
+    like_filter($where, $params, 'phone', ['e.phone']);
     if (($d = in_str('department')) !== '') {
         $where[] = 'e.department = ?';
         $params[] = $d;
@@ -151,6 +169,14 @@ function items_query()
     if (($s = in_str('q')) !== '') {
         $where[] = "(i.name LIKE ? ESCAPE '!' OR i.code LIKE ? ESCAPE '!' OR i.serial_no LIKE ? ESCAPE '!' OR i.brand LIKE ? ESCAPE '!' OR i.model LIKE ? ESCAPE '!' OR i.specs LIKE ? ESCAPE '!')";
         array_push($params, like($s), like($s), like($s), like($s), like($s), like($s));
+    }
+    like_filter($where, $params, 'code', ['i.code']);
+    like_filter($where, $params, 'item', ['i.name', 'i.brand', 'i.model', 'i.specs']);
+    like_filter($where, $params, 'serial', ['i.serial_no']);
+    like_filter($where, $params, 'holder', ['e.name', 'e.code']);
+    if (($loc = in_str('location')) !== '') {
+        $where[] = 'i.location = ?';
+        $params[] = $loc;
     }
     if (isset(asset_types()[$t = in_str('type', 16)])) {
         $where[] = 'i.type = ?';
@@ -331,6 +357,11 @@ function custody_query()
         $where[] = "(i.name LIKE ? ESCAPE '!' OR i.code LIKE ? ESCAPE '!' OR i.serial_no LIKE ? ESCAPE '!' OR i.specs LIKE ? ESCAPE '!' OR e.name LIKE ? ESCAPE '!' OR e.code LIKE ? ESCAPE '!' OR ho.doc_no LIKE ? ESCAPE '!')";
         array_push($params, like($s), like($s), like($s), like($s), like($s), like($s), like($s));
     }
+    like_filter($where, $params, 'emp', ['e.name', 'e.code']);
+    like_filter($where, $params, 'code', ['i.code']);
+    like_filter($where, $params, 'item', ['i.name', 'i.brand', 'i.model', 'i.specs']);
+    like_filter($where, $params, 'serial', ['i.serial_no']);
+    like_filter($where, $params, 'doc', ['ho.doc_no', 'hi.doc_no']);
     if ($from = in_date('from')) {
         $where[] = 'c.assigned_at >= ?';
         $params[] = $from;
@@ -475,6 +506,8 @@ function handovers_query()
         $where[] = "(h.doc_no LIKE ? ESCAPE '!' OR e.name LIKE ? ESCAPE '!')";
         array_push($params, like($s), like($s));
     }
+    like_filter($where, $params, 'doc', ['h.doc_no']);
+    like_filter($where, $params, 'emp', ['e.name', 'e.code']);
     if ($from = in_date('from')) {
         $where[] = 'h.doc_date >= ?';
         $params[] = $from;

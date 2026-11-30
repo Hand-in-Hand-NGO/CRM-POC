@@ -2,7 +2,7 @@
 (function ($) {
     'use strict';
 
-    var S = { csrf: '', user: null, meta: {}, lookups: { departments: [], branches: [], locations: [] }, tabs: {} };
+    var S = { csrf: '', user: null, meta: {}, lookups: { departments: [], branches: [], locations: [] }, tabs: {}, filtersOpen: {} };
     var PAGE_SIZE = 50;
 
     // ------------------------------------------------------------ helpers
@@ -228,12 +228,53 @@
 
     // ------------------------------------------------------------ list view (filters + table + pager)
 
+    // ------------------------------------------------------------ عناصر الفلاتر (نفس شكل فلاتر صفحة الزيارات في الـ CMS)
+    // كل فلتر في سطر لوحده، اسمه فوقه، وأزراره جنبه على طول
+
+    function fItem(label, body, cls) {
+        return '<div class="filter-item ' + (cls || '') + '"><label class="control-label">' + label + '</label>' + body + '</div>';
+    }
+
+    function fText(name, label, ph, ltr) {
+        return fItem(label, '<div class="filter-inline"><div class="filter-field"><input class="form-control" name="' + name + '" placeholder="' + esc(ph || '') + '"' + (ltr ? ' dir="ltr"' : '') + ' autocomplete="off"></div>' +
+            '<div class="btn-group"><button type="button" class="btn btn-danger f-clear" title="مسح"><i class="fa fa-times"></i> مسح</button>' +
+            '<button type="button" class="btn btn-primary f-copy" title="نسخ"><i class="fa fa-copy"></i> نسخ</button>' +
+            '<button type="button" class="btn btn-success f-paste" title="لصق"><i class="fa fa-paste"></i> لصق</button></div></div>', 'fw-text');
+    }
+
+    function fSelect(name, label, optionsHtml) {
+        return fItem(label, '<div class="filter-inline"><div class="filter-field"><select class="form-control" name="' + name + '">' + optionsHtml + '</select></div>' +
+            '<div class="btn-group"><button type="button" class="btn btn-danger f-clear" title="مسح"><i class="fa fa-times"></i> مسح</button></div></div>', 'fw-select');
+    }
+
+    // اختيارات جنب بعض (الكل / نعم / لا): items = [[القيمة, النص, all|on|off], ...]
+    function fToggle(name, label, items, def) {
+        return fItem(label, '<div class="btn-group btn-group-justified f-toggle">' + items.map(function (it) {
+            var on = it[0] === def;
+            return '<label class="btn btn-default btn-' + it[2] + (on ? ' active' : '') + '"><input type="radio" name="' + name + '" value="' + esc(it[0]) + '"' + (on ? ' checked' : '') + '> ' + esc(it[1]) + '</label>';
+        }).join('') + '</div>', 'box-content fw-toggle');
+    }
+
+    function fDates(label) {
+        return fItem(label, '<div class="filter-inline"><div class="filter-field f-dates"><span class="info-label">من</span><input class="form-control" type="date" name="from">' +
+            '<span class="info-label">إلى</span><input class="form-control" type="date" name="to"></div>' +
+            '<div class="btn-group"><button type="button" class="btn btn-primary f-today"><i class="fa fa-calendar-o"></i> اليوم</button>' +
+            '<button type="button" class="btn btn-success f-month"><i class="fa fa-calendar"></i> هذا الشهر</button>' +
+            '<button type="button" class="btn btn-danger f-clear-dates" title="مسح"><i class="fa fa-times"></i> مسح</button></div></div>', 'fw-dates');
+    }
+
+    function ackToggle() {
+        return fToggle('ack', 'توقيع الموظف', [['', 'الكل', 'all'], ['signed', 'موقّع (أي توقيع)', 'on'], ['esign', 'إلكترونيًا', 'on'], ['paper', 'ورقيًا', 'on'], ['pending', 'بانتظار التوقيع', 'off']], '');
+    }
+
     function listView(cfg) {
         var html = '<div class="page-head"><h3><i class="fa ' + cfg.icon + '"></i> ' + esc(cfg.title) + '</h3><div class="page-actions">' + (cfg.actions || '') + '</div></div>';
         if (cfg.filters) {
-            html += '<div class="panel panel-primary filters-panel"><div class="panel-heading"><i class="fa fa-filter"></i> بحث</div><div class="panel-body"><form class="filters form-inline">' +
-                cfg.filters + ' <button class="btn btn-success btn-action" type="submit"><span class="glyphicon glyphicon-search"></span> بحث</button>' +
-                ' <button class="btn btn-danger btn-action" type="reset"><i class="fa fa-times"></i> مسح</button></form></div></div>';
+            var open = S.filtersOpen[cfg.action] !== false;
+            html += '<div class="panel panel-primary filters-panel"><div class="panel-heading f-head" role="button"><i class="fa fa-filter"></i> بحث <span class="f-count"></span>' +
+                '<i class="fa fa-chevron-' + (open ? 'up' : 'down') + ' pull-left f-chevron"></i></div><div class="panel-body"' + (open ? '' : ' style="display:none"') + '><form class="filters" autocomplete="off">' +
+                cfg.filters + '<div class="filter-actions"><button class="btn btn-success btn-action" type="submit"><span class="glyphicon glyphicon-search"></span> بحث</button>' +
+                ' <button class="btn btn-danger btn-action" type="reset"><i class="fa fa-times"></i> مسح الكل</button></div></form></div></div>';
         }
         if (cfg.tabs) html += '<div class="type-tabs"></div>';
         html += '<div class="box box-table"><div class="table-toolbar"><span class="records"></span><span class="toolbar-extra">' + (cfg.toolbar || '') + '</span></div>' +
@@ -293,7 +334,17 @@
         }
 
         var applied = {};
+        // عدد الفلاتر المستخدمة (بيظهر جنب "بحث" حتى لو الفلاتر مقفولة)
+        function countFilters() {
+            var n = 0, $f = $c.find('form.filters');
+            $f.find('input[type=text], input:not([type]), select').each(function () { if ($(this).val()) n++; });
+            if ($f.find('[name=from]').val() || $f.find('[name=to]').val()) n++;
+            $f.find('.f-toggle').each(function () { if (!$(this).find('input:checked').prop('defaultChecked')) n++; });
+            $c.find('.f-count').html(n ? '<span class="badge">' + n + ' فلتر</span>' : '');
+        }
+
         function load() {
+            if (cfg.filters) countFilters();
             var f = applied = cfg.filters ? formData($c.find('form.filters')) : {};
             $c.find('tbody').html('<tr><td colspan="20" class="empty"><i class="fa fa-spinner fa-spin"></i></td></tr>');
             return api(cfg.action, $.extend({}, cfg.params || {}, f), 'GET').then(function (data) { all = cfg.transform ? cfg.transform(data) : data; page = 0; drawTabs(); draw(); });
@@ -325,7 +376,44 @@
         });
 
         $c.on('submit', 'form.filters', function (e) { e.preventDefault(); load(); });
-        $c.on('reset', 'form.filters', function () { setTimeout(function () { $c.find('form.filters select.s2').trigger('change'); load(); }); });
+        $c.on('reset', 'form.filters', function () {
+            setTimeout(function () {
+                $c.find('.f-toggle label').each(function () { $(this).toggleClass('active', $(this).find('input').prop('checked')); });
+                load();
+            });
+        });
+        $c.on('click', '.f-head', function () {
+            var $b = $c.find('.filters-panel .panel-body'), open = !$b.is(':visible');
+            $b.slideToggle(150);
+            $(this).find('.f-chevron').toggleClass('fa-chevron-up', open).toggleClass('fa-chevron-down', !open);
+            S.filtersOpen[cfg.action] = open;
+        });
+        // الاختيارات والقوايم بتطبّق على طول، والنص بيتطبّق بـ Enter أو زرار بحث
+        $c.on('change', '.f-toggle input', function () {
+            $(this).closest('.f-toggle').find('label').removeClass('active');
+            $(this).closest('label').addClass('active');
+            load();
+        });
+        $c.on('change', 'form.filters select, form.filters input[type=date]', function () { load(); });
+        $c.on('click', '.f-clear', function () { $(this).closest('.filter-inline').find('input, select').val(''); load(); });
+        $c.on('click', '.f-clear-dates', function () { $(this).closest('.filter-inline').find('input').val(''); load(); });
+        $c.on('click', '.f-today', function () { $(this).closest('.filter-inline').find('input').val(S.meta.today); load(); });
+        $c.on('click', '.f-month', function () {
+            var t = S.meta.today, last = new Date(+t.slice(0, 4), +t.slice(5, 7), 0).getDate();
+            $(this).closest('.filter-inline').find('[name=from]').val(t.slice(0, 8) + '01');
+            $(this).closest('.filter-inline').find('[name=to]').val(t.slice(0, 8) + ('0' + last).slice(-2));
+            load();
+        });
+        $c.on('click', '.f-copy', function () {
+            var v = $(this).closest('.filter-inline').find('input').val();
+            if (v) copyText(v, $(this)); else toast('الخانة فاضية', 'warning');
+        });
+        $c.on('click', '.f-paste', function () {
+            var $in = $(this).closest('.filter-inline').find('input');
+            if (navigator.clipboard && navigator.clipboard.readText && window.isSecureContext) {
+                navigator.clipboard.readText().then(function (t) { $in.val(String(t || '').trim()); load(); }, function () { $in.focus(); toast('اسمح بالوصول للحافظة، أو الصق بـ Ctrl+V', 'warning'); });
+            } else { $in.focus(); toast('الصق بـ Ctrl+V في الخانة', 'warning'); }
+        });
         $c.on('click', '.pager-wrap a', function (e) { e.preventDefault(); page = +$(this).data('page'); draw(); });
         $c.on('click', '[data-export]', function () {
             window.location = exportUrl($(this).data('export'), $.extend({}, cfg.params || {}, cfg.filters ? formData($c.find('form.filters')) : {}, tab ? { type: tab } : {}));
@@ -400,11 +488,15 @@
             title: 'العهد', icon: 'fa-exchange', action: 'custody.list', tabs: true,
             actions: canEdit() ? '<button class="btn btn-primary btn-action" data-act="assign"><i class="fa fa-plus"></i> تسليم عهدة جديدة</button>' : '',
             filters:
-                '<input class="form-control" name="q" placeholder="موظف / صنف / كود / رقم تسلسلي / رقم سند" style="width:300px"> ' +
-                '<select class="form-control" name="state"><option value="active">العهد القائمة</option><option value="returned">المرتجعة</option><option value="all">الكل</option></select> ' +
-                '<select class="form-control" name="department">' + options(S.lookups.departments, '', 'كل الأقسام') + '</select> ' +
-                '<select class="form-control" name="ack"><option value="">التوقيع: الكل</option><option value="signed">موقّع (أي توقيع)</option><option value="esign">موقّع إلكترونيًا</option><option value="paper">موقّع ورقيًا</option><option value="pending">بانتظار التوقيع</option></select> ' +
-                '<label class="inline-label">من</label><input class="form-control" type="date" name="from"> <label class="inline-label">إلى</label><input class="form-control" type="date" name="to">',
+                fText('emp', 'الموظف', 'اسم الموظف أو كوده') +
+                fSelect('department', 'القسم', options(S.lookups.departments, '', 'كل الأقسام')) +
+                fText('code', 'كود الأصل', 'مثال: LT-00012', true) +
+                fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true) +
+                fText('item', 'الصنف', 'الماركة أو الموديل أو أي مواصفة') +
+                fText('doc', 'رقم السند', 'سند التسليم أو المرتجع', true) +
+                fToggle('state', 'حالة العهدة', [['all', 'الكل', 'all'], ['active', 'القائمة', 'on'], ['returned', 'المرتجعة', 'off']], 'active') +
+                ackToggle() +
+                fDates('تاريخ التسليم'),
             toolbar: (canEdit() ? '<button class="btn btn-warning btn-sm btn-action" data-act="return-selected"><i class="fa fa-undo"></i> مرتجع المحدد</button> ' +
                 '<button class="btn btn-primary btn-sm btn-action" data-act="transfer-selected"><i class="fa fa-random"></i> نقل المحدد لموظف آخر</button> ' : '') +
                 '<button class="btn btn-success btn-sm btn-action" data-export="custody"><i class="fa fa-file-excel-o"></i> اكسيل</button>',
@@ -447,10 +539,11 @@
         current = listView({
             title: 'السندات والتوقيعات', icon: 'fa-file-text-o', action: 'handovers.list',
             filters:
-                '<input class="form-control" name="q" placeholder="رقم السند / اسم الموظف" style="width:220px"> ' +
-                '<select class="form-control" name="type"><option value="">كل الأنواع</option><option value="out">سندات تسليم</option><option value="in">سندات مرتجع</option></select> ' +
-                '<select class="form-control" name="ack"><option value="">التوقيع: الكل</option><option value="signed">موقّع (أي توقيع)</option><option value="esign">موقّع إلكترونيًا</option><option value="paper">موقّع ورقيًا</option><option value="pending">بانتظار التوقيع</option></select> ' +
-                '<label class="inline-label">من</label><input class="form-control" type="date" name="from"> <label class="inline-label">إلى</label><input class="form-control" type="date" name="to">',
+                fText('doc', 'رقم السند', 'مثال: TS-2026-00012', true) +
+                fText('emp', 'الموظف', 'اسم الموظف أو كوده') +
+                fToggle('type', 'نوع السند', [['', 'الكل', 'all'], ['out', 'تسليم', 'on'], ['in', 'مرتجع', 'off']], '') +
+                ackToggle() +
+                fDates('تاريخ السند'),
             toolbar: '<button class="btn btn-success btn-sm btn-action" data-export="handovers"><i class="fa fa-file-excel-o"></i> اكسيل</button>',
             head: '<th>رقم السند</th><th>النوع</th><th>الموظف</th><th>القسم</th><th>التاريخ</th><th>عدد الأصناف</th><th>التوقيع</th><th>بواسطة</th><th>إجراءات</th>',
             row: function (h) {
@@ -469,8 +562,12 @@
                 return '<button class="btn btn-primary btn-action" data-act="item-edit" data-type="' + t + '"><i class="fa fa-plus"></i> إضافة ' + esc(typeDef(t).label) + '</button>';
             }).join(' ') : '',
             filters:
-                '<input class="form-control" name="q" placeholder="كود / ماركة / موديل / رقم تسلسلي" style="width:300px"> ' +
-                '<select class="form-control" name="status">' + options(S.meta.statuses, '', 'كل الحالات') + '</select>',
+                fText('code', 'كود الأصل', 'مثال: LT-00012', true) +
+                fText('item', 'الصنف', 'الماركة أو الموديل أو أي مواصفة') +
+                fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true) +
+                fSelect('status', 'الوضع', options(S.meta.statuses, '', 'كل الحالات')) +
+                fText('holder', 'في عهدة', 'اسم الموظف أو كوده') +
+                fSelect('location', 'المكان / المخزن', options(S.lookups.locations, '', 'كل الأماكن')),
             toolbar: '<button class="btn btn-success btn-sm btn-action" data-export="items"><i class="fa fa-file-excel-o"></i> اكسيل</button>',
             head: function (t) {
                 return '<th>كود الأصل</th>' + (t ? '<th>الصنف</th>' + typeHeads(t) : '<th>النوع</th><th>الصنف</th><th>' + keyLabel('') + '</th><th>المواصفات والملحقات</th>') +
@@ -495,9 +592,12 @@
             title: 'الموظفين', icon: 'fa-users', action: 'employees.list',
             actions: canEdit() ? '<button class="btn btn-primary btn-action" data-act="employee-edit"><i class="fa fa-plus"></i> إضافة موظف</button>' : '',
             filters:
-                '<input class="form-control" name="q" placeholder="الاسم / الكود / الرقم القومي / الموبايل" style="width:260px"> ' +
-                '<select class="form-control" name="department">' + options(S.lookups.departments, '', 'كل الأقسام') + '</select> ' +
-                '<select class="form-control" name="active"><option value="1">النشطين</option><option value="0">الموقوفين</option><option value="">الكل</option></select>',
+                fText('name', 'اسم الموظف', 'الاسم كله أو جزء منه') +
+                fText('code', 'كود الموظف', 'مثال: E001', true) +
+                fText('nid', 'الرقم القومي', '14 رقم', true) +
+                fText('phone', 'الموبايل', '01xxxxxxxxx', true) +
+                fSelect('department', 'القسم', options(S.lookups.departments, '', 'كل الأقسام')) +
+                fToggle('active', 'الحالة', [['', 'الكل', 'all'], ['1', 'نشط', 'on'], ['0', 'موقوف', 'off']], '1'),
             toolbar: '<button class="btn btn-success btn-sm btn-action" data-export="employees"><i class="fa fa-file-excel-o"></i> اكسيل</button>',
             head: '<th>الكود</th><th>الاسم</th><th>القسم</th><th>الوظيفة</th><th>الفرع</th><th>الموبايل</th><th>أصناف العهدة</th><th>قيمة العهدة</th><th>الحالة</th><th>إجراءات</th>',
             row: function (e) {

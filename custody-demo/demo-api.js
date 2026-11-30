@@ -99,6 +99,8 @@
     function fail(msg, code) { var e = new Error(msg); e.code = code || 400; throw e; }
     function str(v, max) { return String(v === undefined || v === null ? '' : v).trim().slice(0, max || 190); }
     function has(s, q) { return String(s || '').toLowerCase().indexOf(q.toLowerCase()) >= 0; }
+    // نفس like_filter في api.php: الخانة فاضية = مفيش فلتر، وإلا لازم واحدة من القيم فيها النص
+    function likeOk(p, key, values) { var q = str(p[key]); return !q || values.some(function (v) { return has(v, q); }); }
     function copy(o) { return JSON.parse(JSON.stringify(o)); }
     // نفس decorate_item في lib.php
     function decorate(row) {
@@ -255,6 +257,8 @@
             if (p.from && r.assigned_at < p.from) return false;
             if (p.to && r.assigned_at > p.to) return false;
             if (q && ![r.item_name, r.code, r.serial_no, JSON.stringify(r.specs), r.employee_name, r.employee_code, r.out_doc_no].some(function (v) { return has(v, q); })) return false;
+            if (!likeOk(p, 'emp', [r.employee_name, r.employee_code]) || !likeOk(p, 'code', [r.code]) || !likeOk(p, 'serial', [r.serial_no]) ||
+                !likeOk(p, 'item', [r.item_name, r.brand, r.model, JSON.stringify(r.specs)]) || !likeOk(p, 'doc', [r.out_doc_no, r.in_doc_no])) return false;
             return true;
         });
     }
@@ -265,6 +269,7 @@
         var q = str(p.q), a = p.active === undefined ? '1' : p.active;
         return DB.employees.filter(function (e) {
             if (q && ![e.name, e.code, e.national_id, e.phone].some(function (v) { return has(v, q); })) return false;
+            if (!likeOk(p, 'name', [e.name]) || !likeOk(p, 'code', [e.code]) || !likeOk(p, 'nid', [e.national_id]) || !likeOk(p, 'phone', [e.phone])) return false;
             if (p.department && e.department !== p.department) return false;
             if ((a === '1' || a === '0') && +e.active !== +a) return false;
             return true;
@@ -280,6 +285,12 @@
             if (q && ![i.name, i.code, i.serial_no, i.brand, i.model, JSON.stringify(i.specs || {})].some(function (v) { return has(v, q); })) return false;
             if (TYPES[p.type] && i.type !== p.type) return false;
             if (p.status && i.status !== p.status) return false;
+            if (p.location && i.location !== p.location) return false;
+            if (!likeOk(p, 'code', [i.code]) || !likeOk(p, 'serial', [i.serial_no]) || !likeOk(p, 'item', [i.name, i.brand, i.model, JSON.stringify(i.specs || {})])) return false;
+            if (str(p.holder)) {
+                var hc = DB.custody.filter(function (x) { return x.item_id === i.id && !x.in_handover_id; })[0], he = hc ? byId('employees', hc.employee_id) : null;
+                if (!he || !likeOk(p, 'holder', [he.name, he.code])) return false;
+            }
             return true;
         }).map(function (i) {
             var c = DB.custody.filter(function (x) { return x.item_id === i.id && !x.in_handover_id; })[0], e = c ? byId('employees', c.employee_id) : null;
@@ -509,6 +520,7 @@
             if (p.from && h.doc_date < p.from) return false;
             if (p.to && h.doc_date > p.to) return false;
             if (q && !has(h.doc_no, q) && !has(e.name, q)) return false;
+            if (!likeOk(p, 'doc', [h.doc_no]) || !likeOk(p, 'emp', [e.name, e.code])) return false;
             return true;
         }).map(function (h) {
             var e = byId('employees', h.employee_id);
