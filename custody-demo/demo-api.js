@@ -1,14 +1,31 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v5';
+    var KEY = 'custody-demo-v6';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
     var TYPES = {};   // بيتبني من DB.types (نفس جدول item_types)، وبيتعدّل من إعدادات الأصناف
     var STATUSES = ['متاحة', 'مسلمة', 'صيانة', 'تالفة', 'مفقودة', 'مكهنة'];
     var CONDITIONS = ['جديد', 'جيد', 'مستعمل', 'يحتاج صيانة', 'تالف'];
-    var ROLES = { admin: 'مدير النظام', editor: 'مسؤول عهد', viewer: 'مشاهدة فقط' };
+    // نفس ROLES و PERMS و SECTIONS في lib.php
+    var ROLES = { admin: 'مدير النظام', user: 'مستخدم' };
+    var PERMS = {
+        system: { section: 'system', label: 'الدخول على نظام العهد (لوحة المتابعة، العهد، الأصناف، الموظفين) — مشاهدة' },
+        edit: { section: 'system', label: 'تسليم ومرتجع ونقل، وإضافة وتعديل الأصناف والموظفين، ورفع الإقرارات' },
+        'delete': { section: 'system', label: 'حذف الأصناف والموظفين (اللي مالهمش سجل عهد)' },
+        excel: { section: 'system', label: 'استيراد وتصدير Excel' },
+        users: { section: 'users', label: 'إدارة المستخدمين وصلاحياتهم' },
+        log: { section: 'users', label: 'سجل العمليات' },
+        settings: { section: 'settings', label: 'إعدادات الأصناف وحقولها' }
+    };
+    var SECTIONS = { system: 'نظام العهد', users: 'المستخدمين', settings: 'الإعدادات' };
+    function userPerms(u) {
+        if (u.role === 'admin') return Object.keys(PERMS);
+        var p = Object.keys(PERMS).filter(function (k) { return (u.perms || []).indexOf(k) >= 0; });
+        if (p.indexOf('system') < 0) p = p.filter(function (k) { return ['edit', 'delete', 'excel'].indexOf(k) < 0; });
+        return p;
+    }
     var TERMS_OUT = 'أقر أنا الموقع أدناه بأنني استلمت العهدة الموضحة بهذا السند بحالة جيدة وصالحة للاستخدام، وأتعهد بالمحافظة عليها واستخدامها في أغراض العمل فقط، وعدم التصرف فيها بالبيع أو الإعارة، وردها عند طلبها أو عند انتهاء علاقتي بالعمل، وأتحمل قيمتها في حالة فقدها أو تلفها نتيجة الإهمال.';
     var TERMS_IN = 'تم استلام العهدة الموضحة بهذا السند من الموظف بالحالة المذكورة قرين كل صنف.';
 
@@ -32,9 +49,11 @@
         var db = { seq: {}, users: [], employees: [], items: [], handovers: [], custody: [], log: [],
             types: Object.keys(SEED_TYPES).map(function (k) { return { key: k, def: JSON.parse(JSON.stringify(SEED_TYPES[k])) }; }) };
         db.users.push({ id: 1, username: 'admin', name: 'مدير النظام', role: 'admin', active: 1, must_change: 0, last_login: now(), created_at: now(), password: 'admin123' });
-        db.users.push({ id: 2, username: 'store', name: 'مسؤول المخزن', role: 'editor', active: 1, must_change: 0, last_login: null, created_at: now(), password: 'store1234' });
-        db.users.push({ id: 3, username: 'viewer', name: 'مراجع الحسابات', role: 'viewer', active: 1, must_change: 0, last_login: null, created_at: now(), password: 'viewer1234' });
-        db.seq.users = 3;
+        db.users.push({ id: 2, username: 'store', name: 'مسؤول المخزن', role: 'user', perms: ['system', 'edit', 'excel'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'store1234' });
+        db.users.push({ id: 3, username: 'viewer', name: 'مراجع الحسابات', role: 'user', perms: ['system'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'viewer1234' });
+        db.users.push({ id: 4, username: 'hrm', name: 'مسؤول الموارد البشرية', role: 'user', perms: ['users', 'log'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hrm12345' });
+        db.users.push({ id: 5, username: 'it', name: 'مسؤول IT', role: 'user', perms: ['settings', 'system'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'it123456' });
+        db.seq.users = 5;
         db.sess = { uid: 1, imp: null, imp_started: null, ended: null };
         db.scans = []; db.seq.scans = 0;
         [['E001', 'أحمد محمد عبد الله', 'الهندسة', 'مهندس تركيب', 'القاهرة', '01012345678'],
@@ -323,14 +342,14 @@
     }
     A['auth.me'] = function () {
         var u = sessUser(), imp = u && DB.sess.imp ? byId('users', DB.sess.imp) : null;
-        return { user: u ? { id: u.id, username: u.username, name: u.name, role: u.role, must_change: 0 } : null,
+        return { user: u ? { id: u.id, username: u.username, name: u.name, role: u.role, perms: userPerms(u), must_change: 0 } : null, perms: PERMS, sections: SECTIONS,
             impersonator: imp ? { id: imp.id, name: imp.name } : null, csrf: 'demo', session: sessionInfo(),
             app_name: 'العهد الإلكترونية', org_name: 'Hand in Hand', statuses: STATUSES, conditions: CONDITIONS, roles: ROLES, today: today(), types: TYPES, scan_limits: SCAN_LIMITS,
             active_types: Object.keys(activeTypes()), used_types: Object.keys(TYPES).filter(function (t) { return activeTypes()[t] || DB.items.some(function (i) { return i.type === t; }); }) };
     };
     A['auth.session'] = function () {
         var u = sessUser();
-        return { user: u ? { id: u.id, role: u.role } : null, impersonator: u ? (DB.sess.imp || null) : null, csrf: 'demo', session: sessionInfo() };
+        return { user: u ? { id: u.id, role: u.role, perms: userPerms(u) } : null, impersonator: u ? (DB.sess.imp || null) : null, csrf: 'demo', session: sessionInfo() };
     };
     A['auth.login'] = function (p) {
         var u = DB.users.filter(function (x) { return x.username === str(p.username, 64) && +x.active; })[0];
@@ -536,7 +555,7 @@
         h.token = token(); log('تجديد رابط التوقيع', 'handover', h.id, h.doc_no); return handoverView(h.id);
     };
 
-    A['users.list'] = function () { return DB.users.map(function (u) { var c = copy(u); delete c.password; return c; }); };
+    A['users.list'] = function () { return DB.users.map(function (u) { var c = copy(u); delete c.password; c.perms = userPerms(u); return c; }); };
     A['users.save'] = function (p) {
         var id = +p.id || 0;
         var row = { username: str(p.username, 64), name: str(p.name), role: str(p.role, 16), active: +p.active ? 1 : 0 };
@@ -544,7 +563,17 @@
         if (!/^[A-Za-z0-9._-]{3,64}$/.test(row.username)) fail('اسم المستخدم بالإنجليزية فقط (حروف وأرقام . _ -)');
         if (!ROLES[row.role]) fail('الصلاحية غير صحيحة');
         if (DB.users.some(function (u) { return u.username === row.username && u.id !== id; })) fail('اسم المستخدم مستخدم بالفعل');
-        if (id === DB.sess.uid && (row.role !== 'admin' || !row.active)) fail('لا يمكنك إيقاف حسابك أو تغيير صلاحيتك');
+        var me = sessUser(), old = id ? byId('users', id) : null, mine = userPerms(me);
+        if (id && !old) fail('المستخدم غير موجود', 404);
+        var perms = Object.keys(PERMS).filter(function (k) { return (p.perms || []).indexOf(k) >= 0; });
+        if (id === me.id && (!row.active || row.role !== old.role || (old.role !== 'admin' && String(perms) !== String(userPerms(old))))) fail('لا يمكنك إيقاف حسابك أو تغيير صلاحياتك');
+        if (me.role !== 'admin') {
+            if ((old && old.role === 'admin') || row.role === 'admin') fail('حسابات مدير النظام يعدّلها مدير النظام بس');
+            var extra = perms.filter(function (k) { return mine.indexOf(k) < 0; });
+            if (extra.length) fail('مينفعش تدّي صلاحية مش معاك: ' + extra.map(function (k) { return PERMS[k].label; }).join('، '));
+        }
+        row.perms = row.role === 'admin' ? null : perms;
+        if (row.role !== 'admin' && !perms.length) fail('اختار صلاحية واحدة على الأقل للمستخدم');
         if (p.password) { if (String(p.password).length < 8) fail('كلمة المرور يجب ألا تقل عن 8 أحرف'); row.must_change = 1; }
         else if (!id) fail('كلمة المرور مطلوبة للمستخدم الجديد');
         if (p.password) row.password = String(p.password);
@@ -837,15 +866,20 @@
     };
 
     // صلاحيات نفس need() في api.php
-    var PUBLIC = { 'auth.me': 1, 'auth.session': 1, 'auth.login': 1, 'auth.logout': 1 };
-    var ADMIN = { 'users.list': 1, 'users.save': 1, 'log.list': 1, 'employees.delete': 1, 'items.delete': 1, 'auth.impersonate': 1, 'types.list': 1, 'types.save': 1, 'types.delete': 1, 'types.reorder': 1 };
-    var EDIT = { 'employees.save': 1, 'items.save': 1, 'custody.assign': 1, 'custody.return': 1, 'custody.transfer': 1, 'handovers.renew_link': 1, 'handovers.paper_upload': 1, 'data.import_preview': 1, 'data.import_commit': 1 };
+    var PUBLIC = { 'auth.me': 1, 'auth.session': 1, 'auth.login': 1, 'auth.logout': 1, 'auth.stop_impersonation': 1 };
+    // الصلاحية المطلوبة لكل إجراء (اللي مش موجود هنا = الدخول على نظام العهد)
+    var NEED = { 'sync.version': 'login', 'auth.change_password': 'login', 'auth.impersonate': 'admin',
+        'users.list': 'users', 'users.save': 'users', 'log.list': 'log', 'types.list': 'settings', 'types.save': 'settings', 'types.delete': 'settings', 'types.reorder': 'settings',
+        'employees.delete': 'delete', 'items.delete': 'delete', 'data.import_preview': 'excel', 'data.import_commit': 'excel',
+        'employees.save': 'edit', 'items.save': 'edit', 'custody.assign': 'edit', 'custody.return': 'edit', 'custody.transfer': 'edit', 'handovers.renew_link': 'edit', 'handovers.paper_upload': 'edit' };
     function need(action) {
-        if (PUBLIC[action] || action === 'auth.stop_impersonation') return;
+        if (PUBLIC[action]) return;
         var u = sessUser();
         if (!u) fail('انتهت الجلسة، سجّل الدخول مرة أخرى', 401);
-        if (ADMIN[action] && u.role !== 'admin') fail('ليست لديك صلاحية لهذا الإجراء', 403);
-        if (EDIT[action] && u.role === 'viewer') fail('ليست لديك صلاحية لهذا الإجراء', 403);
+        var perm = NEED[action] || 'system';
+        if (perm === 'login' || u.role === 'admin') return;
+        var mine = userPerms(u);
+        if (perm === 'admin' || mine.indexOf(perm) < 0 || (['edit', 'delete', 'excel'].indexOf(perm) >= 0 && mine.indexOf('system') < 0)) fail('ليست لديك صلاحية لهذا الإجراء', 403);
     }
 
     // ------------------------------------------------------------ ajax transport for api.php

@@ -603,6 +603,29 @@ form.filters .filter-actions { padding-top: 4px; border-top: 1px solid var(--hih
     form.filters .f-toggle { display: flex; flex-wrap: wrap; }
 }
 
+/* ---------- الشاشة الرئيسية بعد الدخول (أيقونة لكل قسم) ---------- */
+.header-home { color: var(--hih-header-text) !important; font-weight: 700; padding: 6px 10px; border-radius: 10px; }
+.header-home:hover { background: rgba(255, 255, 255, .6); text-decoration: none; }
+.header-section { color: var(--hih-header-text); font-weight: 600; font-size: 13px; }
+body.on-home .main-sidebar { display: none; }
+body.on-home .content-wrapper { margin-right: 0; }
+.home-wrap { max-width: 1100px; margin: 30px auto; text-align: center; }
+.home-hello { font-size: 17px; color: var(--vs-text-dim); margin-bottom: 26px; }
+.home-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; }
+.home-tile { --tile: var(--hih-primary); width: 300px; background: #fff; border: 1px solid var(--vs-border); border-top: 5px solid var(--tile); border-radius: 14px;
+    padding: 30px 22px 24px; display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--vs-text); text-decoration: none !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .05); transition: transform .15s, box-shadow .15s; }
+.home-tile:hover { transform: translateY(-3px); box-shadow: 0 8px 22px rgba(0, 0, 0, .12); color: var(--vs-text); }
+.home-tile .home-icon { width: 86px; height: 86px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 40px; color: #fff; background: var(--tile); }
+.home-tile b { font-size: 19px; }
+.home-tile small { color: var(--vs-text-dim); font-size: 12.5px; line-height: 1.7; }
+.perms-box { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.perm-section { background: var(--hih-box-bg); border: 1px solid var(--hih-box-border); border-radius: 10px; padding: 10px 12px; }
+.perm-section .checkbox label { font-weight: normal; line-height: 1.6; }
+.perm-presets { margin-bottom: 10px; }
+#roleSel .btn.active { background: var(--hih-primary); border-color: var(--hih-primary); color: #fff; }
+@media (max-width: 900px) { .perms-box { grid-template-columns: 1fr; } .home-tile { width: 100%; } }
+
 .demo-badge{background:#ff6a00;color:#fff;border-radius:10px;padding:2px 10px;font-size:11px;font-weight:700;margin-left:6px}
 </style>
 </head>
@@ -632,6 +655,8 @@ form.filters .filter-actions { padding-top: 4px; border-top: 1px solid var(--hih
     <header class="main-header">
         <button class="btn btn-link sidebar-toggle" id="sidebarToggle"><i class="fa fa-bars"></i></button>
         <span class="logo"><i class="fa fa-briefcase"></i> العهد الإلكترونية</span>
+        <a class="btn btn-link header-home" id="btnHome" href="#home" title="الشاشة الرئيسية"><i class="fa fa-th-large"></i> <span class="hidden-xs">الرئيسية</span></a>
+        <span class="header-section" id="headerSection"></span>
         <div class="header-user"><span class="demo-badge">نسخة تجريبية</span><button class="btn btn-link btn-sm" onclick="if(confirm('إرجاع البيانات التجريبية للبداية؟'))DEMO.reset()" title="إعادة ضبط البيانات"><i class="fa fa-undo"></i></button>
             <i class="fa fa-user-circle"></i> <span id="userName"></span>
             <button class="btn btn-link btn-sm" id="btnChangePw" title="تغيير كلمة المرور"><i class="fa fa-key"></i></button>
@@ -644,14 +669,15 @@ form.filters .filter-actions { padding-top: 4px; border-top: 1px solid var(--hih
     </div>
     <aside class="main-sidebar">
         <ul class="sidebar-menu" id="menu">
-            <li data-view="dashboard"><a href="#dashboard"><i class="fa fa-dashboard"></i> <span>لوحة المتابعة</span></a></li>
-            <li data-view="custody"><a href="#custody"><i class="fa fa-exchange"></i> <span>العهد</span></a></li>
-            <li data-view="items"><a href="#items"><i class="fa fa-cubes"></i> <span>الأصناف والأصول</span></a></li>
-            <li data-view="employees"><a href="#employees"><i class="fa fa-users"></i> <span>الموظفين</span></a></li>
-            <li data-view="data" class="edit-only"><a href="#data"><i class="fa fa-file-excel-o"></i> <span>استيراد وتصدير Excel</span></a></li>
-            <li data-view="types" class="admin-only"><a href="#types"><i class="fa fa-sliders"></i> <span>إعدادات الأصناف</span></a></li>
-            <li data-view="users" class="admin-only"><a href="#users"><i class="fa fa-user-secret"></i> <span>المستخدمين</span></a></li>
-            <li data-view="log" class="admin-only"><a href="#log"><i class="fa fa-history"></i> <span>سجل العمليات</span></a></li>
+            <li data-view="home" class="menu-home"><a href="#home"><i class="fa fa-th-large"></i> <span>الشاشة الرئيسية</span></a></li>
+            <li data-view="dashboard" data-section="system"><a href="#dashboard"><i class="fa fa-dashboard"></i> <span>لوحة المتابعة</span></a></li>
+            <li data-view="custody" data-section="system"><a href="#custody"><i class="fa fa-exchange"></i> <span>العهد</span></a></li>
+            <li data-view="items" data-section="system"><a href="#items"><i class="fa fa-cubes"></i> <span>الأصناف والأصول</span></a></li>
+            <li data-view="employees" data-section="system"><a href="#employees"><i class="fa fa-users"></i> <span>الموظفين</span></a></li>
+            <li data-view="data" data-section="system"><a href="#data"><i class="fa fa-file-excel-o"></i> <span>استيراد وتصدير Excel</span></a></li>
+            <li data-view="users" data-section="users"><a href="#users"><i class="fa fa-user-secret"></i> <span>المستخدمين والصلاحيات</span></a></li>
+            <li data-view="log" data-section="users"><a href="#log"><i class="fa fa-history"></i> <span>سجل العمليات</span></a></li>
+            <li data-view="types" data-section="settings"><a href="#types"><i class="fa fa-sliders"></i> <span>إعدادات الأصناف</span></a></li>
         </ul>
     </aside>
     <main class="content-wrapper" id="content"></main>
@@ -1202,14 +1228,31 @@ window.CUSTODY_TYPES = {
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v5';
+    var KEY = 'custody-demo-v6';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
     var TYPES = {};   // بيتبني من DB.types (نفس جدول item_types)، وبيتعدّل من إعدادات الأصناف
     var STATUSES = ['متاحة', 'مسلمة', 'صيانة', 'تالفة', 'مفقودة', 'مكهنة'];
     var CONDITIONS = ['جديد', 'جيد', 'مستعمل', 'يحتاج صيانة', 'تالف'];
-    var ROLES = { admin: 'مدير النظام', editor: 'مسؤول عهد', viewer: 'مشاهدة فقط' };
+    // نفس ROLES و PERMS و SECTIONS في lib.php
+    var ROLES = { admin: 'مدير النظام', user: 'مستخدم' };
+    var PERMS = {
+        system: { section: 'system', label: 'الدخول على نظام العهد (لوحة المتابعة، العهد، الأصناف، الموظفين) — مشاهدة' },
+        edit: { section: 'system', label: 'تسليم ومرتجع ونقل، وإضافة وتعديل الأصناف والموظفين، ورفع الإقرارات' },
+        'delete': { section: 'system', label: 'حذف الأصناف والموظفين (اللي مالهمش سجل عهد)' },
+        excel: { section: 'system', label: 'استيراد وتصدير Excel' },
+        users: { section: 'users', label: 'إدارة المستخدمين وصلاحياتهم' },
+        log: { section: 'users', label: 'سجل العمليات' },
+        settings: { section: 'settings', label: 'إعدادات الأصناف وحقولها' }
+    };
+    var SECTIONS = { system: 'نظام العهد', users: 'المستخدمين', settings: 'الإعدادات' };
+    function userPerms(u) {
+        if (u.role === 'admin') return Object.keys(PERMS);
+        var p = Object.keys(PERMS).filter(function (k) { return (u.perms || []).indexOf(k) >= 0; });
+        if (p.indexOf('system') < 0) p = p.filter(function (k) { return ['edit', 'delete', 'excel'].indexOf(k) < 0; });
+        return p;
+    }
     var TERMS_OUT = 'أقر أنا الموقع أدناه بأنني استلمت العهدة الموضحة بهذا السند بحالة جيدة وصالحة للاستخدام، وأتعهد بالمحافظة عليها واستخدامها في أغراض العمل فقط، وعدم التصرف فيها بالبيع أو الإعارة، وردها عند طلبها أو عند انتهاء علاقتي بالعمل، وأتحمل قيمتها في حالة فقدها أو تلفها نتيجة الإهمال.';
     var TERMS_IN = 'تم استلام العهدة الموضحة بهذا السند من الموظف بالحالة المذكورة قرين كل صنف.';
 
@@ -1233,9 +1276,11 @@ window.CUSTODY_TYPES = {
         var db = { seq: {}, users: [], employees: [], items: [], handovers: [], custody: [], log: [],
             types: Object.keys(SEED_TYPES).map(function (k) { return { key: k, def: JSON.parse(JSON.stringify(SEED_TYPES[k])) }; }) };
         db.users.push({ id: 1, username: 'admin', name: 'مدير النظام', role: 'admin', active: 1, must_change: 0, last_login: now(), created_at: now(), password: 'admin123' });
-        db.users.push({ id: 2, username: 'store', name: 'مسؤول المخزن', role: 'editor', active: 1, must_change: 0, last_login: null, created_at: now(), password: 'store1234' });
-        db.users.push({ id: 3, username: 'viewer', name: 'مراجع الحسابات', role: 'viewer', active: 1, must_change: 0, last_login: null, created_at: now(), password: 'viewer1234' });
-        db.seq.users = 3;
+        db.users.push({ id: 2, username: 'store', name: 'مسؤول المخزن', role: 'user', perms: ['system', 'edit', 'excel'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'store1234' });
+        db.users.push({ id: 3, username: 'viewer', name: 'مراجع الحسابات', role: 'user', perms: ['system'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'viewer1234' });
+        db.users.push({ id: 4, username: 'hrm', name: 'مسؤول الموارد البشرية', role: 'user', perms: ['users', 'log'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hrm12345' });
+        db.users.push({ id: 5, username: 'it', name: 'مسؤول IT', role: 'user', perms: ['settings', 'system'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'it123456' });
+        db.seq.users = 5;
         db.sess = { uid: 1, imp: null, imp_started: null, ended: null };
         db.scans = []; db.seq.scans = 0;
         [['E001', 'أحمد محمد عبد الله', 'الهندسة', 'مهندس تركيب', 'القاهرة', '01012345678'],
@@ -1524,14 +1569,14 @@ window.CUSTODY_TYPES = {
     }
     A['auth.me'] = function () {
         var u = sessUser(), imp = u && DB.sess.imp ? byId('users', DB.sess.imp) : null;
-        return { user: u ? { id: u.id, username: u.username, name: u.name, role: u.role, must_change: 0 } : null,
+        return { user: u ? { id: u.id, username: u.username, name: u.name, role: u.role, perms: userPerms(u), must_change: 0 } : null, perms: PERMS, sections: SECTIONS,
             impersonator: imp ? { id: imp.id, name: imp.name } : null, csrf: 'demo', session: sessionInfo(),
             app_name: 'العهد الإلكترونية', org_name: 'Hand in Hand', statuses: STATUSES, conditions: CONDITIONS, roles: ROLES, today: today(), types: TYPES, scan_limits: SCAN_LIMITS,
             active_types: Object.keys(activeTypes()), used_types: Object.keys(TYPES).filter(function (t) { return activeTypes()[t] || DB.items.some(function (i) { return i.type === t; }); }) };
     };
     A['auth.session'] = function () {
         var u = sessUser();
-        return { user: u ? { id: u.id, role: u.role } : null, impersonator: u ? (DB.sess.imp || null) : null, csrf: 'demo', session: sessionInfo() };
+        return { user: u ? { id: u.id, role: u.role, perms: userPerms(u) } : null, impersonator: u ? (DB.sess.imp || null) : null, csrf: 'demo', session: sessionInfo() };
     };
     A['auth.login'] = function (p) {
         var u = DB.users.filter(function (x) { return x.username === str(p.username, 64) && +x.active; })[0];
@@ -1737,7 +1782,7 @@ window.CUSTODY_TYPES = {
         h.token = token(); log('تجديد رابط التوقيع', 'handover', h.id, h.doc_no); return handoverView(h.id);
     };
 
-    A['users.list'] = function () { return DB.users.map(function (u) { var c = copy(u); delete c.password; return c; }); };
+    A['users.list'] = function () { return DB.users.map(function (u) { var c = copy(u); delete c.password; c.perms = userPerms(u); return c; }); };
     A['users.save'] = function (p) {
         var id = +p.id || 0;
         var row = { username: str(p.username, 64), name: str(p.name), role: str(p.role, 16), active: +p.active ? 1 : 0 };
@@ -1745,7 +1790,17 @@ window.CUSTODY_TYPES = {
         if (!/^[A-Za-z0-9._-]{3,64}$/.test(row.username)) fail('اسم المستخدم بالإنجليزية فقط (حروف وأرقام . _ -)');
         if (!ROLES[row.role]) fail('الصلاحية غير صحيحة');
         if (DB.users.some(function (u) { return u.username === row.username && u.id !== id; })) fail('اسم المستخدم مستخدم بالفعل');
-        if (id === DB.sess.uid && (row.role !== 'admin' || !row.active)) fail('لا يمكنك إيقاف حسابك أو تغيير صلاحيتك');
+        var me = sessUser(), old = id ? byId('users', id) : null, mine = userPerms(me);
+        if (id && !old) fail('المستخدم غير موجود', 404);
+        var perms = Object.keys(PERMS).filter(function (k) { return (p.perms || []).indexOf(k) >= 0; });
+        if (id === me.id && (!row.active || row.role !== old.role || (old.role !== 'admin' && String(perms) !== String(userPerms(old))))) fail('لا يمكنك إيقاف حسابك أو تغيير صلاحياتك');
+        if (me.role !== 'admin') {
+            if ((old && old.role === 'admin') || row.role === 'admin') fail('حسابات مدير النظام يعدّلها مدير النظام بس');
+            var extra = perms.filter(function (k) { return mine.indexOf(k) < 0; });
+            if (extra.length) fail('مينفعش تدّي صلاحية مش معاك: ' + extra.map(function (k) { return PERMS[k].label; }).join('، '));
+        }
+        row.perms = row.role === 'admin' ? null : perms;
+        if (row.role !== 'admin' && !perms.length) fail('اختار صلاحية واحدة على الأقل للمستخدم');
         if (p.password) { if (String(p.password).length < 8) fail('كلمة المرور يجب ألا تقل عن 8 أحرف'); row.must_change = 1; }
         else if (!id) fail('كلمة المرور مطلوبة للمستخدم الجديد');
         if (p.password) row.password = String(p.password);
@@ -2038,15 +2093,20 @@ window.CUSTODY_TYPES = {
     };
 
     // صلاحيات نفس need() في api.php
-    var PUBLIC = { 'auth.me': 1, 'auth.session': 1, 'auth.login': 1, 'auth.logout': 1 };
-    var ADMIN = { 'users.list': 1, 'users.save': 1, 'log.list': 1, 'employees.delete': 1, 'items.delete': 1, 'auth.impersonate': 1, 'types.list': 1, 'types.save': 1, 'types.delete': 1, 'types.reorder': 1 };
-    var EDIT = { 'employees.save': 1, 'items.save': 1, 'custody.assign': 1, 'custody.return': 1, 'custody.transfer': 1, 'handovers.renew_link': 1, 'handovers.paper_upload': 1, 'data.import_preview': 1, 'data.import_commit': 1 };
+    var PUBLIC = { 'auth.me': 1, 'auth.session': 1, 'auth.login': 1, 'auth.logout': 1, 'auth.stop_impersonation': 1 };
+    // الصلاحية المطلوبة لكل إجراء (اللي مش موجود هنا = الدخول على نظام العهد)
+    var NEED = { 'sync.version': 'login', 'auth.change_password': 'login', 'auth.impersonate': 'admin',
+        'users.list': 'users', 'users.save': 'users', 'log.list': 'log', 'types.list': 'settings', 'types.save': 'settings', 'types.delete': 'settings', 'types.reorder': 'settings',
+        'employees.delete': 'delete', 'items.delete': 'delete', 'data.import_preview': 'excel', 'data.import_commit': 'excel',
+        'employees.save': 'edit', 'items.save': 'edit', 'custody.assign': 'edit', 'custody.return': 'edit', 'custody.transfer': 'edit', 'handovers.renew_link': 'edit', 'handovers.paper_upload': 'edit' };
     function need(action) {
-        if (PUBLIC[action] || action === 'auth.stop_impersonation') return;
+        if (PUBLIC[action]) return;
         var u = sessUser();
         if (!u) fail('انتهت الجلسة، سجّل الدخول مرة أخرى', 401);
-        if (ADMIN[action] && u.role !== 'admin') fail('ليست لديك صلاحية لهذا الإجراء', 403);
-        if (EDIT[action] && u.role === 'viewer') fail('ليست لديك صلاحية لهذا الإجراء', 403);
+        var perm = NEED[action] || 'system';
+        if (perm === 'login' || u.role === 'admin') return;
+        var mine = userPerms(u);
+        if (perm === 'admin' || mine.indexOf(perm) < 0 || (['edit', 'delete', 'excel'].indexOf(perm) >= 0 && mine.indexOf('system') < 0)) fail('ليست لديك صلاحية لهذا الإجراء', 403);
     }
 
     // ------------------------------------------------------------ ajax transport for api.php
@@ -2311,8 +2371,29 @@ window.CUSTODY_TYPES = {
         setTimeout(function () { $t.fadeOut(300, function () { $t.remove(); }); }, type === 'danger' ? 5000 : 2500);
     }
 
-    function canEdit() { return S.user && (S.user.role === 'admin' || S.user.role === 'editor'); }
+    // الصلاحيات (نفس user_perms و can في lib.php)
+    function has(p) { return !!S.user && (S.user.role === 'admin' || (S.user.perms || []).indexOf(p) >= 0); }
+    function canEdit() { return has('system') && has('edit'); }
+    function canDelete() { return has('system') && has('delete'); }
     function isAdmin() { return S.user && S.user.role === 'admin'; }
+
+    // كل صفحة تابعة لأنهي قسم وأنهي صلاحية
+    var VIEW_ACCESS = { dashboard: ['system', 'system'], custody: ['system', 'system'], items: ['system', 'system'], employees: ['system', 'system'],
+        data: ['system', 'excel'], users: ['users', 'users'], log: ['users', 'log'], types: ['settings', 'settings'] };
+    var SECTION_INFO = {
+        system: { icon: 'fa-briefcase', color: '#0093e9', home: 'dashboard', desc: 'العهد والتسليم والمرتجع، والأصناف والموظفين، ولوحة المتابعة' },
+        users: { icon: 'fa-user-secret', color: '#7b5ea7', home: 'users', desc: 'إضافة المستخدمين وتحديد صلاحيات كل واحد، وسجل العمليات' },
+        settings: { icon: 'fa-cogs', color: '#ff6a00', home: 'types', desc: 'الأصناف (أجهزة وغيرها) والبيانات اللي بتتسجل لكل صنف' }
+    };
+    function canView(v) { return !VIEW_ACCESS[v] || has(VIEW_ACCESS[v][1]); }
+    // الأقسام اللي المستخدم يقدر يدخلها، وأول صفحة مسموحة في كل قسم
+    function mySections() {
+        return ['users', 'settings', 'system'].map(function (sec) {
+            var views = Object.keys(VIEW_ACCESS).filter(function (v) { return VIEW_ACCESS[v][0] === sec && canView(v); });
+            if (!views.length) return null;
+            return { key: sec, first: views.indexOf(SECTION_INFO[sec].home) >= 0 ? SECTION_INFO[sec].home : views[0] };
+        }).filter(Boolean);
+    }
 
     function options(list, selected, placeholder) {
         var html = placeholder !== undefined ? '<option value="">' + esc(placeholder) + '</option>' : '';
@@ -2814,7 +2895,7 @@ window.CUSTODY_TYPES = {
                     '</td><td class="nowrap"><button class="btn btn-default btn-xs" data-act="item" data-id="' + i.id + '"><i class="fa fa-history"></i> السجل</button> ' +
                     (canEdit() ? '<button class="btn btn-primary btn-xs" data-act="item-edit" data-id="' + i.id + '"><i class="fa fa-pencil"></i> تعديل</button> ' : '') +
                     (canEdit() && i.status === 'متاحة' ? '<button class="btn btn-success btn-xs" data-act="assign" data-item="' + i.id + '"><i class="fa fa-share"></i> تسليم</button> ' : '') +
-                    (isAdmin() ? '<button class="btn btn-danger btn-xs" data-act="item-delete" data-id="' + i.id + '"><i class="fa fa-trash"></i></button>' : '') + '</td></tr>';
+                    (canDelete() ? '<button class="btn btn-danger btn-xs" data-act="item-delete" data-id="' + i.id + '"><i class="fa fa-trash"></i></button>' : '') + '</td></tr>';
             }
         });
     };
@@ -2839,7 +2920,7 @@ window.CUSTODY_TYPES = {
                     '<button class="btn btn-default btn-xs" data-act="employee" data-id="' + e.id + '"><i class="fa fa-id-card-o"></i> كارت العهدة</button> ' +
                     (canEdit() ? '<button class="btn btn-primary btn-xs" data-act="employee-edit" data-id="' + e.id + '"><i class="fa fa-pencil"></i> تعديل</button> ' : '') +
                     (canEdit() && +e.active ? '<button class="btn btn-success btn-xs" data-act="assign" data-emp="' + e.id + '" data-emp-name="' + esc(e.name) + '"><i class="fa fa-share"></i> تسليم</button> ' : '') +
-                    (isAdmin() ? '<button class="btn btn-danger btn-xs" data-act="employee-delete" data-id="' + e.id + '"><i class="fa fa-trash"></i></button>' : '') + '</td></tr>';
+                    (canDelete() ? '<button class="btn btn-danger btn-xs" data-act="employee-delete" data-id="' + e.id + '"><i class="fa fa-trash"></i></button>' : '') + '</td></tr>';
             }
         });
     };
@@ -2848,13 +2929,13 @@ window.CUSTODY_TYPES = {
         current = listView({
             title: 'المستخدمين', icon: 'fa-user-secret', action: 'users.list',
             actions: '<button class="btn btn-primary btn-action" data-act="user-edit"><i class="fa fa-plus"></i> إضافة مستخدم</button>',
-            head: '<th>اسم المستخدم</th><th>الاسم</th><th>الصلاحية</th><th>الحالة</th><th>آخر دخول</th><th>إجراءات</th>',
+            head: '<th>اسم المستخدم</th><th>الاسم</th><th>الصلاحيات</th><th>الحالة</th><th>آخر دخول</th><th>إجراءات</th>',
             row: function (u) {
-                return '<tr><td dir="ltr">' + esc(u.username) + '</td><td>' + esc(u.name) + '</td><td>' + esc(S.meta.roles[u.role] || u.role) + '</td><td>' +
+                return '<tr><td dir="ltr">' + esc(u.username) + '</td><td>' + esc(u.name) + '</td><td class="details-cell">' + permsSummary(u) + '</td><td>' +
                     (+u.active ? '<span class="label label-success">نشط</span>' : '<span class="label label-default">موقوف</span>') + '</td><td>' + esc(u.last_login || '-') +
-                    '</td><td class="nowrap"><button class="btn btn-primary btn-xs" data-act="user-edit" data-id="' + u.id + '"><i class="fa fa-pencil"></i> تعديل</button>' +
-                    // الدخول كمستخدم: ليس لحسابي الحالي، ومعطّل للحسابات الموقوفة (والسيرفر يتحقق من كل ذلك)
-                    (+u.id !== +S.user.id && !S.impersonator ? ' <button class="btn btn-warning btn-xs" data-act="user-impersonate" data-id="' + u.id + '" data-name="' + esc(u.name) + '"' +
+                    '</td><td class="nowrap">' + (u.role === 'admin' && !isAdmin() ? '' : '<button class="btn btn-primary btn-xs" data-act="user-edit" data-id="' + u.id + '"><i class="fa fa-pencil"></i> تعديل</button>') +
+                    // الدخول كمستخدم: لمدير النظام بس، وليس لحسابه الحالي، ومعطّل للحسابات الموقوفة (والسيرفر يتحقق من كل ذلك)
+                    (isAdmin() && +u.id !== +S.user.id && !S.impersonator ? ' <button class="btn btn-warning btn-xs" data-act="user-impersonate" data-id="' + u.id + '" data-name="' + esc(u.name) + '"' +
                         (+u.active ? '' : ' disabled title="الحساب موقوف"') + '><i class="fa fa-sign-in"></i> الدخول كمستخدم</button>' : '') + '</td></tr>';
             }
         });
@@ -3649,18 +3730,80 @@ window.CUSTODY_TYPES = {
         });
     }
 
+    // ملخص صلاحيات المستخدم في جدول المستخدمين، متقسمة على الأقسام
+    function permsSummary(u) {
+        if (u.role === 'admin') return '<span class="label label-primary">مدير النظام — كل الصلاحيات</span>';
+        var p = u.perms || [];
+        return Object.keys(S.meta.sections).map(function (sec) {
+            var mine = Object.keys(S.meta.perms).filter(function (k) { return S.meta.perms[k].section === sec && p.indexOf(k) >= 0; });
+            if (!mine.length) return '';
+            return '<div><b>' + esc(S.meta.sections[sec]) + ':</b> <small>' + esc(mine.map(function (k) { return S.meta.perms[k].label.split(' (')[0].split(' —')[0]; }).join('، ')) + '</small></div>';
+        }).join('') || '<span class="label label-default">بدون صلاحيات</span>';
+    }
+
     function userForm(id) {
-        var u = id ? (current.rows().filter(function (r) { return r.id == id; })[0] || {}) : { active: 1, role: 'editor' };
-        var roles = Object.keys(S.meta.roles).map(function (k) { return { value: k, text: S.meta.roles[k] }; });
+        var u = id ? (current.rows().filter(function (r) { return r.id == id; })[0] || {}) : { active: 1, role: 'user', perms: ['system'] };
+        var self = +u.id === +S.user.id, mineOnly = !isAdmin();
+        var presets = [['مسؤول عهد', ['system', 'edit', 'excel']], ['مشاهدة العهد بس', ['system']], ['إدارة المستخدمين', ['users', 'log']], ['الإعدادات بس', ['settings']]];
+        var permsBox = '<div class="perms-box">' + Object.keys(S.meta.sections).map(function (sec) {
+            return '<div class="perm-section"><div class="vs-group-label"><i class="fa ' + SECTION_INFO[sec].icon + '" style="color:' + SECTION_INFO[sec].color + '"></i> ' + esc(S.meta.sections[sec]) + '</div>' +
+                Object.keys(S.meta.perms).filter(function (k) { return S.meta.perms[k].section === sec; }).map(function (k) {
+                    // اللي مش مدير نظام مايقدرش يدّي صلاحية مش معاه
+                    var off = self || (mineOnly && !has(k));
+                    return '<div class="checkbox"><label' + (off ? ' class="text-muted"' : '') + '><input type="checkbox" class="perm" value="' + k + '"' + ((u.perms || []).indexOf(k) >= 0 ? ' checked' : '') + (off ? ' disabled' : '') + '> ' + esc(S.meta.perms[k].label) + '</label></div>';
+                }).join('') + '</div>';
+        }).join('') + '</div>';
         var body = '<form id="userForm" class="row"><input type="hidden" name="id" value="' + esc(u.id || '') + '">' +
             fg(6, 'اسم المستخدم (إنجليزي)', '<input class="form-control" name="username" dir="ltr" required value="' + esc(u.username || '') + '">') +
             fg(6, 'الاسم', '<input class="form-control" name="name" required value="' + esc(u.name || '') + '">') +
-            fg(6, 'الصلاحية', '<select class="form-control" name="role">' + options(roles, u.role) + '</select>') +
             fg(6, id ? 'كلمة مرور جديدة (اتركها فارغة لعدم التغيير)' : 'كلمة المرور', '<input class="form-control" type="password" name="password" dir="ltr" autocomplete="new-password">') +
-            fg(6, 'الحالة', '<div class="checkbox"><label><input type="checkbox" name="active"' + (+u.active ? ' checked' : '') + '> نشط</label></div>') + '</form>';
-        var $m = modal('<i class="fa fa-user-secret"></i> ' + (id ? 'تعديل مستخدم' : 'إضافة مستخدم'), body, saveFooter());
-        $m.find('#btnSave').on('click', function () { saveForm($m, 'users.save', $m.find('#userForm'), 'تم حفظ المستخدم'); });
+            fg(6, 'الحالة', '<div class="checkbox"><label><input type="checkbox" name="active"' + (+u.active ? ' checked' : '') + (self ? ' disabled' : '') + '> نشط</label></div>') +
+            '<div class="col-xs-12"><div class="vs-group-label"><i class="fa fa-key"></i> الصلاحيات (بتحدد الأيقونات اللي بتظهر له في الشاشة الرئيسية والصفحات اللي يقدر يدخلها)</div></div>' +
+            (isAdmin() ? fg(12, 'نوع الحساب', '<div class="btn-group" id="roleSel"><button type="button" class="btn btn-default' + (u.role === 'admin' ? ' active' : '') + '" data-role="admin"' + (self ? ' disabled' : '') + '><i class="fa fa-star"></i> مدير النظام (كل الصلاحيات)</button>' +
+                '<button type="button" class="btn btn-default' + (u.role !== 'admin' ? ' active' : '') + '" data-role="user"' + (self ? ' disabled' : '') + '><i class="fa fa-user"></i> مستخدم بصلاحيات محددة</button></div>') : '') +
+            '<div class="col-xs-12" id="permsWrap"' + (u.role === 'admin' ? ' style="display:none"' : '') + '>' +
+            (self ? '' : '<div class="perm-presets"><span class="info-label">اختيار سريع:</span> ' + presets.map(function (pr, i) { return '<button type="button" class="btn btn-default btn-xs" data-preset-perms="' + i + '">' + esc(pr[0]) + '</button>'; }).join(' ') + '</div>') +
+            permsBox + (self ? '<small class="info-label">مينفعش تغيّر صلاحيات حسابك أنت.</small>' : '') + '</div></form>';
+        var $m = modal('<i class="fa fa-user-secret"></i> ' + (id ? 'تعديل مستخدم' : 'إضافة مستخدم'), body, saveFooter(), 'modal-lg');
+        var role = u.role === 'admin' ? 'admin' : 'user';
+        $m.find('#roleSel').on('click', '[data-role]', function () {
+            role = $(this).data('role');
+            $(this).addClass('active').siblings().removeClass('active');
+            $m.find('#permsWrap').toggle(role !== 'admin');
+        });
+        $m.find('[data-preset-perms]').on('click', function () {
+            var set = presets[+$(this).data('preset-perms')][1];
+            $m.find('.perm:not(:disabled)').each(function () { this.checked = set.indexOf(this.value) >= 0; });
+        });
+        // صلاحيات العهد (تعديل، حذف، Excel) محتاجة الدخول على النظام نفسه
+        $m.on('change', '.perm', function () {
+            if (this.value !== 'system' && this.checked && ['edit', 'delete', 'excel'].indexOf(this.value) >= 0) $m.find('.perm[value=system]:not(:disabled)').prop('checked', true);
+            if (this.value === 'system' && !this.checked) $m.find('.perm[value=edit], .perm[value=delete], .perm[value=excel]').filter(':not(:disabled)').prop('checked', false);
+        });
+        $m.find('#btnSave').on('click', function () {
+            var $f = $m.find('#userForm');
+            if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
+            var data = formData($f);
+            if (self) data.active = 1;
+            data.role = role;
+            data.perms = $m.find('.perm:checked').map(function () { return this.value; }).get();
+            var $b = $(this).prop('disabled', true);
+            api('users.save', data).then(function () { $m.modal('hide'); toast('تم حفظ المستخدم'); refresh(); }).always(function () { $b.prop('disabled', false); });
+        });
     }
+
+    // ------------------------------------------------------------ الشاشة الرئيسية بعد الدخول: أيقونة لكل قسم مسموح للمستخدم
+    views.home = function () {
+        current = null;
+        var secs = mySections();
+        var html = '<div class="home-wrap"><div class="home-hello">أهلًا <b>' + esc(S.user.name) + '</b>، اختار القسم اللي عايز تدخله</div><div class="home-tiles">' +
+            secs.map(function (s) {
+                var info = SECTION_INFO[s.key];
+                return '<a class="home-tile" href="#' + s.first + '" style="--tile:' + info.color + '"><span class="home-icon"><i class="fa ' + info.icon + '"></i></span>' +
+                    '<b>' + esc(S.meta.sections[s.key]) + '</b><small>' + esc(info.desc) + '</small></a>';
+            }).join('') + '</div>' + (secs.length ? '' : '<div class="alert alert-warning">مفيش صلاحيات على حسابك لسه. تواصل مع مدير النظام.</div>') + '</div>';
+        $('#content').html(html);
+    };
 
     function passwordDialog(forced) {
         var body = (forced ? '<div class="alert alert-warning">يجب تغيير كلمة المرور الافتراضية قبل المتابعة.</div>' : '') +
@@ -3751,9 +3894,17 @@ window.CUSTODY_TYPES = {
     // ------------------------------------------------------------ routing + auth
 
     function route() {
-        var name = (location.hash || '#dashboard').slice(1);
-        if (!views[name] || ((name === 'users' || name === 'log' || name === 'types') && !isAdmin()) || (name === 'data' && !canEdit())) name = 'dashboard';
+        var secs = mySections(), name = location.hash.slice(1);
+        // من غير صفحة محددة: الشاشة الرئيسية، ولو قسم واحد بس مسموح يدخله على طول
+        if (!name || name === 'home') name = secs.length === 1 ? secs[0].first : 'home';
+        if (!views[name] || !canView(name)) name = secs.length === 1 ? secs[0].first : 'home';
+        var sec = VIEW_ACCESS[name] ? VIEW_ACCESS[name][0] : null;
         current = null;
+        // القائمة الجانبية فيها صفحات القسم الحالي بس، والشاشة الرئيسية من غير قائمة
+        $('body').toggleClass('on-home', name === 'home');
+        $('#menu li[data-section]').each(function () { $(this).toggle($(this).data('section') === sec && canView($(this).data('view'))); });
+        $('#menu .menu-home, #btnHome').toggle(secs.length > 1);
+        $('#headerSection').text(sec ? '— ' + S.meta.sections[sec] : '');
         $('#menu li').removeClass('active').filter('[data-view="' + name + '"]').addClass('active');
         $('#modal').modal('hide');
         $('#content').off();
@@ -3761,6 +3912,7 @@ window.CUSTODY_TYPES = {
     }
 
     function loadLookups() {
+        if (!has('system')) return $.when(S.lookups);
         return api('lookups', null, 'GET').then(function (d) { S.lookups = d; return d; });
     }
 
@@ -3813,7 +3965,7 @@ window.CUSTODY_TYPES = {
             if (!d.user) { sessionExpired(d.session.message); return; }
             if (!sameIdentity(d)) { location.reload(); return; }
             sessionSync(d.session);
-            if (d.user.role !== S.user.role) {
+            if (d.user.role !== S.user.role || String(d.user.perms) !== String(S.user.perms)) {
                 toast('تم تغيير صلاحيات حسابك، وتم تحديث الصفحة على الصلاحيات الجديدة', 'warning');
                 $('#modal').modal('hide');
                 boot();
@@ -3866,7 +4018,7 @@ window.CUSTODY_TYPES = {
         return api('auth.me', null, 'GET').then(function (d) {
             SESS.expired = false;
             $('body').removeClass('relogin');
-            if (d.user && +d.user.id === +prev.id && d.user.role === prev.role && !S.impersonator && !d.impersonator) {
+            if (d.user && +d.user.id === +prev.id && d.user.role === prev.role && String(d.user.perms) === String(prev.perms) && !S.impersonator && !d.impersonator) {
                 S.csrf = d.csrf;
                 S.user = d.user;
                 sessionSync(d.session);
@@ -3952,16 +4104,14 @@ window.CUSTODY_TYPES = {
             $('#loginNotice, #loginError, #sessionWarn').hide();
             $('#loginView').hide();
             $('#appView').show();
-            $('#userName').text(S.user.name + ' — ' + (d.roles[S.user.role] || ''));
-            $('.admin-only').toggle(isAdmin());
-            $('.edit-only').toggle(!!canEdit());
+            $('#userName').text(S.user.name + (isAdmin() ? ' — ' + d.roles.admin : ''));
             // الدخول كمستخدم: شريط دائم بزر العودة، ولا يُطلب تغيير كلمة مرور المستخدم
             $('body').toggleClass('impersonating', !!S.impersonator);
             $('#impBar').toggle(!!S.impersonator);
             $('#impName').text(S.user.name + ' (' + S.user.username + ')');
             $('#btnChangePw').toggle(!S.impersonator);
             SYNC.v = null;
-            return $.when(loadLookups(), syncVersion().then(function (v) { SYNC.v = v; }, function () { return $.when(); })).then(function () {
+            return $.when(has('system') ? loadLookups() : $.when(), syncVersion().then(function (v) { SYNC.v = v; }, function () { return $.when(); })).then(function () {
                 route();
                 if (+S.user.must_change && !S.impersonator) passwordDialog(true);
             });

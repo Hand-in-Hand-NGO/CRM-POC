@@ -1,7 +1,7 @@
 <?php
 // طباعة: سند تسليم/مرتجع (?h=ID) أو بيان عهدة موظف / إخلاء طرف (?emp=ID)
 require __DIR__ . '/lib.php';
-if (!current_user()) {
+if (!current_user() || !can('view')) {
     header('Location: index.php');
     exit;
 }

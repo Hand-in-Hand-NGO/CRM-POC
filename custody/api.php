@@ -620,6 +620,7 @@ function dx_counts_text(array $summary)
 function dx_import_preview()
 {
     need('edit');
+    need('excel');
     dx_need_lib();
     $mode = in('mode') === 'update' ? 'update' : 'add';
     if ($mode === 'update') {
@@ -669,6 +670,7 @@ function dx_import_preview()
 function dx_import_commit()
 {
     need('edit');
+    need('excel');
     dx_need_lib();
     $meta = dx_meta_load(in_str('token', 64));
     $base = dx_base($meta['token']);
@@ -750,6 +752,8 @@ function handle($action)
                 'statuses' => ITEM_STATUSES,
                 'conditions' => ITEM_CONDITIONS,
                 'roles' => ROLES,
+                'perms' => PERMS,
+                'sections' => SECTIONS,
                 'today' => today(),
                 'types' => asset_types(),
                 'active_types' => array_keys(active_types()),
@@ -762,7 +766,7 @@ function handle($action)
             $u = current_user();
             $imp = $u ? impersonator() : null;
             return [
-                'user' => $u ? ['id' => (int)$u['id'], 'role' => $u['role']] : null,
+                'user' => $u ? ['id' => (int)$u['id'], 'role' => $u['role'], 'perms' => $u['perms']] : null,
                 'impersonator' => $imp ? (int)$imp['id'] : null,
                 'csrf' => $_SESSION['csrf'],
                 'session' => session_info(),
@@ -914,7 +918,7 @@ function handle($action)
             return save_employee();
 
         case 'employees.delete':
-            need('admin');
+            need('delete');
             $id = in_int('id');
             if (q_val('SELECT COUNT(*) FROM handovers WHERE employee_id = ?', [$id])) {
                 fail('لا يمكن حذف موظف له سجل عهد، يمكنك إيقافه بدلًا من ذلك');
@@ -959,7 +963,7 @@ function handle($action)
                 FROM items s LEFT JOIN items d ON d.linked_sim_id = s.id WHERE s.type = ? ORDER BY s.code', [$refType]);
 
         case 'items.delete':
-            need('admin');
+            need('delete');
             $id = in_int('id');
             if (q_val('SELECT COUNT(*) FROM custody WHERE item_id = ?', [$id])) {
                 fail('لا يمكن حذف صنف له سجل تسليم، يمكنك تغيير حالته إلى مكهنة');
@@ -1028,7 +1032,7 @@ function handle($action)
 
         // رقم يتغير مع أي تعديل في البيانات، علشان الصفحات المفتوحة تتحدث لوحدها (طلب خلفية خفيف)
         case 'sync.version':
-            need('view');
+            need('login');
             return ['v' => implode('-', [
                 (int)q_val('SELECT COALESCE(MAX(id), 0) FROM activity_log'),
                 (int)q_val('SELECT COALESCE(MAX(id), 0) FROM handover_scans'),
@@ -1055,11 +1059,14 @@ function handle($action)
 
         // ---------- users
         case 'users.list':
-            need('admin');
-            return q_all('SELECT id, username, name, role, active, must_change, last_login, created_at FROM users ORDER BY id');
+            need('users');
+            return array_map(function ($u) {
+                $u['perms'] = user_perms($u);
+                return $u;
+            }, q_all('SELECT id, username, name, role, perms, active, must_change, last_login, created_at FROM users ORDER BY id'));
 
         case 'users.save':
-            need('admin');
+            need('users');
             $id = in_int('id');
             $row = [
                 'username' => in_str('username', 64),
@@ -1079,8 +1086,32 @@ function handle($action)
             if (q_val('SELECT id FROM users WHERE username = ? AND id <> ?', [$row['username'], $id ?: 0])) {
                 fail('اسم المستخدم مستخدم بالفعل');
             }
-            if ($id === (int)current_user()['id'] && ($row['role'] !== 'admin' || !$row['active'])) {
-                fail('لا يمكنك إيقاف حسابك أو تغيير صلاحيتك');
+            $me = current_user();
+            $old = $id ? q_one('SELECT * FROM users WHERE id = ?', [$id]) : null;
+            if ($id && !$old) {
+                fail('المستخدم غير موجود', 404);
+            }
+            $perms = array_values(array_intersect(array_keys(PERMS), array_map('strval', (array)in('perms', []))));
+            if ($id === (int)$me['id']) {
+                // حسابك أنت: مينفعش توقفه ولا تغيّر صلاحياته (علشان ماتقفلش على نفسك)
+                if (!$row['active'] || $row['role'] !== $old['role'] || ($old['role'] !== 'admin' && $perms != user_perms($old))) {
+                    fail('لا يمكنك إيقاف حسابك أو تغيير صلاحياتك');
+                }
+            }
+            if ($me['role'] !== 'admin') {
+                // اللي معاه "إدارة المستخدمين" بس: مايلمسش حسابات مدير النظام، ومايدّيش صلاحية مش معاه
+                if (($old && $old['role'] === 'admin') || $row['role'] === 'admin') {
+                    fail('حسابات مدير النظام يعدّلها مدير النظام بس');
+                }
+                if ($extra = array_diff($perms, $me['perms'])) {
+                    fail('مينفعش تدّي صلاحية مش معاك: ' . implode('، ', array_map(function ($p) {
+                        return PERMS[$p]['label'];
+                    }, $extra)));
+                }
+            }
+            $row['perms'] = $row['role'] === 'admin' ? null : json_encode($perms);
+            if ($row['role'] !== 'admin' && !$perms) {
+                fail('اختار صلاحية واحدة على الأقل للمستخدم');
             }
             $pw = (string)in('password', '');
             if ($pw !== '') {
@@ -1103,7 +1134,7 @@ function handle($action)
 
         // ---------- إعدادات الأصناف (أنواع الأصناف وحقولها)
         case 'types.list':
-            need('admin');
+            need('settings');
             return types_settings_view();
 
         case 'types.save':
@@ -1117,14 +1148,14 @@ function handle($action)
 
         // ---------- activity log
         case 'log.list':
-            need('admin');
+            need('log');
             return q_all('SELECT l.*, u.name AS user_name, a.name AS impersonator_name FROM activity_log l
                 LEFT JOIN users u ON u.id = l.user_id LEFT JOIN users a ON a.id = l.impersonator_id ORDER BY l.id DESC LIMIT 500');
 
         // ---------- ملف Excel موحّد لكل البيانات (تصدير / قالب / استيراد)
         case 'data.export':
         case 'data.template':
-            need('edit');
+            need('excel');
             dx_need_lib();
             $tpl = $action === 'data.template';
             $tmp = tempnam(dx_imports_dir(), 'x');
@@ -1142,7 +1173,7 @@ function handle($action)
             return dx_import_commit();
 
         case 'data.import_report':
-            need('edit');
+            need('excel');
             dx_need_lib();
             $meta = dx_meta_load(in('token'));
             $tmp = tempnam(dx_imports_dir(), 'x');

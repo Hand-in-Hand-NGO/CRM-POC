@@ -6,7 +6,19 @@ date_default_timezone_set($CONFIG['timezone']);
 
 const ITEM_STATUSES = ['متاحة', 'مسلمة', 'صيانة', 'تالفة', 'مفقودة', 'مكهنة'];
 const ITEM_CONDITIONS = ['جديد', 'جيد', 'مستعمل', 'يحتاج صيانة', 'تالف'];
-const ROLES = ['admin' => 'مدير النظام', 'editor' => 'مسؤول عهد', 'viewer' => 'مشاهدة فقط'];
+// مدير النظام: كل الصلاحيات دايمًا. المستخدم: الصلاحيات اللي تتحدد له من صفحة المستخدمين
+const ROLES = ['admin' => 'مدير النظام', 'user' => 'مستخدم'];
+// الصلاحيات، متقسمة على الأقسام اللي بتظهر في الشاشة الرئيسية بعد الدخول
+const PERMS = [
+    'system' => ['section' => 'system', 'label' => 'الدخول على نظام العهد (لوحة المتابعة، العهد، الأصناف، الموظفين) — مشاهدة'],
+    'edit' => ['section' => 'system', 'label' => 'تسليم ومرتجع ونقل، وإضافة وتعديل الأصناف والموظفين، ورفع الإقرارات'],
+    'delete' => ['section' => 'system', 'label' => 'حذف الأصناف والموظفين (اللي مالهمش سجل عهد)'],
+    'excel' => ['section' => 'system', 'label' => 'استيراد وتصدير Excel'],
+    'users' => ['section' => 'users', 'label' => 'إدارة المستخدمين وصلاحياتهم'],
+    'log' => ['section' => 'users', 'label' => 'سجل العمليات'],
+    'settings' => ['section' => 'settings', 'label' => 'إعدادات الأصناف وحقولها'],
+];
+const SECTIONS = ['system' => 'نظام العهد', 'users' => 'المستخدمين', 'settings' => 'الإعدادات'];
 
 function cfg($key)
 {
@@ -56,7 +68,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -106,6 +118,12 @@ function install_schema(PDO $pdo, $driver)
                 }
             }
             seed_item_types($pdo);
+        }
+        if ($v < 7) {
+            // الإصدار 7: صلاحيات لكل مستخدم بدل الأدوار الثابتة. كل مستخدم بيحتفظ بنفس صلاحياته القديمة
+            $pdo->exec('ALTER TABLE users ADD COLUMN perms TEXT');
+            $pdo->exec("UPDATE users SET role = 'user', perms = '[\"system\",\"edit\",\"excel\"]' WHERE role = 'editor'");
+            $pdo->exec("UPDATE users SET role = 'user', perms = '[\"system\"]' WHERE role = 'viewer'");
         }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;
@@ -372,7 +390,10 @@ function current_user($reset = false)
         return $user = null;
     }
     if (!empty($_SESSION['uid'])) {
-        $user = q_one('SELECT id, username, name, role, must_change FROM users WHERE id = ? AND active = 1', [$_SESSION['uid']]);
+        $user = q_one('SELECT id, username, name, role, perms, must_change FROM users WHERE id = ? AND active = 1', [$_SESSION['uid']]);
+        if ($user) {
+            $user['perms'] = user_perms($user);
+        }
         if (!$user) {
             // الحساب اتوقف أو اتحذف: الجلسات القائمة تنتهي فورًا
             if (!empty($_SESSION['imp_admin'])) {
@@ -384,19 +405,38 @@ function current_user($reset = false)
     return $user;
 }
 
+// صلاحيات المستخدم الفعلية (مدير النظام = كل الصلاحيات)
+function user_perms(array $u)
+{
+    if ($u['role'] === 'admin') {
+        return array_keys(PERMS);
+    }
+    $p = is_array($u['perms']) ? $u['perms'] : (json_decode((string)$u['perms'], true) ?: []);
+    $p = array_values(array_intersect(array_keys(PERMS), $p));
+    // صلاحيات نظام العهد (تعديل، حذف، Excel) محتاجة الدخول على النظام نفسه
+    if (!in_array('system', $p, true)) {
+        $p = array_values(array_diff($p, ['edit', 'delete', 'excel']));
+    }
+    return $p;
+}
+
+// view = الدخول على نظام العهد، admin = مدير النظام بس، وغير كده اسم الصلاحية من PERMS
 function can($perm)
 {
     $u = current_user();
     if (!$u) {
         return false;
     }
-    if ($perm === 'view') {
+    if ($u['role'] === 'admin') {
         return true;
     }
-    if ($perm === 'edit') {
-        return in_array($u['role'], ['admin', 'editor'], true);
+    if ($perm === 'admin') {
+        return false;
     }
-    return $u['role'] === 'admin';
+    if ($perm === 'login') {
+        return true;
+    }
+    return in_array($perm === 'view' ? 'system' : $perm, $u['perms'], true);
 }
 
 // المدير الأصلي أثناء "الدخول كمستخدم" (محفوظ في الجلسة على السيرفر فقط)، أو null.
