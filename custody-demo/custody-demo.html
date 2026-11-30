@@ -2970,6 +2970,8 @@ window.CUSTODY_TYPES = {
 
     function listView(cfg) {
         var html = '<div class="page-head"><h3><i class="fa ' + cfg.icon + '"></i> ' + esc(cfg.title) + '</h3><div class="page-actions">' + (cfg.actions || '') + '</div></div>';
+        // تبويبات الأصناف فوق الفلاتر على طول، وأي صنف جديد من الإعدادات بيظهر لها تبويب لوحده
+        if (cfg.tabs) html += '<div class="type-tabs"></div>';
         if (cfg.filters) {
             var open = S.filtersOpen[cfg.action] !== false;
             html += '<div class="panel panel-primary filters-panel"><div class="panel-heading f-head" role="button"><i class="fa fa-filter"></i> بحث <span class="f-count"></span>' +
@@ -2977,7 +2979,6 @@ window.CUSTODY_TYPES = {
                 cfg.filters + (cfg.tabs ? '<div class="spec-filters-wrap"></div>' : '') + '<div class="filter-actions"><button class="btn btn-success btn-action" type="submit"><span class="glyphicon glyphicon-search"></span> بحث</button>' +
                 ' <button class="btn btn-danger btn-action" type="reset"><i class="fa fa-times"></i> مسح الكل</button></div></form></div></div>';
         }
-        if (cfg.tabs) html += '<div class="type-tabs"></div>';
         html += '<div class="box box-table"><div class="table-toolbar"><span class="records"></span><span class="toolbar-extra">' + (cfg.toolbar || '') + '</span></div>' +
             '<div class="table-scroll"><table class="table table-bordered table-hover data-table"><thead><tr></tr></thead><tbody></tbody></table></div>' +
             '<div class="pager-wrap"></div></div>';
@@ -2993,10 +2994,10 @@ window.CUSTODY_TYPES = {
 
         function drawTabs() {
             if (!cfg.tabs) return;
-            var vis = visibleTypes();
-            if (vis.length === 1) { tab = vis[0]; $c.find('.type-tabs').hide(); return; }
+            var vis = visibleTypes(), single = vis.length === 1;
+            // صنف واحد بس: التبويب بتاعه بيظهر لوحده ومختار، من غير "الكل"
+            if (single) tab = vis[0];
             if (tab && vis.indexOf(tab) < 0) tab = '';
-            $c.find('.type-tabs').show();
             var ok = specMatcher(tab, sfValues($c));
             var count = function (t) { return all.filter(function (r) { return (!t || r.type === t) && (t !== tab || ok(r)); }).length; };
             var btn = function (t, icon, label) {
@@ -3009,7 +3010,7 @@ window.CUSTODY_TYPES = {
             vis.forEach(function (t) { var g = typeDef(t).group || ''; if (gOrder.indexOf(g) < 0) gOrder.push(g); });
             vis = vis.slice().sort(function (a, b) { return gOrder.indexOf(typeDef(a).group || '') - gOrder.indexOf(typeDef(b).group || '') || vis.indexOf(a) - vis.indexOf(b); });
             var groups = vis.map(function (t) { return typeDef(t).group || ''; }), multiGroup = gOrder.length > 1;
-            $c.find('.type-tabs').html(btn('', 'fa-th-large', 'الكل') + vis.map(function (t, i) {
+            $c.find('.type-tabs').html((single ? '' : btn('', 'fa-th-large', 'الكل')) + vis.map(function (t, i) {
                 return (multiGroup && (i === 0 || groups[i] !== groups[i - 1]) ? '<span class="tab-group">' + esc(groups[i] || 'أخرى') + '</span>' : '') + btn(t, typeDef(t).icon, typeDef(t).plural);
             }).join(''));
         }
