@@ -60,6 +60,16 @@ return [
         linked_sim_id INT
     ){TBL}",
 
+    // أنواع الأصناف وحقول كل نوع، بتتعدّل من صفحة "إعدادات الأصناف". types.json هو البداية بس
+    "CREATE TABLE IF NOT EXISTS item_types (
+        id {PK},
+        type_key VARCHAR(32) NOT NULL UNIQUE,
+        def MEDIUMTEXT NOT NULL,
+        sort INT NOT NULL DEFAULT 0,
+        created_at VARCHAR(19) NOT NULL,
+        updated_at VARCHAR(19)
+    ){TBL}",
+
     // سند تسليم (out) أو سند مرتجع (in) — يجمع عدة أصناف ويوقّعه الموظف إلكترونيًا
     "CREATE TABLE IF NOT EXISTS handovers (
         id {PK},

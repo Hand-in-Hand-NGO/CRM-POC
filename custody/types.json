@@ -2,88 +2,501 @@
     "laptop": {
         "label": "لاب توب",
         "plural": "اللاب توب",
+        "group": "أجهزة",
+        "color": "#0093e9",
         "icon": "fa-laptop",
         "prefix": "LT",
-        "name": ["brand", "model"],
-        "fields": [
-            {"key": "brand", "label": "الماركة", "required": true, "suggest": ["Dell", "HP", "Lenovo", "Asus", "Acer", "Apple", "MSI", "Toshiba", "Microsoft"]},
-            {"key": "model", "label": "الموديل", "required": true, "placeholder": "Latitude 5420"},
-            {"key": "serial_no", "label": "الرقم التسلسلي (S/N)", "required": true, "ltr": true},
-            {"key": "cpu", "label": "المعالج", "suggest": ["Core i3", "Core i5", "Core i7", "Core i9", "Core Ultra 5", "Core Ultra 7", "Ryzen 3", "Ryzen 5", "Ryzen 7", "Apple M1", "Apple M2", "Apple M3", "Apple M4"]},
-            {"key": "ram", "label": "الرامات", "options": ["4GB", "8GB", "12GB", "16GB", "24GB", "32GB", "64GB"]},
-            {"key": "storage_type", "label": "نوع التخزين", "options": ["SSD", "NVMe SSD", "HDD", "SSD + HDD"]},
-            {"key": "storage", "label": "سعة التخزين", "options": ["128GB", "256GB", "512GB", "1TB", "2TB"]},
-            {"key": "screen", "label": "حجم الشاشة", "options": ["13.3 بوصة", "14 بوصة", "15.6 بوصة", "16 بوصة", "17.3 بوصة"]},
-            {"key": "os", "label": "نظام التشغيل", "options": ["Windows 11 Pro", "Windows 11 Home", "Windows 10 Pro", "Windows 10 Home", "macOS", "Linux", "بدون نظام"]},
-            {"key": "mac", "label": "عنوان MAC", "ltr": true, "pattern": "^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$", "pattern_msg": "عنوان MAC غير صحيح، مثال: 3C:52:82:1A:2B:3C"},
-            {"key": "warranty_end", "label": "نهاية الضمان", "input": "date"},
-            {"key": "accessories", "label": "الملحقات المسلّمة مع الجهاز", "input": "checks", "options": ["شاحن", "شنطة", "ماوس", "كيبورد خارجي", "دوك ستيشن", "سماعة"]}
+        "name": [
+            "brand",
+            "model"
         ],
-        "summary": ["cpu", "ram", "storage_type", "storage", "screen"],
-        "columns": ["serial_no", "cpu", "ram", "storage", "accessories"]
+        "fields": [
+            {
+                "key": "brand",
+                "label": "الماركة",
+                "required": true,
+                "suggest": [
+                    "Dell",
+                    "HP",
+                    "Lenovo",
+                    "Asus",
+                    "Acer",
+                    "Apple",
+                    "MSI",
+                    "Toshiba",
+                    "Microsoft"
+                ]
+            },
+            {
+                "key": "model",
+                "label": "الموديل",
+                "required": true,
+                "placeholder": "Latitude 5420"
+            },
+            {
+                "key": "serial_no",
+                "label": "الرقم التسلسلي (S/N)",
+                "required": true,
+                "ltr": true
+            },
+            {
+                "key": "cpu",
+                "label": "المعالج",
+                "suggest": [
+                    "Core i3",
+                    "Core i5",
+                    "Core i7",
+                    "Core i9",
+                    "Core Ultra 5",
+                    "Core Ultra 7",
+                    "Ryzen 3",
+                    "Ryzen 5",
+                    "Ryzen 7",
+                    "Apple M1",
+                    "Apple M2",
+                    "Apple M3",
+                    "Apple M4"
+                ]
+            },
+            {
+                "key": "ram",
+                "label": "الرامات",
+                "options": [
+                    "4GB",
+                    "8GB",
+                    "12GB",
+                    "16GB",
+                    "24GB",
+                    "32GB",
+                    "64GB"
+                ]
+            },
+            {
+                "key": "storage_type",
+                "label": "نوع التخزين",
+                "options": [
+                    "SSD",
+                    "NVMe SSD",
+                    "HDD",
+                    "SSD + HDD"
+                ]
+            },
+            {
+                "key": "storage",
+                "label": "سعة التخزين",
+                "options": [
+                    "128GB",
+                    "256GB",
+                    "512GB",
+                    "1TB",
+                    "2TB"
+                ]
+            },
+            {
+                "key": "screen",
+                "label": "حجم الشاشة",
+                "options": [
+                    "13.3 بوصة",
+                    "14 بوصة",
+                    "15.6 بوصة",
+                    "16 بوصة",
+                    "17.3 بوصة"
+                ]
+            },
+            {
+                "key": "os",
+                "label": "نظام التشغيل",
+                "options": [
+                    "Windows 11 Pro",
+                    "Windows 11 Home",
+                    "Windows 10 Pro",
+                    "Windows 10 Home",
+                    "macOS",
+                    "Linux",
+                    "بدون نظام"
+                ]
+            },
+            {
+                "key": "mac",
+                "label": "عنوان MAC",
+                "ltr": true,
+                "pattern": "^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$",
+                "pattern_msg": "عنوان MAC غير صحيح، مثال: 3C:52:82:1A:2B:3C"
+            },
+            {
+                "key": "warranty_end",
+                "label": "نهاية الضمان",
+                "input": "date"
+            },
+            {
+                "key": "accessories",
+                "label": "الملحقات المسلّمة مع الجهاز",
+                "input": "checks",
+                "options": [
+                    "شاحن",
+                    "شنطة",
+                    "ماوس",
+                    "كيبورد خارجي",
+                    "دوك ستيشن",
+                    "سماعة"
+                ]
+            }
+        ],
+        "summary": [
+            "cpu",
+            "ram",
+            "storage_type",
+            "storage",
+            "screen"
+        ],
+        "columns": [
+            "serial_no",
+            "cpu",
+            "ram",
+            "storage",
+            "accessories"
+        ]
     },
     "mobile": {
         "label": "موبايل",
         "plural": "الموبايلات",
+        "group": "أجهزة",
+        "color": "#31c860",
         "icon": "fa-mobile",
         "prefix": "MB",
         "active": false,
-        "name": ["brand", "model"],
-        "fields": [
-            {"key": "brand", "label": "الماركة", "required": true, "suggest": ["Samsung", "Apple", "Xiaomi", "Oppo", "Realme", "Honor", "Huawei", "Infinix", "Vivo", "Nokia"]},
-            {"key": "model", "label": "الموديل", "required": true, "placeholder": "Galaxy A15"},
-            {"key": "serial_no", "label": "IMEI 1", "required": true, "ltr": true, "pattern": "^[0-9]{15}$", "pattern_msg": "رقم IMEI يجب أن يكون 15 رقمًا (اطلب *#06# من الموبايل)"},
-            {"key": "imei2", "label": "IMEI 2", "ltr": true, "pattern": "^[0-9]{15}$", "pattern_msg": "رقم IMEI 2 يجب أن يكون 15 رقمًا"},
-            {"key": "storage", "label": "سعة التخزين", "options": ["32GB", "64GB", "128GB", "256GB", "512GB", "1TB"]},
-            {"key": "ram", "label": "الرامات", "options": ["2GB", "3GB", "4GB", "6GB", "8GB", "12GB", "16GB"]},
-            {"key": "color", "label": "اللون", "suggest": ["أسود", "أبيض", "رمادي", "فضي", "أزرق", "أخضر", "ذهبي"]},
-            {"key": "warranty_end", "label": "نهاية الضمان", "input": "date"},
-            {"key": "accessories", "label": "الملحقات المسلّمة مع الجهاز", "input": "checks", "options": ["شاحن", "كابل", "سماعة", "جراب", "اسكرينة", "العلبة"]}
+        "name": [
+            "brand",
+            "model"
         ],
-        "summary": ["storage", "ram", "color"],
-        "columns": ["serial_no", "imei2", "storage", "color", "accessories"]
+        "fields": [
+            {
+                "key": "brand",
+                "label": "الماركة",
+                "required": true,
+                "suggest": [
+                    "Samsung",
+                    "Apple",
+                    "Xiaomi",
+                    "Oppo",
+                    "Realme",
+                    "Honor",
+                    "Huawei",
+                    "Infinix",
+                    "Vivo",
+                    "Nokia"
+                ]
+            },
+            {
+                "key": "model",
+                "label": "الموديل",
+                "required": true,
+                "placeholder": "Galaxy A15"
+            },
+            {
+                "key": "serial_no",
+                "label": "IMEI 1",
+                "required": true,
+                "ltr": true,
+                "pattern": "^[0-9]{15}$",
+                "pattern_msg": "رقم IMEI يجب أن يكون 15 رقمًا (اطلب *#06# من الموبايل)"
+            },
+            {
+                "key": "imei2",
+                "label": "IMEI 2",
+                "ltr": true,
+                "pattern": "^[0-9]{15}$",
+                "pattern_msg": "رقم IMEI 2 يجب أن يكون 15 رقمًا"
+            },
+            {
+                "key": "storage",
+                "label": "سعة التخزين",
+                "options": [
+                    "32GB",
+                    "64GB",
+                    "128GB",
+                    "256GB",
+                    "512GB",
+                    "1TB"
+                ]
+            },
+            {
+                "key": "ram",
+                "label": "الرامات",
+                "options": [
+                    "2GB",
+                    "3GB",
+                    "4GB",
+                    "6GB",
+                    "8GB",
+                    "12GB",
+                    "16GB"
+                ]
+            },
+            {
+                "key": "color",
+                "label": "اللون",
+                "suggest": [
+                    "أسود",
+                    "أبيض",
+                    "رمادي",
+                    "فضي",
+                    "أزرق",
+                    "أخضر",
+                    "ذهبي"
+                ]
+            },
+            {
+                "key": "warranty_end",
+                "label": "نهاية الضمان",
+                "input": "date"
+            },
+            {
+                "key": "accessories",
+                "label": "الملحقات المسلّمة مع الجهاز",
+                "input": "checks",
+                "options": [
+                    "شاحن",
+                    "كابل",
+                    "سماعة",
+                    "جراب",
+                    "اسكرينة",
+                    "العلبة"
+                ]
+            }
+        ],
+        "summary": [
+            "storage",
+            "ram",
+            "color"
+        ],
+        "columns": [
+            "serial_no",
+            "imei2",
+            "storage",
+            "color",
+            "accessories"
+        ]
     },
     "sim": {
         "label": "شريحة",
         "plural": "الشرائح",
+        "group": "اتصالات",
+        "color": "#ff6a00",
         "icon": "fa-signal",
         "prefix": "SM",
         "active": false,
         "name_prefix": "خط",
-        "name": ["brand"],
-        "fields": [
-            {"key": "serial_no", "label": "رقم الخط", "required": true, "ltr": true, "pattern": "^01[0125][0-9]{8}$", "pattern_msg": "رقم الخط يجب أن يكون 11 رقمًا ويبدأ بـ 010 أو 011 أو 012 أو 015"},
-            {"key": "brand", "label": "الشبكة", "required": true, "options": ["فودافون", "أورانج", "اتصالات", "WE"]},
-            {"key": "iccid", "label": "رقم الشريحة (ICCID)", "ltr": true, "pattern": "^[0-9]{18,22}$", "pattern_msg": "رقم الشريحة (المكتوب على الكارت) من 18 إلى 22 رقمًا"},
-            {"key": "line_type", "label": "نوع الخط", "options": ["فاتورة", "كارت"]},
-            {"key": "sim_format", "label": "نوع الشريحة", "options": ["شريحة عادية", "eSIM"]},
-            {"key": "package", "label": "اسم الباقة", "placeholder": "فليكس 100"},
-            {"key": "monthly_fee", "label": "قيمة الباقة الشهرية (ج.م)", "input": "number"},
-            {"key": "data_quota", "label": "باقة الإنترنت", "suggest": ["بدون", "5GB", "10GB", "20GB", "50GB", "غير محدود"]},
-            {"key": "owner", "label": "الخط مسجل باسم", "suggest": ["الجمعية"]}
+        "name": [
+            "brand"
         ],
-        "summary": ["line_type", "package", "data_quota"],
-        "columns": ["serial_no", "brand", "line_type", "package", "monthly_fee"]
+        "fields": [
+            {
+                "key": "serial_no",
+                "label": "رقم الخط",
+                "required": true,
+                "ltr": true,
+                "pattern": "^01[0125][0-9]{8}$",
+                "pattern_msg": "رقم الخط يجب أن يكون 11 رقمًا ويبدأ بـ 010 أو 011 أو 012 أو 015"
+            },
+            {
+                "key": "brand",
+                "label": "الشبكة",
+                "required": true,
+                "options": [
+                    "فودافون",
+                    "أورانج",
+                    "اتصالات",
+                    "WE"
+                ]
+            },
+            {
+                "key": "iccid",
+                "label": "رقم الشريحة (ICCID)",
+                "ltr": true,
+                "pattern": "^[0-9]{18,22}$",
+                "pattern_msg": "رقم الشريحة (المكتوب على الكارت) من 18 إلى 22 رقمًا"
+            },
+            {
+                "key": "line_type",
+                "label": "نوع الخط",
+                "options": [
+                    "فاتورة",
+                    "كارت"
+                ]
+            },
+            {
+                "key": "sim_format",
+                "label": "نوع الشريحة",
+                "options": [
+                    "شريحة عادية",
+                    "eSIM"
+                ]
+            },
+            {
+                "key": "package",
+                "label": "اسم الباقة",
+                "placeholder": "فليكس 100"
+            },
+            {
+                "key": "monthly_fee",
+                "label": "قيمة الباقة الشهرية (ج.م)",
+                "input": "number"
+            },
+            {
+                "key": "data_quota",
+                "label": "باقة الإنترنت",
+                "suggest": [
+                    "بدون",
+                    "5GB",
+                    "10GB",
+                    "20GB",
+                    "50GB",
+                    "غير محدود"
+                ]
+            },
+            {
+                "key": "owner",
+                "label": "الخط مسجل باسم",
+                "suggest": [
+                    "الجمعية"
+                ]
+            }
+        ],
+        "summary": [
+            "line_type",
+            "package",
+            "data_quota"
+        ],
+        "columns": [
+            "serial_no",
+            "brand",
+            "line_type",
+            "package",
+            "monthly_fee"
+        ]
     },
     "pos": {
         "label": "ماكينة POS",
         "plural": "ماكينات POS",
+        "group": "أجهزة",
+        "color": "#7b5ea7",
         "icon": "fa-credit-card",
         "prefix": "POS",
         "active": false,
-        "name": ["brand", "model"],
-        "fields": [
-            {"key": "brand", "label": "الماركة", "required": true, "suggest": ["PAX", "Verifone", "Ingenico", "Sunmi", "Newland", "Castles", "Nexgo", "Telpo", "Urovo"]},
-            {"key": "model", "label": "الموديل", "required": true, "placeholder": "A920 Pro"},
-            {"key": "serial_no", "label": "الرقم التسلسلي (S/N)", "required": true, "ltr": true},
-            {"key": "provider", "label": "البنك / الشركة المقدمة للماكينة", "suggest": ["البنك الأهلي المصري", "بنك مصر", "البنك التجاري الدولي CIB", "بنك القاهرة", "بنك QNB", "فوري", "أمان", "مصاري", "جيديا Geidea", "باي موب Paymob", "بي تك B.TECH"]},
-            {"key": "tid", "label": "رقم الجهاز لدى مقدم الخدمة (Terminal ID / TID)", "short": "TID", "ltr": true, "pattern": "^[A-Za-z0-9-]{1,32}$", "pattern_msg": "رقم TID: حروف إنجليزية وأرقام فقط (حتى 32 حرفًا)"},
-            {"key": "mid", "label": "رقم التاجر (MID)", "short": "MID", "ltr": true, "pattern": "^[A-Za-z0-9-]{1,32}$", "pattern_msg": "رقم MID: حروف إنجليزية وأرقام فقط (حتى 32 حرفًا)"},
-            {"key": "connection", "label": "نوع الاتصال", "input": "checks", "options": ["شريحة SIM", "Wi-Fi", "Ethernet"]},
-            {"key": "sim_item_id", "label": "الشريحة المرتبطة بالماكينة", "short": "شريحة", "input": "item_ref", "ref_type": "sim", "column": "linked_sim_id"},
-            {"key": "accessories", "label": "الملحقات المسلّمة مع الماكينة", "input": "checks", "options": ["شاحن", "بطارية", "جراب", "كابل", "قاعدة شحن", "رول ورق"]}
+        "name": [
+            "brand",
+            "model"
         ],
-        "summary": ["provider", "tid", "mid", "connection", "sim_item_id"],
-        "columns": ["serial_no", "provider", "tid", "mid", "connection", "sim_item_id", "accessories"]
+        "fields": [
+            {
+                "key": "brand",
+                "label": "الماركة",
+                "required": true,
+                "suggest": [
+                    "PAX",
+                    "Verifone",
+                    "Ingenico",
+                    "Sunmi",
+                    "Newland",
+                    "Castles",
+                    "Nexgo",
+                    "Telpo",
+                    "Urovo"
+                ]
+            },
+            {
+                "key": "model",
+                "label": "الموديل",
+                "required": true,
+                "placeholder": "A920 Pro"
+            },
+            {
+                "key": "serial_no",
+                "label": "الرقم التسلسلي (S/N)",
+                "required": true,
+                "ltr": true
+            },
+            {
+                "key": "provider",
+                "label": "البنك / الشركة المقدمة للماكينة",
+                "suggest": [
+                    "البنك الأهلي المصري",
+                    "بنك مصر",
+                    "البنك التجاري الدولي CIB",
+                    "بنك القاهرة",
+                    "بنك QNB",
+                    "فوري",
+                    "أمان",
+                    "مصاري",
+                    "جيديا Geidea",
+                    "باي موب Paymob",
+                    "بي تك B.TECH"
+                ]
+            },
+            {
+                "key": "tid",
+                "label": "رقم الجهاز لدى مقدم الخدمة (Terminal ID / TID)",
+                "short": "TID",
+                "ltr": true,
+                "pattern": "^[A-Za-z0-9-]{1,32}$",
+                "pattern_msg": "رقم TID: حروف إنجليزية وأرقام فقط (حتى 32 حرفًا)"
+            },
+            {
+                "key": "mid",
+                "label": "رقم التاجر (MID)",
+                "short": "MID",
+                "ltr": true,
+                "pattern": "^[A-Za-z0-9-]{1,32}$",
+                "pattern_msg": "رقم MID: حروف إنجليزية وأرقام فقط (حتى 32 حرفًا)"
+            },
+            {
+                "key": "connection",
+                "label": "نوع الاتصال",
+                "input": "checks",
+                "options": [
+                    "شريحة SIM",
+                    "Wi-Fi",
+                    "Ethernet"
+                ]
+            },
+            {
+                "key": "sim_item_id",
+                "label": "الشريحة المرتبطة بالماكينة",
+                "short": "شريحة",
+                "input": "item_ref",
+                "ref_type": "sim",
+                "column": "linked_sim_id"
+            },
+            {
+                "key": "accessories",
+                "label": "الملحقات المسلّمة مع الماكينة",
+                "input": "checks",
+                "options": [
+                    "شاحن",
+                    "بطارية",
+                    "جراب",
+                    "كابل",
+                    "قاعدة شحن",
+                    "رول ورق"
+                ]
+            }
+        ],
+        "summary": [
+            "provider",
+            "tid",
+            "mid",
+            "connection",
+            "sim_item_id"
+        ],
+        "columns": [
+            "serial_no",
+            "provider",
+            "tid",
+            "mid",
+            "connection",
+            "sim_item_id",
+            "accessories"
+        ]
     }
 }

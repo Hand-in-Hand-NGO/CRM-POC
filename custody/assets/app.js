@@ -95,9 +95,11 @@
     function typeDef(t) { return S.meta.types[t]; }
     function fieldOf(t, key) { return typeDef(t).fields.filter(function (f) { return f.key === key; })[0]; }
 
+    function typeColor(t) { var d = typeDef(t); return (d && d.color) || '#5a6b7b'; }
+
     function typeBadge(r) {
         var d = typeDef(r.type);
-        return d ? '<span class="type-badge type-' + esc(r.type) + '"><i class="fa ' + d.icon + '"></i> ' + esc(d.label) + '</span>' : '';
+        return d ? '<span class="type-badge type-' + esc(r.type) + '" style="background:' + typeColor(r.type) + '"><i class="fa ' + d.icon + '"></i> ' + esc(d.label) + '</span>' : '';
     }
 
     function specCell(r, key) {
@@ -255,10 +257,18 @@
             $c.find('.type-tabs').show();
             var count = function (t) { return all.filter(function (r) { return !t || r.type === t; }).length; };
             var btn = function (t, icon, label) {
-                return '<button type="button" class="btn btn-lg btn-default' + (tab === t ? ' active tab-' + (t || 'all') : '') + '" data-tab="' + t + '"><i class="fa ' + icon + '"></i> ' +
+                var on = tab === t, style = on && t ? ' style="background:' + typeColor(t) + ';border-color:' + typeColor(t) + '"' : '';
+                return '<button type="button" class="btn btn-lg btn-default' + (on ? ' active tab-' + (t || 'all') : '') + '"' + style + ' data-tab="' + t + '"><i class="fa ' + icon + '"></i> ' +
                     esc(label) + ' <span class="badge">' + count(t) + '</span></button>';
             };
-            $c.find('.type-tabs').html(btn('', 'fa-th-large', 'الكل') + vis.map(function (t) { return btn(t, typeDef(t).icon, typeDef(t).plural); }).join(''));
+            // لو الأنواع في أكتر من مجموعة (أجهزة، أثاث...) بيظهر اسم المجموعة قبل أنواعها، وأنواع كل مجموعة جنب بعض
+            var gOrder = [];
+            vis.forEach(function (t) { var g = typeDef(t).group || ''; if (gOrder.indexOf(g) < 0) gOrder.push(g); });
+            vis = vis.slice().sort(function (a, b) { return gOrder.indexOf(typeDef(a).group || '') - gOrder.indexOf(typeDef(b).group || '') || vis.indexOf(a) - vis.indexOf(b); });
+            var groups = vis.map(function (t) { return typeDef(t).group || ''; }), multiGroup = gOrder.length > 1;
+            $c.find('.type-tabs').html(btn('', 'fa-th-large', 'الكل') + vis.map(function (t, i) {
+                return (multiGroup && (i === 0 || groups[i] !== groups[i - 1]) ? '<span class="tab-group">' + esc(groups[i] || 'أخرى') + '</span>' : '') + btn(t, typeDef(t).icon, typeDef(t).plural);
+            }).join(''));
         }
 
         function draw() {
@@ -343,7 +353,7 @@
             var dashTypes = typeKeys().filter(function (t) { return activeKeys().indexOf(t) >= 0 || d.by_type.some(function (x) { return x.type === t && x.total > 0; }); });
             if (dashTypes.length > 1) html += '<div class="type-kpis">' + dashTypes.map(function (t) {
                 var r = d.by_type.filter(function (x) { return x.type === t; })[0] || { total: 0, assigned: 0, available: 0 };
-                return '<a class="type-kpi type-' + t + '" href="#custody" data-tab-link="' + t + '"><i class="fa ' + typeDef(t).icon + '"></i><div><b>' + esc(typeDef(t).plural) + '</b>' +
+                return '<a class="type-kpi type-' + t + '" style="border-right-color:' + typeColor(t) + '" href="#custody" data-tab-link="' + t + '"><i class="fa ' + typeDef(t).icon + '" style="color:' + typeColor(t) + '"></i><div><b>' + esc(typeDef(t).plural) + '</b>' +
                     '<span>' + r.assigned + ' في العهدة · ' + r.available + ' متاحة · ' + r.total + ' إجمالي</span></div></a>';
             }).join('') + '</div>';
             html += '<div class="vs-kpi-grid kpi-6">' +
@@ -517,6 +527,150 @@
             }
         });
     };
+
+    // ------------------------------------------------------------ إعدادات الأصناف (أنواع الأصناف وحقولها)
+
+    function refreshMeta() {
+        return api('auth.me', null, 'GET').then(function (d) { S.meta = d; return d; });
+    }
+
+    views.types = function () {
+        current = null;
+        $('#content').off().html('<div class="empty"><i class="fa fa-spinner fa-spin"></i></div>');
+        api('types.list', null, 'GET').then(function (d) {
+            var types = d.types;
+            var html = '<div class="page-head"><h3><i class="fa fa-sliders"></i> إعدادات الأصناف</h3><div class="page-actions">' +
+                '<button class="btn btn-primary btn-action" data-act="type-edit"><i class="fa fa-plus"></i> إضافة صنف جديد</button></div></div>' +
+                '<p class="info-label">هنا بتحدد الأصناف اللي بتتسلّم عهدة (أجهزة أو أي حاجة تانية)، ولكل صنف البيانات اللي بتتسجل له. الصنف المتوقف مابيظهرش في الإضافة ولا التسليم، والأصناف القديمة منه بتفضل محفوظة.</p>' +
+                '<div class="box box-table"><div class="table-scroll"><table class="table table-bordered data-table types-table"><thead><tr>' +
+                '<th>الترتيب</th><th>الصنف</th><th>المجموعة</th><th>بادئة الكود</th><th>الحقول</th><th>المتسجل منه</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>' +
+                types.map(function (t, i) {
+                    return '<tr class="' + (t.active ? '' : 'row-returned') + '"><td class="nowrap">' +
+                        '<button class="btn btn-default btn-xs" data-act="type-move" data-key="' + t.key + '" data-dir="-1"' + (i ? '' : ' disabled') + '><i class="fa fa-arrow-up"></i></button> ' +
+                        '<button class="btn btn-default btn-xs" data-act="type-move" data-key="' + t.key + '" data-dir="1"' + (i < types.length - 1 ? '' : ' disabled') + '><i class="fa fa-arrow-down"></i></button></td>' +
+                        '<td><span class="type-badge" style="background:' + esc(t.color) + '"><i class="fa ' + esc(t.icon) + '"></i> ' + esc(t.label) + '</span><br><small class="info-label">' + esc(t.plural) + '</small></td>' +
+                        '<td>' + esc(t.group) + '</td><td dir="ltr">' + esc(t.prefix) + '-00001</td>' +
+                        '<td class="details-cell"><b>' + t.fields.length + '</b> حقل<br><small class="info-label">' + esc(t.fields.slice(0, 6).map(function (f) { return f.label; }).join('، ')) + (t.fields.length > 6 ? '…' : '') + '</small></td>' +
+                        '<td>' + t.items_count + '</td>' +
+                        '<td>' + (t.active ? '<span class="label label-success">مفعّل</span>' : '<span class="label label-default">متوقف</span>') + '</td>' +
+                        '<td class="nowrap"><button class="btn btn-primary btn-xs" data-act="type-edit" data-key="' + t.key + '"><i class="fa fa-pencil"></i> تعديل البيانات والحقول</button> ' +
+                        '<button class="btn btn-' + (t.active ? 'warning' : 'success') + ' btn-xs" data-act="type-toggle" data-key="' + t.key + '"><i class="fa fa-power-off"></i> ' + (t.active ? 'إيقاف' : 'تفعيل') + '</button> ' +
+                        (t.items_count ? '' : '<button class="btn btn-danger btn-xs" data-act="type-delete" data-key="' + t.key + '" title="حذف"><i class="fa fa-trash"></i></button>') + '</td></tr>';
+                }).join('') + '</tbody></table></div></div>';
+            var $c = $('#content').html(html);
+            var byKey = function (k) { return types.filter(function (t) { return t.key === k; })[0]; };
+            $c.on('click', '[data-act=type-edit]', function (e) { e.stopImmediatePropagation(); typeForm(d, $(this).data('key') ? byKey($(this).data('key')) : null); });
+            $c.on('click', '[data-act=type-toggle]', function (e) {
+                e.stopImmediatePropagation();
+                var t = byKey($(this).data('key'));
+                api('types.save', { key: t.key, def: $.extend({}, t, { active: t.active ? 0 : 1 }) }).then(function () {
+                    toast(t.active ? 'اتوقف «' + t.label + '»' : 'اتفعّل «' + t.label + '»');
+                    refreshMeta().then(views.types);
+                });
+            });
+            $c.on('click', '[data-act=type-move]', function (e) {
+                e.stopImmediatePropagation();
+                var keys = types.map(function (t) { return t.key; }), i = keys.indexOf($(this).data('key')), j = i + (+$(this).data('dir'));
+                keys.splice(j, 0, keys.splice(i, 1)[0]);
+                api('types.reorder', { keys: keys }).then(function () { refreshMeta().then(views.types); });
+            });
+            $c.on('click', '[data-act=type-delete]', function (e) {
+                e.stopImmediatePropagation();
+                var t = byKey($(this).data('key'));
+                confirmBox('حذف الصنف «' + t.label + '» نهائيًا؟').then(function () {
+                    api('types.delete', { key: t.key }).then(function () { $('#modal').modal('hide'); toast('تم الحذف'); refreshMeta().then(views.types); });
+                });
+            });
+        });
+    };
+
+    function typeFieldRow(f, d) {
+        var kinds = $.extend({}, d.kinds), locked = f.system || f.kind === 'ref';
+        if (f.kind === 'ref') kinds.ref = 'ربط بصنف آخر';
+        var withOpts = ['list', 'checks', 'suggest'].indexOf(f.kind) >= 0;
+        var cb = function (cls, on, disabled, title) {
+            return '<td><input type="checkbox" class="' + cls + '"' + (on ? ' checked' : '') + (disabled ? ' disabled' : '') + (title ? ' title="' + title + '"' : '') + '></td>';
+        };
+        return '<tr data-key="' + esc(f.key || '') + '" data-system="' + (f.system ? 1 : 0) + '">' +
+            '<td class="nowrap"><button type="button" class="btn btn-default btn-xs f-up"><i class="fa fa-arrow-up"></i></button><button type="button" class="btn btn-default btn-xs f-down"><i class="fa fa-arrow-down"></i></button></td>' +
+            '<td><input class="form-control input-sm f-label" value="' + esc(f.label || '') + '" placeholder="مثال: نوع الطباعة"></td>' +
+            '<td><select class="form-control input-sm f-kind"' + (locked ? ' disabled' : '') + '>' + options(Object.keys(kinds).map(function (k) { return { value: k, text: kinds[k] }; }), f.kind) + '</select>' +
+            '<textarea class="form-control input-sm f-options" rows="3" placeholder="كل اختيار في سطر"' + (withOpts ? '' : ' style="display:none"') + '>' + esc((f.options || []).join('\n')) + '</textarea>' +
+            (f.system ? '<small class="info-label">حقل أساسي: بيه بيتعرّف الصنف ومايتكررش</small>' : '') + (f.has_rule ? '<small class="info-label">عليه شرط تحقق جاهز</small>' : '') + '</td>' +
+            cb('f-required', f.required) + cb('f-in_name', f.in_name, f.kind === 'checks', 'الاختيار المتعدد مايدخلش في الاسم') + cb('f-in_summary', f.in_summary) + cb('f-in_columns', f.in_columns) + cb('f-ltr', f.ltr) +
+            '<td>' + (f.system ? '<span class="label label-default">أساسي</span>' : '<button type="button" class="btn btn-danger btn-xs f-del" title="حذف الحقل"><i class="fa fa-times"></i></button>') + '</td></tr>';
+    }
+
+    function typeForm(d, t) {
+        var isNew = !t;
+        t = t || { key: '', label: '', plural: '', group: 'أجهزة', icon: 'fa-cube', color: d.colors[1], prefix: '', active: true, items_count: 0,
+            fields: [{ key: 'serial_no', label: 'الرقم التسلسلي (S/N)', kind: 'text', options: [], required: false, ltr: true, in_columns: true, system: true }] };
+        var groups = d.groups.concat(d.types.map(function (x) { return x.group; })).filter(function (g, i, a) { return g && a.indexOf(g) === i; });
+        var body = '<form id="typeForm" class="row">' +
+            fg(4, 'اسم الصنف *', '<input class="form-control" name="label" required value="' + esc(t.label) + '" placeholder="مثال: طابعة">') +
+            fg(4, 'الاسم في التبويبات (جمع)', '<input class="form-control" name="plural" value="' + esc(t.plural) + '" placeholder="مثال: الطابعات">') +
+            fg(4, 'المجموعة', '<input class="form-control" name="group" list="dlGroups" value="' + esc(t.group) + '">' + datalist('dlGroups', groups)) +
+            fg(4, 'بادئة الكود *', '<input class="form-control" name="prefix" dir="ltr" maxlength="5" required value="' + esc(t.prefix) + '" placeholder="PRN"><small class="info-label">الأكواد الجديدة: <span dir="ltr" id="tpPrefix">' + esc(t.prefix || 'XX') + '-00001</span></small>') +
+            fg(8, 'الأيقونة', '<div class="icon-pick">' + d.icons.map(function (ic) {
+                return '<button type="button" class="btn btn-default' + (ic === t.icon ? ' active' : '') + '" data-icon="' + ic + '"><i class="fa ' + ic + '"></i></button>';
+            }).join('') + '</div>') +
+            fg(8, 'اللون', '<div class="color-pick">' + d.colors.map(function (c) {
+                return '<button type="button" class="' + (c === t.color ? 'active' : '') + '" data-color="' + c + '" style="background:' + c + '"></button>';
+            }).join('') + '</div>') +
+            fg(4, 'الحالة', '<div class="checkbox"><label><input type="checkbox" name="active"' + (t.active ? ' checked' : '') + '> مفعّل (يظهر في الإضافة والتسليم)</label></div>') +
+            '<div class="col-xs-12"><div class="vs-group-label"><i class="fa fa-list"></i> الحقول (البيانات اللي بتتسجل لكل صنف من النوع ده)</div>' +
+            (t.items_count ? '<div class="alert alert-warning small">عليه ' + t.items_count + ' صنف متسجل. تغيير اسم الحقل أو ترتيبه آمن. حذف حقل أو تغيير نوعه بيخفي بياناته القديمة من الشاشات، لكن مابيمسحهاش.</div>' : '') +
+            '<div class="table-scroll"><table class="table table-bordered table-condensed type-fields"><thead><tr><th></th><th>اسم الحقل</th><th>النوع والاختيارات</th>' +
+            '<th>مطلوب</th><th>في اسم الصنف</th><th>في المواصفات</th><th>عمود في الجدول</th><th>إنجليزي / أرقام</th><th></th></tr></thead><tbody>' +
+            t.fields.map(function (f) { return typeFieldRow(f, d); }).join('') + '</tbody></table></div>' +
+            '<button type="button" class="btn btn-success btn-sm btn-action" id="tpAddField"><i class="fa fa-plus"></i> إضافة حقل</button>' +
+            '<p class="info-label small" style="margin-top:8px">«في اسم الصنف»: الحقول اللي بيتكوّن منها الاسم (مثلًا الماركة + الموديل). «في المواصفات»: بتظهر في عمود المواصفات وفي السند المطبوع. «عمود في الجدول»: عمود لوحده لما تختار تبويب الصنف.</p></div></form>';
+        var $m = modal('<i class="fa fa-sliders"></i> ' + (isNew ? 'إضافة صنف جديد' : 'إعدادات «' + esc(t.label) + '»'), body,
+            '<button class="btn btn-success btn-action" id="btnSave"><i class="fa fa-check"></i> حفظ</button><button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>', 'modal-lg type-modal');
+        var icon = t.icon, color = t.color;
+        $m.find('.icon-pick').on('click', 'button', function () { icon = $(this).data('icon'); $(this).addClass('active').siblings().removeClass('active'); });
+        $m.find('.color-pick').on('click', 'button', function () { color = $(this).data('color'); $(this).addClass('active').siblings().removeClass('active'); });
+        $m.find('[name=prefix]').on('input', function () { this.value = this.value.toUpperCase().replace(/[^A-Z]/g, ''); $m.find('#tpPrefix').text((this.value || 'XX') + '-00001'); });
+        var $tb = $m.find('.type-fields tbody');
+        $m.find('#tpAddField').on('click', function () {
+            $tb.append(typeFieldRow({ key: '', label: '', kind: 'text', options: [], in_summary: true }, d));
+            $tb.find('tr:last .f-label').focus();
+        });
+        $tb.on('change', '.f-kind', function () {
+            var k = this.value, $r = $(this).closest('tr');
+            $r.find('.f-options').toggle(['list', 'checks', 'suggest'].indexOf(k) >= 0);
+            $r.find('.f-in_name').prop('disabled', k === 'checks').prop('checked', k === 'checks' ? false : $r.find('.f-in_name').prop('checked'));
+        });
+        $tb.on('click', '.f-up', function () { var $r = $(this).closest('tr'); $r.prev().before($r); });
+        $tb.on('click', '.f-down', function () { var $r = $(this).closest('tr'); $r.next().after($r); });
+        $tb.on('click', '.f-del', function () {
+            var $r = $(this).closest('tr');
+            if ($r.data('key') && t.items_count && !window.confirm('الحقل ده عليه بيانات في أصناف متسجلة. لو حذفته، البيانات دي هتختفي من الشاشات (مش هتتمسح). متأكد؟')) return;
+            $r.remove();
+        });
+        $m.find('#btnSave').on('click', function () {
+            var $f = $m.find('#typeForm');
+            if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
+            var v = formData($f);
+            var def = { label: v.label, plural: v.plural, group: v.group, prefix: v.prefix, icon: icon, color: color, active: v.active,
+                fields: $tb.find('tr').map(function () {
+                    var $r = $(this);
+                    return {
+                        key: String($r.data('key') || ''), label: $r.find('.f-label').val(), kind: $r.find('.f-kind').val(),
+                        options: $r.find('.f-options').val().split('\n').map(function (s) { return s.trim(); }).filter(Boolean),
+                        required: $r.find('.f-required').prop('checked') ? 1 : 0, in_name: $r.find('.f-in_name').prop('checked') ? 1 : 0,
+                        in_summary: $r.find('.f-in_summary').prop('checked') ? 1 : 0, in_columns: $r.find('.f-in_columns').prop('checked') ? 1 : 0,
+                        ltr: $r.find('.f-ltr').prop('checked') ? 1 : 0
+                    };
+                }).get() };
+            var $b = $(this).prop('disabled', true);
+            api('types.save', { key: t.key, def: def }).then(function () {
+                $m.modal('hide');
+                toast('تم حفظ إعدادات «' + def.label + '»');
+                refreshMeta().then(function () { loadLookups(); views.types(); });
+            }).always(function () { $b.prop('disabled', false); });
+        });
+    }
 
     views.log = function () {
         current = listView({
@@ -1264,7 +1418,7 @@
 
     function route() {
         var name = (location.hash || '#dashboard').slice(1);
-        if (!views[name] || ((name === 'users' || name === 'log') && !isAdmin()) || (name === 'data' && !canEdit())) name = 'dashboard';
+        if (!views[name] || ((name === 'users' || name === 'log' || name === 'types') && !isAdmin()) || (name === 'data' && !canEdit())) name = 'dashboard';
         current = null;
         $('#menu li').removeClass('active').filter('[data-view="' + name + '"]').addClass('active');
         $('#modal').modal('hide');

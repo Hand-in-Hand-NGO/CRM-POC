@@ -236,3 +236,18 @@ a.vs-kpi:hover { border-color: var(--vs-accent); }
 @media (max-width: 900px) { .dx-cards { grid-template-columns: 1fr; } }
 
 .dash-grid.single { grid-template-columns: 1fr; }
+
+/* ---------- إعدادات الأصناف ---------- */
+.type-tabs .tab-group { align-self: center; font-size: 12px; font-weight: 700; color: var(--vs-text-faint); padding: 0 4px 0 2px; border-right: 2px solid var(--hih-box-border); margin-right: 4px; }
+.types-table td { vertical-align: middle; }
+.type-modal .type-fields td, .type-modal .type-fields th { vertical-align: middle; text-align: center; }
+.type-modal .type-fields td:nth-child(2) { min-width: 170px; }
+.type-modal .type-fields td:nth-child(3) { min-width: 210px; text-align: right; }
+.type-modal .type-fields .f-options { margin-top: 4px; resize: vertical; }
+.type-modal .type-fields .f-up, .type-modal .type-fields .f-down { display: block; margin: 1px auto; }
+.icon-pick { display: flex; flex-wrap: wrap; gap: 4px; }
+.icon-pick .btn { width: 36px; height: 34px; padding: 0; font-size: 16px; }
+.icon-pick .btn.active { background: var(--hih-primary); border-color: var(--hih-primary); color: #fff; }
+.color-pick { display: flex; gap: 8px; padding-top: 4px; }
+.color-pick button { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #ccc; }
+.color-pick button.active { box-shadow: 0 0 0 3px #333; }

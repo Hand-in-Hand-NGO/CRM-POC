@@ -1,10 +1,11 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v4';
+    var KEY = 'custody-demo-v5';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
-    var TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
+    var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
+    var TYPES = {};   // بيتبني من DB.types (نفس جدول item_types)، وبيتعدّل من إعدادات الأصناف
     var STATUSES = ['متاحة', 'مسلمة', 'صيانة', 'تالفة', 'مفقودة', 'مكهنة'];
     var CONDITIONS = ['جديد', 'جيد', 'مستعمل', 'يحتاج صيانة', 'تالف'];
     var ROLES = { admin: 'مدير النظام', editor: 'مسؤول عهد', viewer: 'مشاهدة فقط' };
@@ -28,7 +29,8 @@
 
     // ------------------------------------------------------------ seed data
     function seed() {
-        var db = { seq: {}, users: [], employees: [], items: [], handovers: [], custody: [], log: [] };
+        var db = { seq: {}, users: [], employees: [], items: [], handovers: [], custody: [], log: [],
+            types: Object.keys(SEED_TYPES).map(function (k) { return { key: k, def: JSON.parse(JSON.stringify(SEED_TYPES[k])) }; }) };
         db.users.push({ id: 1, username: 'admin', name: 'مدير النظام', role: 'admin', active: 1, must_change: 0, last_login: now(), created_at: now(), password: 'admin123' });
         db.users.push({ id: 2, username: 'store', name: 'مسؤول المخزن', role: 'editor', active: 1, must_change: 0, last_login: null, created_at: now(), password: 'store1234' });
         db.users.push({ id: 3, username: 'viewer', name: 'مراجع الحسابات', role: 'viewer', active: 1, must_change: 0, last_login: null, created_at: now(), password: 'viewer1234' });
@@ -48,6 +50,7 @@
         db.seq.employees = 7;
         db.seq.items = 0; db.seq.handovers = 0; db.seq.custody = 0; db.seq.log = 0;
         DB = db;
+        rebuildTypes();
         var L = function (brand, model, sn, cpu, ram, st, size, screen, os, acc, value) {
             return ['laptop', { brand: brand, model: model, serial_no: sn, cpu: cpu, ram: ram, storage_type: st, storage: size, screen: screen, os: os, accessories: acc }, value];
         };
@@ -84,7 +87,8 @@
     }
 
     var DB = null;
-    function load() { try { DB = JSON.parse(localStorage.getItem(KEY)); } catch (e) { DB = null; } if (!DB) seed(); }
+    function load() { try { DB = JSON.parse(localStorage.getItem(KEY)); } catch (e) { DB = null; } if (!DB) seed(); rebuildTypes(); }
+    function rebuildTypes() { TYPES = {}; DB.types.forEach(function (t) { TYPES[t.key] = t.def; }); }
     function save() { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { /* التخزين غير متاح: تبقى البيانات في الذاكرة */ } }
     function nextId(t) { DB.seq[t] = (DB.seq[t] || 0) + 1; return DB.seq[t]; }
     function byId(t, id) { id = +id; for (var i = 0; i < DB[t].length; i++) if (DB[t][i].id === id) return DB[t][i]; return null; }
@@ -717,9 +721,112 @@
         });
     };
 
+    // ------------------------------------------------------------ إعدادات الأصناف (نفس types.php)
+    var TYPE_ICONS = ['fa-laptop', 'fa-desktop', 'fa-tablet', 'fa-mobile', 'fa-print', 'fa-television', 'fa-hdd-o', 'fa-keyboard-o', 'fa-headphones',
+        'fa-camera', 'fa-video-camera', 'fa-microphone', 'fa-plug', 'fa-signal', 'fa-wifi', 'fa-credit-card', 'fa-car', 'fa-wrench', 'fa-key',
+        'fa-briefcase', 'fa-archive', 'fa-cube', 'fa-cubes', 'fa-book', 'fa-medkit', 'fa-tags'];
+    var TYPE_COLORS = ['#0093e9', '#31c860', '#ff6a00', '#7b5ea7', '#f96a74', '#13a8a8', '#c99a06', '#5a6b7b'];
+    var TYPE_GROUPS = ['أجهزة', 'أثاث', 'أدوات ومعدات', 'اتصالات', 'أخرى'];
+    var FIELD_KINDS = { text: 'نص', suggest: 'نص مع اقتراحات', list: 'اختيار من قائمة', checks: 'اختيار متعدد', number: 'رقم', date: 'تاريخ' };
+    function fieldKind(f) {
+        if (f.input === 'item_ref') return 'ref';
+        if (['checks', 'number', 'date'].indexOf(f.input) >= 0) return f.input;
+        if (f.options && f.options.length) return 'list';
+        return f.suggest && f.suggest.length ? 'suggest' : 'text';
+    }
+    function ttext(v, max) { return String(v === undefined || v === null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max || 60); }
+    function randHex(n) { var s = ''; while (s.length < n) s += Math.floor(Math.random() * 16).toString(16); return s; }
+
+    A['types.list'] = function () {
+        var counts = {}; DB.items.forEach(function (i) { counts[i.type] = (counts[i.type] || 0) + 1; });
+        return { icons: TYPE_ICONS, colors: TYPE_COLORS, groups: TYPE_GROUPS, kinds: FIELD_KINDS, types: DB.types.map(function (t) {
+            var d = t.def;
+            return { key: t.key, label: d.label, plural: d.plural || d.label, group: d.group || 'أخرى', icon: d.icon || 'fa-cube', color: d.color || '#5a6b7b', prefix: d.prefix,
+                active: d.active !== false, items_count: counts[t.key] || 0, fields: d.fields.map(function (f) {
+                    return { key: f.key, label: f.label, kind: fieldKind(f), options: (f.options || f.suggest || []).slice(), required: !!f.required, ltr: !!f.ltr,
+                        in_name: (d.name || []).indexOf(f.key) >= 0, in_summary: (d.summary || []).indexOf(f.key) >= 0, in_columns: (d.columns || []).indexOf(f.key) >= 0,
+                        has_rule: !!f.pattern, system: f.key === 'serial_no' };
+                }) };
+        }) };
+    };
+
+    function buildTypeDef(inp, old, key) {
+        var label = ttext(inp.label); if (!label) fail('اكتب اسم الصنف');
+        var plural = ttext(inp.plural) || label, group = ttext(inp.group) || 'أخرى', prefix = String(inp.prefix || '').trim().toUpperCase();
+        if (!/^[A-Z]{2,5}$/.test(prefix)) fail('بادئة الكود من 2 لـ 5 حروف إنجليزي، مثل LT أو PRN');
+        DB.types.forEach(function (t) {
+            if (t.key === key) return;
+            if (t.def.label.toLowerCase() === label.toLowerCase()) fail('فيه صنف تاني اسمه «' + label + '»');
+            if (t.def.prefix === prefix) fail('بادئة الكود ' + prefix + ' مستخدمة للصنف «' + t.def.label + '»');
+        });
+        var oldF = {}; ((old && old.fields) || []).forEach(function (f) { oldF[f.key] = f; });
+        var rows = (inp.fields || []).filter(function (r) { return r && typeof r === 'object'; });
+        if (!rows.length) fail('الصنف لازم يكون فيه حقل واحد على الأقل');
+        if (rows.length > 40) fail('أقصى عدد للحقول 40 حقل');
+        var fields = [], name = [], summary = [], columns = [], labels = {}, hasSerial = false;
+        rows.forEach(function (r, i) {
+            var fk = String(r.key || ''), prev = oldF[fk] || null;
+            if (fk && !prev && fk !== 'serial_no') fail('حقل غير معروف، افتح الإعدادات من جديد');
+            if (!fk) { do { fk = 'f_' + randHex(6); } while (oldF[fk]); }
+            var fl = ttext(r.label, 80); if (!fl) fail('اكتب اسم الحقل رقم ' + (i + 1));
+            if (labels[fl]) fail('اسم الحقل «' + fl + '» متكرر'); labels[fl] = 1;
+            var kind = String(r.kind || 'text');
+            if (prev && fieldKind(prev) === 'ref') kind = 'ref';
+            else if (fk === 'serial_no') { kind = 'text'; hasSerial = true; }
+            else if (!FIELD_KINDS[kind]) fail('نوع الحقل «' + fl + '» غير صحيح');
+            var f = $.extend({}, prev || {}); f.key = fk; f.label = fl; delete f.input; delete f.options; delete f.suggest;
+            var opts = (r.options || []).map(function (o) { return ttext(o, 100); }).filter(function (o, j, a) { return o && a.indexOf(o) === j; });
+            if (opts.length > 200) fail('أقصى عدد للاختيارات في الحقل «' + fl + '» 200 اختيار');
+            if (kind === 'ref') { f.input = 'item_ref'; f.ref_type = prev.ref_type; f.column = prev.column; }
+            else if (kind === 'list' || kind === 'checks') { if (!opts.length) fail('اكتب الاختيارات للحقل «' + fl + '» (كل اختيار في سطر)'); f.options = opts; if (kind === 'checks') f.input = 'checks'; }
+            else if (kind === 'suggest') { if (opts.length) f.suggest = opts; }
+            else if (kind === 'number' || kind === 'date') f.input = kind;
+            if (kind !== 'text' && kind !== 'suggest') { delete f.pattern; delete f.pattern_msg; delete f.placeholder; }
+            if (+r.required) f.required = true; else delete f.required;
+            if (+r.ltr) f.ltr = true; else delete f.ltr;
+            fields.push(f);
+            if (+r.in_name && kind !== 'checks') name.push(fk);
+            if (+r.in_summary) summary.push(fk);
+            if (+r.in_columns) columns.push(fk);
+        });
+        if (!hasSerial) fail('حقل الرقم التسلسلي أساسي ومينفعش يتشال (تقدر تغيّر اسمه أو تخليه مش مطلوب)');
+        var def = $.extend({}, old || {}, { label: label, plural: plural, group: group, color: TYPE_COLORS.indexOf(inp.color) >= 0 ? inp.color : TYPE_COLORS[0],
+            icon: TYPE_ICONS.indexOf(inp.icon) >= 0 ? inp.icon : 'fa-cube', prefix: prefix, name: name, fields: fields, summary: summary, columns: columns.length ? columns : ['serial_no'] });
+        if (+inp.active) delete def.active; else def.active = false;
+        return def;
+    }
+
+    A['types.save'] = function (p) {
+        var key = String(p.key || ''), row = key ? DB.types.filter(function (t) { return t.key === key; })[0] : null;
+        if (key && !row) fail('الصنف غير موجود، افتح الإعدادات من جديد', 404);
+        var def = buildTypeDef(p.def || {}, row ? row.def : null, key);
+        if (row) { row.def = def; log('تعديل إعدادات صنف', 'type', null, def.label + ' (' + def.fields.length + ' حقل)' + (def.active === false ? ' — متوقف' : '')); }
+        else {
+            do { key = 't_' + randHex(8); } while (TYPES[key]);
+            DB.types.push({ key: key, def: def }); log('إضافة صنف جديد', 'type', null, def.label + ' — ' + def.group + ' (' + def.fields.length + ' حقل)');
+        }
+        rebuildTypes();
+        return { key: key };
+    };
+    A['types.delete'] = function (p) {
+        var row = DB.types.filter(function (t) { return t.key === p.key; })[0]; if (!row) fail('الصنف غير موجود', 404);
+        var n = DB.items.filter(function (i) { return i.type === p.key; }).length;
+        if (n) fail('مينفعش تمسح «' + row.def.label + '» لأن عليه ' + n + ' صنف متسجل. تقدر توقفه بدل المسح');
+        DB.types.forEach(function (t) { t.def.fields.forEach(function (f) { if (f.ref_type === p.key && t.key !== p.key) fail('«' + t.def.label + '» فيه حقل مربوط بالصنف ده، ومينفعش يتمسح'); }); });
+        if (DB.types.length <= 1) fail('لازم يفضل صنف واحد على الأقل');
+        DB.types = DB.types.filter(function (t) { return t.key !== p.key; }); rebuildTypes(); log('حذف صنف', 'type', null, row.def.label);
+        return { ok: true };
+    };
+    A['types.reorder'] = function (p) {
+        var keys = p.keys || [];
+        if (keys.length !== DB.types.length || DB.types.some(function (t) { return keys.indexOf(t.key) < 0; })) fail('ترتيب غير صحيح، افتح الإعدادات من جديد');
+        DB.types.sort(function (a, b) { return keys.indexOf(a.key) - keys.indexOf(b.key); }); rebuildTypes();
+        return { ok: true };
+    };
+
     // صلاحيات نفس need() في api.php
     var PUBLIC = { 'auth.me': 1, 'auth.session': 1, 'auth.login': 1, 'auth.logout': 1 };
-    var ADMIN = { 'users.list': 1, 'users.save': 1, 'log.list': 1, 'employees.delete': 1, 'items.delete': 1, 'auth.impersonate': 1 };
+    var ADMIN = { 'users.list': 1, 'users.save': 1, 'log.list': 1, 'employees.delete': 1, 'items.delete': 1, 'auth.impersonate': 1, 'types.list': 1, 'types.save': 1, 'types.delete': 1, 'types.reorder': 1 };
     var EDIT = { 'employees.save': 1, 'items.save': 1, 'custody.assign': 1, 'custody.return': 1, 'custody.transfer': 1, 'handovers.renew_link': 1, 'handovers.paper_upload': 1, 'data.import_preview': 1, 'data.import_commit': 1 };
     function need(action) {
         if (PUBLIC[action] || action === 'auth.stop_impersonation') return;

@@ -56,7 +56,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -96,6 +96,17 @@ function install_schema(PDO $pdo, $driver)
                 }
             }
         }
+        if ($v < 6) {
+            // الإصدار 6: أنواع الأصناف وحقولها في قاعدة البيانات علشان تتعدّل من "إعدادات الأصناف"
+            $pk = $driver === 'mysql' ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+            $tbl = $driver === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+            foreach (require __DIR__ . '/schema.php' as $sql) {
+                if (preg_match('/TABLE IF NOT EXISTS item_types/', $sql)) {
+                    $pdo->exec(str_replace(['{PK}', '{TBL}'], [$pk, $tbl], $sql));
+                }
+            }
+            seed_item_types($pdo);
+        }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;
     }
@@ -116,6 +127,7 @@ function install_schema(PDO $pdo, $driver)
         $st = $pdo->prepare('INSERT INTO users (username, name, password_hash, role, active, must_change, created_at) VALUES (?, ?, ?, ?, 1, 1, ?)');
         $st->execute(['admin', 'مدير النظام', password_hash('admin123', PASSWORD_DEFAULT), 'admin', now()]);
     }
+    seed_item_types($pdo);
     $pdo->prepare('INSERT INTO meta (k, v) VALUES (?, ?)')->execute(['schema_version', (string)SCHEMA_VERSION]);
 }
 
@@ -459,12 +471,31 @@ function doc_no($type, $id, $date)
     return ($type === 'out' ? 'TS' : 'RT') . '-' . substr($date, 0, 4) . '-' . str_pad((string)$id, 5, '0', STR_PAD_LEFT);
 }
 
-// أنواع الأصناف وحقول كل نوع (types.json)
-function asset_types()
+// أول تشغيل: أنواع الأصناف من types.json (بعد كده بتتعدّل من "إعدادات الأصناف")
+function seed_item_types(PDO $pdo)
+{
+    if ((int)$pdo->query('SELECT COUNT(*) FROM item_types')->fetchColumn() > 0) {
+        return;
+    }
+    $st = $pdo->prepare('INSERT INTO item_types (type_key, def, sort, created_at) VALUES (?, ?, ?, ?)');
+    $i = 0;
+    foreach (json_decode(file_get_contents(__DIR__ . '/types.json'), true) as $key => $def) {
+        $st->execute([$key, json_encode($def, JSON_UNESCAPED_UNICODE), ++$i * 10, now()]);
+    }
+}
+
+// أنواع الأصناف وحقول كل نوع (من جدول item_types)
+function asset_types($reset = false)
 {
     static $types = null;
+    if ($reset) {
+        $types = null;
+    }
     if ($types === null) {
-        $types = json_decode(file_get_contents(__DIR__ . '/types.json'), true);
+        $types = [];
+        foreach (q_all('SELECT type_key, def FROM item_types ORDER BY sort, id') as $r) {
+            $types[$r['type_key']] = json_decode($r['def'], true);
+        }
     }
     return $types;
 }
@@ -478,9 +509,12 @@ function active_types()
 }
 
 // الأنواع المفعّلة + أي نوع متوقف لسه عليه أصناف متسجلة، علشان بياناته ماتختفيش
-function used_types()
+function used_types($reset = false)
 {
     static $used = null;
+    if ($reset) {
+        $used = null;
+    }
     if ($used === null) {
         $present = array_column(q_all('SELECT DISTINCT type FROM items'), 'type');
         $used = array_filter(asset_types(), function ($def, $t) use ($present) {

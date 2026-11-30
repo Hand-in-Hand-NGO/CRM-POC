@@ -2,6 +2,7 @@
 require __DIR__ . '/lib.php';
 require __DIR__ . '/scans.php';
 require __DIR__ . '/dataio.php';
+require __DIR__ . '/types.php';
 
 class ApiError extends Exception
 {
@@ -1067,6 +1068,20 @@ function handle($action)
             log_activity('حفظ مستخدم', 'user', $id, $row['username']);
             return ['id' => $id];
 
+        // ---------- إعدادات الأصناف (أنواع الأصناف وحقولها)
+        case 'types.list':
+            need('admin');
+            return types_settings_view();
+
+        case 'types.save':
+            return save_type();
+
+        case 'types.delete':
+            return delete_type();
+
+        case 'types.reorder':
+            return reorder_types();
+
         // ---------- activity log
         case 'log.list':
             need('admin');
@@ -1186,7 +1201,7 @@ try {
             fail('انتهت صلاحية الصفحة، أعد تحميلها', 419);
         }
     } elseif (!in_array($action, ['auth.me', 'auth.session', 'dashboard', 'lookups', 'employees.list', 'employees.get', 'items.list', 'items.get',
-        'custody.list', 'handovers.list', 'handovers.get', 'users.list', 'log.list', 'export', 'items.ref_options', 'handovers.scan_file', 'sync.version',
+        'custody.list', 'handovers.list', 'handovers.get', 'users.list', 'log.list', 'export', 'items.ref_options', 'types.list', 'handovers.scan_file', 'sync.version',
         'data.export', 'data.template', 'data.import_report'], true)) {
         fail('طريقة الطلب غير مسموحة', 405);
     }
