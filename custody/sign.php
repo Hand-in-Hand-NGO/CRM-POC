@@ -1,5 +1,5 @@
 <?php
-// صفحة عامة يفتحها الموظف من الرابط المرسل له (أو على تابلت في المكتب) ليوقّع على سند التسليم/الارتجاع.
+// صفحة عامة يفتحها الموظف من الرابط المرسل له (أو على تابلت في المكتب) ليوقّع على سند التسليم/المرتجع.
 require __DIR__ . '/lib.php';
 start_session();
 header('X-Frame-Options: DENY');
@@ -53,7 +53,7 @@ page_head('توقيع سند العهدة');
 <?php else: $items = handover_items($h['id'], $h['type']); ?>
     <div class="panel panel-primary">
         <div class="panel-heading">
-            <b><?= $h['type'] === 'out' ? 'سند تسليم عهدة' : 'سند ارتجاع عهدة' ?></b>
+            <b><?= $h['type'] === 'out' ? 'سند تسليم عهدة' : 'سند مرتجع عهدة' ?></b>
             <span class="pull-left"><?= h($h['doc_no']) ?></span>
         </div>
         <div class="panel-body">

@@ -188,9 +188,9 @@
         var empId = null, rows = [];
         lines.forEach(function (l) {
             var c = byId('custody', l.custody_id);
-            if (!c || c.in_handover_id) fail('أحد الأصناف تم ارتجاعه بالفعل، حدّث الصفحة');
-            if (empId !== null && empId !== c.employee_id) fail('سند الارتجاع يجب أن يكون لموظف واحد');
-            if (date < c.assigned_at) fail('تاريخ الارتجاع قبل تاريخ التسليم');
+            if (!c || c.in_handover_id) fail('أحد الأصناف مرتجع بالفعل، حدّث الصفحة');
+            if (empId !== null && empId !== c.employee_id) fail('سند المرتجع يجب أن يكون لموظف واحد');
+            if (date < c.assigned_at) fail('تاريخ المرتجع قبل تاريخ التسليم');
             empId = c.employee_id; rows.push([c, l]);
         });
         var hid = createHandover('in', empId, date, notes);
@@ -201,7 +201,7 @@
             c.in_handover_id = hid; c.returned_at = date; c.condition_in = cond; c.notes_in = str(l.notes, 500);
             var it = byId('items', c.item_id); it.status = st; it.item_condition = cond;
         });
-        log('ارتجاع عهدة', 'handover', hid, byId('employees', empId).name + ' - ' + rows.length + ' صنف');
+        log('مرتجع عهدة', 'handover', hid, byId('employees', empId).name + ' - ' + rows.length + ' صنف');
         return hid;
     }
 
@@ -394,7 +394,7 @@
             phone: str(p.phone, 32), email: str(p.email), active: p.active === undefined ? 1 : (+p.active ? 1 : 0), notes: str(p.notes, 2000) };
         if (!row.name) fail('اسم الموظف مطلوب');
         if (row.code && DB.employees.some(function (e) { return e.code === row.code && e.id !== id; })) fail('كود الموظف مستخدم لموظف آخر');
-        if (id && !row.active && activeOf(id).length) fail('لا يمكن إيقاف موظف لديه عهدة قائمة، قم بارتجاع العهدة أولًا');
+        if (id && !row.active && activeOf(id).length) fail('لا يمكن إيقاف موظف لديه عهدة قائمة، اعمل مرتجع للعهدة الأول');
         if (id) { $.extend(byId('employees', id), row); log('تعديل موظف', 'employee', id, row.name); }
         else { id = nextId('employees'); DB.employees.push($.extend({ id: id, created_at: now() }, row)); log('إضافة موظف', 'employee', id, row.name); }
         return { id: id };
@@ -548,9 +548,9 @@
         };
         if (p.what === 'handovers') {
             csv('handovers-' + today() + '.csv', ['رقم السند', 'النوع', 'التاريخ', 'الموظف', 'القسم', 'عدد الأصناف', 'حالة التوقيع', 'وقت التوقيع الإلكتروني', 'الاسم في التوقيع الإلكتروني', 'تاريخ التوقيع الورقي', 'رفع الإقرار', 'وقت رفع الإقرار', 'بواسطة'],
-                A['handovers.list'](p).map(function (h) { return [h.doc_no, h.type === 'out' ? 'تسليم' : 'ارتجاع', h.doc_date, h.employee_name, h.department, h.items_count, ackText(h.ack_at, h.paper_signed_on), h.ack_at, h.ack_name, h.paper_signed_on, h.paper_by_name, h.paper_uploaded_at, h.created_by_name]; }));
+                A['handovers.list'](p).map(function (h) { return [h.doc_no, h.type === 'out' ? 'تسليم' : 'مرتجع', h.doc_date, h.employee_name, h.department, h.items_count, ackText(h.ack_at, h.paper_signed_on), h.ack_at, h.ack_name, h.paper_signed_on, h.paper_by_name, h.paper_uploaded_at, h.created_by_name]; }));
         } else if (p.what === 'custody') {
-            csv('custody-' + today() + '.csv', ['رقم سند التسليم', 'كود الموظف', 'الموظف', 'القسم', 'كود الأصل', 'الصنف'].concat(specHeads, ['القيمة', 'تاريخ التسليم', 'الحالة عند التسليم', 'توقيع الموظف', 'تاريخ الارتجاع', 'الحالة عند الارتجاع', 'رقم سند الارتجاع']),
+            csv('custody-' + today() + '.csv', ['رقم سند التسليم', 'كود الموظف', 'الموظف', 'القسم', 'كود الأصل', 'الصنف'].concat(specHeads, ['القيمة', 'تاريخ التسليم', 'الحالة عند التسليم', 'توقيع الموظف', 'تاريخ المرتجع', 'الحالة عند المرتجع', 'رقم سند المرتجع']),
                 custodyRows(p).map(function (r) { return [r.out_doc_no, r.employee_code, r.employee_name, r.department, r.code, r.item_name].concat(specCells(r), [r.value, r.assigned_at, r.condition_out, ackText(r.out_ack_at, r.out_paper_on), r.returned_at, r.condition_in, r.in_doc_no]); }));
         } else if (p.what === 'items') {
             csv('items-' + today() + '.csv', ['كود الأصل', 'الصنف'].concat(specHeads, ['تاريخ الشراء', 'القيمة', 'الحالة الفنية', 'الوضع', 'في عهدة', 'المكان', 'ملاحظات']),
@@ -779,7 +779,7 @@
 
     function signPageHtml(h, body) {
         return '<div class="sign-wrap"><div class="sign-head"><i class="fa fa-briefcase"></i><div><div class="sign-org">Hand in Hand</div><div class="sign-title">العهد الإلكترونية</div></div></div>' +
-            '<div class="panel panel-primary"><div class="panel-heading"><b>' + (h.type === 'out' ? 'سند تسليم عهدة' : 'سند ارتجاع عهدة') + '</b><span class="pull-left">' + h.doc_no + '</span></div><div class="panel-body">' + body + '</div></div></div>';
+            '<div class="panel panel-primary"><div class="panel-heading"><b>' + (h.type === 'out' ? 'سند تسليم عهدة' : 'سند مرتجع عهدة') + '</b><span class="pull-left">' + h.doc_no + '</span></div><div class="panel-body">' + body + '</div></div></div>';
     }
 
     window.DEMO = {
@@ -860,7 +860,7 @@
 
     function printHtml(p) {
         var e = esc, h = null, emp, items, title;
-        if (p.h) { h = handoverView(+p.h, true); emp = byId('employees', h.employee_id); items = h.items; title = h.type === 'out' ? 'سند تسليم عهدة' : 'سند ارتجاع عهدة'; }
+        if (p.h) { h = handoverView(+p.h, true); emp = byId('employees', h.employee_id); items = h.items; title = h.type === 'out' ? 'سند تسليم عهدة' : 'سند مرتجع عهدة'; }
         else {
             emp = byId('employees', p.emp);
             items = activeOf(emp.id).map(function (c) { var it = byId('items', c.item_id), ho = byId('handovers', c.out_handover_id); return decorate($.extend({}, c, itemFields(it), { doc_no: ho.doc_no })); });

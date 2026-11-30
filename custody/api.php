@@ -128,7 +128,7 @@ function save_employee()
         fail('كود الموظف مستخدم لموظف آخر');
     }
     if ($id && !$row['active'] && q_val('SELECT COUNT(*) FROM custody WHERE employee_id = ? AND in_handover_id IS NULL', [$id])) {
-        fail('لا يمكن إيقاف موظف لديه عهدة قائمة، قم بارتجاع العهدة أولًا');
+        fail('لا يمكن إيقاف موظف لديه عهدة قائمة، اعمل مرتجع للعهدة الأول');
     }
     if ($id) {
         update('employees', $id, $row);
@@ -244,7 +244,7 @@ function save_item()
     if (!in_array($row['item_condition'], ITEM_CONDITIONS, true)) {
         fail('حالة الصنف غير صحيحة');
     }
-    // حالة "مسلمة" تتغير فقط من خلال سندات التسليم والارتجاع
+    // حالة "مسلمة" تتغير فقط من خلال سندات التسليم والمرتجع
     $status = in_str('status', 32);
     if ($old && $old['status'] === 'مسلمة') {
         $status = 'مسلمة';
@@ -421,13 +421,13 @@ function do_return(array $lines, $date, $notes)
     foreach ($lines as $line) {
         $c = q_one('SELECT * FROM custody WHERE id = ?', [(int)($line['custody_id'] ?? 0)]);
         if (!$c || $c['in_handover_id']) {
-            fail('أحد الأصناف تم ارتجاعه بالفعل، حدّث الصفحة');
+            fail('أحد الأصناف مرتجع بالفعل، حدّث الصفحة');
         }
         if ($employeeId !== null && $employeeId !== (int)$c['employee_id']) {
-            fail('سند الارتجاع يجب أن يكون لموظف واحد');
+            fail('سند المرتجع يجب أن يكون لموظف واحد');
         }
         if ($date < $c['assigned_at']) {
-            fail('تاريخ الارتجاع قبل تاريخ التسليم');
+            fail('تاريخ المرتجع قبل تاريخ التسليم');
         }
         $employeeId = (int)$c['employee_id'];
         $rows[] = [$c, $line];
@@ -451,7 +451,7 @@ function do_return(array $lines, $date, $notes)
         update('items', $c['item_id'], ['status' => $status, 'item_condition' => $cond]);
     }
     $emp = q_val('SELECT name FROM employees WHERE id = ?', [$employeeId]);
-    log_activity('ارتجاع عهدة', 'handover', $hid, $emp . ' - ' . count($rows) . ' صنف');
+    log_activity('مرتجع عهدة', 'handover', $hid, $emp . ' - ' . count($rows) . ' صنف');
     return [$hid, $employeeId];
 }
 
@@ -1120,7 +1120,7 @@ function handle($action)
             };
             if ($what === 'handovers') {
                 $rows = array_map(function ($h) {
-                    return [$h['doc_no'], $h['type'] === 'out' ? 'تسليم' : 'ارتجاع', $h['doc_date'], $h['employee_name'], $h['department'], $h['items_count'],
+                    return [$h['doc_no'], $h['type'] === 'out' ? 'تسليم' : 'مرتجع', $h['doc_date'], $h['employee_name'], $h['department'], $h['items_count'],
                         ack_status_text($h['ack_at'], $h['paper_signed_on']), $h['ack_at'], $h['ack_name'], $h['paper_signed_on'], $h['paper_by_name'], $h['paper_uploaded_at'],
                         $h['created_by_name']];
                 }, handovers_query());
@@ -1133,7 +1133,7 @@ function handle($action)
                         [$r['value'], $r['assigned_at'], $r['condition_out'], ack_status_text($r['out_ack_at'], $r['out_paper_on']), $r['returned_at'], $r['condition_in'], $r['in_doc_no']]);
                 }, custody_query());
                 csv_out('custody-' . today() . '.csv', array_merge(['رقم سند التسليم', 'كود الموظف', 'الموظف', 'القسم', 'كود الأصل', 'الصنف'], $specHeads,
-                    ['القيمة', 'تاريخ التسليم', 'الحالة عند التسليم', 'توقيع الموظف', 'تاريخ الارتجاع', 'الحالة عند الارتجاع', 'رقم سند الارتجاع']), $rows);
+                    ['القيمة', 'تاريخ التسليم', 'الحالة عند التسليم', 'توقيع الموظف', 'تاريخ المرتجع', 'الحالة عند المرتجع', 'رقم سند المرتجع']), $rows);
             }
             if ($what === 'items') {
                 $rows = array_map(function ($r) use ($specCells) {

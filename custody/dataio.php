@@ -3,7 +3,7 @@
 // علشان الملف اللي بيتنزل يتملى ويترفع تاني زي ما هو. الربط بين الأوراق بالأكواد، مش بأرقام الصفوف.
 require_once __DIR__ . '/xlsx.php';
 
-const DX_VERSION = 'CUSTODY-XLSX-1';
+const DX_VERSION = 'CUSTODY-XLSX-2';
 const DX_MAX_ROWS = 5000;
 const DX_MAX_FILE_MB = 10;
 const DX_INFO_SHEET = 'تعليمات';
@@ -99,9 +99,9 @@ function dx_spec()
         $ro('item_type', 'نوع الصنف', 12),
         $ro('item_name', 'الصنف', 22),
         $ro('ack', 'حالة توقيع السند', 18),
-        $ro('returned_at', 'تاريخ الارتجاع', 13),
-        $ro('in_doc', 'رقم سند الارتجاع', 17),
-        $ro('condition_in', 'الحالة عند الارتجاع', 14),
+        $ro('returned_at', 'تاريخ المرتجع', 13),
+        $ro('in_doc', 'رقم سند المرتجع', 17),
+        $ro('condition_in', 'الحالة عند المرتجع', 14),
     ]];
     $spec['handovers'] = ['name' => 'السندات (للقراءة فقط)', 'readonly' => true, 'cols' => array_map(function ($c) {
         return ['key' => $c[0], 'title' => $c[1], 'head' => 'ro', 'width' => $c[2], 'kind' => $c[3] ?? 'text'];
@@ -161,7 +161,7 @@ function dx_export_rows()
         JOIN handovers ho ON ho.id = c.out_handover_id LEFT JOIN handovers hi ON hi.id = c.in_handover_id
         ORDER BY c.out_handover_id, c.id'));
     $out['handovers'] = array_map(function ($h) {
-        $h['type'] = $h['type'] === 'out' ? 'تسليم' : 'ارتجاع';
+        $h['type'] = $h['type'] === 'out' ? 'تسليم' : 'مرتجع';
         $h['ack'] = ack_status_text($h['ack_at'], $h['paper_signed_on']);
         return $h;
     }, q_all('SELECT h.doc_no, h.type, h.doc_date, h.ack_at, h.ack_name, h.paper_signed_on, h.notes, h.created_at,
@@ -225,7 +225,7 @@ function dx_info_sheet($kind)
         '6. الربط بين الأوراق بالأكواد مش بأرقام الصفوف: العهدة بتشاور على «كود الموظف» و«كود الأصل» أو الرقم التسلسلي، وماكينة POS بتشاور على كود الشريحة أو رقم الخط.',
         '7. عهدة جديدة: في ورقة «العهد» سيب «رقم سند التسليم» فاضي. صفوف نفس الموظف بنفس التاريخ بتتجمع في سند تسليم واحد «بانتظار التوقيع». الصنف لازم يكون «متاحة» ومش في عهدة حد.',
         '8. الخلية الفاضية معناها «من غير تغيير» ومابتمسحش قيمة موجودة. وغياب أي سجل من الملف مابيمسحوش من النظام.',
-        '9. التوقيعات وحالة التوقيع والإقرارات الموقّعة وكلمات المرور والصلاحيات مابتتستوردش من الملف. ورقة «السندات» للمراجعة بس. ارتجاع العهد بيتعمل من النظام.',
+        '9. التوقيعات وحالة التوقيع والإقرارات الموقّعة وكلمات المرور والصلاحيات مابتتستوردش من الملف. ورقة «السندات» للمراجعة بس. مرتجع العهد بيتعمل من النظام.',
         '10. قبل الحفظ النظام بيعرض معاينة: الجديد والموجود والتعديلات والأخطاء برقم الصف والعمود. ولو فيه خطأ واحد مفيش أي حاجة بتتحفظ.',
         '11. الوضع الافتراضي «إضافة سجلات جديدة فقط». تحديث السجلات الموجودة اختيار منفصل لمدير النظام، وبيظهر فيه كل تعديل قبل التأكيد.',
         '12. رفع نفس الملف تاني مابيكررش البيانات: الموظف بيتعرف بكوده، والصنف بكوده أو برقمه التسلسلي، والعهدة بالموظف والصنف.',
@@ -612,7 +612,7 @@ function dx_plan(array $data, $mode)
             continue;
         }
         if (isset($set['active']) && !$set['active'] && !empty($holding[$ex['id']])) {
-            $P->err('employees', $n, 'active', 'لا يمكن إيقاف موظف لديه عهدة قائمة، اعمل ارتجاع العهدة الأول');
+            $P->err('employees', $n, 'active', 'لا يمكن إيقاف موظف لديه عهدة قائمة، اعمل مرتجع للعهدة الأول');
             continue;
         }
         $P->ops['emp_upd'][] = ['row' => $n, 'id' => (int)$ex['id'], 'set' => $set];
@@ -815,7 +815,7 @@ function dx_plan(array $data, $mode)
             }
             if ($upd && $changes) {
                 if (isset($set['status']) && ($ex['status'] === 'مسلمة' || $set['status'] === 'مسلمة')) {
-                    $P->err($key, $n, 'status', $ex['status'] === 'مسلمة' ? 'الصنف في عهدة موظف، ووضعه بيتغير بالارتجاع من النظام بس' : 'الوضع «مسلمة» بيتحدد لوحده من ورقة العهد');
+                    $P->err($key, $n, 'status', $ex['status'] === 'مسلمة' ? 'الصنف في عهدة موظف، ووضعه بيتغير بالمرتجع من النظام بس' : 'الوضع «مسلمة» بيتحدد لوحده من ورقة العهد');
                     continue;
                 }
                 if (isset($set['serial_no']) && isset($iBySerial[$set['serial_no']]) && (int)$iBySerial[$set['serial_no']]['id'] !== (int)$ex['id']) {
@@ -982,7 +982,7 @@ function dx_plan(array $data, $mode)
                 $P->counts['custody']['same']++;
                 continue;
             }
-            $P->err('custody', $n, 'item', 'الصنف في عهدة ' . $a['name'] . ($a['code'] ? ' (' . $a['code'] . ')' : '') . ' من ' . $a['assigned_at'] . ' بالسند ' . $a['doc_no'] . '. اعمل ارتجاع الأول');
+            $P->err('custody', $n, 'item', 'الصنف في عهدة ' . $a['name'] . ($a['code'] ? ' (' . $a['code'] . ')' : '') . ' من ' . $a['assigned_at'] . ' بالسند ' . $a['doc_no'] . '. اعمل مرتجع الأول');
             continue;
         }
         $itemKey = $item['id'] ? 'id:' . $item['id'] : 'new:' . $item['new'];

@@ -60,7 +60,7 @@ return [
         linked_sim_id INT
     ){TBL}",
 
-    // سند تسليم (out) أو سند ارتجاع (in) — يجمع عدة أصناف ويوقّعه الموظف إلكترونيًا
+    // سند تسليم (out) أو سند مرتجع (in) — يجمع عدة أصناف ويوقّعه الموظف إلكترونيًا
     "CREATE TABLE IF NOT EXISTS handovers (
         id {PK},
         doc_no VARCHAR(32),
@@ -103,7 +103,7 @@ return [
         replaced_at VARCHAR(19)
     ){TBL}",
 
-    // كل صنف في عهدة موظف: من سند تسليم حتى سند ارتجاع
+    // كل صنف في عهدة موظف: من سند تسليم حتى سند مرتجع
     "CREATE TABLE IF NOT EXISTS custody (
         id {PK},
         item_id INT NOT NULL,

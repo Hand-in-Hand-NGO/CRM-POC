@@ -1,5 +1,5 @@
 <?php
-// طباعة: سند تسليم/ارتجاع (?h=ID) أو بيان عهدة موظف / إخلاء طرف (?emp=ID)
+// طباعة: سند تسليم/مرتجع (?h=ID) أو بيان عهدة موظف / إخلاء طرف (?emp=ID)
 require __DIR__ . '/lib.php';
 if (!current_user()) {
     header('Location: index.php');
@@ -17,7 +17,7 @@ if (!empty($_GET['h'])) {
         exit('السند غير موجود');
     }
     $items = handover_items($h['id'], $h['type']);
-    $title = ($h['type'] === 'out' ? 'سند تسليم عهدة' : 'سند ارتجاع عهدة') . ' ' . $h['doc_no'];
+    $title = ($h['type'] === 'out' ? 'سند تسليم عهدة' : 'سند مرتجع عهدة') . ' ' . $h['doc_no'];
 } elseif (!empty($_GET['emp'])) {
     $emp = q_one('SELECT * FROM employees WHERE id = ?', [(int)$_GET['emp']]);
     if (!$emp) {
@@ -52,7 +52,7 @@ page_head($title);
             <div class="sheet-org"><?= h(cfg('org_name')) ?></div>
             <div class="info-label"><?= h(cfg('app_name')) ?></div>
         </div>
-        <h2><?= h($h ? ($h['type'] === 'out' ? 'سند تسليم عهدة' : 'سند ارتجاع عهدة') : $title) ?></h2>
+        <h2><?= h($h ? ($h['type'] === 'out' ? 'سند تسليم عهدة' : 'سند مرتجع عهدة') : $title) ?></h2>
         <div class="sheet-meta">
             <?php if ($h): ?>
                 <div><span class="info-label">رقم السند:</span> <b><?= h($h['doc_no']) ?></b></div>
