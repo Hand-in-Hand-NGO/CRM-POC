@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v7';
+    var KEY = 'custody-demo-v8';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -18,9 +18,10 @@
         users: { section: 'users', label: 'إدارة المستخدمين وصلاحياتهم' },
         log: { section: 'users', label: 'سجل العمليات' },
         settings: { section: 'settings', label: 'إعدادات الأصناف وحقولها' },
+        maint: { section: 'maint', label: 'طلبات الصيانة (IT): تحديد العطل ومدة الصيانة وإنهاء الطلب' },
         self: { section: 'portal', label: 'عهدتي: يشوف العهدة اللي معاه ويطلب صيانة (لازم الحساب يكون مربوط بموظف)' }
     };
-    var SECTIONS = { system: 'نظام العهد', users: 'المستخدمين', settings: 'الإعدادات', portal: 'عهدتي' };
+    var SECTIONS = { system: 'نظام العهد', maint: 'الصيانة', users: 'المستخدمين', settings: 'الإعدادات', portal: 'عهدتي' };
     var MAINT_STATUSES = { 'new': 'جديد', in_progress: 'جاري التنفيذ', done: 'تم الإصلاح', rejected: 'مرفوض' };
     function userPerms(u) {
         if (u.role === 'admin') return Object.keys(PERMS);
@@ -54,7 +55,7 @@
         db.users.push({ id: 2, username: 'store', name: 'مسؤول المخزن', role: 'user', perms: ['system', 'edit', 'excel'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'store1234' });
         db.users.push({ id: 3, username: 'viewer', name: 'مراجع الحسابات', role: 'user', perms: ['system'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'viewer1234' });
         db.users.push({ id: 4, username: 'hrm', name: 'مسؤول الموارد البشرية', role: 'user', perms: ['users', 'log'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hrm12345' });
-        db.users.push({ id: 5, username: 'it', name: 'مسؤول IT', role: 'user', perms: ['settings', 'system'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'it123456' });
+        db.users.push({ id: 5, username: 'it', name: 'مسؤول IT', role: 'user', perms: ['maint', 'settings'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'it123456' });
         db.users.push({ id: 6, username: 'ahmed', name: 'أحمد محمد عبد الله', role: 'user', perms: ['self'], employee_id: 1, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'ahmed123' });
         db.users.push({ id: 7, username: 'sara', name: 'سارة إبراهيم', role: 'user', perms: ['self'], employee_id: 4, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'sara1234' });
         db.seq.users = 7;
@@ -107,9 +108,11 @@
         sign(r, 'سارة إبراهيم');
         // طلبات صيانة تجريبية من "عهدتي"
         var c2 = DB.custody.filter(function (c) { return c.item_id === 2 && !c.in_handover_id; })[0];
-        DB.maint.push({ id: nextId('maint'), item_id: 2, employee_id: 4, custody_id: c2.id, requested_by: 7, problem: 'الكيبورد فيه زراير مش شغالة (حرف الألف والباء)', priority: 'عادي', status: 'new', response: '', handled_by: null, created_at: today(-1) + ' 10:15:00', updated_at: null, closed_at: null });
+        DB.maint.push({ id: nextId('maint'), item_id: 2, employee_id: 4, custody_id: c2.id, requested_by: 7, problem: 'الكيبورد فيه زراير مش شغالة (حرف الألف والباء)', priority: 'عادي', status: 'new', response: '', fault: null, expected_days: null, started_at: null, handled_by: null, created_at: today(-1) + ' 10:15:00', updated_at: null, closed_at: null });
         var c1 = DB.custody.filter(function (c) { return c.item_id === 1 && !c.in_handover_id; })[0];
-        DB.maint.push({ id: nextId('maint'), item_id: 1, employee_id: 1, custody_id: c1.id, requested_by: 6, problem: 'البطارية بتخلص بسرعة جدًا', priority: 'عادي', status: 'done', response: 'اتغيرت البطارية', handled_by: 2, created_at: today(-20) + ' 09:00:00', updated_at: today(-18) + ' 13:00:00', closed_at: today(-18) + ' 13:00:00' });
+        DB.maint.push({ id: nextId('maint'), item_id: 1, employee_id: 1, custody_id: c1.id, requested_by: 6, problem: 'البطارية بتخلص بسرعة جدًا', priority: 'عادي', status: 'done', response: 'اتغيرت البطارية', fault: 'البطارية ضعفت (صحتها 40%) ومحتاجة تتغير', expected_days: 3, started_at: today(-19) + ' 11:00:00', handled_by: 5, created_at: today(-20) + ' 09:00:00', updated_at: today(-16) + ' 13:00:00', closed_at: today(-16) + ' 13:00:00' });
+        var c8 = DB.custody.filter(function (c) { return c.item_id === 8 && !c.in_handover_id; })[0];
+        DB.maint.push({ id: nextId('maint'), item_id: 8, employee_id: 6, custody_id: c8.id, requested_by: null, problem: 'الويندوز بيعمل ريستارت لوحده', priority: 'عاجل', status: 'in_progress', response: 'استلمنا الجهاز، وهنسلّمه بعد التسطيب', fault: 'ويندوز بايظ ومحتاج تسطيب من جديد', expected_days: 2, started_at: today(-4) + ' 12:00:00', handled_by: 5, created_at: today(-5) + ' 09:30:00', updated_at: today(-4) + ' 12:00:00', closed_at: null });
         DB.log = [];
         log('إنشاء البيانات التجريبية', null, null, '');
         save();
@@ -904,8 +907,12 @@
         var order = { 'new': 0, in_progress: 1 };
         return DB.maint.filter(filter).sort(function (a, b) { return ((order[a.status] !== undefined ? order[a.status] : 2) - (order[b.status] !== undefined ? order[b.status] : 2)) || b.id - a.id; }).map(function (m) {
             var e = byId('employees', m.employee_id);
+            var open = m.status === 'new' || m.status === 'in_progress';
+            var days = Math.max(0, Math.round((Date.parse((open || !m.closed_at ? today() : m.closed_at.slice(0, 10))) - Date.parse(m.created_at.slice(0, 10))) / 864e5));
+            var exp = null;
+            if (m.expected_days) { var d0 = new Date(Date.parse((m.started_at || m.created_at).slice(0, 10)) + m.expected_days * 864e5); exp = d0.toISOString().slice(0, 10); }
             return decorate($.extend({}, m, itemFields(byId('items', m.item_id)), { item_name: byId('items', m.item_id).name, employee_name: e.name, employee_code: e.code, department: e.department,
-                handled_by_name: userName(m.handled_by), status_label: MAINT_STATUSES[m.status] }));
+                handled_by_name: userName(m.handled_by), status_label: MAINT_STATUSES[m.status], days: days, is_open: open, expected_end: exp, late: !!(open && exp && today() > exp) }));
         });
     }
     A['my.custody'] = function () {
@@ -926,7 +933,7 @@
         if (problem.length < 5) fail('اكتب المشكلة بالتفصيل (5 حروف على الأقل)');
         if (DB.maint.some(function (m) { return m.custody_id === c.id && (m.status === 'new' || m.status === 'in_progress'); })) fail('فيه طلب صيانة مفتوح للجهاز ده بالفعل، استنى رد مسؤول العهد');
         var pr = p.priority === 'عاجل' ? 'عاجل' : 'عادي', id = nextId('maint');
-        DB.maint.push({ id: id, item_id: c.item_id, employee_id: e.id, custody_id: c.id, requested_by: sessUser().id, problem: problem, priority: pr, status: 'new', response: '', handled_by: null, created_at: now(), updated_at: null, closed_at: null });
+        DB.maint.push({ id: id, item_id: c.item_id, employee_id: e.id, custody_id: c.id, requested_by: sessUser().id, problem: problem, priority: pr, status: 'new', response: '', fault: null, expected_days: null, started_at: null, handled_by: null, created_at: now(), updated_at: null, closed_at: null });
         log('طلب صيانة', 'maintenance', id, byId('items', c.item_id).code + ' — ' + e.name + (pr === 'عاجل' ? ' (عاجل)' : ''));
         return A['my.custody']();
     };
@@ -938,16 +945,29 @@
             if (p.priority === 'عاجل' && m.priority !== 'عاجل') return false;
             var e = byId('employees', m.employee_id), it = byId('items', m.item_id);
             return likeOk(p, 'emp', [e.name, e.code]) && likeOk(p, 'code', [it.code]) && likeOk(p, 'serial', [it.serial_no]);
-        });
+        }).filter(function (r) { return p.late !== '1' || r.late; });
     };
+    // نفس maint_update في portal.php: diagnose / finish / reject
     A['maint.update'] = function (p) {
         var m = byId('maint', p.id); if (!m) fail('الطلب غير موجود', 404);
-        if (!MAINT_STATUSES[p.status]) fail('اختار حالة الطلب');
-        var resp = String(p.response || '').trim().slice(0, 1000);
-        if (p.status === 'rejected' && !resp) fail('اكتب سبب رفض الطلب علشان يوصل للموظف');
-        var closed = p.status === 'done' || p.status === 'rejected';
-        $.extend(m, { status: p.status, response: resp, handled_by: sessUser().id, updated_at: now(), closed_at: closed ? (m.closed_at || now()) : null });
-        log('تحديث طلب صيانة', 'maintenance', m.id, byId('items', m.item_id).code + ' — ' + MAINT_STATUSES[p.status]);
+        if (!(m.status === 'new' || m.status === 'in_progress')) fail('الطلب ده اتقفل بالفعل');
+        var resp = String(p.response || '').trim().slice(0, 1000), code = byId('items', m.item_id).code;
+        var row = { handled_by: sessUser().id, updated_at: now(), response: resp || m.response };
+        if (p.op === 'diagnose') {
+            var fault = String(p.fault || '').trim().slice(0, 1000), days = +p.expected_days;
+            if (fault.length < 3) fail('اكتب العطل');
+            if (!days || days < 1 || days > 365) fail('مدة الصيانة المتوقعة من 1 لـ 365 يوم');
+            $.extend(m, row, { fault: fault, expected_days: days, status: 'in_progress', started_at: m.started_at || now() });
+            log('تحديد عطل الصيانة', 'maintenance', m.id, code + ' — ' + fault + ' — ' + days + ' يوم');
+        } else if (p.op === 'finish') {
+            if (!m.fault) fail('حدد العطل الأول قبل إنهاء الصيانة');
+            $.extend(m, row, { status: 'done', closed_at: now(), started_at: m.started_at || now() });
+            log('إنهاء الصيانة', 'maintenance', m.id, code);
+        } else if (p.op === 'reject') {
+            if (!resp) fail('اكتب سبب رفض الطلب علشان يوصل للموظف');
+            $.extend(m, row, { status: 'rejected', closed_at: now() });
+            log('رفض طلب صيانة', 'maintenance', m.id, code + ' — ' + resp);
+        } else fail('إجراء غير معروف');
         return { ok: true };
     };
 
@@ -955,7 +975,7 @@
     var PUBLIC = { 'auth.me': 1, 'auth.session': 1, 'auth.login': 1, 'auth.logout': 1, 'auth.stop_impersonation': 1 };
     // الصلاحية المطلوبة لكل إجراء (اللي مش موجود هنا = الدخول على نظام العهد)
     var NEED = { 'sync.version': 'login', 'auth.change_password': 'login', 'auth.impersonate': 'admin', 'my.custody': 'self', 'my.maintenance_add': 'self',
-        'maint.update': 'edit', 'users.employee_options': 'users',
+        'maint.list': 'maint', 'maint.update': 'maint', 'users.employee_options': 'users',
         'users.list': 'users', 'users.save': 'users', 'log.list': 'log', 'types.list': 'settings', 'types.save': 'settings', 'types.delete': 'settings', 'types.reorder': 'settings',
         'employees.delete': 'delete', 'items.delete': 'delete', 'data.import_preview': 'excel', 'data.import_commit': 'excel',
         'employees.save': 'edit', 'items.save': 'edit', 'custody.assign': 'edit', 'custody.return': 'edit', 'custody.transfer': 'edit', 'handovers.renew_link': 'edit', 'handovers.paper_upload': 'edit' };

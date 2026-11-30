@@ -17,9 +17,10 @@ const PERMS = [
     'users' => ['section' => 'users', 'label' => 'إدارة المستخدمين وصلاحياتهم'],
     'log' => ['section' => 'users', 'label' => 'سجل العمليات'],
     'settings' => ['section' => 'settings', 'label' => 'إعدادات الأصناف وحقولها'],
+    'maint' => ['section' => 'maint', 'label' => 'طلبات الصيانة (IT): تحديد العطل ومدة الصيانة وإنهاء الطلب'],
     'self' => ['section' => 'portal', 'label' => 'عهدتي: يشوف العهدة اللي معاه ويطلب صيانة (لازم الحساب يكون مربوط بموظف)'],
 ];
-const SECTIONS = ['system' => 'نظام العهد', 'users' => 'المستخدمين', 'settings' => 'الإعدادات', 'portal' => 'عهدتي'];
+const SECTIONS = ['system' => 'نظام العهد', 'maint' => 'الصيانة', 'users' => 'المستخدمين', 'settings' => 'الإعدادات', 'portal' => 'عهدتي'];
 // حالات طلب الصيانة
 const MAINT_STATUSES = ['new' => 'جديد', 'in_progress' => 'جاري التنفيذ', 'done' => 'تم الإصلاح', 'rejected' => 'مرفوض'];
 
@@ -71,7 +72,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 8;
+const SCHEMA_VERSION = 9;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -136,6 +137,16 @@ function install_schema(PDO $pdo, $driver)
             foreach (require __DIR__ . '/schema.php' as $sql) {
                 if (preg_match('/maintenance_requests|idx_users_employee/', $sql)) {
                     $pdo->exec(str_replace(['{PK}', '{TBL}'], [$pk, $tbl], $sql));
+                }
+            }
+        }
+        if ($v < 9) {
+            // الإصدار 9: موظف الـ IT بيحدد العطل ومدة الصيانة المتوقعة. الأعمدة موجودة في الجدول الجديد (لو اتعمل في الإصدار 8 بالشكل الجديد)
+            $cols = $driver === 'mysql' ? array_column($pdo->query('SHOW COLUMNS FROM maintenance_requests')->fetchAll(PDO::FETCH_ASSOC), 'Field')
+                : array_column($pdo->query('PRAGMA table_info(maintenance_requests)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+            foreach (['fault' => 'TEXT', 'expected_days' => 'INT', 'started_at' => 'VARCHAR(19)'] as $c => $t) {
+                if (!in_array($c, $cols, true)) {
+                    $pdo->exec("ALTER TABLE maintenance_requests ADD COLUMN $c $t");
                 }
             }
         }

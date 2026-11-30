@@ -648,6 +648,8 @@ body.on-home .content-wrapper { margin-right: 0; }
 .emp-account { background: var(--hih-box-bg); border: 1px solid var(--hih-box-border); border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; }
 .perms-box { grid-template-columns: repeat(2, 1fr); }
 
+.table tbody tr.row-late > td { background: #fff4e5; }
+
 .demo-badge{background:#ff6a00;color:#fff;border-radius:10px;padding:2px 10px;font-size:11px;font-weight:700;margin-left:6px}
 </style>
 </head>
@@ -695,7 +697,7 @@ body.on-home .content-wrapper { margin-right: 0; }
             <li data-view="dashboard" data-section="system"><a href="#dashboard"><i class="fa fa-dashboard"></i> <span>لوحة المتابعة</span></a></li>
             <li data-view="mycustody" data-section="portal"><a href="#mycustody"><i class="fa fa-id-badge"></i> <span>عهدتي</span></a></li>
             <li data-view="custody" data-section="system"><a href="#custody"><i class="fa fa-exchange"></i> <span>العهد</span></a></li>
-            <li data-view="maintenance" data-section="system"><a href="#maintenance"><i class="fa fa-wrench"></i> <span>طلبات الصيانة</span> <span class="badge maint-badge" style="display:none"></span></a></li>
+            <li data-view="maintenance" data-section="maint"><a href="#maintenance"><i class="fa fa-wrench"></i> <span>طلبات الصيانة</span> <span class="badge maint-badge" style="display:none"></span></a></li>
             <li data-view="items" data-section="system"><a href="#items"><i class="fa fa-cubes"></i> <span>الأصناف والأصول</span></a></li>
             <li data-view="employees" data-section="system"><a href="#employees"><i class="fa fa-users"></i> <span>الموظفين</span></a></li>
             <li data-view="data" data-section="system"><a href="#data"><i class="fa fa-file-excel-o"></i> <span>استيراد وتصدير Excel</span></a></li>
@@ -1252,7 +1254,7 @@ window.CUSTODY_TYPES = {
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v7';
+    var KEY = 'custody-demo-v8';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -1269,9 +1271,10 @@ window.CUSTODY_TYPES = {
         users: { section: 'users', label: 'إدارة المستخدمين وصلاحياتهم' },
         log: { section: 'users', label: 'سجل العمليات' },
         settings: { section: 'settings', label: 'إعدادات الأصناف وحقولها' },
+        maint: { section: 'maint', label: 'طلبات الصيانة (IT): تحديد العطل ومدة الصيانة وإنهاء الطلب' },
         self: { section: 'portal', label: 'عهدتي: يشوف العهدة اللي معاه ويطلب صيانة (لازم الحساب يكون مربوط بموظف)' }
     };
-    var SECTIONS = { system: 'نظام العهد', users: 'المستخدمين', settings: 'الإعدادات', portal: 'عهدتي' };
+    var SECTIONS = { system: 'نظام العهد', maint: 'الصيانة', users: 'المستخدمين', settings: 'الإعدادات', portal: 'عهدتي' };
     var MAINT_STATUSES = { 'new': 'جديد', in_progress: 'جاري التنفيذ', done: 'تم الإصلاح', rejected: 'مرفوض' };
     function userPerms(u) {
         if (u.role === 'admin') return Object.keys(PERMS);
@@ -1305,7 +1308,7 @@ window.CUSTODY_TYPES = {
         db.users.push({ id: 2, username: 'store', name: 'مسؤول المخزن', role: 'user', perms: ['system', 'edit', 'excel'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'store1234' });
         db.users.push({ id: 3, username: 'viewer', name: 'مراجع الحسابات', role: 'user', perms: ['system'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'viewer1234' });
         db.users.push({ id: 4, username: 'hrm', name: 'مسؤول الموارد البشرية', role: 'user', perms: ['users', 'log'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hrm12345' });
-        db.users.push({ id: 5, username: 'it', name: 'مسؤول IT', role: 'user', perms: ['settings', 'system'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'it123456' });
+        db.users.push({ id: 5, username: 'it', name: 'مسؤول IT', role: 'user', perms: ['maint', 'settings'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'it123456' });
         db.users.push({ id: 6, username: 'ahmed', name: 'أحمد محمد عبد الله', role: 'user', perms: ['self'], employee_id: 1, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'ahmed123' });
         db.users.push({ id: 7, username: 'sara', name: 'سارة إبراهيم', role: 'user', perms: ['self'], employee_id: 4, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'sara1234' });
         db.seq.users = 7;
@@ -1358,9 +1361,11 @@ window.CUSTODY_TYPES = {
         sign(r, 'سارة إبراهيم');
         // طلبات صيانة تجريبية من "عهدتي"
         var c2 = DB.custody.filter(function (c) { return c.item_id === 2 && !c.in_handover_id; })[0];
-        DB.maint.push({ id: nextId('maint'), item_id: 2, employee_id: 4, custody_id: c2.id, requested_by: 7, problem: 'الكيبورد فيه زراير مش شغالة (حرف الألف والباء)', priority: 'عادي', status: 'new', response: '', handled_by: null, created_at: today(-1) + ' 10:15:00', updated_at: null, closed_at: null });
+        DB.maint.push({ id: nextId('maint'), item_id: 2, employee_id: 4, custody_id: c2.id, requested_by: 7, problem: 'الكيبورد فيه زراير مش شغالة (حرف الألف والباء)', priority: 'عادي', status: 'new', response: '', fault: null, expected_days: null, started_at: null, handled_by: null, created_at: today(-1) + ' 10:15:00', updated_at: null, closed_at: null });
         var c1 = DB.custody.filter(function (c) { return c.item_id === 1 && !c.in_handover_id; })[0];
-        DB.maint.push({ id: nextId('maint'), item_id: 1, employee_id: 1, custody_id: c1.id, requested_by: 6, problem: 'البطارية بتخلص بسرعة جدًا', priority: 'عادي', status: 'done', response: 'اتغيرت البطارية', handled_by: 2, created_at: today(-20) + ' 09:00:00', updated_at: today(-18) + ' 13:00:00', closed_at: today(-18) + ' 13:00:00' });
+        DB.maint.push({ id: nextId('maint'), item_id: 1, employee_id: 1, custody_id: c1.id, requested_by: 6, problem: 'البطارية بتخلص بسرعة جدًا', priority: 'عادي', status: 'done', response: 'اتغيرت البطارية', fault: 'البطارية ضعفت (صحتها 40%) ومحتاجة تتغير', expected_days: 3, started_at: today(-19) + ' 11:00:00', handled_by: 5, created_at: today(-20) + ' 09:00:00', updated_at: today(-16) + ' 13:00:00', closed_at: today(-16) + ' 13:00:00' });
+        var c8 = DB.custody.filter(function (c) { return c.item_id === 8 && !c.in_handover_id; })[0];
+        DB.maint.push({ id: nextId('maint'), item_id: 8, employee_id: 6, custody_id: c8.id, requested_by: null, problem: 'الويندوز بيعمل ريستارت لوحده', priority: 'عاجل', status: 'in_progress', response: 'استلمنا الجهاز، وهنسلّمه بعد التسطيب', fault: 'ويندوز بايظ ومحتاج تسطيب من جديد', expected_days: 2, started_at: today(-4) + ' 12:00:00', handled_by: 5, created_at: today(-5) + ' 09:30:00', updated_at: today(-4) + ' 12:00:00', closed_at: null });
         DB.log = [];
         log('إنشاء البيانات التجريبية', null, null, '');
         save();
@@ -2155,8 +2160,12 @@ window.CUSTODY_TYPES = {
         var order = { 'new': 0, in_progress: 1 };
         return DB.maint.filter(filter).sort(function (a, b) { return ((order[a.status] !== undefined ? order[a.status] : 2) - (order[b.status] !== undefined ? order[b.status] : 2)) || b.id - a.id; }).map(function (m) {
             var e = byId('employees', m.employee_id);
+            var open = m.status === 'new' || m.status === 'in_progress';
+            var days = Math.max(0, Math.round((Date.parse((open || !m.closed_at ? today() : m.closed_at.slice(0, 10))) - Date.parse(m.created_at.slice(0, 10))) / 864e5));
+            var exp = null;
+            if (m.expected_days) { var d0 = new Date(Date.parse((m.started_at || m.created_at).slice(0, 10)) + m.expected_days * 864e5); exp = d0.toISOString().slice(0, 10); }
             return decorate($.extend({}, m, itemFields(byId('items', m.item_id)), { item_name: byId('items', m.item_id).name, employee_name: e.name, employee_code: e.code, department: e.department,
-                handled_by_name: userName(m.handled_by), status_label: MAINT_STATUSES[m.status] }));
+                handled_by_name: userName(m.handled_by), status_label: MAINT_STATUSES[m.status], days: days, is_open: open, expected_end: exp, late: !!(open && exp && today() > exp) }));
         });
     }
     A['my.custody'] = function () {
@@ -2177,7 +2186,7 @@ window.CUSTODY_TYPES = {
         if (problem.length < 5) fail('اكتب المشكلة بالتفصيل (5 حروف على الأقل)');
         if (DB.maint.some(function (m) { return m.custody_id === c.id && (m.status === 'new' || m.status === 'in_progress'); })) fail('فيه طلب صيانة مفتوح للجهاز ده بالفعل، استنى رد مسؤول العهد');
         var pr = p.priority === 'عاجل' ? 'عاجل' : 'عادي', id = nextId('maint');
-        DB.maint.push({ id: id, item_id: c.item_id, employee_id: e.id, custody_id: c.id, requested_by: sessUser().id, problem: problem, priority: pr, status: 'new', response: '', handled_by: null, created_at: now(), updated_at: null, closed_at: null });
+        DB.maint.push({ id: id, item_id: c.item_id, employee_id: e.id, custody_id: c.id, requested_by: sessUser().id, problem: problem, priority: pr, status: 'new', response: '', fault: null, expected_days: null, started_at: null, handled_by: null, created_at: now(), updated_at: null, closed_at: null });
         log('طلب صيانة', 'maintenance', id, byId('items', c.item_id).code + ' — ' + e.name + (pr === 'عاجل' ? ' (عاجل)' : ''));
         return A['my.custody']();
     };
@@ -2189,16 +2198,29 @@ window.CUSTODY_TYPES = {
             if (p.priority === 'عاجل' && m.priority !== 'عاجل') return false;
             var e = byId('employees', m.employee_id), it = byId('items', m.item_id);
             return likeOk(p, 'emp', [e.name, e.code]) && likeOk(p, 'code', [it.code]) && likeOk(p, 'serial', [it.serial_no]);
-        });
+        }).filter(function (r) { return p.late !== '1' || r.late; });
     };
+    // نفس maint_update في portal.php: diagnose / finish / reject
     A['maint.update'] = function (p) {
         var m = byId('maint', p.id); if (!m) fail('الطلب غير موجود', 404);
-        if (!MAINT_STATUSES[p.status]) fail('اختار حالة الطلب');
-        var resp = String(p.response || '').trim().slice(0, 1000);
-        if (p.status === 'rejected' && !resp) fail('اكتب سبب رفض الطلب علشان يوصل للموظف');
-        var closed = p.status === 'done' || p.status === 'rejected';
-        $.extend(m, { status: p.status, response: resp, handled_by: sessUser().id, updated_at: now(), closed_at: closed ? (m.closed_at || now()) : null });
-        log('تحديث طلب صيانة', 'maintenance', m.id, byId('items', m.item_id).code + ' — ' + MAINT_STATUSES[p.status]);
+        if (!(m.status === 'new' || m.status === 'in_progress')) fail('الطلب ده اتقفل بالفعل');
+        var resp = String(p.response || '').trim().slice(0, 1000), code = byId('items', m.item_id).code;
+        var row = { handled_by: sessUser().id, updated_at: now(), response: resp || m.response };
+        if (p.op === 'diagnose') {
+            var fault = String(p.fault || '').trim().slice(0, 1000), days = +p.expected_days;
+            if (fault.length < 3) fail('اكتب العطل');
+            if (!days || days < 1 || days > 365) fail('مدة الصيانة المتوقعة من 1 لـ 365 يوم');
+            $.extend(m, row, { fault: fault, expected_days: days, status: 'in_progress', started_at: m.started_at || now() });
+            log('تحديد عطل الصيانة', 'maintenance', m.id, code + ' — ' + fault + ' — ' + days + ' يوم');
+        } else if (p.op === 'finish') {
+            if (!m.fault) fail('حدد العطل الأول قبل إنهاء الصيانة');
+            $.extend(m, row, { status: 'done', closed_at: now(), started_at: m.started_at || now() });
+            log('إنهاء الصيانة', 'maintenance', m.id, code);
+        } else if (p.op === 'reject') {
+            if (!resp) fail('اكتب سبب رفض الطلب علشان يوصل للموظف');
+            $.extend(m, row, { status: 'rejected', closed_at: now() });
+            log('رفض طلب صيانة', 'maintenance', m.id, code + ' — ' + resp);
+        } else fail('إجراء غير معروف');
         return { ok: true };
     };
 
@@ -2206,7 +2228,7 @@ window.CUSTODY_TYPES = {
     var PUBLIC = { 'auth.me': 1, 'auth.session': 1, 'auth.login': 1, 'auth.logout': 1, 'auth.stop_impersonation': 1 };
     // الصلاحية المطلوبة لكل إجراء (اللي مش موجود هنا = الدخول على نظام العهد)
     var NEED = { 'sync.version': 'login', 'auth.change_password': 'login', 'auth.impersonate': 'admin', 'my.custody': 'self', 'my.maintenance_add': 'self',
-        'maint.update': 'edit', 'users.employee_options': 'users',
+        'maint.list': 'maint', 'maint.update': 'maint', 'users.employee_options': 'users',
         'users.list': 'users', 'users.save': 'users', 'log.list': 'log', 'types.list': 'settings', 'types.save': 'settings', 'types.delete': 'settings', 'types.reorder': 'settings',
         'employees.delete': 'delete', 'items.delete': 'delete', 'data.import_preview': 'excel', 'data.import_commit': 'excel',
         'employees.save': 'edit', 'items.save': 'edit', 'custody.assign': 'edit', 'custody.return': 'edit', 'custody.transfer': 'edit', 'handovers.renew_link': 'edit', 'handovers.paper_upload': 'edit' };
@@ -2490,18 +2512,19 @@ window.CUSTODY_TYPES = {
 
     // كل صفحة تابعة لأنهي قسم وأنهي صلاحية
     var VIEW_ACCESS = { dashboard: ['system', 'system'], custody: ['system', 'system'], items: ['system', 'system'], employees: ['system', 'system'],
-        data: ['system', 'excel'], users: ['users', 'users'], log: ['users', 'log'], types: ['settings', 'settings'], maintenance: ['system', 'system'], mycustody: ['portal', 'self'] };
+        data: ['system', 'excel'], users: ['users', 'users'], log: ['users', 'log'], types: ['settings', 'settings'], maintenance: ['maint', 'maint'], mycustody: ['portal', 'self'] };
     var SECTION_INFO = {
         system: { icon: 'fa-briefcase', color: '#0093e9', home: 'dashboard', desc: 'العهد والتسليم والمرتجع، والأصناف والموظفين، ولوحة المتابعة' },
         users: { icon: 'fa-user-secret', color: '#7b5ea7', home: 'users', desc: 'إضافة المستخدمين وتحديد صلاحيات كل واحد، وسجل العمليات' },
         settings: { icon: 'fa-cogs', color: '#ff6a00', home: 'types', desc: 'الأصناف (أجهزة وغيرها) والبيانات اللي بتتسجل لكل صنف' },
+        maint: { icon: 'fa-wrench', color: '#13a8a8', home: 'maintenance', desc: 'طلبات الصيانة من الموظفين: تحديد العطل ومدة الصيانة وإنهاؤها' },
         portal: { icon: 'fa-id-badge', color: '#31c860', home: 'mycustody', desc: 'العهدة اللي معاك، والتوقيع على السندات، وطلبات الصيانة' }
     };
     // "عهدتي" محتاجة الحساب يكون مربوط بموظف
     function canView(v) { return !VIEW_ACCESS[v] || (has(VIEW_ACCESS[v][1]) && (v !== 'mycustody' || !!S.user.employee_id)); }
     // الأقسام اللي المستخدم يقدر يدخلها، وأول صفحة مسموحة في كل قسم
     function mySections() {
-        return ['portal', 'system', 'settings', 'users'].map(function (sec) {
+        return ['portal', 'system', 'maint', 'settings', 'users'].map(function (sec) {
             var views = Object.keys(VIEW_ACCESS).filter(function (v) { return VIEW_ACCESS[v][0] === sec && canView(v); });
             if (!views.length) return null;
             return { key: sec, first: views.indexOf(SECTION_INFO[sec].home) >= 0 ? SECTION_INFO[sec].home : views[0] };
@@ -2890,7 +2913,7 @@ window.CUSTODY_TYPES = {
                 return '<a class="type-kpi type-' + t + '" style="border-right-color:' + typeColor(t) + '" href="#custody" data-tab-link="' + t + '"><i class="fa ' + typeDef(t).icon + '" style="color:' + typeColor(t) + '"></i><div><b>' + esc(typeDef(t).plural) + '</b>' +
                     '<span>' + r.assigned + ' في العهدة · ' + r.available + ' متاحة · ' + r.total + ' إجمالي</span></div></a>';
             }).join('') + '</div>';
-            if (d.maint_new) html += '<a class="maint-alert" href="#maintenance" data-preset=\'' + esc(JSON.stringify({ status: 'new' })) + '\'><i class="fa fa-wrench"></i> فيه <b>' + d.maint_new +
+            if (d.maint_new && has('maint')) html += '<a class="maint-alert" href="#maintenance" data-preset=\'' + esc(JSON.stringify({ status: 'new' })) + '\'><i class="fa fa-wrench"></i> فيه <b>' + d.maint_new +
                 '</b> طلب صيانة جديد من الموظفين مستني ردك <span class="btn btn-warning btn-xs btn-action">عرض الطلبات</span></a>';
             setMaintBadge(d.maint_new);
             html += '<div class="vs-kpi-grid kpi-6">' +
@@ -3695,7 +3718,8 @@ window.CUSTODY_TYPES = {
             var acc = d.account;
             body = '<div class="emp-account">' + (acc ? '<i class="fa fa-id-badge"></i> حساب دخول "عهدتي": <b dir="ltr">' + esc(acc.username) + '</b>' + (+acc.active ? '' : ' <span class="label label-default">موقوف</span>')
                 : '<i class="fa fa-id-badge"></i> الموظف ملوش حساب دخول لسه' + (has('users') && +e.active ? ' <button class="btn btn-success btn-xs btn-action" id="empAccount"><i class="fa fa-user-plus"></i> إنشاء حساب دخول "عهدتي"</button>' : '')) +
-                (d.open_requests ? ' · <a href="#maintenance" data-preset=\'' + esc(JSON.stringify({ emp: e.code || e.name, status: 'open' })) + '\'><i class="fa fa-wrench"></i> ' + d.open_requests + ' طلب صيانة مفتوح</a>' : '') + '</div>' + body;
+                (d.open_requests ? ' · ' + (has('maint') ? '<a href="#maintenance" data-preset=\'' + esc(JSON.stringify({ emp: e.code || e.name, status: 'open' })) + '\'><i class="fa fa-wrench"></i> ' + d.open_requests + ' طلب صيانة مفتوح</a>'
+                    : '<span class="text-warning"><i class="fa fa-wrench"></i> ' + d.open_requests + ' طلب صيانة مفتوح عند الـ IT</span>') : '') + '</div>' + body;
             var footer = (canEdit() && +e.active ? '<button class="btn btn-success btn-action" data-act="assign" data-emp="' + e.id + '" data-emp-name="' + esc(e.name) + '"><i class="fa fa-share"></i> تسليم عهدة</button>' : '') +
                 (canEdit() && active.length ? '<button class="btn btn-warning btn-action" id="empReturn"><i class="fa fa-undo"></i> مرتجع المحدد</button><button class="btn btn-primary btn-action" id="empTransfer"><i class="fa fa-random"></i> نقل المحدد</button>' : '') +
                 '<button class="btn btn-default btn-action" data-act="print-emp" data-id="' + e.id + '"><i class="fa fa-print"></i> ' + (active.length ? 'طباعة بيان العهدة' : 'طباعة إخلاء طرف') + '</button>' +
@@ -3888,7 +3912,7 @@ window.CUSTODY_TYPES = {
     function userForm(id) {
         var u = id ? (current.rows().filter(function (r) { return r.id == id; })[0] || {}) : { active: 1, role: 'user', perms: ['system'] };
         var self = +u.id === +S.user.id, mineOnly = !isAdmin();
-        var presets = [['موظف (عهدتي بس)', ['self']], ['مسؤول عهد', ['system', 'edit', 'excel']], ['مشاهدة العهد بس', ['system']], ['إدارة المستخدمين', ['users', 'log']], ['الإعدادات بس', ['settings']]];
+        var presets = [['موظف (عهدتي بس)', ['self']], ['موظف IT (الصيانة)', ['maint']], ['مسؤول عهد', ['system', 'edit', 'excel']], ['مشاهدة العهد بس', ['system']], ['إدارة المستخدمين', ['users', 'log']], ['الإعدادات بس', ['settings']]];
         var permsBox = '<div class="perms-box">' + Object.keys(S.meta.sections).map(function (sec) {
             return '<div class="perm-section"><div class="vs-group-label"><i class="fa ' + SECTION_INFO[sec].icon + '" style="color:' + SECTION_INFO[sec].color + '"></i> ' + esc(S.meta.sections[sec]) + '</div>' +
                 Object.keys(S.meta.perms).filter(function (k) { return S.meta.perms[k].section === sec; }).map(function (k) {
@@ -3953,6 +3977,16 @@ window.CUSTODY_TYPES = {
         return '<span class="label label-' + cls + '">' + esc(txt || S.meta.maint_statuses[st] || st) + '</span>';
     }
 
+    // عدد أيام الصيانة: من يوم الطلب لحد رجوع الجهاز للموظف، ولو مفتوح لحد النهارده
+    function daysText(n) { return +n === 0 ? 'نفس اليوم' : +n === 1 ? 'يوم واحد' : +n === 2 ? 'يومين' : n + (n <= 10 ? ' أيام' : ' يوم'); }
+    function maintDaysCell(r) {
+        return (r.is_open ? '<b>' + daysText(r.days) + '</b><br><small class="info-label">لسه شغال</small>' : '<b>' + daysText(r.days) + '</b><br><small class="info-label">' + (r.status === 'done' ? 'اتسلّم ' + dt((r.closed_at || '').slice(0, 10)) : 'اتقفل') + '</small>') +
+            (r.late ? ' <span class="label label-danger">متأخر</span>' : '');
+    }
+    function maintPlanCell(r) {
+        return r.expected_days ? daysText(r.expected_days) + '<br><small class="info-label">لحد ' + dt(r.expected_end) + '</small>' : '<span class="info-label">لسه</span>';
+    }
+
     function setMaintBadge(n) { $('.maint-badge').text(n || '').toggle(!!n); }
 
     views.mycustody = function () {
@@ -3978,10 +4012,11 @@ window.CUSTODY_TYPES = {
                         : '<button class="btn btn-danger btn-sm btn-action" data-maint="' + it.id + '"><i class="fa fa-wrench"></i> طلب صيانة</button>') + '</div></div>';
             }).join('') + '</div>' : '<div class="box-table empty">مفيش أصناف في عهدتك دلوقتي</div>';
             html += '<div class="vs-chart-card my-requests"><div class="vs-group-label"><i class="fa fa-wrench"></i> طلبات الصيانة بتاعتي</div>' +
-                (d.requests.length ? '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>التاريخ</th><th>الصنف</th><th>المشكلة</th><th>الأولوية</th><th>الحالة</th><th>رد مسؤول العهد</th></tr></thead><tbody>' +
+                (d.requests.length ? '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>التاريخ</th><th>الصنف</th><th>المشكلة</th><th>الأولوية</th><th>العطل</th><th>مدة الصيانة المتوقعة</th><th>عدد أيام الصيانة</th><th>الحالة</th><th>رد الصيانة</th></tr></thead><tbody>' +
                     d.requests.map(function (r) {
                         return '<tr><td class="nowrap">' + dt(r.created_at.slice(0, 10)) + '</td><td>' + esc(r.item_name) + '<br><small class="info-label" dir="ltr">' + esc(r.code) + '</small></td><td class="details-cell">' + esc(r.problem) +
-                            '</td><td>' + (r.priority === 'عاجل' ? '<span class="label label-danger">عاجل</span>' : 'عادي') + '</td><td>' + maintLabel(r.status, r.status_label) + '</td><td class="details-cell">' +
+                            '</td><td>' + (r.priority === 'عاجل' ? '<span class="label label-danger">عاجل</span>' : 'عادي') + '</td><td class="details-cell">' + (r.fault ? esc(r.fault) : '<span class="info-label">لسه</span>') +
+                            '</td><td class="nowrap">' + maintPlanCell(r) + '</td><td class="nowrap">' + maintDaysCell(r) + '</td><td>' + maintLabel(r.status, r.status_label) + '</td><td class="details-cell">' +
                             (r.response ? esc(r.response) + '<br><small class="info-label">' + esc(r.handled_by_name || '') + (r.updated_at ? ' — ' + dt(r.updated_at.slice(0, 10)) : '') + '</small>' : '<span class="info-label">لسه</span>') + '</td></tr>';
                     }).join('') + '</tbody></table></div>' : '<div class="info-label">مفيش طلبات صيانة.</div>') + '</div>';
             var $c = $('#content').off().html(html);
@@ -4005,40 +4040,67 @@ window.CUSTODY_TYPES = {
         });
     };
 
-    // ------------------------------------------------------------ "طلبات الصيانة": مسؤول العهد بيتابع ويرد على طلبات الموظفين
+    // ------------------------------------------------------------ "طلبات الصيانة": موظف الـ IT بيحدد العطل والمدة وينهي الصيانة
     views.maintenance = function () {
         current = listView({
             title: 'طلبات الصيانة', icon: 'fa-wrench', action: 'maint.list',
             filters:
                 fToggle('status', 'حالة الطلب', [['open', 'المفتوحة', 'on'], ['new', 'جديد', 'off'], ['in_progress', 'جاري التنفيذ', 'on'], ['done', 'تم الإصلاح', 'on'], ['rejected', 'مرفوض', 'off'], ['', 'الكل', 'all']], 'open') +
                 fToggle('priority', 'الأولوية', [['', 'الكل', 'all'], ['عاجل', 'العاجل بس', 'off']], '') +
+                fToggle('late', 'المتأخر عن المدة المتوقعة', [['', 'الكل', 'all'], ['1', 'المتأخر بس', 'off']], '') +
                 fText('emp', 'الموظف', 'اسم الموظف أو كوده') +
                 fText('code', 'كود الأصل', 'مثال: LT-00012', true) +
                 fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true),
-            head: '<th>#</th><th>التاريخ</th><th>الموظف</th><th>الصنف</th><th>المشكلة</th><th>الأولوية</th><th>الحالة</th><th>الرد</th><th>إجراءات</th>',
+            head: '<th>#</th><th>تاريخ الطلب</th><th>الموظف</th><th>الصنف</th><th>المشكلة (من الموظف)</th><th>الأولوية</th><th>العطل</th><th>مدة الصيانة المتوقعة</th><th>عدد أيام الصيانة</th><th>الحالة</th><th>إجراءات</th>',
             row: function (r) {
-                return '<tr class="' + (r.status === 'new' ? 'row-maint' : '') + '"><td>' + r.id + '</td><td class="nowrap">' + dt(r.created_at.slice(0, 16)) + '</td>' +
-                    '<td><a href="#" data-act="employee" data-id="' + r.employee_id + '">' + esc(r.employee_name) + '</a><br><small class="info-label">' + esc(r.department || '') + '</small></td>' +
-                    '<td><a href="#" data-act="item" data-id="' + r.item_id + '">' + esc(r.code) + '</a><br><small>' + esc(r.item_name) + '</small></td>' +
+                var acts = '';
+                if (r.status === 'new') acts = '<button class="btn btn-primary btn-xs" data-mop="diagnose" data-id="' + r.id + '"><i class="fa fa-stethoscope"></i> تحديد العطل والمدة</button> <button class="btn btn-default btn-xs" data-mop="reject" data-id="' + r.id + '"><i class="fa fa-ban"></i> رفض</button>';
+                else if (r.status === 'in_progress') acts = '<button class="btn btn-success btn-xs" data-mop="finish" data-id="' + r.id + '"><i class="fa fa-check-circle"></i> تم إنهاء الصيانة</button> <button class="btn btn-default btn-xs" data-mop="diagnose" data-id="' + r.id + '"><i class="fa fa-pencil"></i> تعديل العطل والمدة</button>';
+                return '<tr class="' + (r.status === 'new' ? 'row-maint' : r.late ? 'row-late' : '') + '"><td>' + r.id + '</td><td class="nowrap">' + dt(r.created_at.slice(0, 16)) + '</td>' +
+                    '<td>' + esc(r.employee_name) + '<br><small class="info-label">' + esc(r.department || '') + '</small></td>' +
+                    '<td>' + esc(r.code) + '<br><small>' + esc(r.item_name) + '</small><br><small class="info-label" dir="ltr">' + esc(r.serial_no || '') + '</small></td>' +
                     '<td class="details-cell">' + esc(r.problem) + '</td><td>' + (r.priority === 'عاجل' ? '<span class="label label-danger">عاجل</span>' : 'عادي') + '</td>' +
-                    '<td>' + maintLabel(r.status, r.status_label) + '</td><td class="details-cell">' + (r.response ? esc(r.response) + '<br><small class="info-label">' + esc(r.handled_by_name || '') + '</small>' : '-') + '</td>' +
-                    '<td class="nowrap">' + (canEdit() ? '<button class="btn btn-primary btn-xs" data-maint-edit="' + r.id + '"><i class="fa fa-reply"></i> الرد / تغيير الحالة</button>' : '') + '</td></tr>';
+                    '<td class="details-cell">' + (r.fault ? esc(r.fault) : '<span class="info-label">لسه</span>') + (r.response ? '<br><small class="info-label">للموظف: ' + esc(r.response) + '</small>' : '') + '</td>' +
+                    '<td class="nowrap">' + maintPlanCell(r) + '</td><td class="nowrap">' + maintDaysCell(r) + '</td>' +
+                    '<td>' + maintLabel(r.status, r.status_label) + (r.handled_by_name ? '<br><small class="info-label">' + esc(r.handled_by_name) + '</small>' : '') + '</td>' +
+                    '<td class="nowrap">' + acts + '</td></tr>';
             }
         });
-        api('maint.list', { status: 'new' }, 'GET', true).then(function (l) { setMaintBadge(l.length); });
         var view = current;
-        $('#content').on('click', '[data-maint-edit]', function () {
-            var r = view.rows().filter(function (x) { return +x.id === +$(this).data('maint-edit'); }.bind(this))[0];
-            var body = '<form id="mForm"><p><b>' + esc(r.employee_name) + '</b> — ' + esc(r.item_name) + ' <span dir="ltr" class="info-label">' + esc(r.code) + '</span></p>' +
-                '<div class="alert alert-warning small"><b>المشكلة:</b> ' + esc(r.problem) + '</div>' +
-                '<div class="form-group"><label>الحالة</label><select class="form-control" name="status">' + options(Object.keys(S.meta.maint_statuses).map(function (k) { return { value: k, text: S.meta.maint_statuses[k] }; }), r.status) + '</select></div>' +
-                '<div class="form-group"><label>الرد للموظف</label><textarea class="form-control" name="response" rows="3" maxlength="1000" placeholder="مثال: هنستلم الجهاز بكرة ونسلّمك جهاز بديل">' + esc(r.response || '') + '</textarea>' +
-                '<small class="info-label">لو الجهاز محتاج يتسحب للصيانة، اعمله مرتجع من صفحة العهد واختار وضعه "صيانة".</small></div></form>';
-            var $m = modal('<i class="fa fa-reply"></i> طلب الصيانة رقم ' + r.id, body, saveFooter());
+        var newCount = function () { api('maint.list', { status: 'new' }, 'GET', true).then(function (l) { setMaintBadge(l.length); }); };
+        newCount();
+        $('#content').on('click', '[data-mop]', function () {
+            var op = $(this).data('mop'), r = view.rows().filter(function (x) { return +x.id === +$(this).data('id'); }.bind(this))[0];
+            var head = '<p><b>' + esc(r.employee_name) + '</b> — ' + esc(r.item_name) + ' <span dir="ltr" class="info-label">' + esc(r.code) + (r.serial_no ? ' — ' + esc(r.serial_no) : '') + '</span></p>' +
+                '<div class="alert alert-warning small"><b>المشكلة من الموظف:</b> ' + esc(r.problem) + ' <span class="info-label">(من ' + daysText(r.days) + ')</span></div>';
+            var body, title, btn;
+            if (op === 'diagnose') {
+                title = '<i class="fa fa-stethoscope"></i> تحديد العطل ومدة الصيانة';
+                btn = '<button class="btn btn-primary btn-action" id="btnSave"><i class="fa fa-check"></i> حفظ</button>';
+                body = head + '<form id="mForm"><div class="form-group"><label>العطل *</label><textarea class="form-control" name="fault" rows="3" required minlength="3" maxlength="1000" placeholder="مثال: الهارد ديسك فيه باد سيكتور ومحتاج يتغير">' + esc(r.fault || '') + '</textarea></div>' +
+                    '<div class="form-group"><label>مدة الصيانة المتوقعة *</label><div class="filter-inline"><input class="form-control" type="number" name="expected_days" min="1" max="365" required value="' + esc(r.expected_days || '') + '" style="max-width:120px"> <span>يوم</span></div></div>' +
+                    '<div class="form-group"><label>رسالة للموظف (اختياري)</label><textarea class="form-control" name="response" rows="2" maxlength="1000" placeholder="مثال: هنستلم الجهاز النهارده ونرجّعهولك خلال يومين">' + esc(r.response || '') + '</textarea></div></form>';
+            } else if (op === 'finish') {
+                title = '<i class="fa fa-check-circle"></i> تم إنهاء الصيانة';
+                btn = '<button class="btn btn-success btn-action" id="btnSave"><i class="fa fa-check"></i> إنهاء الصيانة وقفل الطلب</button>';
+                body = head + '<div class="alert alert-info small"><b>العطل:</b> ' + esc(r.fault || '') + ' · <b>المدة المتوقعة:</b> ' + daysText(r.expected_days) + ' · <b>أيام الصيانة لحد النهارده:</b> ' + daysText(r.days) + '</div>' +
+                    '<form id="mForm"><div class="form-group"><label>اللي اتعمل / رسالة للموظف (اختياري)</label><textarea class="form-control" name="response" rows="3" maxlength="1000" placeholder="مثال: اتغير الهارد بـ SSD والجهاز اتسلّم للموظف"></textarea></div>' +
+                    '<small class="info-label">بإنهاء الصيانة الطلب بيتقفل، وبيتحسب إن الجهاز رجع للموظف النهارده.</small></form>';
+            } else {
+                title = '<i class="fa fa-ban"></i> رفض طلب الصيانة';
+                btn = '<button class="btn btn-danger btn-action" id="btnSave"><i class="fa fa-ban"></i> رفض الطلب</button>';
+                body = head + '<form id="mForm"><div class="form-group"><label>سبب الرفض *</label><textarea class="form-control" name="response" rows="3" required maxlength="1000" placeholder="السبب ده هيوصل للموظف"></textarea></div></form>';
+            }
+            var $m = modal(title, body, btn + '<button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>');
             $m.find('#btnSave').on('click', function () {
-                var v = formData($m.find('#mForm')), $b = $(this).prop('disabled', true);
-                api('maint.update', { id: r.id, status: v.status, response: v.response }).then(function () { $m.modal('hide'); toast('اتحفظ الرد'); view.reload(); api('maint.list', { status: 'new' }, 'GET', true).then(function (l) { setMaintBadge(l.length); }); })
-                    .always(function () { $b.prop('disabled', false); });
+                var $f = $m.find('#mForm');
+                if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
+                var v = formData($f), $b = $(this).prop('disabled', true);
+                api('maint.update', $.extend({ id: r.id, op: op }, v)).then(function () {
+                    $m.modal('hide');
+                    toast(op === 'finish' ? 'اتقفل الطلب، والصيانة خدت ' + daysText(r.days) : op === 'reject' ? 'اترفض الطلب' : 'اتحفظ العطل ومدة الصيانة');
+                    view.reload(); newCount();
+                }).always(function () { $b.prop('disabled', false); });
             });
         });
     };

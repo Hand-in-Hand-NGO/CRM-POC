@@ -327,3 +327,5 @@ body.on-home .content-wrapper { margin-right: 0; }
 .maint-alert .btn { margin-right: auto; }
 .emp-account { background: var(--hih-box-bg); border: 1px solid var(--hih-box-border); border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; }
 .perms-box { grid-template-columns: repeat(2, 1fr); }
+
+.table tbody tr.row-late > td { background: #fff4e5; }

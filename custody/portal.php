@@ -17,10 +17,22 @@ function portal_employee()
     return $e;
 }
 
+// عدد أيام الصيانة: من يوم الطلب لحد ما الجهاز رجع للموظف (أو لحد النهارده لو الطلب لسه مفتوح)
+function maint_days($from, $to)
+{
+    return max(0, (int)round((strtotime(substr($to, 0, 10)) - strtotime(substr($from, 0, 10))) / 86400));
+}
+
 function maint_rows($where, array $params)
 {
     return array_map(function ($r) {
         $r['status_label'] = MAINT_STATUSES[$r['status']] ?? $r['status'];
+        $open = in_array($r['status'], ['new', 'in_progress'], true);
+        $r['days'] = maint_days($r['created_at'], $open || !$r['closed_at'] ? now() : $r['closed_at']);
+        $r['is_open'] = $open;
+        // المعاد المتوقع لانتهاء الصيانة، ومتأخر لو عدّاه والطلب لسه مفتوح
+        $r['expected_end'] = $r['expected_days'] ? date('Y-m-d', strtotime(substr($r['started_at'] ?: $r['created_at'], 0, 10) . ' +' . (int)$r['expected_days'] . ' days')) : null;
+        $r['late'] = $open && $r['expected_end'] && today() > $r['expected_end'];
         return $r;
     }, decorate_items(q_all("SELECT m.*, i.code, i.type, i.name AS item_name, i.brand, i.model, i.serial_no, i.specs, i.linked_sim_id,
             e.name AS employee_name, e.code AS employee_code, e.department, h.name AS handled_by_name
@@ -75,10 +87,10 @@ function my_maintenance_add()
     return my_custody();
 }
 
-// صفحة "طلبات الصيانة" لمسؤول العهد
+// صفحة "طلبات الصيانة" لموظف الـ IT
 function maint_list()
 {
-    need('view');
+    need('maint');
     $params = [];
     $where = ['1=1'];
     $st = in_str('status', 16);
@@ -94,29 +106,61 @@ function maint_list()
     like_filter($where, $params, 'emp', ['e.name', 'e.code']);
     like_filter($where, $params, 'code', ['i.code']);
     like_filter($where, $params, 'serial', ['i.serial_no']);
-    return maint_rows(implode(' AND ', $where), $params);
+    $rows = maint_rows(implode(' AND ', $where), $params);
+    if (in('late') === '1') {
+        $rows = array_values(array_filter($rows, function ($r) {
+            return $r['late'];
+        }));
+    }
+    return $rows;
 }
 
+// إجراءات موظف الـ IT على الطلب: diagnose (تحديد العطل والمدة) / finish (تم إنهاء الصيانة وتسليم الجهاز) / reject (رفض)
 function maint_update()
 {
-    need('edit');
+    need('maint');
     $m = q_one('SELECT * FROM maintenance_requests WHERE id = ?', [in_int('id')]);
     if (!$m) {
         fail('الطلب غير موجود', 404);
     }
-    $status = in_str('status', 16);
-    if (!isset(MAINT_STATUSES[$status])) {
-        fail('اختار حالة الطلب');
+    if (!in_array($m['status'], ['new', 'in_progress'], true)) {
+        fail('الطلب ده اتقفل بالفعل');
     }
+    $op = in_str('op', 16);
     $response = trim(mb_substr((string)in('response', ''), 0, 1000));
-    if ($status === 'rejected' && $response === '') {
-        fail('اكتب سبب رفض الطلب علشان يوصل للموظف');
+    $code = q_val('SELECT code FROM items WHERE id = ?', [$m['item_id']]);
+    $row = ['handled_by' => current_user()['id'], 'updated_at' => now(), 'response' => $response !== '' ? $response : $m['response']];
+    if ($op === 'diagnose') {
+        $fault = trim(mb_substr((string)in('fault', ''), 0, 1000));
+        $days = in_int('expected_days');
+        if (mb_strlen($fault) < 3) {
+            fail('اكتب العطل');
+        }
+        if (!$days || $days < 1 || $days > 365) {
+            fail('مدة الصيانة المتوقعة من 1 لـ 365 يوم');
+        }
+        $row += ['fault' => $fault, 'expected_days' => $days, 'status' => 'in_progress', 'started_at' => $m['started_at'] ?: now()];
+        update('maintenance_requests', $m['id'], $row);
+        log_activity('تحديد عطل الصيانة', 'maintenance', $m['id'], $code . ' — ' . $fault . ' — ' . $days . ' يوم');
+    } elseif ($op === 'finish') {
+        if (!$m['fault'] && trim((string)in('fault', '')) === '') {
+            fail('حدد العطل الأول قبل إنهاء الصيانة');
+        }
+        if (trim((string)in('fault', '')) !== '') {
+            $row['fault'] = trim(mb_substr((string)in('fault', ''), 0, 1000));
+        }
+        $row += ['status' => 'done', 'closed_at' => now(), 'started_at' => $m['started_at'] ?: now()];
+        update('maintenance_requests', $m['id'], $row);
+        log_activity('إنهاء الصيانة', 'maintenance', $m['id'], $code . ' — ' . maint_days($m['created_at'], now()) . ' يوم');
+    } elseif ($op === 'reject') {
+        if ($response === '') {
+            fail('اكتب سبب رفض الطلب علشان يوصل للموظف');
+        }
+        $row += ['status' => 'rejected', 'closed_at' => now()];
+        update('maintenance_requests', $m['id'], $row);
+        log_activity('رفض طلب صيانة', 'maintenance', $m['id'], $code . ' — ' . $response);
+    } else {
+        fail('إجراء غير معروف');
     }
-    $closed = in_array($status, ['done', 'rejected'], true);
-    update('maintenance_requests', $m['id'], [
-        'status' => $status, 'response' => $response, 'handled_by' => current_user()['id'], 'updated_at' => now(),
-        'closed_at' => $closed ? ($m['closed_at'] ?: now()) : null,
-    ]);
-    log_activity('تحديث طلب صيانة', 'maintenance', $m['id'], q_val('SELECT code FROM items WHERE id = ?', [$m['item_id']]) . ' — ' . MAINT_STATUSES[$status]);
     return ['ok' => true];
 }
