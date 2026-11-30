@@ -156,7 +156,17 @@
             "storage",
             "accessories"
         ],
-        "life_months": 36
+        "life_months": 36,
+        "filters": [
+            "brand",
+            "cpu",
+            "ram",
+            "storage_type",
+            "storage",
+            "os",
+            "warranty_end",
+            "accessories"
+        ]
     },
     "mobile": {
         "label": "موبايل",
@@ -278,7 +288,13 @@
             "color",
             "accessories"
         ],
-        "life_months": 24
+        "life_months": 24,
+        "filters": [
+            "brand",
+            "storage",
+            "ram",
+            "warranty_end"
+        ]
     },
     "sim": {
         "label": "شريحة",
@@ -376,6 +392,11 @@
             "line_type",
             "package",
             "monthly_fee"
+        ],
+        "filters": [
+            "brand",
+            "line_type",
+            "package"
         ]
     },
     "pos": {
@@ -500,6 +521,11 @@
             "sim_item_id",
             "accessories"
         ],
-        "life_months": 36
+        "life_months": 36,
+        "filters": [
+            "brand",
+            "provider",
+            "connection"
+        ]
     }
 }

@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v9';
+    var KEY = 'custody-demo-v10';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -272,6 +272,32 @@
     function scansView(hid) {
         return DB.scans.filter(function (x) { return x.handover_id === hid; }).sort(function (a, b) { return b.version - a.version; }).map(function (x) {
             return $.extend({}, x, { uploaded_by_name: userName(x.uploaded_by) });
+        });
+    }
+
+    // نفس spec_filter في api.php: فلاتر المواصفات لما النوع يكون محدد (بتستخدم في تصدير الإكسيل)
+    function specFilter(rows, p) {
+        var def = TYPES[p.type];
+        if (!def || !def.filters) return rows;
+        var conds = [];
+        def.fields.forEach(function (f) {
+            if (def.filters.indexOf(f.key) < 0) return;
+            var k = f.key, kind = fieldKind(f), a = str(p['sf_' + k]), from = str(p['sf_' + k + '__from'], 32), to = str(p['sf_' + k + '__to'], 32);
+            if (kind === 'number' || kind === 'date') { if (from || to) conds.push([k, kind, from, to]); }
+            else if (a) conds.push([k, kind, a]);
+        });
+        return rows.filter(function (r) {
+            return conds.every(function (c) {
+                var v = r.specs[c[0]]; if (v === undefined || v === null) v = '';
+                if (c[1] === 'checks') return [].concat(v).indexOf(c[2]) >= 0;
+                if (c[1] === 'list') return String(v) === c[2];
+                if (c[1] === 'number' || c[1] === 'date') {
+                    if (v === '') return false;
+                    var num = c[1] === 'number';
+                    return !(c[2] && (num ? +v < +c[2] : String(v) < c[2])) && !(c[3] && (num ? +v > +c[3] : String(v) > c[3]));
+                }
+                return String(v).toLowerCase().indexOf(c[2].toLowerCase()) >= 0;
+            });
         });
     }
 
@@ -653,10 +679,10 @@
                 A['handovers.list'](p).map(function (h) { return [h.doc_no, h.type === 'out' ? 'تسليم' : 'مرتجع', h.doc_date, h.employee_name, h.department, h.items_count, ackText(h.ack_at, h.paper_signed_on), h.ack_at, h.ack_name, h.paper_signed_on, h.paper_by_name, h.paper_uploaded_at, h.created_by_name]; }));
         } else if (p.what === 'custody') {
             csv('custody-' + today() + '.csv', ['رقم سند التسليم', 'كود الموظف', 'الموظف', 'القسم', 'كود الأصل', 'الصنف'].concat(specHeads, ['القيمة', 'تاريخ التسليم', 'الحالة عند التسليم', 'توقيع الموظف', 'تاريخ المرتجع', 'الحالة عند المرتجع', 'رقم سند المرتجع']),
-                custodyRows(p).map(function (r) { return [r.out_doc_no, r.employee_code, r.employee_name, r.department, r.code, r.item_name].concat(specCells(r), [r.value, r.assigned_at, r.condition_out, ackText(r.out_ack_at, r.out_paper_on), r.returned_at, r.condition_in, r.in_doc_no]); }));
+                specFilter(custodyRows(p), p).map(function (r) { return [r.out_doc_no, r.employee_code, r.employee_name, r.department, r.code, r.item_name].concat(specCells(r), [r.value, r.assigned_at, r.condition_out, ackText(r.out_ack_at, r.out_paper_on), r.returned_at, r.condition_in, r.in_doc_no]); }));
         } else if (p.what === 'items') {
             csv('items-' + today() + '.csv', ['كود الأصل', 'الصنف'].concat(specHeads, ['تاريخ الشراء', 'القيمة', 'العمر الافتراضي (شهور)', 'نهاية العمر الافتراضي', 'حالة الإهلاك', 'القيمة الدفترية الحالية', 'الحالة الفنية', 'الوضع', 'في عهدة', 'المكان', 'ملاحظات']),
-                itemRows(p).map(function (r) { return [r.code, r.name].concat(specCells(r), [r.purchase_date, r.value, r.life_months, r.life_end, { ok: 'سليم', soon: 'قرب يخلص', expired: 'خلص', none: '' }[r.life_state], r.book_value, r.item_condition, r.status, r.holder_name, r.location, r.notes]); }));
+                specFilter(itemRows(p), p).map(function (r) { return [r.code, r.name].concat(specCells(r), [r.purchase_date, r.value, r.life_months, r.life_end, { ok: 'سليم', soon: 'قرب يخلص', expired: 'خلص', none: '' }[r.life_state], r.book_value, r.item_condition, r.status, r.holder_name, r.location, r.notes]); }));
         } else {
             csv('employees-' + today() + '.csv', ['الكود', 'الاسم', 'الرقم القومي', 'القسم', 'الوظيفة', 'الفرع', 'الموبايل', 'البريد', 'الحالة', 'عدد أصناف العهدة', 'قيمة العهدة'],
                 employeeRows(p).map(function (r) { return [r.code, r.name, r.national_id, r.department, r.job_title, r.branch, r.phone, r.email, +r.active ? 'نشط' : 'موقوف', r.active_count, r.active_value]; }));
@@ -842,7 +868,7 @@
             return { key: t.key, label: d.label, plural: d.plural || d.label, group: d.group || 'أخرى', icon: d.icon || 'fa-cube', color: d.color || '#5a6b7b', prefix: d.prefix,
                 active: d.active !== false, items_count: counts[t.key] || 0, life_months: +d.life_months || null, fields: d.fields.map(function (f) {
                     return { key: f.key, label: f.label, kind: fieldKind(f), options: (f.options || f.suggest || []).slice(), required: !!f.required, ltr: !!f.ltr,
-                        in_name: (d.name || []).indexOf(f.key) >= 0, in_summary: (d.summary || []).indexOf(f.key) >= 0, in_columns: (d.columns || []).indexOf(f.key) >= 0,
+                        in_name: (d.name || []).indexOf(f.key) >= 0, in_summary: (d.summary || []).indexOf(f.key) >= 0, in_columns: (d.columns || []).indexOf(f.key) >= 0, in_filters: (d.filters || []).indexOf(f.key) >= 0,
                         has_rule: !!f.pattern, system: f.key === 'serial_no' };
                 }) };
         }) };
@@ -861,7 +887,7 @@
         var rows = (inp.fields || []).filter(function (r) { return r && typeof r === 'object'; });
         if (!rows.length) fail('الصنف لازم يكون فيه حقل واحد على الأقل');
         if (rows.length > 40) fail('أقصى عدد للحقول 40 حقل');
-        var fields = [], name = [], summary = [], columns = [], labels = {}, hasSerial = false;
+        var fields = [], name = [], summary = [], columns = [], filters = [], labels = {}, hasSerial = false;
         rows.forEach(function (r, i) {
             var fk = String(r.key || ''), prev = oldF[fk] || null;
             if (fk && !prev && fk !== 'serial_no') fail('حقل غير معروف، افتح الإعدادات من جديد');
@@ -886,10 +912,11 @@
             if (+r.in_name && kind !== 'checks') name.push(fk);
             if (+r.in_summary) summary.push(fk);
             if (+r.in_columns) columns.push(fk);
+            if (+r.in_filters) filters.push(fk);
         });
         if (!hasSerial) fail('حقل الرقم التسلسلي أساسي ومينفعش يتشال (تقدر تغيّر اسمه أو تخليه مش مطلوب)');
         var def = $.extend({}, old || {}, { label: label, plural: plural, group: group, color: TYPE_COLORS.indexOf(inp.color) >= 0 ? inp.color : TYPE_COLORS[0],
-            icon: TYPE_ICONS.indexOf(inp.icon) >= 0 ? inp.icon : 'fa-cube', prefix: prefix, name: name, fields: fields, summary: summary, columns: columns.length ? columns : ['serial_no'] });
+            icon: TYPE_ICONS.indexOf(inp.icon) >= 0 ? inp.icon : 'fa-cube', prefix: prefix, name: name, fields: fields, summary: summary, columns: columns.length ? columns : ['serial_no'], filters: filters });
         if (+inp.active) delete def.active; else def.active = false;
         var life = parseInt(inp.life_months || 0, 10) || 0;
         if (life < 0 || life > 600) fail('العمر الافتراضي من شهر لـ 50 سنة');

@@ -347,3 +347,9 @@ tr.row-life-soon > td:first-child { box-shadow: inset -4px 0 0 var(--hih-warning
 .perms-box { grid-template-columns: repeat(2, 1fr); }
 
 .table tbody tr.row-late > td { background: #fff4e5; }
+/* فلاتر المواصفات (حسب تبويب الصنف) */
+form.filters .spec-filters { border: 1px dashed var(--hih-box-border); border-radius: 10px; padding: 10px 12px 0; margin: 4px 0 12px; background: #fafcfe; }
+form.filters .spec-filters-head { font-weight: bold; margin-bottom: 10px; }
+form.filters .spec-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); column-gap: 16px; }
+form.filters .spec-filters-head { grid-column: 1 / -1; }
+form.filters .spec-filters .filter-item { max-width: none; }

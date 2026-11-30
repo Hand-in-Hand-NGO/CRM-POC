@@ -45,6 +45,7 @@ function types_settings_view()
                 'in_name' => in_array($f['key'], $def['name'] ?? [], true),
                 'in_summary' => in_array($f['key'], $def['summary'] ?? [], true),
                 'in_columns' => in_array($f['key'], $def['columns'] ?? [], true),
+                'in_filters' => in_array($f['key'], $def['filters'] ?? [], true),
                 'has_rule' => !empty($f['pattern']),
                 'system' => $f['key'] === 'serial_no',
             ];
@@ -103,7 +104,7 @@ function build_type_def(array $in, $old, $key)
         fail('أقصى عدد للحقول 40 حقل');
     }
     $fields = [];
-    $name = $summary = $columns = [];
+    $name = $summary = $columns = $filters = [];
     $labels = [];
     $hasSerial = false;
     foreach ($rows as $i => $r) {
@@ -186,7 +187,7 @@ function build_type_def(array $in, $old, $key)
             unset($f['ltr']);
         }
         $fields[] = $f;
-        foreach (['in_name' => 'name', 'in_summary' => 'summary', 'in_columns' => 'columns'] as $flag => $list) {
+        foreach (['in_name' => 'name', 'in_summary' => 'summary', 'in_columns' => 'columns', 'in_filters' => 'filters'] as $flag => $list) {
             // الاختيار المتعدد مايدخلش في اسم الصنف
             if (!empty($r[$flag]) && !($flag === 'in_name' && $kind === 'checks')) {
                 ${$list}[] = $fk;
@@ -202,7 +203,7 @@ function build_type_def(array $in, $old, $key)
     $def = $old ?: [];
     $def = array_merge($def, [
         'label' => $label, 'plural' => $plural, 'group' => $group, 'color' => $color, 'icon' => $icon, 'prefix' => $prefix,
-        'name' => $name, 'fields' => $fields, 'summary' => $summary, 'columns' => $columns,
+        'name' => $name, 'fields' => $fields, 'summary' => $summary, 'columns' => $columns, 'filters' => $filters,
     ]);
     // العمر الافتراضي المعتاد للنوع (بالشهور)، وأي صنف يقدر يغيّره لنفسه
     $life = (int)($in['life_months'] ?? 0);

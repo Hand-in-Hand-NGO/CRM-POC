@@ -163,6 +163,64 @@ function save_employee()
 
 // ---------------------------------------------------------------- items
 
+// فلاتر المواصفات (من إعدادات الأصناف): بتشتغل لما يكون النوع محدد (تبويب الصنف)
+// sf_<key> للنص والقوايم والاختيار المتعدد، و sf_<key>__from / sf_<key>__to للأرقام والتواريخ
+function spec_filter(array $rows)
+{
+    $def = asset_types()[in_str('type', 16)] ?? null;
+    if (!$def || empty($def['filters'])) {
+        return $rows;
+    }
+    $conds = [];
+    foreach ($def['fields'] as $f) {
+        if (!in_array($f['key'], $def['filters'], true)) {
+            continue;
+        }
+        $kind = field_kind($f);
+        $k = $f['key'];
+        if ($kind === 'number' || $kind === 'date') {
+            $from = in_str('sf_' . $k . '__from', 32);
+            $to = in_str('sf_' . $k . '__to', 32);
+            if ($from !== '' || $to !== '') {
+                $conds[] = [$k, $kind, $from, $to];
+            }
+        } elseif (($q = in_str('sf_' . $k)) !== '') {
+            $conds[] = [$k, $kind, $q, null];
+        }
+    }
+    if (!$conds) {
+        return $rows;
+    }
+    return array_values(array_filter($rows, function ($r) use ($conds) {
+        foreach ($conds as [$k, $kind, $a, $b]) {
+            $v = $r['specs'][$k] ?? '';
+            if ($kind === 'checks') {
+                if (!in_array($a, (array)$v, true)) {
+                    return false;
+                }
+            } elseif ($kind === 'list') {
+                if ((string)$v !== $a) {
+                    return false;
+                }
+            } elseif ($kind === 'number' || $kind === 'date') {
+                if ($v === '' || $v === null) {
+                    return false;
+                }
+                $num = $kind === 'number';
+                if ($a !== '' && ($num ? (float)$v < (float)$a : (string)$v < $a)) {
+                    return false;
+                }
+                if ($b !== '' && ($num ? (float)$v > (float)$b : (string)$v > $b)) {
+                    return false;
+                }
+            } elseif (mb_stripos((string)$v, $a) === false) {
+                return false;
+            }
+        }
+        return true;
+    }));
+}
+
 function items_query()
 {
     $params = [];
@@ -195,6 +253,7 @@ function items_query()
         LEFT JOIN custody c ON c.item_id = i.id AND c.in_handover_id IS NULL
         LEFT JOIN employees e ON e.id = c.employee_id
         WHERE $where ORDER BY i.id DESC", $params)));
+    $rows = spec_filter($rows);
     // فلتر الإهلاك: alert = قرب يخلص أو خلص، soon، expired، none = من غير عمر افتراضي
     $life = in_str('life', 16);
     if ($life !== '') {
@@ -390,7 +449,7 @@ function custody_query()
         $params[] = $to;
     }
     $where = implode(' AND ', $where);
-    return decorate_items(q_all("SELECT c.*, i.code, i.type, i.name AS item_name, i.serial_no, i.brand, i.model, i.value, i.specs, i.linked_sim_id,
+    return spec_filter(decorate_items(q_all("SELECT c.*, i.code, i.type, i.name AS item_name, i.serial_no, i.brand, i.model, i.value, i.specs, i.linked_sim_id,
             e.name AS employee_name, e.code AS employee_code, e.department,
             ho.doc_no AS out_doc_no, ho.ack_at AS out_ack_at, ho.paper_signed_on AS out_paper_on, ho.token AS out_token,
             hi.doc_no AS in_doc_no, hi.ack_at AS in_ack_at, hi.paper_signed_on AS in_paper_on
@@ -399,7 +458,7 @@ function custody_query()
         JOIN employees e ON e.id = c.employee_id
         JOIN handovers ho ON ho.id = c.out_handover_id
         LEFT JOIN handovers hi ON hi.id = c.in_handover_id
-        WHERE $where ORDER BY c.id DESC", $params));
+        WHERE $where ORDER BY c.id DESC", $params)));
 }
 
 function create_handover($type, $employeeId, $date, $notes)

@@ -72,7 +72,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 10;
+const SCHEMA_VERSION = 11;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -160,6 +160,19 @@ function install_schema(PDO $pdo, $driver)
                 $def = json_decode($r['def'], true);
                 if (is_array($def) && !isset($def['life_months']) && !empty($seed[$r['type_key']]['life_months'])) {
                     $def['life_months'] = (int)$seed[$r['type_key']]['life_months'];
+                    $up->execute([json_encode($def, JSON_UNESCAPED_UNICODE), $r['type_key']]);
+                }
+            }
+        }
+        if ($v < 11) {
+            // الإصدار 11: فلاتر المواصفات. الأنواع الأساسية بتاخد الفلاتر المقترحة من types.json (لو الحقل لسه موجود)، وتتغير من إعدادات الأصناف
+            $seed = json_decode(file_get_contents(__DIR__ . '/types.json'), true);
+            $up = $pdo->prepare('UPDATE item_types SET def = ? WHERE type_key = ?');
+            foreach ($pdo->query('SELECT type_key, def FROM item_types')->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                $def = json_decode($r['def'], true);
+                if (is_array($def) && !isset($def['filters']) && !empty($seed[$r['type_key']]['filters'])) {
+                    $keys = array_column($def['fields'] ?? [], 'key');
+                    $def['filters'] = array_values(array_intersect($seed[$r['type_key']]['filters'], $keys));
                     $up->execute([json_encode($def, JSON_UNESCAPED_UNICODE), $r['type_key']]);
                 }
             }

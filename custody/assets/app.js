@@ -290,13 +290,78 @@
         return fToggle('ack', 'توقيع الموظف', [['', 'الكل', 'all'], ['signed', 'موقّع (أي توقيع)', 'on'], ['esign', 'إلكترونيًا', 'on'], ['paper', 'ورقيًا', 'on'], ['pending', 'بانتظار التوقيع', 'off']], '');
     }
 
+    // ------------------------------------------------------------ فلاتر المواصفات (الحقول اللي متعلّم عليها «فلتر» في إعدادات الأصناف)
+    function fieldKindOf(f) {
+        if (f.input === 'item_ref') return 'ref';
+        if (['checks', 'number', 'date'].indexOf(f.input) >= 0) return f.input;
+        return f.options ? 'list' : 'text';
+    }
+    function specFilterFields(t) {
+        var def = t ? typeDef(t) : null;
+        return def && def.filters ? def.fields.filter(function (f) { return def.filters.indexOf(f.key) >= 0; }) : [];
+    }
+    // rows: بيانات الجدول، علشان القوايم تجيب كمان القيم القديمة اللي مش في الاختيارات
+    function specFiltersHtml(t, rows, keep) {
+        var fields = specFilterFields(t);
+        if (!fields.length) return '';
+        var clear = '<div class="btn-group"><button type="button" class="btn btn-danger sf-clear" title="مسح"><i class="fa fa-times"></i> مسح</button></div>';
+        return '<div class="spec-filters"><div class="spec-filters-head"><i class="fa ' + typeDef(t).icon + '" style="color:' + typeColor(t) + '"></i> فلاتر ' + esc(typeDef(t).plural) +
+            ' <small class="info-label">(بتتحدد من إعدادات الأصناف)</small></div>' + fields.map(function (f) {
+                var k = f.key, kind = fieldKindOf(f), n = 'sf_' + k, v = function (name) { return esc(keep[name] || ''); }, body;
+                if (kind === 'number' || kind === 'date') {
+                    var type = kind === 'date' ? 'date' : 'number';
+                    body = '<div class="filter-field f-dates"><span class="info-label">من</span><input class="form-control sf" type="' + type + '" name="' + n + '__from" value="' + v(n + '__from') + '"' + (type === 'number' ? ' step="any" dir="ltr"' : '') + '>' +
+                        '<span class="info-label">إلى</span><input class="form-control sf" type="' + type + '" name="' + n + '__to" value="' + v(n + '__to') + '"' + (type === 'number' ? ' step="any" dir="ltr"' : '') + '></div>';
+                } else if (kind === 'list' || kind === 'checks') {
+                    var opts = (f.options || []).slice();
+                    rows.forEach(function (r) { if (r.type !== t) return; [].concat(r.specs && r.specs[k] || []).forEach(function (x) { if (x && opts.indexOf(x) < 0) opts.push(x); }); });
+                    body = '<div class="filter-field"><select class="form-control sf" name="' + n + '">' + options(opts, keep[n] || '', kind === 'checks' ? 'الكل (أي حاجة)' : 'الكل') + '</select></div>';
+                } else {
+                    var sug = (f.suggest || []).slice();
+                    rows.forEach(function (r) { var x = r.type === t && r.specs && r.specs[k]; if (x && typeof x === 'string' && sug.indexOf(x) < 0) sug.push(x); });
+                    body = '<div class="filter-field"><input class="form-control sf" name="' + n + '" list="sfl-' + k + '" value="' + v(n) + '" placeholder="اكتب كله أو جزء منه"' + (f.ltr ? ' dir="ltr"' : '') + ' autocomplete="off">' + datalist('sfl-' + k, sug.slice(0, 200)) + '</div>';
+                }
+                return fItem(esc(f.label) + (kind === 'checks' ? ' <small class="info-label">(اللي فيه)</small>' : ''), '<div class="filter-inline">' + body + clear + '</div>', kind === 'number' || kind === 'date' ? 'fw-dates' : 'fw-select');
+            }).join('') + '</div>';
+    }
+    // نفس spec_filter في api.php
+    function specMatcher(t, vals) {
+        var conds = [];
+        specFilterFields(t).forEach(function (f) {
+            var k = f.key, kind = fieldKindOf(f), a = vals['sf_' + k] || '', from = vals['sf_' + k + '__from'] || '', to = vals['sf_' + k + '__to'] || '';
+            if (kind === 'number' || kind === 'date') { if (from !== '' || to !== '') conds.push([k, kind, from, to]); }
+            else if (a !== '') conds.push([k, kind, a]);
+        });
+        return function (r) {
+            return conds.every(function (c) {
+                var v = r.specs ? r.specs[c[0]] : '';
+                if (v === undefined || v === null) v = '';
+                if (c[1] === 'checks') return [].concat(v).indexOf(c[2]) >= 0;
+                if (c[1] === 'list') return String(v) === c[2];
+                if (c[1] === 'number' || c[1] === 'date') {
+                    if (v === '') return false;
+                    var num = c[1] === 'number';
+                    if (c[2] !== '' && (num ? +v < +c[2] : String(v) < c[2])) return false;
+                    if (c[3] !== '' && (num ? +v > +c[3] : String(v) > c[3])) return false;
+                    return true;
+                }
+                return String(v).toLowerCase().indexOf(c[2].toLowerCase()) >= 0;
+            });
+        };
+    }
+    function sfValues($c) {
+        var o = {};
+        $c.find('form.filters .sf').each(function () { if (this.value !== '') o[this.name] = this.value; });
+        return o;
+    }
+
     function listView(cfg) {
         var html = '<div class="page-head"><h3><i class="fa ' + cfg.icon + '"></i> ' + esc(cfg.title) + '</h3><div class="page-actions">' + (cfg.actions || '') + '</div></div>';
         if (cfg.filters) {
             var open = S.filtersOpen[cfg.action] !== false;
             html += '<div class="panel panel-primary filters-panel"><div class="panel-heading f-head" role="button"><i class="fa fa-filter"></i> بحث <span class="f-count"></span>' +
                 '<i class="fa fa-chevron-' + (open ? 'up' : 'down') + ' pull-left f-chevron"></i></div><div class="panel-body"' + (open ? '' : ' style="display:none"') + '><form class="filters" autocomplete="off">' +
-                cfg.filters + '<div class="filter-actions"><button class="btn btn-success btn-action" type="submit"><span class="glyphicon glyphicon-search"></span> بحث</button>' +
+                cfg.filters + (cfg.tabs ? '<div class="spec-filters-wrap"></div>' : '') + '<div class="filter-actions"><button class="btn btn-success btn-action" type="submit"><span class="glyphicon glyphicon-search"></span> بحث</button>' +
                 ' <button class="btn btn-danger btn-action" type="reset"><i class="fa fa-times"></i> مسح الكل</button></div></form></div></div>';
         }
         if (cfg.tabs) html += '<div class="type-tabs"></div>';
@@ -319,7 +384,8 @@
             if (vis.length === 1) { tab = vis[0]; $c.find('.type-tabs').hide(); return; }
             if (tab && vis.indexOf(tab) < 0) tab = '';
             $c.find('.type-tabs').show();
-            var count = function (t) { return all.filter(function (r) { return !t || r.type === t; }).length; };
+            var ok = specMatcher(tab, sfValues($c));
+            var count = function (t) { return all.filter(function (r) { return (!t || r.type === t) && (t !== tab || ok(r)); }).length; };
             var btn = function (t, icon, label) {
                 var on = tab === t, style = on && t ? ' style="background:' + typeColor(t) + ';border-color:' + typeColor(t) + '"' : '';
                 return '<button type="button" class="btn btn-lg btn-default' + (on ? ' active tab-' + (t || 'all') : '') + '"' + style + ' data-tab="' + t + '"><i class="fa ' + icon + '"></i> ' +
@@ -335,8 +401,18 @@
             }).join(''));
         }
 
+        // فلاتر مواصفات تبويب الصنف المختار (بتتطبّق على الجدول على طول، ومع الإكسيل كمان)
+        var sfTab = null;
+        function drawSpecFilters() {
+            if (!cfg.tabs || !cfg.filters || sfTab === tab) return;
+            sfTab = tab;
+            $c.find('.spec-filters-wrap').html(specFiltersHtml(tab, all, {}));
+        }
+
         function draw() {
-            rows = tab ? all.filter(function (r) { return r.type === tab; }) : all;
+            drawSpecFilters();
+            var ok = specMatcher(tab, sfValues($c));
+            rows = (tab ? all.filter(function (r) { return r.type === tab; }) : all).filter(ok);
             $c.find('thead tr').html(typeof cfg.head === 'function' ? cfg.head(tab) : cfg.head);
             var pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
             page = Math.min(page, pages - 1);
@@ -360,7 +436,8 @@
         // عدد الفلاتر المستخدمة (بيظهر جنب "بحث" حتى لو الفلاتر مقفولة)
         function countFilters() {
             var n = 0, $f = $c.find('form.filters');
-            $f.find('input[type=text], input:not([type]), select').each(function () { if ($(this).val()) n++; });
+            $f.find('input[type=text], input:not([type]), select').not('.sf').each(function () { if ($(this).val()) n++; });
+            $f.find('.spec-filters .filter-item').each(function () { if ($(this).find('.sf').filter(function () { return this.value !== ''; }).length) n++; });
             if ($f.find('[name=from]').val() || $f.find('[name=to]').val()) n++;
             $f.find('.f-toggle').each(function () { if (!$(this).find('input:checked').prop('defaultChecked')) n++; });
             $c.find('.f-count').html(n ? '<span class="badge">' + n + ' فلتر</span>' : '');
@@ -408,6 +485,7 @@
             page = 0;
             drawTabs();
             draw();
+            countFilters();
         });
 
         $c.on('submit', 'form.filters', function (e) { e.preventDefault(); load(); });
@@ -429,7 +507,13 @@
             $(this).closest('label').addClass('active');
             load();
         });
-        $c.on('change', 'form.filters select, form.filters input[type=date]', function () { load(); });
+        $c.on('change', 'form.filters select:not(.sf), form.filters input[type=date]:not(.sf)', function () { load(); });
+        // فلاتر المواصفات بتفلتر البيانات اللي اتحمّلت على طول من غير ما تكلّم السيرفر
+        var sfTimer;
+        var sfApply = function () { countFilters(); page = 0; drawTabs(); draw(); };
+        $c.on('change', 'form.filters .sf', sfApply);
+        $c.on('input', 'form.filters input.sf', function () { clearTimeout(sfTimer); sfTimer = setTimeout(sfApply, 250); });
+        $c.on('click', '.sf-clear', function () { $(this).closest('.filter-inline').find('.sf').val(''); sfApply(); });
         $c.on('click', '.f-clear', function () { $(this).closest('.filter-inline').find('input, select').val(''); load(); });
         $c.on('click', '.f-clear-dates', function () { $(this).closest('.filter-inline').find('input').val(''); load(); });
         $c.on('click', '.f-today', function () { $(this).closest('.filter-inline').find('input').val(S.meta.today); load(); });
@@ -721,7 +805,7 @@
             '<td><select class="form-control input-sm f-kind"' + (locked ? ' disabled' : '') + '>' + options(Object.keys(kinds).map(function (k) { return { value: k, text: kinds[k] }; }), f.kind) + '</select>' +
             '<textarea class="form-control input-sm f-options" rows="3" placeholder="كل اختيار في سطر"' + (withOpts ? '' : ' style="display:none"') + '>' + esc((f.options || []).join('\n')) + '</textarea>' +
             (f.system ? '<small class="info-label">حقل أساسي: بيه بيتعرّف الصنف ومايتكررش</small>' : '') + (f.has_rule ? '<small class="info-label">عليه شرط تحقق جاهز</small>' : '') + '</td>' +
-            cb('f-required', f.required) + cb('f-in_name', f.in_name, f.kind === 'checks', 'الاختيار المتعدد مايدخلش في الاسم') + cb('f-in_summary', f.in_summary) + cb('f-in_columns', f.in_columns) + cb('f-ltr', f.ltr) +
+            cb('f-required', f.required) + cb('f-in_name', f.in_name, f.kind === 'checks', 'الاختيار المتعدد مايدخلش في الاسم') + cb('f-in_summary', f.in_summary) + cb('f-in_columns', f.in_columns) + cb('f-in_filters', f.in_filters) + cb('f-ltr', f.ltr) +
             '<td>' + (f.system ? '<span class="label label-default">أساسي</span>' : '<button type="button" class="btn btn-danger btn-xs f-del" title="حذف الحقل"><i class="fa fa-times"></i></button>') + '</td></tr>';
     }
 
@@ -746,10 +830,10 @@
             '<div class="col-xs-12"><div class="vs-group-label"><i class="fa fa-list"></i> الحقول (البيانات اللي بتتسجل لكل صنف من النوع ده)</div>' +
             (t.items_count ? '<div class="alert alert-warning small">عليه ' + t.items_count + ' صنف متسجل. تغيير اسم الحقل أو ترتيبه آمن. حذف حقل أو تغيير نوعه بيخفي بياناته القديمة من الشاشات، لكن مابيمسحهاش.</div>' : '') +
             '<div class="table-scroll"><table class="table table-bordered table-condensed type-fields"><thead><tr><th></th><th>اسم الحقل</th><th>النوع والاختيارات</th>' +
-            '<th>مطلوب</th><th>في اسم الصنف</th><th>في المواصفات</th><th>عمود في الجدول</th><th>إنجليزي / أرقام</th><th></th></tr></thead><tbody>' +
+            '<th>مطلوب</th><th>في اسم الصنف</th><th>في المواصفات</th><th>عمود في الجدول</th><th>فلتر</th><th>إنجليزي / أرقام</th><th></th></tr></thead><tbody>' +
             t.fields.map(function (f) { return typeFieldRow(f, d); }).join('') + '</tbody></table></div>' +
             '<button type="button" class="btn btn-success btn-sm btn-action" id="tpAddField"><i class="fa fa-plus"></i> إضافة حقل</button>' +
-            '<p class="info-label small" style="margin-top:8px">«في اسم الصنف»: الحقول اللي بيتكوّن منها الاسم (مثلًا الماركة + الموديل). «في المواصفات»: بتظهر في عمود المواصفات وفي السند المطبوع. «عمود في الجدول»: عمود لوحده لما تختار تبويب الصنف.</p></div></form>';
+            '<p class="info-label small" style="margin-top:8px">«في اسم الصنف»: الحقول اللي بيتكوّن منها الاسم (مثلًا الماركة + الموديل). «في المواصفات»: بتظهر في عمود المواصفات وفي السند المطبوع. «عمود في الجدول»: عمود لوحده لما تختار تبويب الصنف. «فلتر»: بيظهر له فلتر في صفحة العهد والأصناف لما تختار تبويب الصنف.</p></div></form>';
         var $m = modal('<i class="fa fa-sliders"></i> ' + (isNew ? 'إضافة صنف جديد' : 'إعدادات «' + esc(t.label) + '»'), body,
             '<button class="btn btn-success btn-action" id="btnSave"><i class="fa fa-check"></i> حفظ</button><button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>', 'modal-lg type-modal');
         var icon = t.icon, color = t.color;
@@ -785,6 +869,7 @@
                         options: $r.find('.f-options').val().split('\n').map(function (s) { return s.trim(); }).filter(Boolean),
                         required: $r.find('.f-required').prop('checked') ? 1 : 0, in_name: $r.find('.f-in_name').prop('checked') ? 1 : 0,
                         in_summary: $r.find('.f-in_summary').prop('checked') ? 1 : 0, in_columns: $r.find('.f-in_columns').prop('checked') ? 1 : 0,
+                        in_filters: $r.find('.f-in_filters').prop('checked') ? 1 : 0,
                         ltr: $r.find('.f-ltr').prop('checked') ? 1 : 0
                     };
                 }).get() };
