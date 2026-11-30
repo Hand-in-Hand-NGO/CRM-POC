@@ -697,6 +697,8 @@ form.filters .spec-filters .filter-item { max-width: none; }
 .st-sign { background: #7b5ea7; }
 .sign-steps { background: #f4f0fa; border: 1px solid #d9cdee; border-right: 5px solid #7b5ea7; border-radius: 10px; padding: 10px 14px; margin: 10px 0; color: #4a3570; }
 .sign-steps ol { margin: 6px 0; padding-right: 20px; }
+.st-sub { display: block; margin-top: 4px; font-size: 11.5px; color: #6b7480; line-height: 1.5; max-width: 220px; }
+.sign-steps.small { font-size: 12.5px; padding: 8px 12px; }
 
 .demo-badge{background:#ff6a00;color:#fff;border-radius:10px;padding:2px 10px;font-size:11px;font-weight:700;margin-left:6px}
 </style>
@@ -1331,7 +1333,7 @@ window.CUSTODY_TYPES = {
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v12';
+    var KEY = 'custody-demo-v13';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -1560,7 +1562,12 @@ window.CUSTODY_TYPES = {
         return hid;
     }
 
-    function doReturn(lines, date, notes) {
+    // نفس pending_return_sql: صف اترجع وسند مرتجعه مستني التوقيع
+    function pendingReturn(c) {
+        var it = byId('items', c.item_id);
+        return !!(c.in_handover_id && c.return_status && it.status === ST_SIGN && !DB.custody.some(function (x) { return x.item_id === c.item_id && x.id > c.id; }));
+    }
+    function doReturn(lines, date, notes, transfer) {
         if (!lines.length) fail('اختر صنفًا واحدًا على الأقل');
         var empId = null, rows = [];
         lines.forEach(function (l) {
@@ -1570,15 +1577,17 @@ window.CUSTODY_TYPES = {
             if (date < c.assigned_at) fail('تاريخ المرتجع قبل تاريخ التسليم');
             var ci = byId('items', c.item_id);
             if (ci.status === ST_MAINT) fail('الجهاز ' + ci.code + ' - ' + ci.name + ' جاري الصيانة دلوقتي. استنى لحد ما الـ IT يدوس «تم إنهاء الصيانة»');
-            empId = c.employee_id; rows.push([c, l]);
+            empId = c.employee_id; rows.push([c, l, ci.status]);
         });
         var hid = createHandover('in', empId, date, notes);
         rows.forEach(function (r) {
             var c = r[0], l = r[1];
             var cond = CONDITIONS.indexOf(l.condition) >= 0 ? l.condition : 'جيد';
             var st = MANUAL.indexOf(l.status) >= 0 ? l.status : ST_STORE;
-            c.in_handover_id = hid; c.returned_at = date; c.condition_in = cond; c.notes_in = str(l.notes, 500);
-            var it = byId('items', c.item_id); it.status = st; it.item_condition = cond;
+            // المرتجع بيعدّي على "جاري التوقيع" لحد ما إقراره يترفع (إلا إلغاء تسليم ماتوقّعش، أو نقل لموظف تاني)
+            var pending = !transfer && r[2] !== ST_SIGN;
+            c.in_handover_id = hid; c.returned_at = date; c.condition_in = cond; c.notes_in = str(l.notes, 500); c.return_status = pending ? st : null;
+            var it = byId('items', c.item_id); it.status = transfer ? ST_STORE : (pending ? ST_SIGN : st); it.item_condition = cond;
             DB.maint.forEach(function (m) { if (m.custody_id === c.id && m.status === 'new') $.extend(m, { status: 'rejected', response: 'الجهاز اترجع من الموظف قبل ما الصيانة تبدأ', closed_at: now(), updated_at: now() }); });
         });
         log('مرتجع عهدة', 'handover', hid, byId('employees', empId).name + ' - ' + rows.length + ' صنف');
@@ -1649,10 +1658,10 @@ window.CUSTODY_TYPES = {
             var it = byId('items', c.item_id), e = byId('employees', c.employee_id), ho = byId('handovers', c.out_handover_id), hi = c.in_handover_id ? byId('handovers', c.in_handover_id) : null;
             return decorate($.extend({}, c, itemFields(it), { item_name: it.name,
                 employee_name: e.name, employee_code: e.code, department: e.department, out_doc_no: ho.doc_no, out_ack_at: ho.ack_at, out_token: ho.token,
-                out_paper_on: ho.paper_signed_on, _out_paper: ho.paper_scan_id, in_doc_no: hi ? hi.doc_no : null, in_ack_at: hi ? hi.ack_at : null, in_paper_on: hi ? hi.paper_signed_on : null }));
+                out_paper_on: ho.paper_signed_on, _out_paper: ho.paper_scan_id, in_doc_no: hi ? hi.doc_no : null, in_ack_at: hi ? hi.ack_at : null, in_paper_on: hi ? hi.paper_signed_on : null, pending_return: pendingReturn(c) ? 1 : 0 }));
         }).filter(function (r) {
-            if (state === 'active' && r.in_handover_id) return false;
-            if (state === 'returned' && !r.in_handover_id) return false;
+            if (state === 'active' && r.in_handover_id && !r.pending_return) return false;
+            if (state === 'returned' && (!r.in_handover_id || r.pending_return)) return false;
             if (p.employee_id && r.employee_id !== +p.employee_id) return false;
             if (p.department && r.department !== p.department) return false;
             if (TYPES[p.type] && r.type !== p.type) return false;
@@ -1944,7 +1953,7 @@ window.CUSTODY_TYPES = {
         var from = (byId('custody', lines[0].custody_id) || {}).employee_id;
         if (+p.to_employee_id === from) fail('لا يمكن النقل لنفس الموظف');
         var to = byId('employees', p.to_employee_id); if (!to || !+to.active) fail('اختر الموظف المستلم');
-        var rid = doReturn(lines, date, notes);
+        var rid = doReturn(lines, date, notes, true);
         var aid = assign(to.id, lines.map(function (l) { return { item_id: byId('custody', l.custody_id).item_id, condition: l.condition, notes: l.notes }; }), date, notes);
         return { 'return': handoverView(rid), assign: handoverView(aid) };
     };
@@ -2146,6 +2155,7 @@ window.CUSTODY_TYPES = {
         h.paper_scan_id = id; h.paper_signed_on = meta.signed_on;
         // حالة العهدة: أصناف سند التسليم اللي لسه مع الموظف بتتحول من "جاري التوقيع" لـ "في الخدمة" أوتوماتيك
         if (h.type === 'out') DB.custody.forEach(function (c) { var it = byId('items', c.item_id); if (c.out_handover_id === hid && !c.in_handover_id && it.status === ST_SIGN) it.status = ST_SERVICE; });
+        else DB.custody.forEach(function (c) { if (c.in_handover_id === hid && pendingReturn(c)) byId('items', c.item_id).status = MANUAL.indexOf(c.return_status) >= 0 ? c.return_status : ST_STORE; });
         putScanFile(id, pdfDataUrl);
         log(cur ? 'تصحيح الإقرار الموقّع' : 'رفع الإقرار الموقّع', 'handover', hid, h.doc_no + ' — الإصدار ' + (cur ? cur.version + 1 : 1) + ' — توقيع ' + meta.signed_on + (meta.reason ? ' — السبب: ' + meta.reason : ''));
         return id;
@@ -2755,6 +2765,14 @@ window.CUSTODY_TYPES = {
         var x = STATUS_STYLE[s] || ['st-lost', 'fa-circle'];
         return '<span class="label st-label ' + x[0] + '"><i class="fa ' + x[1] + '"></i> ' + esc(s) + '</span>';
     }
+    // خلية حالة العهدة في صفحة العهد وكارت الموظف: الحالة + تفاصيل المرحلة (تسليم أو مرتجع مستني التوقيع، أو اترجع إمتى)
+    function custodyStatusCell(r) {
+        var html = statusLabel(r.item_status), sub = '';
+        if (+r.pending_return) sub = 'مرتجع بسند <a href="#" data-act="handover" data-id="' + r.in_handover_id + '">' + esc(r.in_doc_no) + '</a> — هيبقى «' + esc(r.return_status) + '» بعد رفع الإقرار الموقّع';
+        else if (r.in_handover_id) { html = '<span class="label label-default">اترجع</span>'; sub = dt(r.returned_at) + ' بسند <a href="#" data-act="handover" data-id="' + r.in_handover_id + '">' + esc(r.in_doc_no) + '</a> · دلوقتي: ' + esc(r.item_status); }
+        else if (r.item_status === ST.sign) sub = 'مستني توقيع إقرار الاستلام';
+        return html + (sub ? '<small class="st-sub">' + sub + '</small>' : '');
+    }
     function isAssigned(s) { return s === ST.sign || s === ST.service || s === ST.maint; }
 
     // التوقيع ورقي بس: السند موقّع لما الإقرار الموقّع يترفع عليه (at = توقيع قديم قبل إلغاء التوقيع الإلكتروني)
@@ -3224,20 +3242,19 @@ window.CUSTODY_TYPES = {
                 '<button class="btn btn-success btn-sm btn-action" data-export="custody"><i class="fa fa-file-excel-o"></i> اكسيل</button>',
             head: function (t) {
                 return check + '<th>الموظف</th><th>القسم</th><th>كود الأصل</th>' + (t ? '<th>الصنف</th>' + typeHeads(t) : '<th>النوع</th><th>الصنف</th><th>' + keyLabel('') + '</th><th>المواصفات والملحقات</th>') +
-                    '<th>حالة العهدة</th><th>تاريخ التسليم</th><th>سند التسليم</th><th>التوقيع</th><th>المرتجع</th>';
+                    '<th>حالة العهدة</th><th>تاريخ التسليم</th><th>سند التسليم</th><th>التوقيع</th>';
             },
             row: function (r, t) {
                 var active = !r.in_handover_id, inMaint = active && r.item_status === ST.maint;
-                return '<tr class="' + (active ? '' : 'row-returned') + (r.item_status === ST.lost ? ' row-lost' : '') + '">' +
+                return '<tr class="' + (active || +r.pending_return ? '' : 'row-returned') + (r.item_status === ST.lost ? ' row-lost' : '') + '">' +
                     (canEdit() ? '<td>' + (active ? '<input type="checkbox" class="row-check" value="' + r.id + '" data-emp="' + r.employee_id + '"' + (inMaint ? ' disabled title="الجهاز جاري الصيانة، ومينفعش مرتجع أو نقل لحد ما الـ IT يخلّص"' : '') + '>' : '') + '</td>' : '') +
                     '<td><a href="#" data-act="employee" data-id="' + r.employee_id + '">' + esc(r.employee_name) + '</a></td><td>' + esc(r.department || '-') + '</td>' +
                     '<td class="key"><a href="#" data-act="item" data-id="' + r.item_id + '">' + esc(r.code) + '</a></td>' +
                     (t ? '<td>' + esc(r.item_name) + '</td>' + typeCells(r, t)
                         : '<td>' + typeBadge(r) + '</td><td>' + esc(r.item_name) + '</td><td dir="ltr">' + esc(r.serial_no || '-') + '</td><td class="details-cell">' + itemDetails(r) + '</td>') +
-                    '<td>' + (active ? statusLabel(r.item_status) : '<small class="info-label">دلوقتي:</small> ' + statusLabel(r.item_status)) + '</td>' +
+                    '<td>' + custodyStatusCell(r) + '</td>' +
                     '<td>' + esc(r.assigned_at) + '</td>' +
-                    '<td><a href="#" data-act="handover" data-id="' + r.out_handover_id + '">' + esc(r.out_doc_no) + '</a></td><td>' + ackLabel(r.out_ack_at, r.out_paper_on) + '</td>' +
-                    '<td>' + (active ? '-' : dt(r.returned_at) + ' <a href="#" data-act="handover" data-id="' + r.in_handover_id + '">' + esc(r.in_doc_no) + '</a>') + '</td></tr>';
+                    '<td><a href="#" data-act="handover" data-id="' + r.out_handover_id + '">' + esc(r.out_doc_no) + '</a></td><td>' + ackLabel(r.out_ack_at, r.out_paper_on) + '</td></tr>';
             },
             init: function ($c) {
                 $c.on('change', '.check-all', function () { $c.find('.row-check:not(:disabled)').prop('checked', this.checked); });
@@ -3670,10 +3687,10 @@ window.CUSTODY_TYPES = {
             body += '<div class="alert alert-success"><i class="fa fa-check-circle"></i> السند ده اتوقّع قبل إلغاء التوقيع الإلكتروني (' + esc(h.ack_name || '') + ' — ' + dt(h.ack_at) + ')</div>';
         }
         // مسار التسليم: اطبع الإقرار ← الموظف يوقّع ← ارفع الـ Scan ← الأصناف تبقى "في الخدمة"
-        if (out && !cur && !h.ack_at) {
+        if (!cur && !h.ack_at && h.items.some(function (it) { return it.item_status === ST.sign; })) {
             body += '<div class="sign-steps"><b><i class="fa fa-pencil"></i> الأصناف دي «جاري التوقيع»</b>' +
                 '<ol><li>اطبع نموذج الإقرار (الزرار تحت) ببيانات الموظف.</li><li>الموظف يوقّع على الإقرار.</li><li>اعمل Scan أو صوّره، وارفعه من «رفع الإقرار الموقّع».</li></ol>' +
-                'أول ما الإقرار يترفع، حالة العهدة بتتحول أوتوماتيك لـ «في الخدمة».</div>';
+                (out ? 'أول ما الإقرار يترفع، حالة العهدة بتتحول أوتوماتيك لـ «في الخدمة».' : 'أول ما الإقرار يترفع، كل صنف بياخد الحالة اللي اخترتها في المرتجع (المخزن / هالك / مفقودة).') + '</div>';
         }
         body += paperBox(h, cur);
         var footer = '<button class="btn btn-default btn-action" data-act="print-h" data-id="' + h.id + '" title="النموذج الأصلي للطباعة والتوقيع، وليس النسخة الموقّعة"><i class="fa fa-print"></i> طباعة نموذج الإقرار</button>' +
@@ -3946,10 +3963,12 @@ window.CUSTODY_TYPES = {
 
     function returnDialog(rows, transfer) {
         var body = '<form id="retForm"><p><span class="info-label">الموظف:</span> <b>' + esc(rows[0].employee_name) + '</b></p>' +
+            '<div class="sign-steps small">' + (transfer ? 'السيستم هيعمل سند مرتجع من الموظف الحالي، وسند تسليم للموظف الجديد، والأصناف هتبقى «جاري التوقيع» لحد ما ترفع إقرار التسليم الموقّع من الموظف الجديد.'
+                : 'بعد الحفظ، الأصناف هتبقى «جاري التوقيع» لحد ما الموظف يوقّع على إقرار المرتجع وترفعه، وبعدها كل صنف بياخد الحالة اللي هتختارها هنا. (الصنف اللي الموظف لسه ماوقّعش على استلامه بيرجع على طول، لأن التسليم كده بيتلغي.)') + '</div>' +
             '<div class="row">' + (transfer ? '<div class="col-sm-6 form-group"><label>نقل إلى الموظف</label><select class="form-control" id="toEmp"></select></div>' : '') +
             '<div class="col-sm-3 form-group"><label>' + (transfer ? 'تاريخ النقل' : 'تاريخ المرتجع') + '</label><input class="form-control" type="date" name="date" value="' + S.meta.today + '" required></div></div>' +
             '<div class="table-scroll"><table class="table table-bordered table-condensed" id="retLines"><thead><tr>' + typeTh() + '<th>كود الأصل</th><th>الصنف</th><th>' + keyLabel('') + '</th><th>الحالة عند الاستلام</th>' +
-            (transfer ? '' : '<th>حالة العهدة بعد المرتجع</th>') + '<th>ملاحظات</th></tr></thead><tbody>' +
+            (transfer ? '' : '<th>حالة العهدة بعد توقيع المرتجع</th>') + '<th>ملاحظات</th></tr></thead><tbody>' +
             rows.map(function (r) {
                 return '<tr data-id="' + r.id + '">' + typeTd(r) + '<td>' + esc(r.code) + '</td><td>' + esc(r.item_name) + (r.accessories_text ? '<br><small class="info-label">الملحقات: ' + esc(r.accessories_text) + '</small>' : '') +
                     '</td><td dir="ltr">' + esc(r.serial_no || '-') + '</td><td><select class="form-control input-sm l-cond">' + options(S.meta.conditions, r.condition_out || 'جيد') + '</select></td>' +
@@ -3996,13 +4015,13 @@ window.CUSTODY_TYPES = {
                 '<div class="vs-kpi-grid"><div class="vs-kpi"><span class="num">' + active.length + '</span><span class="lbl">أصناف في العهدة</span></div>' +
                 '<div class="vs-kpi"><span class="num">' + money(total) + '</span><span class="lbl">قيمة العهدة</span></div>' +
                 '<div class="vs-kpi' + (d.handovers.filter(function (h) { return !h.ack_at && !h.paper_signed_on; }).length ? '' : ' zero') + '"><span class="num">' + d.handovers.filter(function (h) { return !h.ack_at && !h.paper_signed_on; }).length + '</span><span class="lbl">سندات بانتظار التوقيع</span></div></div>' +
-                '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr>' + (canEdit() ? '<th></th>' : '') + typeTh() + '<th>كود الأصل</th><th>الصنف</th><th>' + keyLabel('') + '</th><th>المواصفات والملحقات</th><th>القيمة</th><th>تاريخ التسليم</th><th>السند</th><th>التوقيع</th><th>المرتجع</th></tr></thead><tbody>' +
+                '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr>' + (canEdit() ? '<th></th>' : '') + typeTh() + '<th>كود الأصل</th><th>الصنف</th><th>' + keyLabel('') + '</th><th>المواصفات والملحقات</th><th>القيمة</th><th>تاريخ التسليم</th><th>السند</th><th>التوقيع</th><th>حالة العهدة</th></tr></thead><tbody>' +
                 (d.custody.length ? d.custody.map(function (c) {
                     var act = !c.in_handover_id;
-                    return '<tr class="' + (act ? '' : 'row-returned') + '">' + (canEdit() ? '<td>' + (act ? '<input type="checkbox" class="emp-check" value="' + c.id + '"' + (c.item_status === ST.maint ? ' disabled title="الجهاز جاري الصيانة"' : '') + '>' : '') + '</td>' : '') +
+                    return '<tr class="' + (act || +c.pending_return ? '' : 'row-returned') + '">' + (canEdit() ? '<td>' + (act ? '<input type="checkbox" class="emp-check" value="' + c.id + '"' + (c.item_status === ST.maint ? ' disabled title="الجهاز جاري الصيانة"' : '') + '>' : '') + '</td>' : '') +
                         typeTd(c) + '<td>' + esc(c.code) + '</td><td>' + esc(c.item_name) + '</td><td dir="ltr">' + esc(c.serial_no || '-') + '</td><td class="details-cell">' + itemDetails(c) + '</td><td>' + money(c.value) + '</td><td>' + esc(c.assigned_at) +
                         '</td><td><a href="#" data-act="handover" data-id="' + c.out_handover_id + '">' + esc(c.out_doc_no) + '</a></td><td>' + ackLabel(c.out_ack_at, c.out_paper_on) + '</td><td>' +
-                        (act ? statusLabel(c.item_status) : dt(c.returned_at) + ' — ' + esc(c.in_doc_no)) + '</td></tr>';
+                        custodyStatusCell(c) + '</td></tr>';
                 }).join('') : '<tr><td colspan="12" class="empty">لا يوجد سجل عهد لهذا الموظف</td></tr>') + '</tbody></table></div>';
             var acc = d.account;
             body = '<div class="emp-account">' + (acc ? '<i class="fa fa-id-badge"></i> حساب دخول "عهدتي": <b dir="ltr">' + esc(acc.username) + '</b>' + (+acc.active ? '' : ' <span class="label label-default">موقوف</span>')

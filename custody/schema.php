@@ -128,7 +128,8 @@ return [
         notes_out TEXT,
         returned_at VARCHAR(10),
         condition_in VARCHAR(32),
-        notes_in TEXT
+        notes_in TEXT,
+        return_status VARCHAR(32)
     ){TBL}",
 
     "CREATE TABLE IF NOT EXISTS activity_log (

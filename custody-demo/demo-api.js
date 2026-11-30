@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v12';
+    var KEY = 'custody-demo-v13';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -230,7 +230,12 @@
         return hid;
     }
 
-    function doReturn(lines, date, notes) {
+    // نفس pending_return_sql: صف اترجع وسند مرتجعه مستني التوقيع
+    function pendingReturn(c) {
+        var it = byId('items', c.item_id);
+        return !!(c.in_handover_id && c.return_status && it.status === ST_SIGN && !DB.custody.some(function (x) { return x.item_id === c.item_id && x.id > c.id; }));
+    }
+    function doReturn(lines, date, notes, transfer) {
         if (!lines.length) fail('اختر صنفًا واحدًا على الأقل');
         var empId = null, rows = [];
         lines.forEach(function (l) {
@@ -240,15 +245,17 @@
             if (date < c.assigned_at) fail('تاريخ المرتجع قبل تاريخ التسليم');
             var ci = byId('items', c.item_id);
             if (ci.status === ST_MAINT) fail('الجهاز ' + ci.code + ' - ' + ci.name + ' جاري الصيانة دلوقتي. استنى لحد ما الـ IT يدوس «تم إنهاء الصيانة»');
-            empId = c.employee_id; rows.push([c, l]);
+            empId = c.employee_id; rows.push([c, l, ci.status]);
         });
         var hid = createHandover('in', empId, date, notes);
         rows.forEach(function (r) {
             var c = r[0], l = r[1];
             var cond = CONDITIONS.indexOf(l.condition) >= 0 ? l.condition : 'جيد';
             var st = MANUAL.indexOf(l.status) >= 0 ? l.status : ST_STORE;
-            c.in_handover_id = hid; c.returned_at = date; c.condition_in = cond; c.notes_in = str(l.notes, 500);
-            var it = byId('items', c.item_id); it.status = st; it.item_condition = cond;
+            // المرتجع بيعدّي على "جاري التوقيع" لحد ما إقراره يترفع (إلا إلغاء تسليم ماتوقّعش، أو نقل لموظف تاني)
+            var pending = !transfer && r[2] !== ST_SIGN;
+            c.in_handover_id = hid; c.returned_at = date; c.condition_in = cond; c.notes_in = str(l.notes, 500); c.return_status = pending ? st : null;
+            var it = byId('items', c.item_id); it.status = transfer ? ST_STORE : (pending ? ST_SIGN : st); it.item_condition = cond;
             DB.maint.forEach(function (m) { if (m.custody_id === c.id && m.status === 'new') $.extend(m, { status: 'rejected', response: 'الجهاز اترجع من الموظف قبل ما الصيانة تبدأ', closed_at: now(), updated_at: now() }); });
         });
         log('مرتجع عهدة', 'handover', hid, byId('employees', empId).name + ' - ' + rows.length + ' صنف');
@@ -319,10 +326,10 @@
             var it = byId('items', c.item_id), e = byId('employees', c.employee_id), ho = byId('handovers', c.out_handover_id), hi = c.in_handover_id ? byId('handovers', c.in_handover_id) : null;
             return decorate($.extend({}, c, itemFields(it), { item_name: it.name,
                 employee_name: e.name, employee_code: e.code, department: e.department, out_doc_no: ho.doc_no, out_ack_at: ho.ack_at, out_token: ho.token,
-                out_paper_on: ho.paper_signed_on, _out_paper: ho.paper_scan_id, in_doc_no: hi ? hi.doc_no : null, in_ack_at: hi ? hi.ack_at : null, in_paper_on: hi ? hi.paper_signed_on : null }));
+                out_paper_on: ho.paper_signed_on, _out_paper: ho.paper_scan_id, in_doc_no: hi ? hi.doc_no : null, in_ack_at: hi ? hi.ack_at : null, in_paper_on: hi ? hi.paper_signed_on : null, pending_return: pendingReturn(c) ? 1 : 0 }));
         }).filter(function (r) {
-            if (state === 'active' && r.in_handover_id) return false;
-            if (state === 'returned' && !r.in_handover_id) return false;
+            if (state === 'active' && r.in_handover_id && !r.pending_return) return false;
+            if (state === 'returned' && (!r.in_handover_id || r.pending_return)) return false;
             if (p.employee_id && r.employee_id !== +p.employee_id) return false;
             if (p.department && r.department !== p.department) return false;
             if (TYPES[p.type] && r.type !== p.type) return false;
@@ -614,7 +621,7 @@
         var from = (byId('custody', lines[0].custody_id) || {}).employee_id;
         if (+p.to_employee_id === from) fail('لا يمكن النقل لنفس الموظف');
         var to = byId('employees', p.to_employee_id); if (!to || !+to.active) fail('اختر الموظف المستلم');
-        var rid = doReturn(lines, date, notes);
+        var rid = doReturn(lines, date, notes, true);
         var aid = assign(to.id, lines.map(function (l) { return { item_id: byId('custody', l.custody_id).item_id, condition: l.condition, notes: l.notes }; }), date, notes);
         return { 'return': handoverView(rid), assign: handoverView(aid) };
     };
@@ -816,6 +823,7 @@
         h.paper_scan_id = id; h.paper_signed_on = meta.signed_on;
         // حالة العهدة: أصناف سند التسليم اللي لسه مع الموظف بتتحول من "جاري التوقيع" لـ "في الخدمة" أوتوماتيك
         if (h.type === 'out') DB.custody.forEach(function (c) { var it = byId('items', c.item_id); if (c.out_handover_id === hid && !c.in_handover_id && it.status === ST_SIGN) it.status = ST_SERVICE; });
+        else DB.custody.forEach(function (c) { if (c.in_handover_id === hid && pendingReturn(c)) byId('items', c.item_id).status = MANUAL.indexOf(c.return_status) >= 0 ? c.return_status : ST_STORE; });
         putScanFile(id, pdfDataUrl);
         log(cur ? 'تصحيح الإقرار الموقّع' : 'رفع الإقرار الموقّع', 'handover', hid, h.doc_no + ' — الإصدار ' + (cur ? cur.version + 1 : 1) + ' — توقيع ' + meta.signed_on + (meta.reason ? ' — السبب: ' + meta.reason : ''));
         return id;

@@ -489,6 +489,11 @@ function save_paper_scan()
         // حالة العهدة: أصناف سند التسليم اللي لسه مع الموظف بتتحول من "جاري التوقيع" لـ "في الخدمة" أوتوماتيك
         if ($h['type'] === 'out') {
             q('UPDATE items SET status = ? WHERE status = ? AND id IN (SELECT item_id FROM custody WHERE out_handover_id = ? AND in_handover_id IS NULL)', [ST_SERVICE, ST_SIGN, $id]);
+        } else {
+            // إقرار المرتجع: الأصناف بتاخد الحالة اللي اتختارت وقت المرتجع (المخزن / هالك / مفقودة)
+            foreach (q_all('SELECT c.item_id, c.return_status FROM custody c JOIN items i ON i.id = c.item_id WHERE c.in_handover_id = ? AND ' . pending_return_sql(), [$id]) as $r) {
+                update('items', $r['item_id'], ['status' => in_array($r['return_status'], MANUAL_STATUSES, true) ? $r['return_status'] : ST_STORE]);
+            }
         }
         $details = $h['doc_no'] . ' — ' . $h['employee_name'] . ' — إصدار ' . $version . ' — تاريخ التوقيع ' . $signedOn . ' — ' . ($pages ? $pages . ' صفحة' : 'PDF');
         log_activity($current ? 'استبدال الإقرار الموقّع' : 'توثيق توقيع ورقي', 'handover', $id, $details . ($current ? ' — السبب: ' . $reason : ''));

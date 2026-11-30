@@ -415,10 +415,11 @@ function custody_query()
     $params = [];
     $where = ['1=1'];
     $state = in('state', 'active');
+    // "مع الموظف دلوقتي" بتشمل المرتجع اللي لسه مستني توقيع إقراره
     if ($state === 'active') {
-        $where[] = 'c.in_handover_id IS NULL';
+        $where[] = '(c.in_handover_id IS NULL OR ' . pending_return_sql() . ')';
     } elseif ($state === 'returned') {
-        $where[] = 'c.in_handover_id IS NOT NULL';
+        $where[] = '(c.in_handover_id IS NOT NULL AND NOT ' . pending_return_sql() . ')';
     }
     if ($e = in_int('employee_id')) {
         $where[] = 'c.employee_id = ?';
@@ -457,7 +458,7 @@ function custody_query()
         $where .= ' AND i.status = ?';
         $params[] = $s;
     }
-    return spec_filter(decorate_items(q_all("SELECT c.*, i.code, i.type, i.name AS item_name, i.status AS item_status, i.serial_no, i.brand, i.model, i.value, i.specs, i.linked_sim_id,
+    return spec_filter(decorate_items(q_all("SELECT c.*, i.code, i.type, i.name AS item_name, i.status AS item_status, CASE WHEN " . pending_return_sql() . " THEN 1 ELSE 0 END AS pending_return, i.serial_no, i.brand, i.model, i.value, i.specs, i.linked_sim_id,
             e.name AS employee_name, e.code AS employee_code, e.department,
             ho.doc_no AS out_doc_no, ho.ack_at AS out_ack_at, ho.paper_signed_on AS out_paper_on,
             hi.doc_no AS in_doc_no, hi.ack_at AS in_ack_at, hi.paper_signed_on AS in_paper_on
@@ -530,7 +531,8 @@ function do_assign($employeeId, array $lines, $date, $notes)
     return $hid;
 }
 
-function do_return(array $lines, $date, $notes)
+// $transfer: نقل لموظف تاني، والصنف بيروح على طول لسند تسليم جديد (جاري التوقيع عند الموظف الجديد)
+function do_return(array $lines, $date, $notes, $transfer = false)
 {
     if (!$lines) {
         fail('اختر صنفًا واحدًا على الأقل');
@@ -553,10 +555,10 @@ function do_return(array $lines, $date, $notes)
             fail("الجهاز {$it['code']} - {$it['name']} جاري الصيانة دلوقتي. استنى لحد ما الـ IT يدوس «تم إنهاء الصيانة»");
         }
         $employeeId = (int)$c['employee_id'];
-        $rows[] = [$c, $line];
+        $rows[] = [$c, $line, $it];
     }
     $hid = create_handover('in', $employeeId, $date, $notes);
-    foreach ($rows as [$c, $line]) {
+    foreach ($rows as [$c, $line, $it]) {
         $cond = (string)($line['condition'] ?? 'جيد');
         if (!in_array($cond, ITEM_CONDITIONS, true)) {
             $cond = 'جيد';
@@ -565,13 +567,17 @@ function do_return(array $lines, $date, $notes)
         if (!in_array($status, MANUAL_STATUSES, true)) {
             $status = ST_STORE;
         }
+        // المرتجع بيعدّي على "جاري التوقيع" لحد ما إقرار المرتجع الموقّع يترفع، وبعدها الصنف بياخد الحالة اللي اتختارت.
+        // إلا لو الموظف لسه ماوقّعش على الاستلام أصلًا (إلغاء تسليم)، أو نقل لموظف تاني
+        $pending = !$transfer && $it['status'] !== ST_SIGN;
         update('custody', $c['id'], [
             'in_handover_id' => $hid,
             'returned_at' => $date,
             'condition_in' => $cond,
             'notes_in' => mb_substr(trim((string)($line['notes'] ?? '')), 0, 500),
+            'return_status' => $pending ? $status : null,
         ]);
-        update('items', $c['item_id'], ['status' => $status, 'item_condition' => $cond]);
+        update('items', $c['item_id'], ['status' => $transfer ? ST_STORE : ($pending ? ST_SIGN : $status), 'item_condition' => $cond]);
         // طلبات الصيانة اللي لسه ماتبدأتش على الجهاز ده بتتقفل، لأنه رجع من الموظف
         q("UPDATE maintenance_requests SET status = 'rejected', response = ?, closed_at = ?, updated_at = ? WHERE custody_id = ? AND status = 'new'",
             ['الجهاز اترجع من الموظف قبل ما الصيانة تبدأ', now(), now(), $c['id']]);
@@ -1136,7 +1142,7 @@ function handle($action)
             $notes = in_str('notes', 1000);
             $lines = (array)in('lines', []);
             db()->beginTransaction();
-            [$rid, $fromId] = do_return($lines, $date, trim('نقل عهدة. ' . $notes));
+            [$rid, $fromId] = do_return($lines, $date, trim('نقل عهدة. ' . $notes), true);
             if ($to === $fromId) {
                 fail('لا يمكن النقل لنفس الموظف');
             }

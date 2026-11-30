@@ -5,7 +5,8 @@ $CONFIG = require __DIR__ . '/config.php';
 date_default_timezone_set($CONFIG['timezone']);
 
 // حالة العهدة: المخزن ← جاري التوقيع (بسند التسليم) ← في الخدمة (أول ما الإقرار الموقّع يترفع)
-// ⇄ جاري الصيانة (من طلب الصيانة) ← المخزن / هالك / مفقودة (بالمرتجع)
+// ⇄ جاري الصيانة (من طلب الصيانة). والمرتجع كمان: في الخدمة ← جاري التوقيع (بسند المرتجع) ← المخزن / هالك / مفقودة
+// (اللي اتختار في المرتجع، ومتسجل في custody.return_status) أول ما إقرار المرتجع الموقّع يترفع
 const ST_STORE = 'المخزن';
 const ST_SIGN = 'جاري التوقيع';
 const ST_SERVICE = 'في الخدمة';
@@ -82,7 +83,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 13;
+const SCHEMA_VERSION = 14;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -200,6 +201,10 @@ function install_schema(PDO $pdo, $driver)
             // الإصدار 13: التوقيع ورقي بس. الأصناف اللي مع موظف وسند تسليمها لسه مالوش إقرار موقّع (ولا توقيع قديم) بقت "جاري التوقيع"
             $pdo->prepare('UPDATE items SET status = ? WHERE status = ? AND id IN (SELECT c.item_id FROM custody c JOIN handovers h ON h.id = c.out_handover_id
                 WHERE c.in_handover_id IS NULL AND h.paper_scan_id IS NULL AND h.ack_at IS NULL)')->execute([ST_SIGN, ST_SERVICE]);
+        }
+        if ($v < 14) {
+            // الإصدار 14: المرتجع بيستنى توقيع إقراره. الحالة اللي هيروح لها الصنف بعد التوقيع
+            $pdo->exec('ALTER TABLE custody ADD COLUMN return_status VARCHAR(32)');
         }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;
@@ -429,6 +434,13 @@ function session_end_message()
 
 // حالة توقيع الموظف على السند: إلكتروني (من الرابط) و/أو ورقي (إقرار موقّع مرفوع)
 // التوقيع ورقي بس (الإقرار الموقّع بيترفع Scan). ack_at فاضل للسندات القديمة اللي اتوقّعت قبل كده بس
+// شرط SQL: صف عهدة اترجع وسند مرتجعه لسه مستني التوقيع (الصنف "جاري التوقيع" وده آخر تسليم له)
+function pending_return_sql($c = 'c', $i = 'i')
+{
+    return "($c.in_handover_id IS NOT NULL AND $c.return_status IS NOT NULL AND $i.status = '" . ST_SIGN . "'
+        AND $c.id = (SELECT MAX(cx.id) FROM custody cx WHERE cx.item_id = $c.item_id))";
+}
+
 function ack_status_text($ackAt, $paperOn)
 {
     return $paperOn ? 'موقّع (الإقرار مرفوع)' : ($ackAt ? 'موقّع (قديم)' : 'بانتظار التوقيع');
@@ -786,7 +798,7 @@ function item_details_html(array $it)
 function handover_items($handoverId, $type)
 {
     $col = $type === 'out' ? 'out_handover_id' : 'in_handover_id';
-    return decorate_items(q_all("SELECT c.*, i.code, i.type, i.name, i.brand, i.model, i.serial_no, i.value, i.specs, i.linked_sim_id
+    return decorate_items(q_all("SELECT c.*, i.code, i.type, i.name, i.brand, i.model, i.serial_no, i.value, i.specs, i.linked_sim_id, i.status AS item_status
         FROM custody c JOIN items i ON i.id = c.item_id
         WHERE c.$col = ? ORDER BY c.id", [$handoverId]));
 }
