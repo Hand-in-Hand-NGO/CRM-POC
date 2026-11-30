@@ -90,7 +90,7 @@
     function canView(v) { return !VIEW_ACCESS[v] || (has(VIEW_ACCESS[v][1]) && (v !== 'mycustody' || !!S.user.employee_id)); }
     // الأقسام اللي المستخدم يقدر يدخلها، وأول صفحة مسموحة في كل قسم
     function mySections() {
-        return ['portal', 'users', 'settings', 'system'].map(function (sec) {
+        return ['portal', 'system', 'settings', 'users'].map(function (sec) {
             var views = Object.keys(VIEW_ACCESS).filter(function (v) { return VIEW_ACCESS[v][0] === sec && canView(v); });
             if (!views.length) return null;
             return { key: sec, first: views.indexOf(SECTION_INFO[sec].home) >= 0 ? SECTION_INFO[sec].home : views[0] };
