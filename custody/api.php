@@ -3,6 +3,7 @@ require __DIR__ . '/lib.php';
 require __DIR__ . '/scans.php';
 require __DIR__ . '/dataio.php';
 require __DIR__ . '/types.php';
+require __DIR__ . '/portal.php';
 
 class ApiError extends Exception
 {
@@ -754,6 +755,7 @@ function handle($action)
                 'roles' => ROLES,
                 'perms' => PERMS,
                 'sections' => SECTIONS,
+                'maint_statuses' => MAINT_STATUSES,
                 'today' => today(),
                 'types' => asset_types(),
                 'active_types' => array_keys(active_types()),
@@ -840,7 +842,8 @@ function handle($action)
             return ['ok' => true];
 
         case 'auth.change_password':
-            need('view');
+            // أي مستخدم داخل (حتى لو صلاحياته الإعدادات بس أو "عهدتي" بس)
+            need('login');
             if (!empty($_SESSION['imp_admin'])) {
                 fail('لا يمكن تغيير كلمة مرور المستخدم أثناء الدخول باسمه', 403);
             }
@@ -868,6 +871,7 @@ function handle($action)
                 'by_status' => $byStatus,
                 'active_value' => (float)q_val('SELECT COALESCE(SUM(i.value),0) FROM custody c JOIN items i ON i.id = c.item_id WHERE c.in_handover_id IS NULL'),
                 'employees_with_custody' => (int)q_val('SELECT COUNT(DISTINCT employee_id) FROM custody WHERE in_handover_id IS NULL'),
+                'maint_new' => (int)q_val("SELECT COUNT(*) FROM maintenance_requests WHERE status = 'new'"),
                 'pending_ack' => (int)q_val("SELECT COUNT(*) FROM handovers h WHERE h.type = 'out' AND " . ack_filter_sql('pending', 'h')),
                 'by_type' => array_map(function ($r) {
                     return ['type' => $r['type'], 'name' => type_label($r['type']), 'total' => (int)$r['total'], 'assigned' => (int)$r['assigned'], 'available' => (int)$r['available']];
@@ -912,6 +916,9 @@ function handle($action)
                     JOIN handovers ho ON ho.id = c.out_handover_id LEFT JOIN handovers hi ON hi.id = c.in_handover_id
                     WHERE c.employee_id = ? ORDER BY (c.in_handover_id IS NULL) DESC, c.id DESC", [$id])),
                 'handovers' => q_all('SELECT id, doc_no, type, doc_date, ack_at, paper_signed_on FROM handovers WHERE employee_id = ? ORDER BY id DESC', [$id]),
+                // حساب دخول الموظف لبوابة "عهدتي" لو موجود
+                'account' => q_one('SELECT id, username, active FROM users WHERE employee_id = ?', [$id]),
+                'open_requests' => (int)q_val("SELECT COUNT(*) FROM maintenance_requests WHERE employee_id = ? AND status IN ('new', 'in_progress')", [$id]),
             ];
 
         case 'employees.save':
@@ -1063,7 +1070,14 @@ function handle($action)
             return array_map(function ($u) {
                 $u['perms'] = user_perms($u);
                 return $u;
-            }, q_all('SELECT id, username, name, role, perms, active, must_change, last_login, created_at FROM users ORDER BY id'));
+            }, q_all('SELECT u.id, u.username, u.name, u.role, u.perms, u.employee_id, e.name AS employee_name, e.code AS employee_code, u.active, u.must_change, u.last_login, u.created_at
+                FROM users u LEFT JOIN employees e ON e.id = u.employee_id ORDER BY u.id'));
+
+        // الموظفين لقائمة "مربوط بموظف" في نموذج المستخدم
+        case 'users.employee_options':
+            need('users');
+            return q_all('SELECT e.id, e.name, e.code, e.department, u.id AS user_id, u.username FROM employees e LEFT JOIN users u ON u.employee_id = e.id
+                WHERE e.active = 1 ORDER BY e.name');
 
         case 'users.save':
             need('users');
@@ -1103,7 +1117,8 @@ function handle($action)
                 if (($old && $old['role'] === 'admin') || $row['role'] === 'admin') {
                     fail('حسابات مدير النظام يعدّلها مدير النظام بس');
                 }
-                if ($extra = array_diff($perms, $me['perms'])) {
+                // "عهدتي" صلاحية بسيطة: أي حد بيدير المستخدمين يقدر يدّيها لحسابات الموظفين
+                if ($extra = array_diff($perms, $me['perms'], ['self'])) {
                     fail('مينفعش تدّي صلاحية مش معاك: ' . implode('، ', array_map(function ($p) {
                         return PERMS[$p]['label'];
                     }, $extra)));
@@ -1113,6 +1128,21 @@ function handle($action)
             if ($row['role'] !== 'admin' && !$perms) {
                 fail('اختار صلاحية واحدة على الأقل للمستخدم');
             }
+            // ربط الحساب ببيانات موظف (لازم لصلاحية "عهدتي")، والموظف الواحد له حساب واحد بس
+            $empId = in_int('employee_id') ?: null;
+            if ($empId) {
+                $emp = q_one('SELECT id, name FROM employees WHERE id = ?', [$empId]);
+                if (!$emp) {
+                    fail('الموظف غير موجود');
+                }
+                if ($other = q_val('SELECT username FROM users WHERE employee_id = ? AND id <> ?', [$empId, $id ?: 0])) {
+                    fail('الموظف ' . $emp['name'] . ' له حساب دخول بالفعل (' . $other . ')');
+                }
+            }
+            if (in_array('self', $perms, true) && !$empId) {
+                fail('صلاحية "عهدتي" محتاجة تربط الحساب بموظف');
+            }
+            $row['employee_id'] = $empId;
             $pw = (string)in('password', '');
             if ($pw !== '') {
                 if (mb_strlen($pw) < 8) {
@@ -1131,6 +1161,19 @@ function handle($action)
             }
             log_activity('حفظ مستخدم', 'user', $id, $row['username']);
             return ['id' => $id];
+
+        // ---------- بوابة الموظف "عهدتي" وطلبات الصيانة
+        case 'my.custody':
+            return my_custody();
+
+        case 'my.maintenance_add':
+            return my_maintenance_add();
+
+        case 'maint.list':
+            return maint_list();
+
+        case 'maint.update':
+            return maint_update();
 
         // ---------- إعدادات الأصناف (أنواع الأصناف وحقولها)
         case 'types.list':
@@ -1265,7 +1308,7 @@ try {
             fail('انتهت صلاحية الصفحة، أعد تحميلها', 419);
         }
     } elseif (!in_array($action, ['auth.me', 'auth.session', 'dashboard', 'lookups', 'employees.list', 'employees.get', 'items.list', 'items.get',
-        'custody.list', 'handovers.list', 'handovers.get', 'users.list', 'log.list', 'export', 'items.ref_options', 'types.list', 'handovers.scan_file', 'sync.version',
+        'custody.list', 'handovers.list', 'handovers.get', 'users.list', 'log.list', 'export', 'items.ref_options', 'types.list', 'my.custody', 'maint.list', 'users.employee_options', 'handovers.scan_file', 'sync.version',
         'data.export', 'data.template', 'data.import_report'], true)) {
         fail('طريقة الطلب غير مسموحة', 405);
     }

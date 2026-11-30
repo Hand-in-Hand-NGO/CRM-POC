@@ -48,7 +48,9 @@ page_head(cfg('app_name'));
         <ul class="sidebar-menu" id="menu">
             <li data-view="home" class="menu-home"><a href="#home"><i class="fa fa-th-large"></i> <span>الشاشة الرئيسية</span></a></li>
             <li data-view="dashboard" data-section="system"><a href="#dashboard"><i class="fa fa-dashboard"></i> <span>لوحة المتابعة</span></a></li>
+            <li data-view="mycustody" data-section="portal"><a href="#mycustody"><i class="fa fa-id-badge"></i> <span>عهدتي</span></a></li>
             <li data-view="custody" data-section="system"><a href="#custody"><i class="fa fa-exchange"></i> <span>العهد</span></a></li>
+            <li data-view="maintenance" data-section="system"><a href="#maintenance"><i class="fa fa-wrench"></i> <span>طلبات الصيانة</span> <span class="badge maint-badge" style="display:none"></span></a></li>
             <li data-view="items" data-section="system"><a href="#items"><i class="fa fa-cubes"></i> <span>الأصناف والأصول</span></a></li>
             <li data-view="employees" data-section="system"><a href="#employees"><i class="fa fa-users"></i> <span>الموظفين</span></a></li>
             <li data-view="data" data-section="system"><a href="#data"><i class="fa fa-file-excel-o"></i> <span>استيراد وتصدير Excel</span></a></li>

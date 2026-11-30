@@ -304,3 +304,26 @@ body.on-home .content-wrapper { margin-right: 0; }
 .perm-presets { margin-bottom: 10px; }
 #roleSel .btn.active { background: var(--hih-primary); border-color: var(--hih-primary); color: #fff; }
 @media (max-width: 900px) { .perms-box { grid-template-columns: 1fr; } .home-tile { width: 100%; } }
+
+/* ---------- عهدتي (صفحة الموظف) وطلبات الصيانة ---------- */
+.my-head { background: #fff; border: 1px solid var(--vs-border); border-right: 5px solid var(--hih-success); border-radius: 10px; padding: 14px 18px; margin-bottom: 14px;
+    display: flex; align-items: center; gap: 6px 22px; flex-wrap: wrap; }
+.my-head b { font-size: 16px; }
+.my-count { margin-right: auto; color: var(--vs-text-dim); }
+.my-count span { font-size: 22px; font-weight: 700; color: var(--vs-text); }
+.my-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; margin-bottom: 16px; }
+.my-item { background: #fff; border: 1px solid var(--vs-border); border-radius: 10px; display: flex; flex-direction: column; }
+.my-item-head { padding: 12px 14px; border-bottom: 1px solid var(--vs-border-soft); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.my-item-head b { font-size: 14.5px; }
+.my-code { margin-right: auto; color: var(--vs-text-faint); font-size: 12px; }
+.my-item-body { padding: 10px 14px; font-size: 12.5px; line-height: 1.9; flex: 1; }
+.my-ack { margin-top: 4px; }
+.my-item-foot { padding: 10px 14px; border-top: 1px solid var(--vs-border-soft); text-align: left; }
+.my-requests .table { margin-bottom: 0; }
+.maint-badge { background: var(--hih-danger); margin-right: 4px; }
+.maint-alert { display: flex; align-items: center; gap: 8px; background: #fff4e5; border: 1px solid #ffd59e; border-right: 5px solid var(--hih-warning); border-radius: 10px;
+    padding: 10px 14px; margin-bottom: 12px; color: #8a4b00; text-decoration: none !important; }
+.maint-alert:hover { color: #8a4b00; background: #ffedd5; }
+.maint-alert .btn { margin-right: auto; }
+.emp-account { background: var(--hih-box-bg); border: 1px solid var(--hih-box-border); border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; }
+.perms-box { grid-template-columns: repeat(2, 1fr); }

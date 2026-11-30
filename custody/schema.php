@@ -15,6 +15,7 @@ return [
         password_hash VARCHAR(255) NOT NULL,
         role VARCHAR(16) NOT NULL DEFAULT 'user',
         perms TEXT,
+        employee_id INT,
         active INT NOT NULL DEFAULT 1,
         must_change INT NOT NULL DEFAULT 0,
         last_login VARCHAR(19),
@@ -140,7 +141,26 @@ return [
         impersonator_id INT
     ){TBL}",
 
+    // طلبات الصيانة اللي الموظف بيبعتها من "عهدتي" لمسؤول العهد
+    "CREATE TABLE IF NOT EXISTS maintenance_requests (
+        id {PK},
+        item_id INT NOT NULL,
+        employee_id INT NOT NULL,
+        custody_id INT,
+        requested_by INT,
+        problem TEXT NOT NULL,
+        priority VARCHAR(16) NOT NULL DEFAULT 'عادي',
+        status VARCHAR(16) NOT NULL DEFAULT 'new',
+        response TEXT,
+        handled_by INT,
+        created_at VARCHAR(19) NOT NULL,
+        updated_at VARCHAR(19),
+        closed_at VARCHAR(19)
+    ){TBL}",
+
     "CREATE INDEX idx_custody_emp ON custody (employee_id)",
+    "CREATE UNIQUE INDEX idx_users_employee ON users (employee_id)",
+    "CREATE INDEX idx_maint_status ON maintenance_requests (status)",
     "CREATE INDEX idx_custody_item ON custody (item_id)",
     "CREATE INDEX idx_handover_emp ON handovers (employee_id)",
     "CREATE UNIQUE INDEX idx_scans_version ON handover_scans (handover_id, version)",

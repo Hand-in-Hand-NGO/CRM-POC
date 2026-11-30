@@ -79,16 +79,18 @@
 
     // كل صفحة تابعة لأنهي قسم وأنهي صلاحية
     var VIEW_ACCESS = { dashboard: ['system', 'system'], custody: ['system', 'system'], items: ['system', 'system'], employees: ['system', 'system'],
-        data: ['system', 'excel'], users: ['users', 'users'], log: ['users', 'log'], types: ['settings', 'settings'] };
+        data: ['system', 'excel'], users: ['users', 'users'], log: ['users', 'log'], types: ['settings', 'settings'], maintenance: ['system', 'system'], mycustody: ['portal', 'self'] };
     var SECTION_INFO = {
         system: { icon: 'fa-briefcase', color: '#0093e9', home: 'dashboard', desc: 'العهد والتسليم والمرتجع، والأصناف والموظفين، ولوحة المتابعة' },
         users: { icon: 'fa-user-secret', color: '#7b5ea7', home: 'users', desc: 'إضافة المستخدمين وتحديد صلاحيات كل واحد، وسجل العمليات' },
-        settings: { icon: 'fa-cogs', color: '#ff6a00', home: 'types', desc: 'الأصناف (أجهزة وغيرها) والبيانات اللي بتتسجل لكل صنف' }
+        settings: { icon: 'fa-cogs', color: '#ff6a00', home: 'types', desc: 'الأصناف (أجهزة وغيرها) والبيانات اللي بتتسجل لكل صنف' },
+        portal: { icon: 'fa-id-badge', color: '#31c860', home: 'mycustody', desc: 'العهدة اللي معاك، والتوقيع على السندات، وطلبات الصيانة' }
     };
-    function canView(v) { return !VIEW_ACCESS[v] || has(VIEW_ACCESS[v][1]); }
+    // "عهدتي" محتاجة الحساب يكون مربوط بموظف
+    function canView(v) { return !VIEW_ACCESS[v] || (has(VIEW_ACCESS[v][1]) && (v !== 'mycustody' || !!S.user.employee_id)); }
     // الأقسام اللي المستخدم يقدر يدخلها، وأول صفحة مسموحة في كل قسم
     function mySections() {
-        return ['users', 'settings', 'system'].map(function (sec) {
+        return ['portal', 'users', 'settings', 'system'].map(function (sec) {
             var views = Object.keys(VIEW_ACCESS).filter(function (v) { return VIEW_ACCESS[v][0] === sec && canView(v); });
             if (!views.length) return null;
             return { key: sec, first: views.indexOf(SECTION_INFO[sec].home) >= 0 ? SECTION_INFO[sec].home : views[0] };
@@ -477,6 +479,9 @@
                 return '<a class="type-kpi type-' + t + '" style="border-right-color:' + typeColor(t) + '" href="#custody" data-tab-link="' + t + '"><i class="fa ' + typeDef(t).icon + '" style="color:' + typeColor(t) + '"></i><div><b>' + esc(typeDef(t).plural) + '</b>' +
                     '<span>' + r.assigned + ' في العهدة · ' + r.available + ' متاحة · ' + r.total + ' إجمالي</span></div></a>';
             }).join('') + '</div>';
+            if (d.maint_new) html += '<a class="maint-alert" href="#maintenance" data-preset=\'' + esc(JSON.stringify({ status: 'new' })) + '\'><i class="fa fa-wrench"></i> فيه <b>' + d.maint_new +
+                '</b> طلب صيانة جديد من الموظفين مستني ردك <span class="btn btn-warning btn-xs btn-action">عرض الطلبات</span></a>';
+            setMaintBadge(d.maint_new);
             html += '<div class="vs-kpi-grid kpi-6">' +
                 kpi(d.items_total, 'إجمالي الأصناف', 'fa-cubes', '#items') +
                 kpi(st['مسلمة'] || 0, 'في عهدة الموظفين', 'fa-exchange', '#custody') +
@@ -1276,6 +1281,10 @@
                         '</td><td><a href="#" data-act="handover" data-id="' + c.out_handover_id + '">' + esc(c.out_doc_no) + '</a></td><td>' + ackLabel(c.out_ack_at, c.out_paper_on) + '</td><td>' +
                         (act ? '<span class="label label-primary">قائمة</span>' : dt(c.returned_at) + ' — ' + esc(c.in_doc_no)) + '</td></tr>';
                 }).join('') : '<tr><td colspan="12" class="empty">لا يوجد سجل عهد لهذا الموظف</td></tr>') + '</tbody></table></div>';
+            var acc = d.account;
+            body = '<div class="emp-account">' + (acc ? '<i class="fa fa-id-badge"></i> حساب دخول "عهدتي": <b dir="ltr">' + esc(acc.username) + '</b>' + (+acc.active ? '' : ' <span class="label label-default">موقوف</span>')
+                : '<i class="fa fa-id-badge"></i> الموظف ملوش حساب دخول لسه' + (has('users') && +e.active ? ' <button class="btn btn-success btn-xs btn-action" id="empAccount"><i class="fa fa-user-plus"></i> إنشاء حساب دخول "عهدتي"</button>' : '')) +
+                (d.open_requests ? ' · <a href="#maintenance" data-preset=\'' + esc(JSON.stringify({ emp: e.code || e.name, status: 'open' })) + '\'><i class="fa fa-wrench"></i> ' + d.open_requests + ' طلب صيانة مفتوح</a>' : '') + '</div>' + body;
             var footer = (canEdit() && +e.active ? '<button class="btn btn-success btn-action" data-act="assign" data-emp="' + e.id + '" data-emp-name="' + esc(e.name) + '"><i class="fa fa-share"></i> تسليم عهدة</button>' : '') +
                 (canEdit() && active.length ? '<button class="btn btn-warning btn-action" id="empReturn"><i class="fa fa-undo"></i> مرتجع المحدد</button><button class="btn btn-primary btn-action" id="empTransfer"><i class="fa fa-random"></i> نقل المحدد</button>' : '') +
                 '<button class="btn btn-default btn-action" data-act="print-emp" data-id="' + e.id + '"><i class="fa fa-print"></i> ' + (active.length ? 'طباعة بيان العهدة' : 'طباعة إخلاء طرف') + '</button>' +
@@ -1286,6 +1295,8 @@
                 if (!ids.length) { toast('حدد الأصناف أولًا', 'warning'); return null; }
                 return d.custody.filter(function (c) { return ids.indexOf(+c.id) >= 0; }).map(function (c) { return $.extend({ employee_name: e.name }, c); });
             };
+            $m.find('#empAccount').on('click', function () { employeeAccountDialog(e); });
+            $m.on('click', '.emp-account a[href="#maintenance"]', function () { $m.modal('hide'); });
             $m.find('#empReturn').on('click', function () { var r = picked(); if (r) returnDialog(r, false); });
             $m.find('#empTransfer').on('click', function () { var r = picked(); if (r) returnDialog(r, true); });
         });
@@ -1432,24 +1443,46 @@
 
     // ملخص صلاحيات المستخدم في جدول المستخدمين، متقسمة على الأقسام
     function permsSummary(u) {
-        if (u.role === 'admin') return '<span class="label label-primary">مدير النظام — كل الصلاحيات</span>';
+        var link = u.employee_id ? '<div class="text-success"><i class="fa fa-id-badge"></i> مربوط بالموظف: <b>' + esc(u.employee_name || '') + '</b>' + (u.employee_code ? ' (' + esc(u.employee_code) + ')' : '') + '</div>' : '';
+        if (u.role === 'admin') return '<span class="label label-primary">مدير النظام — كل الصلاحيات</span>' + link;
         var p = u.perms || [];
         return Object.keys(S.meta.sections).map(function (sec) {
             var mine = Object.keys(S.meta.perms).filter(function (k) { return S.meta.perms[k].section === sec && p.indexOf(k) >= 0; });
             if (!mine.length) return '';
             return '<div><b>' + esc(S.meta.sections[sec]) + ':</b> <small>' + esc(mine.map(function (k) { return S.meta.perms[k].label.split(' (')[0].split(' —')[0]; }).join('، ')) + '</small></div>';
-        }).join('') || '<span class="label label-default">بدون صلاحيات</span>';
+        }).join('') + link || '<span class="label label-default">بدون صلاحيات</span>';
+    }
+
+    // إنشاء حساب دخول "عهدتي" للموظف من كارت الموظف
+    function employeeAccountDialog(e) {
+        var suggested = String(e.code || '').toLowerCase().replace(/[^a-z0-9._-]/g, '');
+        var body = '<form id="accForm" class="row">' +
+            '<div class="col-xs-12"><p>هيتعمل للموظف <b>' + esc(e.name) + '</b> حساب يدخل بيه على صفحة <b>"عهدتي"</b> بس: يشوف العهدة اللي معاه، ويوقّع على السندات، ويطلب صيانة.</p></div>' +
+            fg(6, 'اسم المستخدم (إنجليزي)', '<input class="form-control" name="username" dir="ltr" required pattern="[A-Za-z0-9._\\-]{3,64}" value="' + esc(suggested.length >= 3 ? suggested : '') + '" placeholder="مثال: ahmed.m">') +
+            fg(6, 'كلمة المرور (8 حروف على الأقل)', '<input class="form-control" type="password" name="password" dir="ltr" required minlength="8" autocomplete="new-password">') +
+            '<div class="col-xs-12"><small class="info-label">أول ما يدخل، السيستم هيطلب منه يغيّر كلمة المرور.</small></div></form>';
+        var $m = modal('<i class="fa fa-user-plus"></i> حساب دخول "عهدتي"', body,
+            '<button class="btn btn-success btn-action" id="btnSave"><i class="fa fa-check"></i> إنشاء الحساب</button><button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>');
+        $m.find('#btnSave').on('click', function () {
+            var $f = $m.find('#accForm');
+            if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
+            var v = formData($f), $b = $(this).prop('disabled', true);
+            api('users.save', { username: v.username, password: v.password, name: e.name, role: 'user', perms: ['self'], employee_id: e.id, active: 1 }).then(function () {
+                toast('اتعمل حساب الدخول للموظف ' + e.name);
+                employeeCard(e.id);
+            }).always(function () { $b.prop('disabled', false); });
+        });
     }
 
     function userForm(id) {
         var u = id ? (current.rows().filter(function (r) { return r.id == id; })[0] || {}) : { active: 1, role: 'user', perms: ['system'] };
         var self = +u.id === +S.user.id, mineOnly = !isAdmin();
-        var presets = [['مسؤول عهد', ['system', 'edit', 'excel']], ['مشاهدة العهد بس', ['system']], ['إدارة المستخدمين', ['users', 'log']], ['الإعدادات بس', ['settings']]];
+        var presets = [['موظف (عهدتي بس)', ['self']], ['مسؤول عهد', ['system', 'edit', 'excel']], ['مشاهدة العهد بس', ['system']], ['إدارة المستخدمين', ['users', 'log']], ['الإعدادات بس', ['settings']]];
         var permsBox = '<div class="perms-box">' + Object.keys(S.meta.sections).map(function (sec) {
             return '<div class="perm-section"><div class="vs-group-label"><i class="fa ' + SECTION_INFO[sec].icon + '" style="color:' + SECTION_INFO[sec].color + '"></i> ' + esc(S.meta.sections[sec]) + '</div>' +
                 Object.keys(S.meta.perms).filter(function (k) { return S.meta.perms[k].section === sec; }).map(function (k) {
-                    // اللي مش مدير نظام مايقدرش يدّي صلاحية مش معاه
-                    var off = self || (mineOnly && !has(k));
+                    // اللي مش مدير نظام مايقدرش يدّي صلاحية مش معاه (ماعدا "عهدتي")
+                    var off = self || (mineOnly && !has(k) && k !== 'self');
                     return '<div class="checkbox"><label' + (off ? ' class="text-muted"' : '') + '><input type="checkbox" class="perm" value="' + k + '"' + ((u.perms || []).indexOf(k) >= 0 ? ' checked' : '') + (off ? ' disabled' : '') + '> ' + esc(S.meta.perms[k].label) + '</label></div>';
                 }).join('') + '</div>';
         }).join('') + '</div>';
@@ -1458,6 +1491,8 @@
             fg(6, 'الاسم', '<input class="form-control" name="name" required value="' + esc(u.name || '') + '">') +
             fg(6, id ? 'كلمة مرور جديدة (اتركها فارغة لعدم التغيير)' : 'كلمة المرور', '<input class="form-control" type="password" name="password" dir="ltr" autocomplete="new-password">') +
             fg(6, 'الحالة', '<div class="checkbox"><label><input type="checkbox" name="active"' + (+u.active ? ' checked' : '') + (self ? ' disabled' : '') + '> نشط</label></div>') +
+            fg(6, 'مربوط بالموظف (لصفحة "عهدتي")', '<select class="form-control" name="employee_id"' + (self ? ' disabled' : '') + '><option value="">-- مش مربوط بموظف --</option>' +
+                (u.employee_id ? '<option value="' + u.employee_id + '" selected>' + esc(u.employee_name || '') + (u.employee_code ? ' (' + esc(u.employee_code) + ')' : '') + '</option>' : '') + '</select>') +
             '<div class="col-xs-12"><div class="vs-group-label"><i class="fa fa-key"></i> الصلاحيات (بتحدد الأيقونات اللي بتظهر له في الشاشة الرئيسية والصفحات اللي يقدر يدخلها)</div></div>' +
             (isAdmin() ? fg(12, 'نوع الحساب', '<div class="btn-group" id="roleSel"><button type="button" class="btn btn-default' + (u.role === 'admin' ? ' active' : '') + '" data-role="admin"' + (self ? ' disabled' : '') + '><i class="fa fa-star"></i> مدير النظام (كل الصلاحيات)</button>' +
                 '<button type="button" class="btn btn-default' + (u.role !== 'admin' ? ' active' : '') + '" data-role="user"' + (self ? ' disabled' : '') + '><i class="fa fa-user"></i> مستخدم بصلاحيات محددة</button></div>') : '') +
@@ -1466,6 +1501,14 @@
             permsBox + (self ? '<small class="info-label">مينفعش تغيّر صلاحيات حسابك أنت.</small>' : '') + '</div></form>';
         var $m = modal('<i class="fa fa-user-secret"></i> ' + (id ? 'تعديل مستخدم' : 'إضافة مستخدم'), body, saveFooter(), 'modal-lg');
         var role = u.role === 'admin' ? 'admin' : 'user';
+        // قائمة الموظفين النشطين (اللي ملهمش حساب، أو المربوط بالحساب ده)
+        api('users.employee_options', null, 'GET').then(function (list) {
+            var $s = $m.find('[name=employee_id]');
+            list.forEach(function (e) {
+                if (+e.id === +u.employee_id || (e.user_id && +e.user_id !== +u.id)) return;
+                $s.append('<option value="' + e.id + '">' + esc(e.name) + (e.code ? ' (' + esc(e.code) + ')' : '') + (e.department ? ' — ' + esc(e.department) : '') + '</option>');
+            });
+        });
         $m.find('#roleSel').on('click', '[data-role]', function () {
             role = $(this).data('role');
             $(this).addClass('active').siblings().removeClass('active');
@@ -1484,13 +1527,110 @@
             var $f = $m.find('#userForm');
             if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
             var data = formData($f);
-            if (self) data.active = 1;
+            if (self) { data.active = 1; data.employee_id = u.employee_id || ''; }
             data.role = role;
             data.perms = $m.find('.perm:checked').map(function () { return this.value; }).get();
             var $b = $(this).prop('disabled', true);
             api('users.save', data).then(function () { $m.modal('hide'); toast('تم حفظ المستخدم'); refresh(); }).always(function () { $b.prop('disabled', false); });
         });
     }
+
+    // ------------------------------------------------------------ "عهدتي": صفحة الموظف (العهدة اللي معاه وطلبات الصيانة)
+
+    function maintLabel(st, txt) {
+        var cls = { 'new': 'warning', in_progress: 'primary', done: 'success', rejected: 'danger' }[st] || 'default';
+        return '<span class="label label-' + cls + '">' + esc(txt || S.meta.maint_statuses[st] || st) + '</span>';
+    }
+
+    function setMaintBadge(n) { $('.maint-badge').text(n || '').toggle(!!n); }
+
+    views.mycustody = function () {
+        current = { reload: function () { return views.mycustody(); } };
+        $('#content').html('<div class="empty"><i class="fa fa-spinner fa-spin"></i></div>');
+        api('my.custody', null, 'GET').then(function (d) {
+            var e = d.employee;
+            var html = '<div class="page-head"><h3><i class="fa fa-id-badge"></i> عهدتي</h3></div>' +
+                '<div class="my-head"><div><b>' + esc(e.name) + '</b>' + (e.code ? ' <span class="info-label">(' + esc(e.code) + ')</span>' : '') + '</div>' +
+                '<div class="info-label">' + esc([e.job_title, e.department].filter(Boolean).join(' — ')) + '</div>' +
+                '<div class="my-count"><span>' + d.items.length + '</span> صنف في عهدتك</div></div>';
+            html += d.items.length ? '<div class="my-items">' + d.items.map(function (it) {
+                var spec = typeDef(it.type) ? typeDef(it.type).fields.filter(function (f) { return f.key !== 'accessories' && f.key !== 'serial_no'; }).map(function (f) {
+                    var v = specCell(it, f.key);
+                    return v === '-' ? '' : '<div><span class="info-label">' + esc(f.label) + ':</span> ' + v + '</div>';
+                }).join('') : '';
+                return '<div class="my-item"><div class="my-item-head">' + typeBadge(it) + ' <b>' + esc(it.item_name) + '</b><span class="my-code" dir="ltr">' + esc(it.code) + '</span></div>' +
+                    '<div class="my-item-body"><div><span class="info-label">' + esc(keyLabel(it.type)) + ':</span> <span dir="ltr">' + esc(it.serial_no || '-') + '</span></div>' + spec +
+                    (it.accessories_text ? '<div><span class="info-label">الملحقات اللي استلمتها:</span> ' + esc(it.accessories_text) + '</div>' : '') +
+                    '<div><span class="info-label">تاريخ الاستلام:</span> ' + dt(it.assigned_at) + ' · <span class="info-label">السند:</span> <span dir="ltr">' + esc(it.out_doc_no) + '</span></div>' +
+                    '<div class="my-ack">' + ackLabel(it.out_ack_at, it.out_paper_on) + (it.sign_url ? ' <a class="btn btn-warning btn-xs btn-action" href="' + esc(it.sign_url) + '" target="_blank"><i class="fa fa-pencil"></i> وقّع على السند</a>' : '') + '</div></div>' +
+                    '<div class="my-item-foot">' + (+it.open_requests ? '<span class="label label-warning"><i class="fa fa-wrench"></i> فيه طلب صيانة مفتوح</span>'
+                        : '<button class="btn btn-danger btn-sm btn-action" data-maint="' + it.id + '"><i class="fa fa-wrench"></i> طلب صيانة</button>') + '</div></div>';
+            }).join('') + '</div>' : '<div class="box-table empty">مفيش أصناف في عهدتك دلوقتي</div>';
+            html += '<div class="vs-chart-card my-requests"><div class="vs-group-label"><i class="fa fa-wrench"></i> طلبات الصيانة بتاعتي</div>' +
+                (d.requests.length ? '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>التاريخ</th><th>الصنف</th><th>المشكلة</th><th>الأولوية</th><th>الحالة</th><th>رد مسؤول العهد</th></tr></thead><tbody>' +
+                    d.requests.map(function (r) {
+                        return '<tr><td class="nowrap">' + dt(r.created_at.slice(0, 10)) + '</td><td>' + esc(r.item_name) + '<br><small class="info-label" dir="ltr">' + esc(r.code) + '</small></td><td class="details-cell">' + esc(r.problem) +
+                            '</td><td>' + (r.priority === 'عاجل' ? '<span class="label label-danger">عاجل</span>' : 'عادي') + '</td><td>' + maintLabel(r.status, r.status_label) + '</td><td class="details-cell">' +
+                            (r.response ? esc(r.response) + '<br><small class="info-label">' + esc(r.handled_by_name || '') + (r.updated_at ? ' — ' + dt(r.updated_at.slice(0, 10)) : '') + '</small>' : '<span class="info-label">لسه</span>') + '</td></tr>';
+                    }).join('') + '</tbody></table></div>' : '<div class="info-label">مفيش طلبات صيانة.</div>') + '</div>';
+            var $c = $('#content').off().html(html);
+            $c.on('click', '[data-maint]', function () {
+                var it = d.items.filter(function (x) { return +x.id === +$(this).data('maint'); }.bind(this))[0];
+                var body = '<form id="maintForm"><p>الجهاز: <b>' + esc(it.item_name) + '</b> <span dir="ltr" class="info-label">' + esc(it.code) + (it.serial_no ? ' — ' + esc(it.serial_no) : '') + '</span></p>' +
+                    '<div class="form-group"><label>المشكلة *</label><textarea class="form-control" name="problem" rows="4" required minlength="5" maxlength="1000" placeholder="اكتب المشكلة بالتفصيل: إيه اللي بيحصل، ومن إمتى"></textarea></div>' +
+                    '<div class="form-group"><label>الأولوية</label><div class="btn-group btn-group-justified f-toggle maint-priority">' +
+                    '<label class="btn btn-default btn-all active"><input type="radio" name="priority" value="عادي" checked> عادي</label><label class="btn btn-default btn-off"><input type="radio" name="priority" value="عاجل"> عاجل (الجهاز واقف)</label></div></div></form>';
+                var $m = modal('<i class="fa fa-wrench"></i> طلب صيانة', body, '<button class="btn btn-danger btn-action" id="btnSave"><i class="fa fa-paper-plane"></i> إرسال لمسؤول العهد</button><button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>');
+                $m.find('.maint-priority').on('change', 'input', function () { $(this).closest('.f-toggle').find('label').removeClass('active'); $(this).closest('label').addClass('active'); });
+                $m.find('#btnSave').on('click', function () {
+                    var $f = $m.find('#maintForm');
+                    if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
+                    var v = formData($f), $b = $(this).prop('disabled', true);
+                    api('my.maintenance_add', { custody_id: it.id, problem: v.problem, priority: v.priority }).then(function () {
+                        $m.modal('hide'); toast('اتبعت طلب الصيانة لمسؤول العهد'); views.mycustody();
+                    }).always(function () { $b.prop('disabled', false); });
+                });
+            });
+        });
+    };
+
+    // ------------------------------------------------------------ "طلبات الصيانة": مسؤول العهد بيتابع ويرد على طلبات الموظفين
+    views.maintenance = function () {
+        current = listView({
+            title: 'طلبات الصيانة', icon: 'fa-wrench', action: 'maint.list',
+            filters:
+                fToggle('status', 'حالة الطلب', [['open', 'المفتوحة', 'on'], ['new', 'جديد', 'off'], ['in_progress', 'جاري التنفيذ', 'on'], ['done', 'تم الإصلاح', 'on'], ['rejected', 'مرفوض', 'off'], ['', 'الكل', 'all']], 'open') +
+                fToggle('priority', 'الأولوية', [['', 'الكل', 'all'], ['عاجل', 'العاجل بس', 'off']], '') +
+                fText('emp', 'الموظف', 'اسم الموظف أو كوده') +
+                fText('code', 'كود الأصل', 'مثال: LT-00012', true) +
+                fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true),
+            head: '<th>#</th><th>التاريخ</th><th>الموظف</th><th>الصنف</th><th>المشكلة</th><th>الأولوية</th><th>الحالة</th><th>الرد</th><th>إجراءات</th>',
+            row: function (r) {
+                return '<tr class="' + (r.status === 'new' ? 'row-maint' : '') + '"><td>' + r.id + '</td><td class="nowrap">' + dt(r.created_at.slice(0, 16)) + '</td>' +
+                    '<td><a href="#" data-act="employee" data-id="' + r.employee_id + '">' + esc(r.employee_name) + '</a><br><small class="info-label">' + esc(r.department || '') + '</small></td>' +
+                    '<td><a href="#" data-act="item" data-id="' + r.item_id + '">' + esc(r.code) + '</a><br><small>' + esc(r.item_name) + '</small></td>' +
+                    '<td class="details-cell">' + esc(r.problem) + '</td><td>' + (r.priority === 'عاجل' ? '<span class="label label-danger">عاجل</span>' : 'عادي') + '</td>' +
+                    '<td>' + maintLabel(r.status, r.status_label) + '</td><td class="details-cell">' + (r.response ? esc(r.response) + '<br><small class="info-label">' + esc(r.handled_by_name || '') + '</small>' : '-') + '</td>' +
+                    '<td class="nowrap">' + (canEdit() ? '<button class="btn btn-primary btn-xs" data-maint-edit="' + r.id + '"><i class="fa fa-reply"></i> الرد / تغيير الحالة</button>' : '') + '</td></tr>';
+            }
+        });
+        api('maint.list', { status: 'new' }, 'GET', true).then(function (l) { setMaintBadge(l.length); });
+        var view = current;
+        $('#content').on('click', '[data-maint-edit]', function () {
+            var r = view.rows().filter(function (x) { return +x.id === +$(this).data('maint-edit'); }.bind(this))[0];
+            var body = '<form id="mForm"><p><b>' + esc(r.employee_name) + '</b> — ' + esc(r.item_name) + ' <span dir="ltr" class="info-label">' + esc(r.code) + '</span></p>' +
+                '<div class="alert alert-warning small"><b>المشكلة:</b> ' + esc(r.problem) + '</div>' +
+                '<div class="form-group"><label>الحالة</label><select class="form-control" name="status">' + options(Object.keys(S.meta.maint_statuses).map(function (k) { return { value: k, text: S.meta.maint_statuses[k] }; }), r.status) + '</select></div>' +
+                '<div class="form-group"><label>الرد للموظف</label><textarea class="form-control" name="response" rows="3" maxlength="1000" placeholder="مثال: هنستلم الجهاز بكرة ونسلّمك جهاز بديل">' + esc(r.response || '') + '</textarea>' +
+                '<small class="info-label">لو الجهاز محتاج يتسحب للصيانة، اعمله مرتجع من صفحة العهد واختار وضعه "صيانة".</small></div></form>';
+            var $m = modal('<i class="fa fa-reply"></i> طلب الصيانة رقم ' + r.id, body, saveFooter());
+            $m.find('#btnSave').on('click', function () {
+                var v = formData($m.find('#mForm')), $b = $(this).prop('disabled', true);
+                api('maint.update', { id: r.id, status: v.status, response: v.response }).then(function () { $m.modal('hide'); toast('اتحفظ الرد'); view.reload(); api('maint.list', { status: 'new' }, 'GET', true).then(function (l) { setMaintBadge(l.length); }); })
+                    .always(function () { $b.prop('disabled', false); });
+            });
+        });
+    };
 
     // ------------------------------------------------------------ الشاشة الرئيسية بعد الدخول: أيقونة لكل قسم مسموح للمستخدم
     views.home = function () {
@@ -1813,6 +1953,7 @@
             SYNC.v = null;
             return $.when(has('system') ? loadLookups() : $.when(), syncVersion().then(function (v) { SYNC.v = v; }, function () { return $.when(); })).then(function () {
                 route();
+                if (canView('maintenance')) api('maint.list', { status: 'new' }, 'GET', true).then(function (l) { setMaintBadge(l.length); });
                 if (+S.user.must_change && !S.impersonator) passwordDialog(true);
             });
         });

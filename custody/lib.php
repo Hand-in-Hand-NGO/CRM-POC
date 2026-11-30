@@ -17,8 +17,11 @@ const PERMS = [
     'users' => ['section' => 'users', 'label' => 'إدارة المستخدمين وصلاحياتهم'],
     'log' => ['section' => 'users', 'label' => 'سجل العمليات'],
     'settings' => ['section' => 'settings', 'label' => 'إعدادات الأصناف وحقولها'],
+    'self' => ['section' => 'portal', 'label' => 'عهدتي: يشوف العهدة اللي معاه ويطلب صيانة (لازم الحساب يكون مربوط بموظف)'],
 ];
-const SECTIONS = ['system' => 'نظام العهد', 'users' => 'المستخدمين', 'settings' => 'الإعدادات'];
+const SECTIONS = ['system' => 'نظام العهد', 'users' => 'المستخدمين', 'settings' => 'الإعدادات', 'portal' => 'عهدتي'];
+// حالات طلب الصيانة
+const MAINT_STATUSES = ['new' => 'جديد', 'in_progress' => 'جاري التنفيذ', 'done' => 'تم الإصلاح', 'rejected' => 'مرفوض'];
 
 function cfg($key)
 {
@@ -68,7 +71,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -124,6 +127,17 @@ function install_schema(PDO $pdo, $driver)
             $pdo->exec('ALTER TABLE users ADD COLUMN perms TEXT');
             $pdo->exec("UPDATE users SET role = 'user', perms = '[\"system\",\"edit\",\"excel\"]' WHERE role = 'editor'");
             $pdo->exec("UPDATE users SET role = 'user', perms = '[\"system\"]' WHERE role = 'viewer'");
+        }
+        if ($v < 8) {
+            // الإصدار 8: حساب دخول للموظف (مربوط ببياناته) وطلبات الصيانة من "عهدتي"
+            $pk = $driver === 'mysql' ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+            $tbl = $driver === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+            $pdo->exec('ALTER TABLE users ADD COLUMN employee_id INT');
+            foreach (require __DIR__ . '/schema.php' as $sql) {
+                if (preg_match('/maintenance_requests|idx_users_employee/', $sql)) {
+                    $pdo->exec(str_replace(['{PK}', '{TBL}'], [$pk, $tbl], $sql));
+                }
+            }
         }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;
@@ -390,7 +404,7 @@ function current_user($reset = false)
         return $user = null;
     }
     if (!empty($_SESSION['uid'])) {
-        $user = q_one('SELECT id, username, name, role, perms, must_change FROM users WHERE id = ? AND active = 1', [$_SESSION['uid']]);
+        $user = q_one('SELECT id, username, name, role, perms, employee_id, must_change FROM users WHERE id = ? AND active = 1', [$_SESSION['uid']]);
         if ($user) {
             $user['perms'] = user_perms($user);
         }
