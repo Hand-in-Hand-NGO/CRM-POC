@@ -645,6 +645,24 @@ body.on-home .content-wrapper { margin-right: 0; }
     padding: 10px 14px; margin-bottom: 12px; color: #8a4b00; text-decoration: none !important; }
 .maint-alert:hover { color: #8a4b00; background: #ffedd5; }
 .maint-alert .btn { margin-right: auto; }
+/* الإهلاك */
+.life-alert { background: #fdecec; border-color: #f5b5b5; border-right-color: var(--hih-danger); color: #8f1d1d; }
+.life-alert:hover { color: #8f1d1d; background: #fbdede; }
+.life-cell { min-width: 120px; }
+.life-cell small { display: block; white-space: nowrap; }
+.life-bar { height: 6px; background: #e9eef3; border-radius: 3px; overflow: hidden; margin: 2px 0 3px; }
+.life-bar span { display: block; height: 100%; background: var(--hih-success, #31c860); }
+.life-cell.soon .life-bar span { background: var(--hih-warning, #f39c12); }
+.life-cell.soon small:first-of-type { color: #b06200; font-weight: 600; }
+.life-cell.expired .life-bar span { background: var(--hih-danger, #e04848); }
+.life-cell.expired small:first-of-type { color: #c62828; font-weight: 600; }
+.life-cell.muted small:first-of-type { color: inherit; font-weight: normal; }
+tr.row-life-expired > td:first-child { box-shadow: inset -4px 0 0 var(--hih-danger, #e04848); }
+tr.row-life-soon > td:first-child { box-shadow: inset -4px 0 0 var(--hih-warning, #f39c12); }
+.life-box { border: 1px solid var(--vs-border-soft, #e5e9ef); border-radius: 10px; padding: 8px 12px; margin: 8px 0; }
+.life-box.alert-on.soon { background: #fff8ec; }
+.life-box.alert-on.expired { background: #fdf0f0; }
+.life-box .life-cell { max-width: 320px; }
 .emp-account { background: var(--hih-box-bg); border: 1px solid var(--hih-box-border); border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; }
 .perms-box { grid-template-columns: repeat(2, 1fr); }
 
@@ -904,7 +922,8 @@ window.CUSTODY_TYPES = {
             "ram",
             "storage",
             "accessories"
-        ]
+        ],
+        "life_months": 36
     },
     "mobile": {
         "label": "موبايل",
@@ -1025,7 +1044,8 @@ window.CUSTODY_TYPES = {
             "storage",
             "color",
             "accessories"
-        ]
+        ],
+        "life_months": 24
     },
     "sim": {
         "label": "شريحة",
@@ -1246,7 +1266,8 @@ window.CUSTODY_TYPES = {
             "connection",
             "sim_item_id",
             "accessories"
-        ]
+        ],
+        "life_months": 36
     }
 }
 ;
@@ -1254,7 +1275,7 @@ window.CUSTODY_TYPES = {
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v8';
+    var KEY = 'custody-demo-v9';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -1345,7 +1366,10 @@ window.CUSTODY_TYPES = {
          L('Lenovo', 'ThinkPad T14', 'LN-T14-090', 'Core i5', '16GB', 'NVMe SSD', '512GB', '14 بوصة', 'Windows 11 Pro', ['شاحن'], 31000),
          L('HP', '250 G9', 'HP250-6621', 'Core i3', '8GB', 'SSD', '256GB', '15.6 بوصة', 'Windows 10 Pro', [], 15000)
         ].forEach(function (x, i) {
-            A['items.save']({ type: x[0], specs: x[1], value: x[2] || '', purchase_date: today(-300 + i * 9), item_condition: i % 5 === 0 ? 'جديد' : 'جيد', location: 'المخزن الرئيسي' });
+            // أعمار متنوعة علشان تنبيهات الإهلاك تبان: جهاز خلص عمره، وأجهزة قربت تخلص، وجهاز عمره الافتراضي سنة بس
+            var age = { 2: 1120, 5: 1050, 8: 1010, 11: 330 }[i];
+            A['items.save']({ type: x[0], specs: x[1], value: x[2] || '', purchase_date: today(-(age || 300 - i * 9)), useful_life_months: i === 11 ? 12 : '',
+                item_condition: i % 5 === 0 ? 'جديد' : 'جيد', location: 'المخزن الرئيسي' });
         });
         sign(assign(1, [{ item_id: 1 }], today(-40), 'عهدة بداية العمل'), 'أحمد محمد عبد الله');
         sign(assign(5, [{ item_id: 3 }], today(-25), ''), 'محمود السيد');
@@ -1564,6 +1588,24 @@ window.CUSTODY_TYPES = {
         }).sort(function (a, b) { return a.name.localeCompare(b.name, 'ar'); });
     }
 
+    // نفس life_info في lib.php: الإهلاك بالقسط الثابت والتنبيه قبل نهاية العمر الافتراضي
+    var LIFE_WARN_MONTHS = 3;
+    function addMonths(ds, n) { var a = ds.split('-'); var d = new Date(+a[0], +a[1] - 1 + n, +a[2]); return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2) + '-' + pad(d.getDate(), 2); }
+    function dayNum(ds) { var a = ds.split('-'); return Date.UTC(+a[0], +a[1] - 1, +a[2]) / 864e5; }
+    function lifeInfo(i) {
+        var typeLife = +((TYPES[i.type] || {}).life_months || 0), life = +(i.useful_life_months || 0) || typeLife;
+        var out = { life_months: life || null, life_from_type: !+(i.useful_life_months || 0) && typeLife > 0, life_state: 'none', life_start: null, life_end: null,
+            life_days_left: null, life_pct: null, book_value: null, monthly_depreciation: null, life_alert: false };
+        if (!life) return out;
+        var start = i.purchase_date || String(i.created_at).slice(0, 10), end = addMonths(start, life), t = dayNum(today());
+        var t0 = dayNum(start), t1 = dayNum(end), pct = t1 > t0 ? Math.min(1, Math.max(0, (t - t0) / (t1 - t0))) : 1, left = Math.round(t1 - t);
+        var state = left <= 0 ? 'expired' : (t >= dayNum(addMonths(end, -LIFE_WARN_MONTHS)) ? 'soon' : 'ok');
+        var v = i.value === null || i.value === undefined || i.value === '' ? null : +i.value;
+        return $.extend(out, { life_state: state, life_start: start, life_end: end, life_days_left: left, life_pct: Math.round(pct * 100),
+            book_value: v === null ? null : Math.round(v * (1 - pct) * 100) / 100, monthly_depreciation: v === null ? null : Math.round(v / life * 100) / 100,
+            life_alert: (state === 'soon' || state === 'expired') && ['مكهنة', 'مفقودة'].indexOf(i.status) < 0 });
+    }
+
     function itemRows(p) {
         var q = str(p.q);
         return DB.items.slice().reverse().filter(function (i) {
@@ -1579,7 +1621,10 @@ window.CUSTODY_TYPES = {
             return true;
         }).map(function (i) {
             var c = DB.custody.filter(function (x) { return x.item_id === i.id && !x.in_handover_id; })[0], e = c ? byId('employees', c.employee_id) : null;
-            return decorate($.extend({}, i, { holder_id: e ? e.id : null, holder_name: e ? e.name : null, holder_department: e ? e.department : null, assigned_at: c ? c.assigned_at : null }));
+            return $.extend(decorate($.extend({}, i, { holder_id: e ? e.id : null, holder_name: e ? e.name : null, holder_department: e ? e.department : null, assigned_at: c ? c.assigned_at : null })), lifeInfo(i));
+        }).filter(function (r) {
+            var l = str(p.life);
+            return !l || (l === 'alert' ? r.life_alert : l === 'none' ? r.life_state === 'none' : r.life_state === l && r.life_alert);
         });
     }
 
@@ -1610,7 +1655,7 @@ window.CUSTODY_TYPES = {
         var u = sessUser(), imp = u && DB.sess.imp ? byId('users', DB.sess.imp) : null;
         return { user: u ? { id: u.id, username: u.username, name: u.name, role: u.role, perms: userPerms(u), employee_id: u.employee_id || null, must_change: 0 } : null, perms: PERMS, sections: SECTIONS, maint_statuses: MAINT_STATUSES,
             impersonator: imp ? { id: imp.id, name: imp.name } : null, csrf: 'demo', session: sessionInfo(),
-            app_name: 'العهد الإلكترونية', org_name: 'Hand in Hand', statuses: STATUSES, conditions: CONDITIONS, roles: ROLES, today: today(), types: TYPES, scan_limits: SCAN_LIMITS,
+            app_name: 'العهد الإلكترونية', org_name: 'Hand in Hand', statuses: STATUSES, conditions: CONDITIONS, roles: ROLES, today: today(), life_warn_months: LIFE_WARN_MONTHS, types: TYPES, scan_limits: SCAN_LIMITS,
             active_types: Object.keys(activeTypes()), used_types: Object.keys(TYPES).filter(function (t) { return activeTypes()[t] || DB.items.some(function (i) { return i.type === t; }); }) };
     };
     A['auth.session'] = function () {
@@ -1670,6 +1715,7 @@ window.CUSTODY_TYPES = {
             active_value: active.reduce(function (s, c) { return s + (+byId('items', c.item_id).value || 0); }, 0),
             employees_with_custody: distinct(active, 'employee_id').length,
             maint_new: DB.maint.filter(function (m) { return m.status === 'new'; }).length,
+            life: DB.items.reduce(function (n, i) { var l = lifeInfo(i); if (l.life_alert) n[l.life_state]++; return n; }, { soon: 0, expired: 0 }),
             pending_ack: DB.handovers.filter(function (h) { return h.type === 'out' && ackOk(h.ack_at, h.paper_scan_id, 'pending'); }).length,
             by_type: Object.keys(types).map(function (k) { return types[k]; }).sort(srt('total')),
             by_department: Object.keys(deps).map(function (k) { return deps[k]; }).sort(srt('n')),
@@ -1712,7 +1758,7 @@ window.CUSTODY_TYPES = {
     A['items.get'] = function (p) {
         var i = byId('items', p.id); if (!i) fail('الصنف غير موجود', 404);
         return {
-            item: decorate(i),
+            item: $.extend(decorate(i), lifeInfo(i)),
             linked_by: (function () { var d = DB.items.filter(function (x) { return x.linked_sim_id === i.id; })[0]; return d ? { id: d.id, code: d.code, name: d.name, type: d.type } : null; })(),
             history: DB.custody.filter(function (c) { return c.item_id === i.id; }).reverse().map(function (c) {
                 var e = byId('employees', c.employee_id);
@@ -1757,7 +1803,8 @@ window.CUSTODY_TYPES = {
         var tf = readTypeFields(type, p.specs || {});
         var row = $.extend({}, tf.cols, { code: str(p.code, 64), type: type, name: tf.name, specs: tf.specs,
             purchase_date: str(p.purchase_date, 10) || null, value: p.value === '' || p.value === undefined || p.value === null ? null : Math.round(+p.value * 100) / 100,
-            item_condition: str(p.item_condition, 32) || 'جيد', location: str(p.location), notes: str(p.notes, 2000) });
+            item_condition: str(p.item_condition, 32) || 'جيد', location: str(p.location), notes: str(p.notes, 2000),
+            useful_life_months: (function () { var m = p.useful_life_months; if (m === '' || m === undefined || m === null || !+m) return null; m = parseInt(m, 10); if (!(m >= 1 && m <= 600)) fail('العمر الافتراضي من شهر لـ 50 سنة'); return m; })() });
         var st = str(p.status, 32);
         if (old && old.status === 'مسلمة') st = 'مسلمة';
         else if (st === 'مسلمة' || STATUSES.indexOf(st) < 0) st = old ? old.status : 'متاحة';
@@ -1882,8 +1929,8 @@ window.CUSTODY_TYPES = {
             csv('custody-' + today() + '.csv', ['رقم سند التسليم', 'كود الموظف', 'الموظف', 'القسم', 'كود الأصل', 'الصنف'].concat(specHeads, ['القيمة', 'تاريخ التسليم', 'الحالة عند التسليم', 'توقيع الموظف', 'تاريخ المرتجع', 'الحالة عند المرتجع', 'رقم سند المرتجع']),
                 custodyRows(p).map(function (r) { return [r.out_doc_no, r.employee_code, r.employee_name, r.department, r.code, r.item_name].concat(specCells(r), [r.value, r.assigned_at, r.condition_out, ackText(r.out_ack_at, r.out_paper_on), r.returned_at, r.condition_in, r.in_doc_no]); }));
         } else if (p.what === 'items') {
-            csv('items-' + today() + '.csv', ['كود الأصل', 'الصنف'].concat(specHeads, ['تاريخ الشراء', 'القيمة', 'الحالة الفنية', 'الوضع', 'في عهدة', 'المكان', 'ملاحظات']),
-                itemRows(p).map(function (r) { return [r.code, r.name].concat(specCells(r), [r.purchase_date, r.value, r.item_condition, r.status, r.holder_name, r.location, r.notes]); }));
+            csv('items-' + today() + '.csv', ['كود الأصل', 'الصنف'].concat(specHeads, ['تاريخ الشراء', 'القيمة', 'العمر الافتراضي (شهور)', 'نهاية العمر الافتراضي', 'حالة الإهلاك', 'القيمة الدفترية الحالية', 'الحالة الفنية', 'الوضع', 'في عهدة', 'المكان', 'ملاحظات']),
+                itemRows(p).map(function (r) { return [r.code, r.name].concat(specCells(r), [r.purchase_date, r.value, r.life_months, r.life_end, { ok: 'سليم', soon: 'قرب يخلص', expired: 'خلص', none: '' }[r.life_state], r.book_value, r.item_condition, r.status, r.holder_name, r.location, r.notes]); }));
         } else {
             csv('employees-' + today() + '.csv', ['الكود', 'الاسم', 'الرقم القومي', 'القسم', 'الوظيفة', 'الفرع', 'الموبايل', 'البريد', 'الحالة', 'عدد أصناف العهدة', 'قيمة العهدة'],
                 employeeRows(p).map(function (r) { return [r.code, r.name, r.national_id, r.department, r.job_title, r.branch, r.phone, r.email, +r.active ? 'نشط' : 'موقوف', r.active_count, r.active_value]; }));
@@ -2067,7 +2114,7 @@ window.CUSTODY_TYPES = {
         return { icons: TYPE_ICONS, colors: TYPE_COLORS, groups: TYPE_GROUPS, kinds: FIELD_KINDS, types: DB.types.map(function (t) {
             var d = t.def;
             return { key: t.key, label: d.label, plural: d.plural || d.label, group: d.group || 'أخرى', icon: d.icon || 'fa-cube', color: d.color || '#5a6b7b', prefix: d.prefix,
-                active: d.active !== false, items_count: counts[t.key] || 0, fields: d.fields.map(function (f) {
+                active: d.active !== false, items_count: counts[t.key] || 0, life_months: +d.life_months || null, fields: d.fields.map(function (f) {
                     return { key: f.key, label: f.label, kind: fieldKind(f), options: (f.options || f.suggest || []).slice(), required: !!f.required, ltr: !!f.ltr,
                         in_name: (d.name || []).indexOf(f.key) >= 0, in_summary: (d.summary || []).indexOf(f.key) >= 0, in_columns: (d.columns || []).indexOf(f.key) >= 0,
                         has_rule: !!f.pattern, system: f.key === 'serial_no' };
@@ -2118,6 +2165,9 @@ window.CUSTODY_TYPES = {
         var def = $.extend({}, old || {}, { label: label, plural: plural, group: group, color: TYPE_COLORS.indexOf(inp.color) >= 0 ? inp.color : TYPE_COLORS[0],
             icon: TYPE_ICONS.indexOf(inp.icon) >= 0 ? inp.icon : 'fa-cube', prefix: prefix, name: name, fields: fields, summary: summary, columns: columns.length ? columns : ['serial_no'] });
         if (+inp.active) delete def.active; else def.active = false;
+        var life = parseInt(inp.life_months || 0, 10) || 0;
+        if (life < 0 || life > 600) fail('العمر الافتراضي من شهر لـ 50 سنة');
+        if (life) def.life_months = life; else delete def.life_months;
         return def;
     }
 
@@ -2915,6 +2965,10 @@ window.CUSTODY_TYPES = {
             if (d.maint_new && has('maint')) html += '<a class="maint-alert" href="#maintenance" data-preset=\'' + esc(JSON.stringify({ status: 'new' })) + '\'><i class="fa fa-wrench"></i> فيه <b>' + d.maint_new +
                 '</b> طلب صيانة جديد من الموظفين مستني ردك <span class="btn btn-warning btn-xs btn-action">عرض الطلبات</span></a>';
             setMaintBadge(d.maint_new);
+            if (d.life && (d.life.soon || d.life.expired)) html += '<a class="maint-alert life-alert" href="#items" data-preset=\'' + esc(JSON.stringify({ life: 'alert' })) + '\'><i class="fa fa-hourglass-end"></i> <span>' +
+                (d.life.expired ? '<b>' + d.life.expired + '</b> ' + nItems(d.life.expired) + ' خلص عمره الافتراضي' : '') + (d.life.expired && d.life.soon ? ' و' : '') +
+                (d.life.soon ? '<b>' + d.life.soon + '</b> ' + nItems(d.life.soon) + ' هيخلص عمره الافتراضي خلال ' + esc(lifeText(S.meta.life_warn_months)) : '') + ' — محتاجين تجديد أو إحلال</span>' +
+                '<span class="btn btn-danger btn-xs btn-action">عرض الأصناف</span></a>';
             html += '<div class="vs-kpi-grid kpi-6">' +
                 kpi(d.items_total, 'إجمالي الأصناف', 'fa-cubes', '#items') +
                 kpi(st['مسلمة'] || 0, 'في عهدة الموظفين', 'fa-exchange', '#custody') +
@@ -3018,17 +3072,18 @@ window.CUSTODY_TYPES = {
                 fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true) +
                 fSelect('status', 'الوضع', options(S.meta.statuses, '', 'كل الحالات')) +
                 fText('holder', 'في عهدة', 'اسم الموظف أو كوده') +
-                fSelect('location', 'المكان / المخزن', options(S.lookups.locations, '', 'كل الأماكن')),
+                fSelect('location', 'المكان / المخزن', options(S.lookups.locations, '', 'كل الأماكن')) +
+                lifeToggle(),
             toolbar: '<button class="btn btn-success btn-sm btn-action" data-export="items"><i class="fa fa-file-excel-o"></i> اكسيل</button>',
             head: function (t) {
                 return '<th>كود الأصل</th>' + (t ? '<th>الصنف</th>' + typeHeads(t) : '<th>النوع</th><th>الصنف</th><th>' + keyLabel('') + '</th><th>المواصفات والملحقات</th>') +
-                    '<th>القيمة</th><th>الحالة الفنية</th><th>الوضع</th><th>في عهدة</th><th>إجراءات</th>';
+                    '<th>القيمة</th><th>العمر الافتراضي</th><th>الحالة الفنية</th><th>الوضع</th><th>في عهدة</th><th>إجراءات</th>';
             },
             row: function (i, t) {
-                return '<tr><td class="key">' + esc(i.code) + '</td>' +
+                return '<tr' + (i.life_alert ? ' class="row-life-' + i.life_state + '"' : '') + '><td class="key">' + esc(i.code) + '</td>' +
                     (t ? '<td>' + esc(i.name) + '</td>' + typeCells(i, t)
                         : '<td>' + typeBadge(i) + '</td><td>' + esc(i.name) + '</td><td dir="ltr">' + esc(i.serial_no || '-') + '</td><td class="details-cell">' + itemDetails(i) + '</td>') +
-                    '<td>' + money(i.value) + '</td><td>' + esc(i.item_condition) + '</td><td>' + statusLabel(i.status) + '</td><td>' +
+                    '<td>' + money(i.value) + '</td><td>' + lifeCell(i) + '</td><td>' + esc(i.item_condition) + '</td><td>' + statusLabel(i.status) + '</td><td>' +
                     (i.holder_id ? '<a href="#" data-act="employee" data-id="' + i.holder_id + '">' + esc(i.holder_name) + '</a><br><small class="info-label">منذ ' + dt(i.assigned_at) + '</small>' : '-') +
                     '</td><td class="nowrap"><button class="btn btn-default btn-xs" data-act="item" data-id="' + i.id + '"><i class="fa fa-history"></i> السجل</button> ' +
                     (canEdit() ? '<button class="btn btn-primary btn-xs" data-act="item-edit" data-id="' + i.id + '"><i class="fa fa-pencil"></i> تعديل</button> ' : '') +
@@ -3094,7 +3149,7 @@ window.CUSTODY_TYPES = {
                 '<button class="btn btn-primary btn-action" data-act="type-edit"><i class="fa fa-plus"></i> إضافة صنف جديد</button></div></div>' +
                 '<p class="info-label">هنا بتحدد الأصناف اللي بتتسلّم عهدة (أجهزة أو أي حاجة تانية)، ولكل صنف البيانات اللي بتتسجل له. الصنف المتوقف مابيظهرش في الإضافة ولا التسليم، والأصناف القديمة منه بتفضل محفوظة.</p>' +
                 '<div class="box box-table"><div class="table-scroll"><table class="table table-bordered data-table types-table"><thead><tr>' +
-                '<th>الترتيب</th><th>الصنف</th><th>المجموعة</th><th>بادئة الكود</th><th>الحقول</th><th>المتسجل منه</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>' +
+                '<th>الترتيب</th><th>الصنف</th><th>المجموعة</th><th>بادئة الكود</th><th>الحقول</th><th>العمر الافتراضي</th><th>المتسجل منه</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>' +
                 types.map(function (t, i) {
                     return '<tr class="' + (t.active ? '' : 'row-returned') + '"><td class="nowrap">' +
                         '<button class="btn btn-default btn-xs" data-act="type-move" data-key="' + t.key + '" data-dir="-1"' + (i ? '' : ' disabled') + '><i class="fa fa-arrow-up"></i></button> ' +
@@ -3102,6 +3157,7 @@ window.CUSTODY_TYPES = {
                         '<td><span class="type-badge" style="background:' + esc(t.color) + '"><i class="fa ' + esc(t.icon) + '"></i> ' + esc(t.label) + '</span><br><small class="info-label">' + esc(t.plural) + '</small></td>' +
                         '<td>' + esc(t.group) + '</td><td dir="ltr">' + esc(t.prefix) + '-00001</td>' +
                         '<td class="details-cell"><b>' + t.fields.length + '</b> حقل<br><small class="info-label">' + esc(t.fields.slice(0, 6).map(function (f) { return f.label; }).join('، ')) + (t.fields.length > 6 ? '…' : '') + '</small></td>' +
+                        '<td>' + (t.life_months ? esc(lifeText(t.life_months)) : '<span class="info-label">-</span>') + '</td>' +
                         '<td>' + t.items_count + '</td>' +
                         '<td>' + (t.active ? '<span class="label label-success">مفعّل</span>' : '<span class="label label-default">متوقف</span>') + '</td>' +
                         '<td class="nowrap"><button class="btn btn-primary btn-xs" data-act="type-edit" data-key="' + t.key + '"><i class="fa fa-pencil"></i> تعديل البيانات والحقول</button> ' +
@@ -3169,6 +3225,7 @@ window.CUSTODY_TYPES = {
                 return '<button type="button" class="' + (c === t.color ? 'active' : '') + '" data-color="' + c + '" style="background:' + c + '"></button>';
             }).join('') + '</div>') +
             fg(4, 'الحالة', '<div class="checkbox"><label><input type="checkbox" name="active"' + (t.active ? ' checked' : '') + '> مفعّل (يظهر في الإضافة والتسليم)</label></div>') +
+            fg(4, 'العمر الافتراضي المعتاد', lifeInput(t.life_months) + '<small class="info-label">للإهلاك والتنبيه قبل ما يخلص. أي صنف تقدر تغيّر عمره من فورم الصنف</small>') +
             '<div class="col-xs-12"><div class="vs-group-label"><i class="fa fa-list"></i> الحقول (البيانات اللي بتتسجل لكل صنف من النوع ده)</div>' +
             (t.items_count ? '<div class="alert alert-warning small">عليه ' + t.items_count + ' صنف متسجل. تغيير اسم الحقل أو ترتيبه آمن. حذف حقل أو تغيير نوعه بيخفي بياناته القديمة من الشاشات، لكن مابيمسحهاش.</div>' : '') +
             '<div class="table-scroll"><table class="table table-bordered table-condensed type-fields"><thead><tr><th></th><th>اسم الحقل</th><th>النوع والاختيارات</th>' +
@@ -3203,7 +3260,7 @@ window.CUSTODY_TYPES = {
             var $f = $m.find('#typeForm');
             if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
             var v = formData($f);
-            var def = { label: v.label, plural: v.plural, group: v.group, prefix: v.prefix, icon: icon, color: color, active: v.active,
+            var def = { label: v.label, plural: v.plural, group: v.group, prefix: v.prefix, icon: icon, color: color, active: v.active, life_months: lifeValue($f) || 0,
                 fields: $tb.find('tr').map(function () {
                     var $r = $(this);
                     return {
@@ -3736,6 +3793,34 @@ window.CUSTODY_TYPES = {
         });
     }
 
+    // ------------------------------------------------------------ الإهلاك (العمر الافتراضي)
+    function lifeText(m) {
+        m = +m; if (!m) return '';
+        var y = Math.floor(m / 12), r = m % 12;
+        var ys = y === 1 ? 'سنة' : y === 2 ? 'سنتين' : y ? y + (y <= 10 ? ' سنين' : ' سنة') : '';
+        var ms = r === 1 ? 'شهر' : r === 2 ? 'شهرين' : r ? r + (r <= 10 ? ' شهور' : ' شهر') : '';
+        return [ys, ms].filter(Boolean).join(' و');
+    }
+    function lifeLeftText(days) {
+        var d = Math.abs(+days);
+        var t = d >= 60 ? lifeText(Math.round(d / 30.44)) : d === 1 ? 'يوم' : d === 2 ? 'يومين' : d + (d <= 10 ? ' أيام' : ' يوم');
+        return +days > 0 ? 'باقي ' + t : 'خلص من ' + t;
+    }
+    // خلية الإهلاك في الجداول: شريط المستهلك من العمر + الباقي + القيمة الدفترية
+    function lifeCell(i) {
+        if (!i.life_months) return '<span class="info-label">-</span>';
+        var cls = i.life_state === 'expired' ? 'expired' : i.life_state === 'soon' ? 'soon' : 'ok';
+        if (!i.life_alert && cls !== 'ok') cls += ' muted';
+        return '<div class="life-cell ' + cls + '" title="العمر الافتراضي ' + esc(lifeText(i.life_months)) + (i.life_from_type ? ' (المعتاد للنوع)' : '') + ' — ينتهي <bdi>' + esc(i.life_end) + '</bdi>">' +
+            '<div class="life-bar"><span style="width:' + i.life_pct + '%"></span></div>' +
+            '<small>' + (cls.indexOf('expired') === 0 ? '<i class="fa fa-exclamation-circle"></i> ' : cls.indexOf('soon') === 0 ? '<i class="fa fa-clock-o"></i> ' : '') + esc(lifeLeftText(i.life_days_left)) + '</small>' +
+            (i.book_value !== null && i.book_value !== undefined ? '<small class="info-label">القيمة الحالية ' + money(i.book_value) + '</small>' : '') + '</div>';
+    }
+    function nItems(n) { return n >= 3 && n <= 10 ? 'أصناف' : 'صنف'; }
+    function lifeToggle() {
+        return fToggle('life', 'العمر الافتراضي', [['', 'الكل', 'all'], ['alert', 'محتاج تجديد', 'off'], ['soon', 'قرب يخلص', 'on'], ['expired', 'خلص', 'off'], ['none', 'من غير عمر محدد', 'all']], '');
+    }
+
     function itemCard(id) {
         api('items.get', { id: id }, 'GET').then(function (d) {
             var i = d.item;
@@ -3745,9 +3830,15 @@ window.CUSTODY_TYPES = {
             }).join('');
             var info = [['الكود', i.code], ['تاريخ الشراء', i.purchase_date], ['القيمة', i.value !== null ? money(i.value) : ''], ['المكان', i.location], ['الحالة الفنية', i.item_condition]]
                 .filter(function (x) { return x[1]; }).map(function (x) { return '<span><span class="info-label">' + x[0] + ':</span> ' + esc(x[1]) + '</span>'; }).join('');
+            var life = i.life_months ? '<div class="life-box ' + i.life_state + (i.life_alert ? ' alert-on' : '') + '"><div class="vs-group-label"><i class="fa fa-hourglass-half"></i> الإهلاك والعمر الافتراضي</div>' +
+                '<div class="emp-info">' + [['العمر الافتراضي', lifeText(i.life_months) + (i.life_from_type ? ' (المعتاد للنوع)' : '')], ['يبدأ من', '<bdi>' + esc(i.life_start) + '</bdi>' + (i.purchase_date ? '' : ' <small>(تاريخ الإضافة)</small>')],
+                    ['ينتهي في', '<bdi>' + esc(i.life_end) + '</bdi>'], ['المستهلك', i.life_pct + '%'], ['المتبقي', esc(lifeLeftText(i.life_days_left))]]
+                    .concat(i.book_value !== null ? [['القيمة الدفترية الحالية', money(i.book_value)], ['الإهلاك الشهري', money(i.monthly_depreciation)]] : [])
+                    .map(function (x) { return '<span><span class="info-label">' + x[0] + ':</span> ' + (x[0] === 'العمر الافتراضي' ? esc(x[1]) : x[1]) + '</span>'; }).join('') +
+                '</div>' + lifeCell(i) + '</div>' : '';
             var linked = d.linked_by ? '<p><span class="info-label"><i class="fa ' + typeDef(d.linked_by.type).icon + '"></i> مرتبطة بالجهاز:</span> <a href="#" data-act="item" data-id="' + d.linked_by.id + '">' +
                 esc(d.linked_by.code + ' — ' + d.linked_by.name) + '</a></p>' : '';
-            var body = '<div class="emp-info">' + typeBadge(i) + ' ' + info + ' ' + statusLabel(i.status) + '</div><div class="emp-info spec-info">' + spec + '</div>' + linked + (i.notes ? '<p><span class="info-label">ملاحظات:</span> ' + esc(i.notes) + '</p>' : '') +
+            var body = '<div class="emp-info">' + typeBadge(i) + ' ' + info + ' ' + statusLabel(i.status) + '</div><div class="emp-info spec-info">' + spec + '</div>' + linked + life + (i.notes ? '<p><span class="info-label">ملاحظات:</span> ' + esc(i.notes) + '</p>' : '') +
                 '<div class="vs-group-label">سجل التداول</div><div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>الموظف</th><th>القسم</th><th>تاريخ التسليم</th><th>الحالة</th><th>سند التسليم</th><th>تاريخ المرتجع</th><th>الحالة</th><th>سند المرتجع</th></tr></thead><tbody>' +
                 (d.history.length ? d.history.map(function (c) {
                     return '<tr><td>' + esc(c.employee_name) + '</td><td>' + esc(c.department || '-') + '</td><td>' + esc(c.assigned_at) + '</td><td>' + esc(c.condition_out || '') +
@@ -3827,6 +3918,7 @@ window.CUSTODY_TYPES = {
                 fg(4, 'القيمة (ج.م)', '<input class="form-control" type="number" step="0.01" min="0" name="value" value="' + esc(i.value === null || i.value === undefined ? '' : i.value) + '">') +
                 fg(4, 'المكان / المخزن', '<input class="form-control" name="location" list="dlLoc" value="' + esc(i.location || '') + '">' + datalist('dlLoc', S.lookups.locations)) +
                 fg(4, 'الحالة الفنية', '<select class="form-control" name="item_condition">' + options(S.meta.conditions, i.item_condition) + '</select>') +
+                fg(4, 'العمر الافتراضي', lifeInput(i.useful_life_months, type)) +
                 fg(4, 'الوضع', assigned ? '<p class="form-control-static">' + statusLabel('مسلمة') + ' <small class="info-label">يتغير بالمرتجع</small></p>'
                     : '<select class="form-control" name="status">' + options(S.meta.statuses.filter(function (s) { return s !== 'مسلمة'; }), i.status) + '</select>') +
                 fg(12, 'ملاحظات', '<textarea class="form-control" name="notes" rows="2">' + esc(i.notes || '') + '</textarea>') + '</form>';
@@ -3837,6 +3929,7 @@ window.CUSTODY_TYPES = {
                 type = String($(this).data('type'));
                 $(this).addClass('active').siblings().removeClass('active');
                 $m.find('#itFields').html(typeFieldsHtml(type, {}));
+                $m.find('.life-input .info-label').html(lifeHint(type));
                 $m.find('.modal-title').html(title());
                 loadRefOptions($m, id);
             });
@@ -3844,7 +3937,7 @@ window.CUSTODY_TYPES = {
                 var $form = $m.find('#itemForm');
                 if (!$form[0].checkValidity()) { $form[0].reportValidity(); return; }
                 var $b = $(this).prop('disabled', true);
-                api('items.save', $.extend(formData($form), { type: type, specs: collectSpecs($form) })).then(function (r) {
+                api('items.save', $.extend(formData($form), { type: type, specs: collectSpecs($form), useful_life_months: lifeValue($form) })).then(function (r) {
                     $m.modal('hide');
                     toast('تم حفظ ' + typeDef(type).label + ' ' + r.code);
                     refresh();
@@ -3852,6 +3945,24 @@ window.CUSTODY_TYPES = {
                 }).always(function () { $b.prop('disabled', false); });
             });
         });
+    }
+
+    // العمر الافتراضي في الفورم: رقم + وحدة (سنة/شهر)، والقيمة بتتحفظ بالشهور
+    function lifeInput(months, type) {
+        months = +months || 0;
+        var years = months && months % 12 === 0;
+        return '<div class="life-input"><div class="input-group"><input class="form-control" type="number" min="1" max="600" step="1" name="life_n" value="' + (months ? (years ? months / 12 : months) : '') + '"' +
+            (type ? ' placeholder="' + esc(typeDef(type).life_months ? (typeDef(type).life_months % 12 ? typeDef(type).life_months : typeDef(type).life_months / 12) : '') + '"' : '') + '>' +
+            '<span class="input-group-btn" style="width:90px"><select class="form-control" name="life_u"><option value="12"' + (years || !months ? ' selected' : '') + '>سنة</option><option value="1"' + (months && !years ? ' selected' : '') + '>شهر</option></select></span></div>' +
+            (type !== undefined ? '<small class="info-label">' + lifeHint(type) + '</small>' : '') + '</div>';
+    }
+    function lifeHint(type) {
+        var m = typeDef(type).life_months;
+        return m ? 'فاضي = المعتاد لنوع «' + esc(typeDef(type).label) + '» (' + esc(lifeText(m)) + ')' : 'فاضي = من غير عمر افتراضي';
+    }
+    function lifeValue($scope) {
+        var n = +$scope.find('[name=life_n]').val();
+        return n > 0 ? Math.round(n * +$scope.find('[name=life_u]').val()) : '';
     }
 
     function employeeForm(id) {

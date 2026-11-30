@@ -74,6 +74,8 @@ function dx_spec()
         }
         $cols[] = ['key' => 'purchase_date', 'title' => 'تاريخ الشراء', 'kind' => 'date', 'width' => 13];
         $cols[] = ['key' => 'value', 'title' => 'القيمة', 'kind' => 'number', 'width' => 11];
+        $cols[] = ['key' => 'useful_life_months', 'title' => 'العمر الافتراضي (شهور)', 'kind' => 'number', 'width' => 12,
+            'help' => 'للإهلاك. فاضي = المعتاد للنوع' . (!empty($def['life_months']) ? ' (' . (int)$def['life_months'] . ' شهر)' : '') . '. مثال: 36 = 3 سنين'];
         $cols[] = ['key' => 'item_condition', 'title' => 'الحالة الفنية', 'kind' => 'list', 'list' => ITEM_CONDITIONS, 'width' => 13, 'help' => 'فاضي = جيد للصنف الجديد'];
         $cols[] = ['key' => 'status', 'title' => 'الوضع', 'kind' => 'list', 'list' => ITEM_STATUSES, 'width' => 11,
             'help' => 'فاضي = متاحة للصنف الجديد. «مسلمة» بتتحدد لوحدها من ورقة العهد ومتتكتبش بإيدك'];
@@ -135,7 +137,7 @@ function dx_export_rows()
             LEFT JOIN custody c ON c.item_id = i.id AND c.in_handover_id IS NULL LEFT JOIN employees e ON e.id = c.employee_id
             WHERE i.type = ? ORDER BY i.code", [$t]));
         $out['items:' . $t] = array_map(function ($r) use ($def, $codes) {
-            $row = ['code' => $r['code'], 'purchase_date' => $r['purchase_date'], 'value' => $r['value'], 'item_condition' => $r['item_condition'],
+            $row = ['code' => $r['code'], 'purchase_date' => $r['purchase_date'], 'value' => $r['value'], 'useful_life_months' => $r['useful_life_months'], 'item_condition' => $r['item_condition'],
                 'status' => $r['status'], 'location' => $r['location'], 'notes' => $r['notes'], 'name' => $r['name'], 'created_at' => $r['created_at'],
                 'holder' => $r['holder_name'] ? $r['holder_name'] . ($r['holder_code'] ? ' (' . $r['holder_code'] . ')' : '') : ''];
             foreach ($def['fields'] as $f) {
@@ -746,6 +748,11 @@ function dx_plan(array $data, $mode)
                     $specs[$k] = $fv;
                 }
             }
+            $lifeV = $v['useful_life_months'] ?? '';
+            if ($lifeV !== '' && (!ctype_digit((string)$lifeV) || (int)$lifeV < 1 || (int)$lifeV > 600)) {
+                $P->err($key, $n, 'useful_life_months', 'العمر الافتراضي بالشهور: رقم صحيح من 1 لـ 600 (مثال: 36 = 3 سنين)');
+                $bad = true;
+            }
             if ($bad) {
                 continue;
             }
@@ -761,7 +768,7 @@ function dx_plan(array $data, $mode)
                 }
                 $idx = count($P->ops['item_new']);
                 $P->ops['item_new'][] = ['row' => $n, 'sheet' => $key, 'type' => $t, 'code' => $code, 'cols' => $cols, 'specs' => $specs,
-                    'purchase_date' => $v['purchase_date'] ?: null, 'value' => $v['value'] === '' ? null : $v['value'],
+                    'purchase_date' => $v['purchase_date'] ?: null, 'value' => $v['value'] === '' ? null : $v['value'], 'useful_life_months' => $lifeV === '' ? null : (int)$lifeV,
                     'item_condition' => $v['item_condition'] ?: 'جيد', 'status' => $v['status'] ?: 'متاحة', 'location' => $v['location'], 'notes' => $v['notes']];
                 $ref = ['id' => null, 'new' => $idx, 'type' => $t, 'status' => $v['status'] ?: 'متاحة', 'label' => $label[0] . ' ' . $label[1]];
                 if ($code !== '') {
@@ -803,6 +810,10 @@ function dx_plan(array $data, $mode)
                     $changes[] = ['col' => $C[$k]['title'], 'old' => (string)$ex[$k], 'new' => $v[$k]];
                     $set[$k] = $v[$k];
                 }
+            }
+            if ($lifeV !== '' && (int)$lifeV !== (int)$ex['useful_life_months']) {
+                $changes[] = ['col' => $C['useful_life_months']['title'], 'old' => (string)$ex['useful_life_months'], 'new' => (string)(int)$lifeV];
+                $set['useful_life_months'] = (int)$lifeV;
             }
             if ($v['value'] !== '' && ($ex['value'] === null || abs((float)$ex['value'] - (float)$v['value']) > 0.001)) {
                 $changes[] = ['col' => $C['value']['title'], 'old' => (string)$ex['value'], 'new' => $v['value']];
@@ -1086,6 +1097,7 @@ function dx_apply(DxPlan $P, $fileName)
             'specs' => $op['specs'] ? json_encode($op['specs'], JSON_UNESCAPED_UNICODE) : null,
             'purchase_date' => $op['purchase_date'],
             'value' => $op['value'] === null ? null : (float)$op['value'],
+            'useful_life_months' => $op['useful_life_months'],
             'item_condition' => $op['item_condition'],
             'status' => $op['status'],
             'location' => $op['location'],

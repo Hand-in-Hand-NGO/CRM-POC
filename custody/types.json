@@ -155,7 +155,8 @@
             "ram",
             "storage",
             "accessories"
-        ]
+        ],
+        "life_months": 36
     },
     "mobile": {
         "label": "موبايل",
@@ -276,7 +277,8 @@
             "storage",
             "color",
             "accessories"
-        ]
+        ],
+        "life_months": 24
     },
     "sim": {
         "label": "شريحة",
@@ -497,6 +499,7 @@
             "connection",
             "sim_item_id",
             "accessories"
-        ]
+        ],
+        "life_months": 36
     }
 }

@@ -188,11 +188,21 @@ function items_query()
         $params[] = $st;
     }
     $where = implode(' AND ', $where);
-    return decorate_items(q_all("SELECT i.*, e.id AS holder_id, e.name AS holder_name, e.department AS holder_department, c.assigned_at
+    $rows = array_map(function ($r) {
+        return array_merge($r, life_info($r));
+    }, decorate_items(q_all("SELECT i.*, e.id AS holder_id, e.name AS holder_name, e.department AS holder_department, c.assigned_at
         FROM items i
         LEFT JOIN custody c ON c.item_id = i.id AND c.in_handover_id IS NULL
         LEFT JOIN employees e ON e.id = c.employee_id
-        WHERE $where ORDER BY i.id DESC", $params));
+        WHERE $where ORDER BY i.id DESC", $params)));
+    // فلتر الإهلاك: alert = قرب يخلص أو خلص، soon، expired، none = من غير عمر افتراضي
+    $life = in_str('life', 16);
+    if ($life !== '') {
+        $rows = array_values(array_filter($rows, function ($r) use ($life) {
+            return $life === 'alert' ? $r['life_alert'] : ($life === 'none' ? $r['life_state'] === 'none' : $r['life_state'] === $life && $r['life_alert']);
+        }));
+    }
+    return $rows;
 }
 
 // يقرأ حقول نوع الصنف من الطلب ويتحقق منها حسب types.json
@@ -267,6 +277,14 @@ function save_item()
         'value' => ($value === null || $value === '') ? null : round((float)$value, 2),
         'item_condition' => in_str('item_condition', 32) ?: 'جيد',
         'location' => in_str('location'),
+        'useful_life_months' => (function () {
+            // العمر الافتراضي: فاضي = العمر المعتاد للنوع
+            $m = in_int('useful_life_months');
+            if ($m !== null && ($m < 1 || $m > 600)) {
+                fail('العمر الافتراضي من شهر لـ 50 سنة');
+            }
+            return $m ?: null;
+        })(),
         'notes' => in_str('notes', 2000),
     ]);
     if (!in_array($row['item_condition'], ITEM_CONDITIONS, true)) {
@@ -757,6 +775,7 @@ function handle($action)
                 'sections' => SECTIONS,
                 'maint_statuses' => MAINT_STATUSES,
                 'today' => today(),
+                'life_warn_months' => (int)cfg('life_warn_months'),
                 'types' => asset_types(),
                 'active_types' => array_keys(active_types()),
                 'used_types' => array_keys(used_types()),
@@ -871,6 +890,16 @@ function handle($action)
                 'by_status' => $byStatus,
                 'active_value' => (float)q_val('SELECT COALESCE(SUM(i.value),0) FROM custody c JOIN items i ON i.id = c.item_id WHERE c.in_handover_id IS NULL'),
                 'employees_with_custody' => (int)q_val('SELECT COUNT(DISTINCT employee_id) FROM custody WHERE in_handover_id IS NULL'),
+                'life' => (function () {
+                    $n = ['soon' => 0, 'expired' => 0];
+                    foreach (q_all('SELECT id, type, purchase_date, created_at, value, status, useful_life_months FROM items') as $r) {
+                        $l = life_info($r);
+                        if ($l['life_alert']) {
+                            $n[$l['life_state']]++;
+                        }
+                    }
+                    return $n;
+                })(),
                 'maint_new' => (int)q_val("SELECT COUNT(*) FROM maintenance_requests WHERE status = 'new'"),
                 'pending_ack' => (int)q_val("SELECT COUNT(*) FROM handovers h WHERE h.type = 'out' AND " . ack_filter_sql('pending', 'h')),
                 'by_type' => array_map(function ($r) {
@@ -948,7 +977,7 @@ function handle($action)
                 fail('الصنف غير موجود', 404);
             }
             return [
-                'item' => decorate_item($item),
+                'item' => array_merge(decorate_item($item), life_info($item)),
                 // للشريحة: الجهاز المرتبطة به
                 'linked_by' => q_one('SELECT id, code, name, type FROM items WHERE linked_sim_id = ?', [$id]),
                 'history' => q_all('SELECT c.*, e.name AS employee_name, e.department, ho.doc_no AS out_doc_no, hi.doc_no AS in_doc_no
@@ -1259,11 +1288,14 @@ function handle($action)
             }
             if ($what === 'items') {
                 $rows = array_map(function ($r) use ($specCells) {
+                    $lifeText = ['ok' => 'سليم', 'soon' => 'قرب يخلص', 'expired' => 'خلص', 'none' => ''][$r['life_state']];
                     return array_merge([$r['code'], $r['name']], $specCells($r),
-                        [$r['purchase_date'], $r['value'], $r['item_condition'], $r['status'], $r['holder_name'], $r['location'], $r['notes']]);
+                        [$r['purchase_date'], $r['value'], $r['life_months'], $r['life_end'], $lifeText, $r['book_value'],
+                            $r['item_condition'], $r['status'], $r['holder_name'], $r['location'], $r['notes']]);
                 }, items_query());
                 csv_out('items-' . today() . '.csv', array_merge(['كود الأصل', 'الصنف'], $specHeads,
-                    ['تاريخ الشراء', 'القيمة', 'الحالة الفنية', 'الوضع', 'في عهدة', 'المكان', 'ملاحظات']), $rows);
+                    ['تاريخ الشراء', 'القيمة', 'العمر الافتراضي (شهور)', 'نهاية العمر الافتراضي', 'حالة الإهلاك', 'القيمة الدفترية الحالية',
+                        'الحالة الفنية', 'الوضع', 'في عهدة', 'المكان', 'ملاحظات']), $rows);
             }
             if ($what === 'employees') {
                 $rows = array_map(function ($r) {

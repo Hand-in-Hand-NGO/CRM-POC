@@ -482,6 +482,10 @@
             if (d.maint_new && has('maint')) html += '<a class="maint-alert" href="#maintenance" data-preset=\'' + esc(JSON.stringify({ status: 'new' })) + '\'><i class="fa fa-wrench"></i> فيه <b>' + d.maint_new +
                 '</b> طلب صيانة جديد من الموظفين مستني ردك <span class="btn btn-warning btn-xs btn-action">عرض الطلبات</span></a>';
             setMaintBadge(d.maint_new);
+            if (d.life && (d.life.soon || d.life.expired)) html += '<a class="maint-alert life-alert" href="#items" data-preset=\'' + esc(JSON.stringify({ life: 'alert' })) + '\'><i class="fa fa-hourglass-end"></i> <span>' +
+                (d.life.expired ? '<b>' + d.life.expired + '</b> ' + nItems(d.life.expired) + ' خلص عمره الافتراضي' : '') + (d.life.expired && d.life.soon ? ' و' : '') +
+                (d.life.soon ? '<b>' + d.life.soon + '</b> ' + nItems(d.life.soon) + ' هيخلص عمره الافتراضي خلال ' + esc(lifeText(S.meta.life_warn_months)) : '') + ' — محتاجين تجديد أو إحلال</span>' +
+                '<span class="btn btn-danger btn-xs btn-action">عرض الأصناف</span></a>';
             html += '<div class="vs-kpi-grid kpi-6">' +
                 kpi(d.items_total, 'إجمالي الأصناف', 'fa-cubes', '#items') +
                 kpi(st['مسلمة'] || 0, 'في عهدة الموظفين', 'fa-exchange', '#custody') +
@@ -585,17 +589,18 @@
                 fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true) +
                 fSelect('status', 'الوضع', options(S.meta.statuses, '', 'كل الحالات')) +
                 fText('holder', 'في عهدة', 'اسم الموظف أو كوده') +
-                fSelect('location', 'المكان / المخزن', options(S.lookups.locations, '', 'كل الأماكن')),
+                fSelect('location', 'المكان / المخزن', options(S.lookups.locations, '', 'كل الأماكن')) +
+                lifeToggle(),
             toolbar: '<button class="btn btn-success btn-sm btn-action" data-export="items"><i class="fa fa-file-excel-o"></i> اكسيل</button>',
             head: function (t) {
                 return '<th>كود الأصل</th>' + (t ? '<th>الصنف</th>' + typeHeads(t) : '<th>النوع</th><th>الصنف</th><th>' + keyLabel('') + '</th><th>المواصفات والملحقات</th>') +
-                    '<th>القيمة</th><th>الحالة الفنية</th><th>الوضع</th><th>في عهدة</th><th>إجراءات</th>';
+                    '<th>القيمة</th><th>العمر الافتراضي</th><th>الحالة الفنية</th><th>الوضع</th><th>في عهدة</th><th>إجراءات</th>';
             },
             row: function (i, t) {
-                return '<tr><td class="key">' + esc(i.code) + '</td>' +
+                return '<tr' + (i.life_alert ? ' class="row-life-' + i.life_state + '"' : '') + '><td class="key">' + esc(i.code) + '</td>' +
                     (t ? '<td>' + esc(i.name) + '</td>' + typeCells(i, t)
                         : '<td>' + typeBadge(i) + '</td><td>' + esc(i.name) + '</td><td dir="ltr">' + esc(i.serial_no || '-') + '</td><td class="details-cell">' + itemDetails(i) + '</td>') +
-                    '<td>' + money(i.value) + '</td><td>' + esc(i.item_condition) + '</td><td>' + statusLabel(i.status) + '</td><td>' +
+                    '<td>' + money(i.value) + '</td><td>' + lifeCell(i) + '</td><td>' + esc(i.item_condition) + '</td><td>' + statusLabel(i.status) + '</td><td>' +
                     (i.holder_id ? '<a href="#" data-act="employee" data-id="' + i.holder_id + '">' + esc(i.holder_name) + '</a><br><small class="info-label">منذ ' + dt(i.assigned_at) + '</small>' : '-') +
                     '</td><td class="nowrap"><button class="btn btn-default btn-xs" data-act="item" data-id="' + i.id + '"><i class="fa fa-history"></i> السجل</button> ' +
                     (canEdit() ? '<button class="btn btn-primary btn-xs" data-act="item-edit" data-id="' + i.id + '"><i class="fa fa-pencil"></i> تعديل</button> ' : '') +
@@ -661,7 +666,7 @@
                 '<button class="btn btn-primary btn-action" data-act="type-edit"><i class="fa fa-plus"></i> إضافة صنف جديد</button></div></div>' +
                 '<p class="info-label">هنا بتحدد الأصناف اللي بتتسلّم عهدة (أجهزة أو أي حاجة تانية)، ولكل صنف البيانات اللي بتتسجل له. الصنف المتوقف مابيظهرش في الإضافة ولا التسليم، والأصناف القديمة منه بتفضل محفوظة.</p>' +
                 '<div class="box box-table"><div class="table-scroll"><table class="table table-bordered data-table types-table"><thead><tr>' +
-                '<th>الترتيب</th><th>الصنف</th><th>المجموعة</th><th>بادئة الكود</th><th>الحقول</th><th>المتسجل منه</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>' +
+                '<th>الترتيب</th><th>الصنف</th><th>المجموعة</th><th>بادئة الكود</th><th>الحقول</th><th>العمر الافتراضي</th><th>المتسجل منه</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>' +
                 types.map(function (t, i) {
                     return '<tr class="' + (t.active ? '' : 'row-returned') + '"><td class="nowrap">' +
                         '<button class="btn btn-default btn-xs" data-act="type-move" data-key="' + t.key + '" data-dir="-1"' + (i ? '' : ' disabled') + '><i class="fa fa-arrow-up"></i></button> ' +
@@ -669,6 +674,7 @@
                         '<td><span class="type-badge" style="background:' + esc(t.color) + '"><i class="fa ' + esc(t.icon) + '"></i> ' + esc(t.label) + '</span><br><small class="info-label">' + esc(t.plural) + '</small></td>' +
                         '<td>' + esc(t.group) + '</td><td dir="ltr">' + esc(t.prefix) + '-00001</td>' +
                         '<td class="details-cell"><b>' + t.fields.length + '</b> حقل<br><small class="info-label">' + esc(t.fields.slice(0, 6).map(function (f) { return f.label; }).join('، ')) + (t.fields.length > 6 ? '…' : '') + '</small></td>' +
+                        '<td>' + (t.life_months ? esc(lifeText(t.life_months)) : '<span class="info-label">-</span>') + '</td>' +
                         '<td>' + t.items_count + '</td>' +
                         '<td>' + (t.active ? '<span class="label label-success">مفعّل</span>' : '<span class="label label-default">متوقف</span>') + '</td>' +
                         '<td class="nowrap"><button class="btn btn-primary btn-xs" data-act="type-edit" data-key="' + t.key + '"><i class="fa fa-pencil"></i> تعديل البيانات والحقول</button> ' +
@@ -736,6 +742,7 @@
                 return '<button type="button" class="' + (c === t.color ? 'active' : '') + '" data-color="' + c + '" style="background:' + c + '"></button>';
             }).join('') + '</div>') +
             fg(4, 'الحالة', '<div class="checkbox"><label><input type="checkbox" name="active"' + (t.active ? ' checked' : '') + '> مفعّل (يظهر في الإضافة والتسليم)</label></div>') +
+            fg(4, 'العمر الافتراضي المعتاد', lifeInput(t.life_months) + '<small class="info-label">للإهلاك والتنبيه قبل ما يخلص. أي صنف تقدر تغيّر عمره من فورم الصنف</small>') +
             '<div class="col-xs-12"><div class="vs-group-label"><i class="fa fa-list"></i> الحقول (البيانات اللي بتتسجل لكل صنف من النوع ده)</div>' +
             (t.items_count ? '<div class="alert alert-warning small">عليه ' + t.items_count + ' صنف متسجل. تغيير اسم الحقل أو ترتيبه آمن. حذف حقل أو تغيير نوعه بيخفي بياناته القديمة من الشاشات، لكن مابيمسحهاش.</div>' : '') +
             '<div class="table-scroll"><table class="table table-bordered table-condensed type-fields"><thead><tr><th></th><th>اسم الحقل</th><th>النوع والاختيارات</th>' +
@@ -770,7 +777,7 @@
             var $f = $m.find('#typeForm');
             if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
             var v = formData($f);
-            var def = { label: v.label, plural: v.plural, group: v.group, prefix: v.prefix, icon: icon, color: color, active: v.active,
+            var def = { label: v.label, plural: v.plural, group: v.group, prefix: v.prefix, icon: icon, color: color, active: v.active, life_months: lifeValue($f) || 0,
                 fields: $tb.find('tr').map(function () {
                     var $r = $(this);
                     return {
@@ -1303,6 +1310,34 @@
         });
     }
 
+    // ------------------------------------------------------------ الإهلاك (العمر الافتراضي)
+    function lifeText(m) {
+        m = +m; if (!m) return '';
+        var y = Math.floor(m / 12), r = m % 12;
+        var ys = y === 1 ? 'سنة' : y === 2 ? 'سنتين' : y ? y + (y <= 10 ? ' سنين' : ' سنة') : '';
+        var ms = r === 1 ? 'شهر' : r === 2 ? 'شهرين' : r ? r + (r <= 10 ? ' شهور' : ' شهر') : '';
+        return [ys, ms].filter(Boolean).join(' و');
+    }
+    function lifeLeftText(days) {
+        var d = Math.abs(+days);
+        var t = d >= 60 ? lifeText(Math.round(d / 30.44)) : d === 1 ? 'يوم' : d === 2 ? 'يومين' : d + (d <= 10 ? ' أيام' : ' يوم');
+        return +days > 0 ? 'باقي ' + t : 'خلص من ' + t;
+    }
+    // خلية الإهلاك في الجداول: شريط المستهلك من العمر + الباقي + القيمة الدفترية
+    function lifeCell(i) {
+        if (!i.life_months) return '<span class="info-label">-</span>';
+        var cls = i.life_state === 'expired' ? 'expired' : i.life_state === 'soon' ? 'soon' : 'ok';
+        if (!i.life_alert && cls !== 'ok') cls += ' muted';
+        return '<div class="life-cell ' + cls + '" title="العمر الافتراضي ' + esc(lifeText(i.life_months)) + (i.life_from_type ? ' (المعتاد للنوع)' : '') + ' — ينتهي <bdi>' + esc(i.life_end) + '</bdi>">' +
+            '<div class="life-bar"><span style="width:' + i.life_pct + '%"></span></div>' +
+            '<small>' + (cls.indexOf('expired') === 0 ? '<i class="fa fa-exclamation-circle"></i> ' : cls.indexOf('soon') === 0 ? '<i class="fa fa-clock-o"></i> ' : '') + esc(lifeLeftText(i.life_days_left)) + '</small>' +
+            (i.book_value !== null && i.book_value !== undefined ? '<small class="info-label">القيمة الحالية ' + money(i.book_value) + '</small>' : '') + '</div>';
+    }
+    function nItems(n) { return n >= 3 && n <= 10 ? 'أصناف' : 'صنف'; }
+    function lifeToggle() {
+        return fToggle('life', 'العمر الافتراضي', [['', 'الكل', 'all'], ['alert', 'محتاج تجديد', 'off'], ['soon', 'قرب يخلص', 'on'], ['expired', 'خلص', 'off'], ['none', 'من غير عمر محدد', 'all']], '');
+    }
+
     function itemCard(id) {
         api('items.get', { id: id }, 'GET').then(function (d) {
             var i = d.item;
@@ -1312,9 +1347,15 @@
             }).join('');
             var info = [['الكود', i.code], ['تاريخ الشراء', i.purchase_date], ['القيمة', i.value !== null ? money(i.value) : ''], ['المكان', i.location], ['الحالة الفنية', i.item_condition]]
                 .filter(function (x) { return x[1]; }).map(function (x) { return '<span><span class="info-label">' + x[0] + ':</span> ' + esc(x[1]) + '</span>'; }).join('');
+            var life = i.life_months ? '<div class="life-box ' + i.life_state + (i.life_alert ? ' alert-on' : '') + '"><div class="vs-group-label"><i class="fa fa-hourglass-half"></i> الإهلاك والعمر الافتراضي</div>' +
+                '<div class="emp-info">' + [['العمر الافتراضي', lifeText(i.life_months) + (i.life_from_type ? ' (المعتاد للنوع)' : '')], ['يبدأ من', '<bdi>' + esc(i.life_start) + '</bdi>' + (i.purchase_date ? '' : ' <small>(تاريخ الإضافة)</small>')],
+                    ['ينتهي في', '<bdi>' + esc(i.life_end) + '</bdi>'], ['المستهلك', i.life_pct + '%'], ['المتبقي', esc(lifeLeftText(i.life_days_left))]]
+                    .concat(i.book_value !== null ? [['القيمة الدفترية الحالية', money(i.book_value)], ['الإهلاك الشهري', money(i.monthly_depreciation)]] : [])
+                    .map(function (x) { return '<span><span class="info-label">' + x[0] + ':</span> ' + (x[0] === 'العمر الافتراضي' ? esc(x[1]) : x[1]) + '</span>'; }).join('') +
+                '</div>' + lifeCell(i) + '</div>' : '';
             var linked = d.linked_by ? '<p><span class="info-label"><i class="fa ' + typeDef(d.linked_by.type).icon + '"></i> مرتبطة بالجهاز:</span> <a href="#" data-act="item" data-id="' + d.linked_by.id + '">' +
                 esc(d.linked_by.code + ' — ' + d.linked_by.name) + '</a></p>' : '';
-            var body = '<div class="emp-info">' + typeBadge(i) + ' ' + info + ' ' + statusLabel(i.status) + '</div><div class="emp-info spec-info">' + spec + '</div>' + linked + (i.notes ? '<p><span class="info-label">ملاحظات:</span> ' + esc(i.notes) + '</p>' : '') +
+            var body = '<div class="emp-info">' + typeBadge(i) + ' ' + info + ' ' + statusLabel(i.status) + '</div><div class="emp-info spec-info">' + spec + '</div>' + linked + life + (i.notes ? '<p><span class="info-label">ملاحظات:</span> ' + esc(i.notes) + '</p>' : '') +
                 '<div class="vs-group-label">سجل التداول</div><div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>الموظف</th><th>القسم</th><th>تاريخ التسليم</th><th>الحالة</th><th>سند التسليم</th><th>تاريخ المرتجع</th><th>الحالة</th><th>سند المرتجع</th></tr></thead><tbody>' +
                 (d.history.length ? d.history.map(function (c) {
                     return '<tr><td>' + esc(c.employee_name) + '</td><td>' + esc(c.department || '-') + '</td><td>' + esc(c.assigned_at) + '</td><td>' + esc(c.condition_out || '') +
@@ -1394,6 +1435,7 @@
                 fg(4, 'القيمة (ج.م)', '<input class="form-control" type="number" step="0.01" min="0" name="value" value="' + esc(i.value === null || i.value === undefined ? '' : i.value) + '">') +
                 fg(4, 'المكان / المخزن', '<input class="form-control" name="location" list="dlLoc" value="' + esc(i.location || '') + '">' + datalist('dlLoc', S.lookups.locations)) +
                 fg(4, 'الحالة الفنية', '<select class="form-control" name="item_condition">' + options(S.meta.conditions, i.item_condition) + '</select>') +
+                fg(4, 'العمر الافتراضي', lifeInput(i.useful_life_months, type)) +
                 fg(4, 'الوضع', assigned ? '<p class="form-control-static">' + statusLabel('مسلمة') + ' <small class="info-label">يتغير بالمرتجع</small></p>'
                     : '<select class="form-control" name="status">' + options(S.meta.statuses.filter(function (s) { return s !== 'مسلمة'; }), i.status) + '</select>') +
                 fg(12, 'ملاحظات', '<textarea class="form-control" name="notes" rows="2">' + esc(i.notes || '') + '</textarea>') + '</form>';
@@ -1404,6 +1446,7 @@
                 type = String($(this).data('type'));
                 $(this).addClass('active').siblings().removeClass('active');
                 $m.find('#itFields').html(typeFieldsHtml(type, {}));
+                $m.find('.life-input .info-label').html(lifeHint(type));
                 $m.find('.modal-title').html(title());
                 loadRefOptions($m, id);
             });
@@ -1411,7 +1454,7 @@
                 var $form = $m.find('#itemForm');
                 if (!$form[0].checkValidity()) { $form[0].reportValidity(); return; }
                 var $b = $(this).prop('disabled', true);
-                api('items.save', $.extend(formData($form), { type: type, specs: collectSpecs($form) })).then(function (r) {
+                api('items.save', $.extend(formData($form), { type: type, specs: collectSpecs($form), useful_life_months: lifeValue($form) })).then(function (r) {
                     $m.modal('hide');
                     toast('تم حفظ ' + typeDef(type).label + ' ' + r.code);
                     refresh();
@@ -1419,6 +1462,24 @@
                 }).always(function () { $b.prop('disabled', false); });
             });
         });
+    }
+
+    // العمر الافتراضي في الفورم: رقم + وحدة (سنة/شهر)، والقيمة بتتحفظ بالشهور
+    function lifeInput(months, type) {
+        months = +months || 0;
+        var years = months && months % 12 === 0;
+        return '<div class="life-input"><div class="input-group"><input class="form-control" type="number" min="1" max="600" step="1" name="life_n" value="' + (months ? (years ? months / 12 : months) : '') + '"' +
+            (type ? ' placeholder="' + esc(typeDef(type).life_months ? (typeDef(type).life_months % 12 ? typeDef(type).life_months : typeDef(type).life_months / 12) : '') + '"' : '') + '>' +
+            '<span class="input-group-btn" style="width:90px"><select class="form-control" name="life_u"><option value="12"' + (years || !months ? ' selected' : '') + '>سنة</option><option value="1"' + (months && !years ? ' selected' : '') + '>شهر</option></select></span></div>' +
+            (type !== undefined ? '<small class="info-label">' + lifeHint(type) + '</small>' : '') + '</div>';
+    }
+    function lifeHint(type) {
+        var m = typeDef(type).life_months;
+        return m ? 'فاضي = المعتاد لنوع «' + esc(typeDef(type).label) + '» (' + esc(lifeText(m)) + ')' : 'فاضي = من غير عمر افتراضي';
+    }
+    function lifeValue($scope) {
+        var n = +$scope.find('[name=life_n]').val();
+        return n > 0 ? Math.round(n * +$scope.find('[name=life_u]').val()) : '';
     }
 
     function employeeForm(id) {

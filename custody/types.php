@@ -52,7 +52,7 @@ function types_settings_view()
         $out[] = [
             'key' => $key, 'label' => $def['label'], 'plural' => $def['plural'] ?? $def['label'], 'group' => $def['group'] ?? 'أخرى',
             'icon' => $def['icon'] ?? 'fa-cube', 'color' => $def['color'] ?? '#5a6b7b', 'prefix' => $def['prefix'],
-            'active' => $def['active'] ?? true, 'items_count' => $counts[$key] ?? 0, 'fields' => $fields,
+            'active' => $def['active'] ?? true, 'items_count' => $counts[$key] ?? 0, 'fields' => $fields, 'life_months' => (int)($def['life_months'] ?? 0) ?: null,
         ];
     }
     return ['types' => $out, 'icons' => TYPE_ICONS, 'colors' => TYPE_COLORS, 'groups' => TYPE_GROUPS, 'kinds' => FIELD_KINDS];
@@ -204,6 +204,16 @@ function build_type_def(array $in, $old, $key)
         'label' => $label, 'plural' => $plural, 'group' => $group, 'color' => $color, 'icon' => $icon, 'prefix' => $prefix,
         'name' => $name, 'fields' => $fields, 'summary' => $summary, 'columns' => $columns,
     ]);
+    // العمر الافتراضي المعتاد للنوع (بالشهور)، وأي صنف يقدر يغيّره لنفسه
+    $life = (int)($in['life_months'] ?? 0);
+    if ($life < 0 || $life > 600) {
+        fail('العمر الافتراضي من شهر لـ 50 سنة');
+    }
+    if ($life) {
+        $def['life_months'] = $life;
+    } else {
+        unset($def['life_months']);
+    }
     if (empty($in['active'])) {
         $def['active'] = false;
     } else {

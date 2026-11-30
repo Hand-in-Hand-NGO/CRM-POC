@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v8';
+    var KEY = 'custody-demo-v9';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -92,7 +92,10 @@
          L('Lenovo', 'ThinkPad T14', 'LN-T14-090', 'Core i5', '16GB', 'NVMe SSD', '512GB', '14 بوصة', 'Windows 11 Pro', ['شاحن'], 31000),
          L('HP', '250 G9', 'HP250-6621', 'Core i3', '8GB', 'SSD', '256GB', '15.6 بوصة', 'Windows 10 Pro', [], 15000)
         ].forEach(function (x, i) {
-            A['items.save']({ type: x[0], specs: x[1], value: x[2] || '', purchase_date: today(-300 + i * 9), item_condition: i % 5 === 0 ? 'جديد' : 'جيد', location: 'المخزن الرئيسي' });
+            // أعمار متنوعة علشان تنبيهات الإهلاك تبان: جهاز خلص عمره، وأجهزة قربت تخلص، وجهاز عمره الافتراضي سنة بس
+            var age = { 2: 1120, 5: 1050, 8: 1010, 11: 330 }[i];
+            A['items.save']({ type: x[0], specs: x[1], value: x[2] || '', purchase_date: today(-(age || 300 - i * 9)), useful_life_months: i === 11 ? 12 : '',
+                item_condition: i % 5 === 0 ? 'جديد' : 'جيد', location: 'المخزن الرئيسي' });
         });
         sign(assign(1, [{ item_id: 1 }], today(-40), 'عهدة بداية العمل'), 'أحمد محمد عبد الله');
         sign(assign(5, [{ item_id: 3 }], today(-25), ''), 'محمود السيد');
@@ -311,6 +314,24 @@
         }).sort(function (a, b) { return a.name.localeCompare(b.name, 'ar'); });
     }
 
+    // نفس life_info في lib.php: الإهلاك بالقسط الثابت والتنبيه قبل نهاية العمر الافتراضي
+    var LIFE_WARN_MONTHS = 3;
+    function addMonths(ds, n) { var a = ds.split('-'); var d = new Date(+a[0], +a[1] - 1 + n, +a[2]); return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2) + '-' + pad(d.getDate(), 2); }
+    function dayNum(ds) { var a = ds.split('-'); return Date.UTC(+a[0], +a[1] - 1, +a[2]) / 864e5; }
+    function lifeInfo(i) {
+        var typeLife = +((TYPES[i.type] || {}).life_months || 0), life = +(i.useful_life_months || 0) || typeLife;
+        var out = { life_months: life || null, life_from_type: !+(i.useful_life_months || 0) && typeLife > 0, life_state: 'none', life_start: null, life_end: null,
+            life_days_left: null, life_pct: null, book_value: null, monthly_depreciation: null, life_alert: false };
+        if (!life) return out;
+        var start = i.purchase_date || String(i.created_at).slice(0, 10), end = addMonths(start, life), t = dayNum(today());
+        var t0 = dayNum(start), t1 = dayNum(end), pct = t1 > t0 ? Math.min(1, Math.max(0, (t - t0) / (t1 - t0))) : 1, left = Math.round(t1 - t);
+        var state = left <= 0 ? 'expired' : (t >= dayNum(addMonths(end, -LIFE_WARN_MONTHS)) ? 'soon' : 'ok');
+        var v = i.value === null || i.value === undefined || i.value === '' ? null : +i.value;
+        return $.extend(out, { life_state: state, life_start: start, life_end: end, life_days_left: left, life_pct: Math.round(pct * 100),
+            book_value: v === null ? null : Math.round(v * (1 - pct) * 100) / 100, monthly_depreciation: v === null ? null : Math.round(v / life * 100) / 100,
+            life_alert: (state === 'soon' || state === 'expired') && ['مكهنة', 'مفقودة'].indexOf(i.status) < 0 });
+    }
+
     function itemRows(p) {
         var q = str(p.q);
         return DB.items.slice().reverse().filter(function (i) {
@@ -326,7 +347,10 @@
             return true;
         }).map(function (i) {
             var c = DB.custody.filter(function (x) { return x.item_id === i.id && !x.in_handover_id; })[0], e = c ? byId('employees', c.employee_id) : null;
-            return decorate($.extend({}, i, { holder_id: e ? e.id : null, holder_name: e ? e.name : null, holder_department: e ? e.department : null, assigned_at: c ? c.assigned_at : null }));
+            return $.extend(decorate($.extend({}, i, { holder_id: e ? e.id : null, holder_name: e ? e.name : null, holder_department: e ? e.department : null, assigned_at: c ? c.assigned_at : null })), lifeInfo(i));
+        }).filter(function (r) {
+            var l = str(p.life);
+            return !l || (l === 'alert' ? r.life_alert : l === 'none' ? r.life_state === 'none' : r.life_state === l && r.life_alert);
         });
     }
 
@@ -357,7 +381,7 @@
         var u = sessUser(), imp = u && DB.sess.imp ? byId('users', DB.sess.imp) : null;
         return { user: u ? { id: u.id, username: u.username, name: u.name, role: u.role, perms: userPerms(u), employee_id: u.employee_id || null, must_change: 0 } : null, perms: PERMS, sections: SECTIONS, maint_statuses: MAINT_STATUSES,
             impersonator: imp ? { id: imp.id, name: imp.name } : null, csrf: 'demo', session: sessionInfo(),
-            app_name: 'العهد الإلكترونية', org_name: 'Hand in Hand', statuses: STATUSES, conditions: CONDITIONS, roles: ROLES, today: today(), types: TYPES, scan_limits: SCAN_LIMITS,
+            app_name: 'العهد الإلكترونية', org_name: 'Hand in Hand', statuses: STATUSES, conditions: CONDITIONS, roles: ROLES, today: today(), life_warn_months: LIFE_WARN_MONTHS, types: TYPES, scan_limits: SCAN_LIMITS,
             active_types: Object.keys(activeTypes()), used_types: Object.keys(TYPES).filter(function (t) { return activeTypes()[t] || DB.items.some(function (i) { return i.type === t; }); }) };
     };
     A['auth.session'] = function () {
@@ -417,6 +441,7 @@
             active_value: active.reduce(function (s, c) { return s + (+byId('items', c.item_id).value || 0); }, 0),
             employees_with_custody: distinct(active, 'employee_id').length,
             maint_new: DB.maint.filter(function (m) { return m.status === 'new'; }).length,
+            life: DB.items.reduce(function (n, i) { var l = lifeInfo(i); if (l.life_alert) n[l.life_state]++; return n; }, { soon: 0, expired: 0 }),
             pending_ack: DB.handovers.filter(function (h) { return h.type === 'out' && ackOk(h.ack_at, h.paper_scan_id, 'pending'); }).length,
             by_type: Object.keys(types).map(function (k) { return types[k]; }).sort(srt('total')),
             by_department: Object.keys(deps).map(function (k) { return deps[k]; }).sort(srt('n')),
@@ -459,7 +484,7 @@
     A['items.get'] = function (p) {
         var i = byId('items', p.id); if (!i) fail('الصنف غير موجود', 404);
         return {
-            item: decorate(i),
+            item: $.extend(decorate(i), lifeInfo(i)),
             linked_by: (function () { var d = DB.items.filter(function (x) { return x.linked_sim_id === i.id; })[0]; return d ? { id: d.id, code: d.code, name: d.name, type: d.type } : null; })(),
             history: DB.custody.filter(function (c) { return c.item_id === i.id; }).reverse().map(function (c) {
                 var e = byId('employees', c.employee_id);
@@ -504,7 +529,8 @@
         var tf = readTypeFields(type, p.specs || {});
         var row = $.extend({}, tf.cols, { code: str(p.code, 64), type: type, name: tf.name, specs: tf.specs,
             purchase_date: str(p.purchase_date, 10) || null, value: p.value === '' || p.value === undefined || p.value === null ? null : Math.round(+p.value * 100) / 100,
-            item_condition: str(p.item_condition, 32) || 'جيد', location: str(p.location), notes: str(p.notes, 2000) });
+            item_condition: str(p.item_condition, 32) || 'جيد', location: str(p.location), notes: str(p.notes, 2000),
+            useful_life_months: (function () { var m = p.useful_life_months; if (m === '' || m === undefined || m === null || !+m) return null; m = parseInt(m, 10); if (!(m >= 1 && m <= 600)) fail('العمر الافتراضي من شهر لـ 50 سنة'); return m; })() });
         var st = str(p.status, 32);
         if (old && old.status === 'مسلمة') st = 'مسلمة';
         else if (st === 'مسلمة' || STATUSES.indexOf(st) < 0) st = old ? old.status : 'متاحة';
@@ -629,8 +655,8 @@
             csv('custody-' + today() + '.csv', ['رقم سند التسليم', 'كود الموظف', 'الموظف', 'القسم', 'كود الأصل', 'الصنف'].concat(specHeads, ['القيمة', 'تاريخ التسليم', 'الحالة عند التسليم', 'توقيع الموظف', 'تاريخ المرتجع', 'الحالة عند المرتجع', 'رقم سند المرتجع']),
                 custodyRows(p).map(function (r) { return [r.out_doc_no, r.employee_code, r.employee_name, r.department, r.code, r.item_name].concat(specCells(r), [r.value, r.assigned_at, r.condition_out, ackText(r.out_ack_at, r.out_paper_on), r.returned_at, r.condition_in, r.in_doc_no]); }));
         } else if (p.what === 'items') {
-            csv('items-' + today() + '.csv', ['كود الأصل', 'الصنف'].concat(specHeads, ['تاريخ الشراء', 'القيمة', 'الحالة الفنية', 'الوضع', 'في عهدة', 'المكان', 'ملاحظات']),
-                itemRows(p).map(function (r) { return [r.code, r.name].concat(specCells(r), [r.purchase_date, r.value, r.item_condition, r.status, r.holder_name, r.location, r.notes]); }));
+            csv('items-' + today() + '.csv', ['كود الأصل', 'الصنف'].concat(specHeads, ['تاريخ الشراء', 'القيمة', 'العمر الافتراضي (شهور)', 'نهاية العمر الافتراضي', 'حالة الإهلاك', 'القيمة الدفترية الحالية', 'الحالة الفنية', 'الوضع', 'في عهدة', 'المكان', 'ملاحظات']),
+                itemRows(p).map(function (r) { return [r.code, r.name].concat(specCells(r), [r.purchase_date, r.value, r.life_months, r.life_end, { ok: 'سليم', soon: 'قرب يخلص', expired: 'خلص', none: '' }[r.life_state], r.book_value, r.item_condition, r.status, r.holder_name, r.location, r.notes]); }));
         } else {
             csv('employees-' + today() + '.csv', ['الكود', 'الاسم', 'الرقم القومي', 'القسم', 'الوظيفة', 'الفرع', 'الموبايل', 'البريد', 'الحالة', 'عدد أصناف العهدة', 'قيمة العهدة'],
                 employeeRows(p).map(function (r) { return [r.code, r.name, r.national_id, r.department, r.job_title, r.branch, r.phone, r.email, +r.active ? 'نشط' : 'موقوف', r.active_count, r.active_value]; }));
@@ -814,7 +840,7 @@
         return { icons: TYPE_ICONS, colors: TYPE_COLORS, groups: TYPE_GROUPS, kinds: FIELD_KINDS, types: DB.types.map(function (t) {
             var d = t.def;
             return { key: t.key, label: d.label, plural: d.plural || d.label, group: d.group || 'أخرى', icon: d.icon || 'fa-cube', color: d.color || '#5a6b7b', prefix: d.prefix,
-                active: d.active !== false, items_count: counts[t.key] || 0, fields: d.fields.map(function (f) {
+                active: d.active !== false, items_count: counts[t.key] || 0, life_months: +d.life_months || null, fields: d.fields.map(function (f) {
                     return { key: f.key, label: f.label, kind: fieldKind(f), options: (f.options || f.suggest || []).slice(), required: !!f.required, ltr: !!f.ltr,
                         in_name: (d.name || []).indexOf(f.key) >= 0, in_summary: (d.summary || []).indexOf(f.key) >= 0, in_columns: (d.columns || []).indexOf(f.key) >= 0,
                         has_rule: !!f.pattern, system: f.key === 'serial_no' };
@@ -865,6 +891,9 @@
         var def = $.extend({}, old || {}, { label: label, plural: plural, group: group, color: TYPE_COLORS.indexOf(inp.color) >= 0 ? inp.color : TYPE_COLORS[0],
             icon: TYPE_ICONS.indexOf(inp.icon) >= 0 ? inp.icon : 'fa-cube', prefix: prefix, name: name, fields: fields, summary: summary, columns: columns.length ? columns : ['serial_no'] });
         if (+inp.active) delete def.active; else def.active = false;
+        var life = parseInt(inp.life_months || 0, 10) || 0;
+        if (life < 0 || life > 600) fail('العمر الافتراضي من شهر لـ 50 سنة');
+        if (life) def.life_months = life; else delete def.life_months;
         return def;
     }
 

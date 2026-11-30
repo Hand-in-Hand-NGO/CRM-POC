@@ -56,6 +56,7 @@ return [
         item_condition VARCHAR(32) NOT NULL DEFAULT 'جيد',
         status VARCHAR(32) NOT NULL DEFAULT 'متاحة',
         location VARCHAR(190),
+        useful_life_months INT,
         specs TEXT,
         notes TEXT,
         created_at VARCHAR(19) NOT NULL,

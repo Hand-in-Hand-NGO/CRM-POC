@@ -72,7 +72,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 9;
+const SCHEMA_VERSION = 10;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -147,6 +147,20 @@ function install_schema(PDO $pdo, $driver)
             foreach (['fault' => 'TEXT', 'expected_days' => 'INT', 'started_at' => 'VARCHAR(19)'] as $c => $t) {
                 if (!in_array($c, $cols, true)) {
                     $pdo->exec("ALTER TABLE maintenance_requests ADD COLUMN $c $t");
+                }
+            }
+        }
+        if ($v < 10) {
+            // الإصدار 10: الإهلاك (العمر الافتراضي لكل صنف بالشهور، وفاضي = العمر المعتاد للنوع)
+            $pdo->exec('ALTER TABLE items ADD COLUMN useful_life_months INT');
+            // العمر الافتراضي المعتاد للأنواع الأساسية (لاب توب 3 سنين...) لو مش متحدد، ويتغيّر من إعدادات الأصناف
+            $seed = json_decode(file_get_contents(__DIR__ . '/types.json'), true);
+            $up = $pdo->prepare('UPDATE item_types SET def = ? WHERE type_key = ?');
+            foreach ($pdo->query('SELECT type_key, def FROM item_types')->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                $def = json_decode($r['def'], true);
+                if (is_array($def) && !isset($def['life_months']) && !empty($seed[$r['type_key']]['life_months'])) {
+                    $def['life_months'] = (int)$seed[$r['type_key']]['life_months'];
+                    $up->execute([json_encode($def, JSON_UNESCAPED_UNICODE), $r['type_key']]);
                 }
             }
         }
@@ -646,6 +660,32 @@ function type_field_check(array $f, $v)
         return [$v, $f['pattern_msg'] ?? ($f['label'] . ' غير صحيح')];
     }
     return [$v, null];
+}
+
+// الإهلاك بالقسط الثابت: العمر الافتراضي من تاريخ الشراء (أو تاريخ الإضافة)، والقيمة الدفترية بتقل بالتساوي لحد الصفر.
+// الحالة: none (مفيش عمر محدد) / ok / soon (قرب يخلص) / expired (خلص). المكهن والمفقود مايتعملهمش تنبيه
+function life_info(array $row)
+{
+    $typeLife = (int)(asset_types()[$row['type']]['life_months'] ?? 0);
+    $life = (int)($row['useful_life_months'] ?? 0) ?: $typeLife;
+    $out = ['life_months' => $life ?: null, 'life_from_type' => !(int)($row['useful_life_months'] ?? 0) && $typeLife > 0, 'life_state' => 'none',
+        'life_start' => null, 'life_end' => null, 'life_days_left' => null, 'life_pct' => null, 'book_value' => null, 'monthly_depreciation' => null, 'life_alert' => false];
+    if (!$life) {
+        return $out;
+    }
+    $start = $row['purchase_date'] ?: substr((string)$row['created_at'], 0, 10);
+    $t0 = strtotime($start);
+    $t1 = strtotime($start . ' +' . $life . ' months');
+    $now = strtotime(today());
+    $pct = $t1 > $t0 ? min(1, max(0, ($now - $t0) / ($t1 - $t0))) : 1;
+    $daysLeft = (int)round(($t1 - $now) / 86400);
+    $state = $daysLeft <= 0 ? 'expired' : ($now >= strtotime(date('Y-m-d', $t1) . ' -' . (int)cfg('life_warn_months') . ' months') ? 'soon' : 'ok');
+    $value = $row['value'] !== null && $row['value'] !== '' ? (float)$row['value'] : null;
+    return array_merge($out, [
+        'life_state' => $state, 'life_start' => $start, 'life_end' => date('Y-m-d', $t1), 'life_days_left' => $daysLeft, 'life_pct' => round($pct * 100),
+        'book_value' => $value === null ? null : round($value * (1 - $pct), 2), 'monthly_depreciation' => $value === null ? null : round($value / $life, 2),
+        'life_alert' => in_array($state, ['soon', 'expired'], true) && !in_array($row['status'], ['مكهنة', 'مفقودة'], true),
+    ]);
 }
 
 // يضيف للصف: اسم النوع، المواصفات كمصفوفة، وملخص نصي للمواصفات والملحقات
