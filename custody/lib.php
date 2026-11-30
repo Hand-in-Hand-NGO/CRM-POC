@@ -17,10 +17,10 @@ const PERMS = [
     'users' => ['section' => 'users', 'label' => 'إدارة المستخدمين وصلاحياتهم'],
     'log' => ['section' => 'users', 'label' => 'سجل العمليات'],
     'settings' => ['section' => 'settings', 'label' => 'إعدادات الأصناف وحقولها'],
-    'maint' => ['section' => 'maint', 'label' => 'طلبات الصيانة (IT): تحديد العطل ومدة الصيانة وإنهاء الطلب'],
+    'maint' => ['section' => 'system', 'label' => 'طلبات الصيانة (IT): تحديد العطل ومدة الصيانة وإنهاء الطلب'],
     'self' => ['section' => 'portal', 'label' => 'عهدتي: يشوف العهدة اللي معاه ويطلب صيانة (لازم الحساب يكون مربوط بموظف)'],
 ];
-const SECTIONS = ['system' => 'نظام العهد', 'maint' => 'الصيانة', 'users' => 'المستخدمين', 'settings' => 'الإعدادات', 'portal' => 'عهدتي'];
+const SECTIONS = ['system' => 'نظام العهد', 'users' => 'المستخدمين', 'settings' => 'الإعدادات', 'portal' => 'عهدتي'];
 // حالات طلب الصيانة
 const MAINT_STATUSES = ['new' => 'جديد', 'in_progress' => 'جاري التنفيذ', 'done' => 'تم الإصلاح', 'rejected' => 'مرفوض'];
 
