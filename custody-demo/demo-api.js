@@ -18,12 +18,12 @@
     var ROLES = { admin: 'مدير النظام', user: 'مستخدم' };
     var PERMS = {
         system: { section: 'system', label: 'الدخول على نظام الأصول (لوحة المتابعة، الأصول، الأصناف) — مشاهدة' },
-        edit: { section: 'system', label: 'تسليم ومرتجع ونقل، وإضافة وتعديل الأصناف والموظفين، ورفع الإقرارات' },
-        'delete': { section: 'system', label: 'حذف الأصناف والموظفين (اللي مالهمش سجل عهد)' },
+        edit: { section: 'system', label: 'تسليم ومرتجع ونقل، وإضافة وتعديل الأصناف والأصول، ورفع الإقرارات' },
+        'delete': { section: 'system', label: 'حذف الأصناف (اللي مالهاش سجل عهد)' },
         excel: { section: 'system', label: 'استيراد وتصدير Excel' },
         users: { section: 'users', label: 'إدارة المستخدمين وصلاحياتهم' },
         log: { section: 'users', label: 'سجل العمليات' },
-        settings: { section: 'settings', label: 'إعدادات الأصناف وحقولها' },
+        settings: { section: 'system', label: 'إعدادات الأصناف وحقولها (جوه نظام الأصول)' },
         maint: { section: 'system', label: 'طلبات الصيانة (IT): تحديد العطل ومدة الصيانة وإنهاء الطلب' },
         self: { section: 'portal', label: 'عهدتي: يشوف العهدة اللي معاه ويطلب صيانة (لازم الحساب يكون مربوط بموظف)' },
         hr_view: { section: 'hr', label: 'الدخول على سيستم الـ HR: الهيكل التنظيمي والموظفين وعهدهم — مشاهدة' },
@@ -39,7 +39,7 @@
         hr_rate: { section: 'hr', label: 'تقييم فريقي: مدير الإدارة بيقيّم الموظفين اللي تحته (الحساب لازم يكون مربوط بالموظف المدير)' },
         hr_settings: { section: 'hr', label: 'إعدادات التأمينات' }
     };
-    var SECTIONS = { system: 'نظام الأصول', hr: 'سيستم الـ HR', users: 'المستخدمين', settings: 'الإعدادات', portal: 'عهدتي' };
+    var SECTIONS = { system: 'نظام الأصول', hr: 'سيستم الـ HR', users: 'المستخدمين', portal: 'عهدتي' };
     var HR_SUBPERMS = ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export', 'hr_settings'];
     var MAINT_STATUSES = { 'new': 'جديد', in_progress: 'جاري التنفيذ', done: 'تم الإصلاح', rejected: 'مرفوض' };
     // نسخة من غير فلوس في الـ HR (نفس 'hr_money' => false): صلاحيات الفلوس مش موجودة لأي حد

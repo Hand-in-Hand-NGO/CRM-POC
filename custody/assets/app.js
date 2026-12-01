@@ -85,13 +85,12 @@
 
     // كل صفحة تابعة لأنهي قسم وأنهي صلاحية
     var VIEW_ACCESS = { dashboard: ['system', 'system'], custody: ['system', 'system'], items: ['system', 'system'],
-        data: ['system', 'excel'], users: ['users', 'users'], titles: ['users', 'users'], log: ['users', 'log'], types: ['settings', 'settings'], maintenance: ['system', 'maint'], mycustody: ['portal', 'self'],
+        data: ['system', 'excel'], users: ['users', 'users'], titles: ['users', 'users'], log: ['users', 'log'], types: ['system', 'settings'], maintenance: ['system', 'maint'], mycustody: ['portal', 'self'],
         hrorg: ['hr', 'hr_view'], hrhire: ['hr', 'hr_hire'], hrleave: ['hr', 'hr_leave'], hrsetup: ['hr', ['hr_structure', 'hr_place', 'hr_settings']], hrprofile: ['hr', 'hr_view'],
         hrrate: ['hr', ['hr_rate', 'hr_rate_all', 'hr_incentives']], hrincentives: ['hr', 'hr_incentives'] };
     var SECTION_INFO = {
-        system: { icon: 'fa-briefcase', color: '#0093e9', home: 'dashboard', desc: 'العهد مع الموظفين (تسليم ومرتجع)، وأصول المؤسسة، وسجل الأصناف، ولوحة المتابعة' },
+        system: { icon: 'fa-briefcase', color: '#0093e9', home: 'dashboard', desc: 'العهد مع الموظفين (تسليم ومرتجع)، وأصول المؤسسة، وسجل الأصناف، ولوحة المتابعة، وإعدادات الأصناف' },
         users: { icon: 'fa-user-secret', color: '#7b5ea7', home: 'users', desc: 'إضافة المستخدمين وتحديد صلاحيات كل واحد، وسجل العمليات' },
-        settings: { icon: 'fa-cogs', color: '#ff6a00', home: 'types', desc: 'الأصناف (أجهزة وغيرها) والبيانات اللي بتتسجل لكل صنف' },
         portal: { icon: 'fa-id-badge', color: '#31c860', home: 'mycustody', desc: 'العهدة اللي معاك، والتوقيع على السندات، وطلبات الصيانة' },
         hr: { icon: 'fa-sitemap', color: '#f96a74', home: 'hrorg', desc: 'كل الموظفين: الهيكل التنظيمي والتسكين، والتعيين وإخلاء الطرف، والبروفايل والعقود' }
     };
@@ -103,7 +102,7 @@
     }
     // الأقسام اللي المستخدم يقدر يدخلها، وأول صفحة مسموحة في كل قسم
     function mySections() {
-        return ['portal', 'system', 'hr', 'settings', 'users'].map(function (sec) {
+        return ['portal', 'system', 'hr', 'users'].map(function (sec) {
             var views = Object.keys(VIEW_ACCESS).filter(function (v) { return VIEW_ACCESS[v][0] === sec && canView(v); });
             if (!views.length) return null;
             return { key: sec, first: views.indexOf(SECTION_INFO[sec].home) >= 0 ? SECTION_INFO[sec].home : views[0] };
@@ -1724,8 +1723,8 @@
 
     // ------------------------------------------------------------ المستخدمين والصلاحيات (نفس شكل صفحة المستخدمين في الـ CMS)
     // الصلاحيات الرئيسية (فتح كل قسم) وبعدين صلاحيات كل قسم في صندوق لوحده، و"عهدتي" اختيار نعم / لا
-    var MAIN_PERMS = { system: 'فتح نظام الأصول', hr_view: 'فتح سيستم الـ HR', settings: 'فتح الإعدادات (الأصناف)', users: 'فتح المستخدمين والصلاحيات' };
-    var PERM_PANELS = [['main', 'الرئيسية', ['system', 'hr_view', 'settings', 'users']], ['system', 'نظام الأصول', ['edit', 'delete', 'excel', 'maint']],
+    var MAIN_PERMS = { system: 'فتح نظام الأصول', hr_view: 'فتح سيستم الـ HR', settings: 'إعدادات الأصناف (جوه نظام الأصول)', users: 'فتح المستخدمين والصلاحيات' };
+    var PERM_PANELS = [['main', 'الرئيسية', ['system', 'hr_view', 'users']], ['system', 'نظام الأصول', ['edit', 'delete', 'excel', 'maint', 'settings']],
         ['hr', 'سيستم الـ HR', ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export', 'hr_incentives', 'hr_rate_all', 'hr_rate', 'hr_settings']], ['users', 'المستخدمين', ['log']]];
     var PERM_DEP = { edit: 'system', 'delete': 'system', excel: 'system', hr_salary: 'hr_view', hr_structure: 'hr_view', hr_place: 'hr_view', hr_hire: 'hr_view', hr_leave: 'hr_view', hr_docs: 'hr_view', hr_settings: 'hr_view', hr_incentives: 'hr_salary', hr_rate_all: 'hr_view', hr_export: 'hr_view' };
     function permLabel(k) { return MAIN_PERMS[k] || (S.meta.perms[k] ? S.meta.perms[k].label : k); }
@@ -1757,7 +1756,7 @@
     function mainSections(u) {
         if (u.role === 'admin') return '<span class="label label-primary">كل الأقسام</span>';
         return ['system', 'hr_view', 'settings', 'users', 'maint', 'self'].filter(function (k) { return (u.perms || []).indexOf(k) >= 0; }).map(function (k) {
-            return '<span class="sec-chip">' + esc({ system: 'نظام الأصول', hr_view: 'الـ HR', settings: 'الإعدادات', users: 'المستخدمين', maint: 'الصيانة', self: 'عهدتي' }[k]) + '</span>';
+            return '<span class="sec-chip">' + esc({ system: 'نظام الأصول', hr_view: 'الـ HR', settings: 'إعدادات الأصناف', users: 'المستخدمين', maint: 'الصيانة', self: 'عهدتي' }[k]) + '</span>';
         }).join(' ') || '-';
     }
     function permCount(n) { return n === 1 ? 'صلاحية واحدة' : n === 2 ? 'صلاحيتين' : n + (n >= 3 && n <= 10 ? ' صلاحيات' : ' صلاحية'); }

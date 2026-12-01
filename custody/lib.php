@@ -24,12 +24,12 @@ const ROLES = ['admin' => 'مدير النظام', 'user' => 'مستخدم'];
 // الصلاحيات، متقسمة على الأقسام اللي بتظهر في الشاشة الرئيسية بعد الدخول
 const PERMS = [
     'system' => ['section' => 'system', 'label' => 'الدخول على نظام الأصول (لوحة المتابعة، الأصول، الأصناف) — مشاهدة'],
-    'edit' => ['section' => 'system', 'label' => 'تسليم ومرتجع ونقل، وإضافة وتعديل الأصناف والموظفين، ورفع الإقرارات'],
-    'delete' => ['section' => 'system', 'label' => 'حذف الأصناف والموظفين (اللي مالهمش سجل عهد)'],
+    'edit' => ['section' => 'system', 'label' => 'تسليم ومرتجع ونقل، وإضافة وتعديل الأصناف والأصول، ورفع الإقرارات'],
+    'delete' => ['section' => 'system', 'label' => 'حذف الأصناف (اللي مالهاش سجل عهد)'],
     'excel' => ['section' => 'system', 'label' => 'استيراد وتصدير Excel'],
     'users' => ['section' => 'users', 'label' => 'إدارة المستخدمين وصلاحياتهم'],
     'log' => ['section' => 'users', 'label' => 'سجل العمليات'],
-    'settings' => ['section' => 'settings', 'label' => 'إعدادات الأصناف وحقولها'],
+    'settings' => ['section' => 'system', 'label' => 'إعدادات الأصناف وحقولها (جوه نظام الأصول)'],
     'maint' => ['section' => 'system', 'label' => 'طلبات الصيانة (IT): تحديد العطل ومدة الصيانة وإنهاء الطلب'],
     'self' => ['section' => 'portal', 'label' => 'عهدتي: يشوف العهدة اللي معاه ويطلب صيانة (لازم الحساب يكون مربوط بموظف)'],
     'hr_view' => ['section' => 'hr', 'label' => 'الدخول على سيستم الـ HR: الهيكل التنظيمي والموظفين وعهدهم — مشاهدة'],
@@ -59,7 +59,7 @@ function perms_available()
     return hr_money() ? PERMS : array_diff_key(PERMS, array_flip(HR_MONEY_PERMS));
 }
 
-const SECTIONS = ['system' => 'نظام الأصول', 'hr' => 'سيستم الـ HR', 'users' => 'المستخدمين', 'settings' => 'الإعدادات', 'portal' => 'عهدتي'];
+const SECTIONS = ['system' => 'نظام الأصول', 'hr' => 'سيستم الـ HR', 'users' => 'المستخدمين', 'portal' => 'عهدتي'];
 // حالات طلب الصيانة
 const MAINT_STATUSES = ['new' => 'جديد', 'in_progress' => 'جاري التنفيذ', 'done' => 'تم الإصلاح', 'rejected' => 'مرفوض'];
 
