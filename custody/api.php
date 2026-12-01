@@ -4,6 +4,7 @@ require __DIR__ . '/scans.php';
 require __DIR__ . '/dataio.php';
 require __DIR__ . '/types.php';
 require __DIR__ . '/portal.php';
+require __DIR__ . '/hr.php';
 
 class ApiError extends Exception
 {
@@ -115,14 +116,21 @@ function employee_filters(&$params)
     return implode(' AND ', $where);
 }
 
+// المرتب والتأمينات وإجراءات الـ HR مابتطلعش في شاشات العهد (بتتشاف من سيستم الـ HR بصلاحيتها)
+function employee_public(array $e)
+{
+    unset($e['salary'], $e['social_ins'], $e['health_ins'], $e['hr_onboard'], $e['hr_offboard']);
+    return $e;
+}
+
 function employees_query()
 {
     $params = [];
     $where = employee_filters($params);
-    return q_all("SELECT e.*,
+    return array_map('employee_public', q_all("SELECT e.*,
             (SELECT COUNT(*) FROM custody c WHERE c.employee_id = e.id AND c.in_handover_id IS NULL) AS active_count,
             (SELECT COALESCE(SUM(i.value), 0) FROM custody c JOIN items i ON i.id = c.item_id WHERE c.employee_id = e.id AND c.in_handover_id IS NULL) AS active_value
-        FROM employees e WHERE $where ORDER BY e.name", $params);
+        FROM employees e WHERE $where ORDER BY e.name", $params));
 }
 
 function save_employee()
@@ -133,7 +141,6 @@ function save_employee()
         'code' => in_str('code', 64),
         'name' => in_str('name'),
         'national_id' => in_str('national_id', 32),
-        'department' => in_str('department'),
         'job_title' => in_str('job_title'),
         'branch' => in_str('branch'),
         'phone' => in_str('phone', 32),
@@ -143,6 +150,19 @@ function save_employee()
     ];
     if ($row['name'] === '') {
         fail('اسم الموظف مطلوب');
+    }
+    // القسم من شجرة الإدارات في سيستم الـ HR
+    if (in('dept_id', '__keep') !== '__keep') {
+        $dept = in_int('dept_id') ? q_one('SELECT id, name FROM departments WHERE id = ?', [in_int('dept_id')]) : null;
+        if (in_int('dept_id') && !$dept) {
+            fail('القسم غير موجود، حدّث الصفحة');
+        }
+        $row['dept_id'] = $dept ? (int)$dept['id'] : null;
+        $row['department'] = $dept ? $dept['name'] : '';
+        $old = $id ? q_one('SELECT dept_id FROM employees WHERE id = ?', [$id]) : null;
+        if ($old && (int)$old['dept_id'] !== (int)$row['dept_id']) {
+            $row['is_manager'] = 0;
+        }
     }
     if ($row['code'] !== '' && q_val('SELECT id FROM employees WHERE code = ? AND id <> ?', [$row['code'], $id ?: 0])) {
         fail('كود الموظف مستخدم لموظف آخر');
@@ -493,6 +513,9 @@ function do_assign($employeeId, array $lines, $date, $notes)
     }
     if (!$emp['active']) {
         fail('هذا الموظف موقوف');
+    }
+    if (($emp['hr_status'] ?? '') === 'إخلاء طرف') {
+        fail('الموظف ده في إخلاء طرف، ومينفعش يستلم عهدة جديدة');
     }
     if (!$lines) {
         fail('اختر صنفًا واحدًا على الأقل');
@@ -1003,6 +1026,10 @@ function handle($action)
                 'departments' => array_column(q_all("SELECT DISTINCT department FROM employees WHERE department IS NOT NULL AND department <> '' ORDER BY department"), 'department'),
                 'branches' => array_column(q_all("SELECT DISTINCT branch FROM employees WHERE branch IS NOT NULL AND branch <> '' ORDER BY branch"), 'branch'),
                 'locations' => array_column(q_all("SELECT DISTINCT location FROM items WHERE location IS NOT NULL AND location <> '' ORDER BY location"), 'location'),
+                // شجرة الإدارات من سيستم الـ HR (لاختيار قسم الموظف)
+                'dept_tree' => array_map(function ($d) {
+                    return ['id' => (int)$d['id'], 'name' => $d['name'], 'parent_id' => $d['parent_id'] !== null ? (int)$d['parent_id'] : null];
+                }, q_all('SELECT id, name, parent_id FROM departments ORDER BY sort, id')),
             ];
 
         // ---------- employees
@@ -1017,6 +1044,7 @@ function handle($action)
             if (!$e) {
                 fail('الموظف غير موجود', 404);
             }
+            $e = employee_public($e);
             return [
                 'employee' => $e,
                 'custody' => decorate_items(q_all("SELECT c.*, i.code, i.type, i.name AS item_name, i.brand, i.model, i.serial_no, i.value, i.specs,
@@ -1281,6 +1309,30 @@ function handle($action)
             log_activity('حفظ مستخدم', 'user', $id, $row['username']);
             return ['id' => $id];
 
+        // ---------- سيستم الـ HR
+        case 'hr.org':
+            return hr_org();
+        case 'hr.dept_save':
+            return hr_dept_save();
+        case 'hr.dept_delete':
+            return hr_dept_delete();
+        case 'hr.place':
+            return hr_place();
+        case 'hr.rates_save':
+            return hr_rates_save();
+        case 'hr.hire':
+            return hr_hire();
+        case 'hr.onboard':
+            return hr_onboard();
+        case 'hr.leave_start':
+            return hr_leave_start();
+        case 'hr.leave_cancel':
+            return hr_leave_cancel();
+        case 'hr.offboard_check':
+            return hr_offboard_check();
+        case 'hr.certify':
+            return hr_certify();
+
         // ---------- بوابة الموظف "عهدتي" وطلبات الصيانة
         case 'my.custody':
             return my_custody();
@@ -1430,7 +1482,7 @@ try {
             fail('انتهت صلاحية الصفحة، أعد تحميلها', 419);
         }
     } elseif (!in_array($action, ['auth.me', 'auth.session', 'dashboard', 'lookups', 'employees.list', 'employees.get', 'items.list', 'items.get', 'items.status_counts',
-        'custody.list', 'handovers.list', 'handovers.get', 'users.list', 'log.list', 'export', 'items.ref_options', 'types.list', 'my.custody', 'maint.list', 'users.employee_options', 'handovers.scan_file', 'sync.version',
+        'custody.list', 'handovers.list', 'handovers.get', 'users.list', 'log.list', 'export', 'items.ref_options', 'types.list', 'my.custody', 'maint.list', 'users.employee_options', 'hr.org', 'handovers.scan_file', 'sync.version',
         'data.export', 'data.template', 'data.import_report'], true)) {
         fail('طريقة الطلب غير مسموحة', 405);
     }

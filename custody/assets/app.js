@@ -79,18 +79,24 @@
 
     // كل صفحة تابعة لأنهي قسم وأنهي صلاحية
     var VIEW_ACCESS = { dashboard: ['system', 'system'], custody: ['system', 'system'], items: ['system', 'system'], employees: ['system', 'system'],
-        data: ['system', 'excel'], users: ['users', 'users'], log: ['users', 'log'], types: ['settings', 'settings'], maintenance: ['system', 'maint'], mycustody: ['portal', 'self'] };
+        data: ['system', 'excel'], users: ['users', 'users'], log: ['users', 'log'], types: ['settings', 'settings'], maintenance: ['system', 'maint'], mycustody: ['portal', 'self'],
+        hrorg: ['hr', 'hr_view'], hrhire: ['hr', 'hr_hire'], hrleave: ['hr', 'hr_leave'], hrsetup: ['hr', ['hr_structure', 'hr_place', 'hr_settings']] };
     var SECTION_INFO = {
         system: { icon: 'fa-briefcase', color: '#0093e9', home: 'dashboard', desc: 'العهد والتسليم والمرتجع، والأصناف والموظفين، ولوحة المتابعة' },
         users: { icon: 'fa-user-secret', color: '#7b5ea7', home: 'users', desc: 'إضافة المستخدمين وتحديد صلاحيات كل واحد، وسجل العمليات' },
         settings: { icon: 'fa-cogs', color: '#ff6a00', home: 'types', desc: 'الأصناف (أجهزة وغيرها) والبيانات اللي بتتسجل لكل صنف' },
-        portal: { icon: 'fa-id-badge', color: '#31c860', home: 'mycustody', desc: 'العهدة اللي معاك، والتوقيع على السندات، وطلبات الصيانة' }
+        portal: { icon: 'fa-id-badge', color: '#31c860', home: 'mycustody', desc: 'العهدة اللي معاك، والتوقيع على السندات، وطلبات الصيانة' },
+        hr: { icon: 'fa-sitemap', color: '#f96a74', home: 'hrorg', desc: 'الهيكل التنظيمي والإدارات، وتسكين الموظفين ومرتباتهم وتأميناتهم، والتعيين وإخلاء الطرف' }
     };
     // "عهدتي" محتاجة الحساب يكون مربوط بموظف
-    function canView(v) { return !VIEW_ACCESS[v] || (has(VIEW_ACCESS[v][1]) && (v !== 'mycustody' || !!S.user.employee_id)); }
+    function canView(v) {
+        if (!VIEW_ACCESS[v]) return true;
+        var p = VIEW_ACCESS[v][1];
+        return ($.isArray(p) ? p.some(has) : has(p)) && (v !== 'mycustody' || !!S.user.employee_id);
+    }
     // الأقسام اللي المستخدم يقدر يدخلها، وأول صفحة مسموحة في كل قسم
     function mySections() {
-        return ['portal', 'system', 'settings', 'users'].map(function (sec) {
+        return ['portal', 'system', 'hr', 'settings', 'users'].map(function (sec) {
             var views = Object.keys(VIEW_ACCESS).filter(function (v) { return VIEW_ACCESS[v][0] === sec && canView(v); });
             if (!views.length) return null;
             return { key: sec, first: views.indexOf(SECTION_INFO[sec].home) >= 0 ? SECTION_INFO[sec].home : views[0] };
@@ -1619,6 +1625,17 @@
         return n > 0 ? Math.round(n * +$scope.find('[name=life_u]').val()) : '';
     }
 
+    function deptTreeOptions(selected) {
+        var list = S.lookups.dept_tree || [], out = '<option value="">— بدون قسم —</option>';
+        (function walk(parent, depth) {
+            list.filter(function (d) { return d.parent_id === parent; }).forEach(function (d) {
+                out += '<option value="' + d.id + '"' + (+selected === d.id ? ' selected' : '') + '>' + (depth ? new Array(depth + 1).join('— ') : '') + esc(d.name) + '</option>';
+                walk(d.id, depth + 1);
+            });
+        })(null, 0);
+        return out;
+    }
+
     function employeeForm(id) {
         var load = id ? api('employees.get', { id: id }, 'GET').then(function (d) { return d.employee; }) : $.Deferred().resolve({ active: 1 }).promise();
         load.then(function (e) {
@@ -1626,7 +1643,8 @@
                 fg(6, 'الاسم بالكامل *', '<input class="form-control" name="name" required value="' + esc(e.name || '') + '">') +
                 fg(3, 'كود الموظف', '<input class="form-control" name="code" value="' + esc(e.code || '') + '">') +
                 fg(3, 'الرقم القومي', '<input class="form-control" name="national_id" dir="ltr" maxlength="14" value="' + esc(e.national_id || '') + '">') +
-                fg(4, 'القسم', '<input class="form-control" name="department" list="dlDep" value="' + esc(e.department || '') + '">' + datalist('dlDep', S.lookups.departments)) +
+                // القسم من شجرة الإدارات في سيستم الـ HR
+                fg(4, 'القسم (من الهيكل التنظيمي)', '<select class="form-control" name="dept_id">' + deptTreeOptions(e.dept_id) + '</select>') +
                 fg(4, 'الوظيفة', '<input class="form-control" name="job_title" value="' + esc(e.job_title || '') + '">') +
                 fg(4, 'الفرع', '<input class="form-control" name="branch" list="dlBr" value="' + esc(e.branch || '') + '">' + datalist('dlBr', S.lookups.branches)) +
                 fg(4, 'الموبايل', '<input class="form-control" name="phone" dir="ltr" value="' + esc(e.phone || '') + '">') +
@@ -1676,7 +1694,8 @@
     function userForm(id) {
         var u = id ? (current.rows().filter(function (r) { return r.id == id; })[0] || {}) : { active: 1, role: 'user', perms: ['system'] };
         var self = +u.id === +S.user.id, mineOnly = !isAdmin();
-        var presets = [['موظف (عهدتي بس)', ['self']], ['موظف IT (الصيانة)', ['maint']], ['مسؤول عهد', ['system', 'edit', 'excel']], ['مشاهدة العهد بس', ['system']], ['إدارة المستخدمين', ['users', 'log']], ['الإعدادات بس', ['settings']]];
+        var presets = [['موظف (عهدتي بس)', ['self']], ['موظف IT (الصيانة)', ['maint']], ['مسؤول عهد', ['system', 'edit', 'excel']], ['مشاهدة العهد بس', ['system']], ['إدارة المستخدمين', ['users', 'log']], ['الإعدادات بس', ['settings']],
+            ['مدير الموارد البشرية', ['hr_view', 'hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_settings']], ['أخصائي موارد بشرية', ['hr_view', 'hr_place', 'hr_hire', 'hr_leave']], ['عرض الهيكل التنظيمي بس', ['hr_view']]];
         var permsBox = '<div class="perms-box">' + Object.keys(S.meta.sections).map(function (sec) {
             return '<div class="perm-section"><div class="vs-group-label"><i class="fa ' + SECTION_INFO[sec].icon + '" style="color:' + SECTION_INFO[sec].color + '"></i> ' + esc(S.meta.sections[sec]) + '</div>' +
                 Object.keys(S.meta.perms).filter(function (k) { return S.meta.perms[k].section === sec; }).map(function (k) {
@@ -1925,6 +1944,374 @@
     function refresh() {
         if (current && current.reload) current.reload();
         else if (location.hash === '#dashboard' || !location.hash) views.dashboard();
+    }
+
+    // ------------------------------------------------------------ سيستم الـ HR
+    // الهيكل التنظيمي والتسكين والمرتبات والتأمينات، والتعيين وإخلاء الطرف — نفس الموظفين ونفس العهد
+    var HR_PILL = { 'نشط': 'hr-active', 'تحت التعيين': 'hr-new', 'إخلاء طرف': 'hr-leaving', 'ترك العمل': 'hr-left' };
+    function hrPill(s) { return '<span class="hr-pill ' + (HR_PILL[s] || 'hr-left') + '">' + esc(s) + '</span>'; }
+    function hrNum(n) { return Math.round(+n || 0).toLocaleString('en-US'); }
+    function hrDept(id) { return S.hr.depts.filter(function (d) { return d.id === id; })[0]; }
+    function hrDeptName(id) { var d = id && hrDept(id); return d ? d.name : 'غير مسكّن'; }
+    function hrKids(id) { return S.hr.depts.filter(function (d) { return d.parent_id === id; }); }
+    function hrSub(id) { return [id].concat(hrKids(id).reduce(function (a, k) { return a.concat(hrSub(k.id)); }, [])); }
+    function hrRoot() { return S.hr.depts.filter(function (d) { return d.parent_id === null; })[0]; }
+    function hrEmp(id) { return S.hr.employees.filter(function (e) { return e.id === id; })[0]; }
+    function hrMgr(deptId) { return S.hr.employees.filter(function (e) { return e.dept_id === deptId && +e.is_manager; })[0]; }
+    function hrDirect(e) {
+        var d = e.dept_id && hrDept(e.dept_id), m = d && hrMgr(d.id);
+        if (m && m.id !== e.id) return m;
+        while (d && d.parent_id) { d = hrDept(d.parent_id); m = d && hrMgr(d.id); if (m && m.id !== e.id) return m; }
+        return null;
+    }
+    function hrCost(list) { return list.reduce(function (a, e) { a.salary += +e.salary || 0; a.social += +e.social || 0; a.health += +e.health || 0; a.total += +e.total || 0; return a; }, { salary: 0, social: 0, health: 0, total: 0 }); }
+    function hrChip(i) {
+        var x = STATUS_STYLE[i.status] || ['st-lost'];
+        return '<span class="item-chip" title="' + esc(i.name + ' — ' + i.status + (+i.pending_return ? ' (مرتجع)' : '')) + '"><i class="st-dot ' + x[0] + '"></i><code dir="ltr">' + esc(i.code) + '</code>' + esc(String(i.name).split(' ').slice(0, 2).join(' ')) + '</span>';
+    }
+    function hrDeptOptions(selected, placeholder, exclude) {
+        var out = placeholder !== undefined ? '<option value="">' + esc(placeholder) + '</option>' : '', list = S.hr ? S.hr.depts : (S.lookups.dept_tree || []);
+        var kidsOf = function (id) { return list.filter(function (d) { return d.parent_id === id; }); };
+        (function walk(nodes, depth) {
+            nodes.forEach(function (d) {
+                if (exclude && exclude.indexOf(d.id) >= 0) return;
+                out += '<option value="' + d.id + '"' + (+selected === d.id ? ' selected' : '') + '>' + (depth ? new Array(depth + 1).join('— ') : '') + esc(d.name) + '</option>';
+                walk(kidsOf(d.id), depth + 1);
+            });
+        })(kidsOf(null), 0);
+        return out;
+    }
+    function hrLoad() { return api('hr.org', null, 'GET').then(function (d) { S.hr = d; return d; }); }
+    function hrView(draw) {
+        var load = function () { return hrLoad().then(function () { if ($.contains(document, $c[0])) draw(); }); };
+        var $c = $('#content').html('<div class="empty"><i class="fa fa-spinner fa-spin"></i></div>');
+        current = { reload: load };
+        return load();
+    }
+
+    // ---------- الهيكل التنظيمي
+    views.hrorg = function () {
+        hrView(drawHrOrg);
+        $('#content').on('click', '[data-hr-dept]', function () { S.hrSel = +$(this).data('hr-dept'); drawHrOrg(); })
+            .on('click', '[data-hr-emp]', function (e) { e.preventDefault(); hrEmpCard(+$(this).data('hr-emp')); });
+    };
+    function hrNode(d) {
+        var ids = hrSub(d.id), people = S.hr.employees.filter(function (e) { return ids.indexOf(e.dept_id) >= 0; });
+        var items = [].concat.apply([], people.map(function (e) { return e.items; })), pend = items.filter(function (i) { return i.status === ST.sign; }).length, m = hrMgr(d.id);
+        return '<button type="button" class="org-node' + (d.parent_id ? '' : ' root') + (S.hrSel === d.id ? ' sel' : '') + '" data-hr-dept="' + d.id + '">' +
+            '<span class="dn"><i class="fa fa-building-o"></i> ' + esc(d.name) + '</span><span class="mg">' + (m ? esc(m.name) + ' — ' + esc(m.title) : 'لسه مالهاش مدير') + '</span>' +
+            '<span class="stats"><span class="stat">' + people.length + ' موظف</span>' + (has('hr_salary') ? '<span class="stat" title="المرتبات + التأمين الاجتماعي والصحي">' + hrNum(hrCost(people).total) + ' ج.م</span>' : '') +
+            '<span class="stat">' + items.length + ' عهدة</span>' + (pend ? '<span class="stat warn">' + pend + ' جاري التوقيع</span>' : '') + '</span></button>';
+    }
+    function hrBranch(d) {
+        var ch = hrKids(d.id).slice().reverse(); // الشجرة متبنية LTR، فبنعكس علشان أول إدارة تبقى على اليمين
+        return '<li>' + hrNode(d) + (ch.length ? '<ul>' + ch.map(hrBranch).join('') + '</ul>' : '') + '</li>';
+    }
+    function drawHrOrg() {
+        var placed = S.hr.employees.filter(function (e) { return e.dept_id; }), sal = has('hr_salary'), c = hrCost(placed);
+        if (!S.hrSel || !hrDept(S.hrSel)) S.hrSel = hrRoot().id;
+        var k = function (n, l, href) { return '<a class="vs-kpi' + (n ? '' : ' zero') + '" href="' + (href || '#hrorg') + '"><span class="num">' + n + '</span><span class="lbl">' + l + '</span></a>'; };
+        var html = '<div class="page-head"><h3><i class="fa fa-sitemap"></i> الهيكل التنظيمي</h3><div class="page-actions">' +
+            (has('hr_hire') ? '<a class="btn btn-success btn-action" href="#hrhire"><i class="fa fa-user-plus"></i> تعيين موظف</a> ' : '') +
+            (has('hr_structure') || has('hr_place') ? '<a class="btn btn-default btn-action" href="#hrsetup"><i class="fa fa-sliders"></i> تعديل الهيكل والتسكين</a>' : '') + '</div></div>' +
+            '<div class="hr-life">' + [['1 · التعيين', 'بيانات الموظف والوظيفة', 'st-store'], ['2 · استلام العهد', 'جاري التوقيع لحد رفع الإقرار', 'st-sign'], ['3 · نشط', 'في الخدمة', 'st-service'],
+                ['4 · إنهاء الخدمة', 'مرتجع العهد بإقرار موقّع + البنود', 'st-maint'], ['5 · ترك العمل', 'شهادة إخلاء الطرف', 'st-lost']].map(function (x) { return '<div class="hr-life-step ' + x[2] + '"><small>' + x[0] + '</small><b>' + x[1] + '</b></div>'; }).join('') + '</div>' +
+            '<div class="vs-kpi-grid hr-kpis">' + k(placed.length, 'موظف على رأس العمل') + k(S.hr.depts.length, 'إدارة وقسم') +
+            (sal ? k(hrNum(c.salary), 'إجمالي المرتبات (ج.م)') + k(hrNum(c.social + c.health), 'التأمين الاجتماعي والصحي (ج.م)') + k(hrNum(c.total), 'إجمالي التكلفة الشهرية (ج.م)') : '') +
+            k(placed.filter(function (e) { return e.items.length; }).length, 'موظف معاه عهدة') +
+            k(S.hr.employees.filter(function (e) { return !e.dept_id; }).length, 'موظف لسه ماتسكنش', has('hr_place') ? '#hrsetup' : '') +
+            k(S.hr.employees.filter(function (e) { return e.hr_status === 'تحت التعيين'; }).length, 'تحت التعيين') +
+            k(S.hr.employees.filter(function (e) { return e.hr_status === 'إخلاء طرف'; }).length, 'في إخلاء طرف', has('hr_leave') ? '#hrleave' : '') + '</div>' +
+            '<div class="box"><div class="org-scroll"><div class="org-tree"><ul>' + hrBranch(hrRoot()) + '</ul></div></div></div>';
+        // موظفين الإدارة المختارة (وكل الأقسام اللي تحتها)
+        var d = hrDept(S.hrSel), ids = hrSub(d.id), cols = sal ? 10 : 7;
+        var rows = ids.map(function (id) {
+            var list = S.hr.employees.filter(function (e) { return e.dept_id === id; });
+            if (!list.length) return '';
+            return (id !== d.id ? '<tr class="hr-sub"><td colspan="' + cols + '">' + esc(hrDept(id).name) + '</td></tr>' : '') + list.map(function (e) {
+                var dm = hrDirect(e);
+                return '<tr class="' + (+e.is_manager ? 'hr-mgr' : '') + '"><td><a href="#" data-hr-emp="' + e.id + '"><b>' + esc(e.name) + '</b></a>' + (+e.is_manager ? ' <small class="info-label">(مدير)</small>' : '') + '</td><td>' + esc(e.title || '-') + '</td><td>' + (dm ? esc(dm.name) : '-') + '</td>' +
+                    (sal ? '<td>' + money(e.salary) + '</td><td>' + hrNum(e.social) + (e.social_custom ? ' <span class="info-label" title="مبلغ متحدد للموظف">*</span>' : '') + '</td><td>' + hrNum(e.health) + (e.health_custom ? ' <span class="info-label">*</span>' : '') + '</td><td><b>' + hrNum(e.total) + '</b> ج.م</td>' : '') +
+                    '<td>' + dt(e.hire_date || '') + '</td><td>' + hrPill(e.hr_status) + '</td><td><div class="items-chips">' + (e.items.length ? e.items.map(hrChip).join('') : '<span class="info-label">مفيش عهدة</span>') + '</div></td></tr>';
+            }).join('');
+        }).join('');
+        var people = S.hr.employees.filter(function (e) { return ids.indexOf(e.dept_id) >= 0; }), t = hrCost(people);
+        html += '<div class="box box-table"><div class="table-toolbar"><span class="records"><b>' + esc(d.name) + '</b> — ' + people.length + ' موظف</span><span class="toolbar-extra">' +
+            (has('hr_hire') ? '<a class="btn btn-success btn-sm btn-action" href="#hrhire" data-hr-hire-dept="' + d.id + '"><i class="fa fa-user-plus"></i> تعيين في الإدارة دي</a>' : '') + '</span></div>' +
+            '<div class="table-scroll"><table class="table table-bordered data-table"><thead><tr><th>الموظف</th><th>المسمى الوظيفي</th><th>المدير المباشر</th>' + (sal ? '<th>المرتب</th><th>تأمين اجتماعي</th><th>تأمين صحي</th><th>إجمالي التكلفة</th>' : '') +
+            '<th>تاريخ التعيين</th><th>الحالة</th><th>العهدة (لون = حالة العهدة)</th></tr></thead><tbody>' + (rows || '<tr><td colspan="' + cols + '" class="empty">مفيش موظفين في الإدارة دي لسه</td></tr>') + '</tbody>' +
+            (sal && people.length ? '<tfoot><tr><th colspan="3">الإجمالي</th><th>' + hrNum(t.salary) + '</th><th>' + hrNum(t.social) + '</th><th>' + hrNum(t.health) + '</th><th>' + hrNum(t.total) + ' ج.م</th><th colspan="3"></th></tr></tfoot>' : '') + '</table></div>' +
+            '<div class="hr-legend">' + Object.keys(STATUS_STYLE).map(function (s) { return '<span class="item-chip"><i class="st-dot ' + STATUS_STYLE[s][0] + '"></i>' + s + '</span>'; }).join('') +
+            (sal ? '<span class="info-label">التأمين بنسبة ' + S.hr.rates.social + '% اجتماعي و' + S.hr.rates.health + '% صحي من المرتب، و* = مبلغ متحدد للموظف</span>' : '') + '</div></div>';
+        if (S.hr.former.length) {
+            html += '<div class="box box-table"><div class="table-toolbar"><span class="records"><b>الموظفين اللي تركوا العمل</b></span></div><div class="table-scroll"><table class="table table-bordered data-table"><thead><tr><th>الموظف</th><th>المسمى</th><th>الإدارة</th><th>آخر يوم</th><th>السبب</th><th>العهد اللي رجّعها</th><th>شهادة إخلاء الطرف</th></tr></thead><tbody>' +
+                S.hr.former.map(function (f) {
+                    var o = f.offboard || {};
+                    return '<tr><td>' + esc(f.name) + '</td><td>' + esc(f.title || '-') + '</td><td>' + esc(hrDeptName(f.dept_id)) + '</td><td>' + dt(o.last_day || '') + '</td><td>' + esc(o.reason || '-') + '</td><td>' + esc((o.returned || []).join('، ') || '-') + '</td><td>' + (o.cert_no ? '<b dir="ltr">' + esc(o.cert_no) + '</b>' : '-') + '</td></tr>';
+                }).join('') + '</tbody></table></div></div>';
+        }
+        $('#content').html(html);
+        if (S.hrOpenAfter) { var id = S.hrOpenAfter; S.hrOpenAfter = null; if (hrEmp(id)) hrEmpCard(id); }
+    }
+    $(document).on('click', '[data-hr-hire-dept]', function () { S.hireDraft = null; S.hireDept = +$(this).data('hr-hire-dept'); });
+    $(document).on('click', '[data-hr-leave-emp]', function () { S.hrLeavePick = +$(this).data('hr-leave-emp'); $('#modal').modal('hide'); });
+
+    // ---------- كارت الموظف في الـ HR
+    function hrItemLine(i) {
+        var link = function (hid, txt) { return has('system') && hid ? ' <a href="#" data-act="handover" data-id="' + hid + '">' + txt + '</a>' : ''; };
+        var note = +i.pending_return ? 'مرتجع، هيبقى «' + esc(i.return_status) + '» بعد رفع إقرار المرتجع' + link(i.in_handover_id, 'فتح سند المرتجع')
+            : i.status === ST.sign ? 'مستني رفع إقرار الاستلام الموقّع' + link(i.out_handover_id, 'فتح سند التسليم')
+            : i.status === ST.maint ? 'مع الـ IT في الصيانة' : link(i.out_handover_id, 'سند التسليم');
+        return '<div class="hr-item"><div>' + typeBadge(i) + ' <b>' + esc(i.name) + '</b> <code dir="ltr">' + esc(i.code) + '</code></div><div>' + statusLabel(i.status) + ' <small class="info-label">' + note + '</small></div></div>';
+    }
+    function hrEmpCard(id) {
+        var e = hrEmp(id); if (!e) return;
+        var dm = hrDirect(e), info = [['المسمى الوظيفي', e.title || '-'], ['الإدارة', hrDeptName(e.dept_id)], ['المدير المباشر', dm ? dm.name : '-'], ['تاريخ التعيين', e.hire_date || '-'], ['الكود', e.code || '-'], ['الموبايل', e.phone || '-']];
+        var body = '<div class="emp-info">' + info.map(function (x) { return '<span><span class="info-label">' + x[0] + ':</span> ' + esc(x[1]) + '</span>'; }).join('') + ' ' + hrPill(e.hr_status) + '</div>';
+        if (has('hr_salary') && e.dept_id) body += '<div class="vs-kpi-grid">' + [['المرتب', e.salary], ['تأمين اجتماعي', e.social], ['تأمين صحي', e.health], ['إجمالي التكلفة', e.total]].map(function (x) { return '<div class="vs-kpi"><span class="num">' + hrNum(x[1]) + '</span><span class="lbl">' + x[0] + ' (ج.م)</span></div>'; }).join('') + '</div>';
+        if (!e.dept_id) body += '<div class="alert alert-warning">الموظف ده لسه <b>ماتسكنش</b> في أي إدارة.' + (has('hr_place') ? ' <a href="#hrsetup" data-hr-setup-tab="place">سكّنه من إعدادات الـ HR</a>' : '') + '</div>';
+        if (e.hr_status === 'تحت التعيين') {
+            body += '<div class="vs-group-label"><i class="fa fa-check-square-o"></i> إجراءات التعيين</div><div class="hr-checks">' + Object.keys(S.hr.onboard).map(function (k) {
+                var on = !!(e.onboard || {})[k];
+                return '<label class="hr-check' + (on ? ' done' : '') + '"><input type="checkbox" data-hr-onboard="' + k + '" data-id="' + e.id + '"' + (on ? ' checked' : '') + (has('hr_hire') ? '' : ' disabled') + '> ' + esc(S.hr.onboard[k]) + '</label>';
+            }).join('') + '</div><p class="info-label small">الموظف بيبقى «نشط» لوحده لما البنود دي تخلص وإقرارات استلام عهده تترفع.</p>';
+        }
+        body += '<div class="vs-group-label"><i class="fa fa-briefcase"></i> العهدة (' + e.items.length + ')</div>' + (e.items.length ? e.items.map(hrItemLine).join('') : '<p class="info-label">مفيش عهدة مع الموظف ده</p>');
+        var foot = (has('system') ? '<button class="btn btn-default btn-action" data-act="employee" data-id="' + e.id + '"><i class="fa fa-id-card-o"></i> كارت العهدة</button>' : '') +
+            (has('hr_leave') && e.dept_id && (e.hr_status === 'نشط' || e.hr_status === 'تحت التعيين') ? '<a class="btn btn-warning btn-action" href="#hrleave" data-hr-leave-emp="' + e.id + '"><i class="fa fa-user-times"></i> إنهاء الخدمة</a>' : '') +
+            (has('hr_leave') && e.hr_status === 'إخلاء طرف' ? '<a class="btn btn-warning btn-action" href="#hrleave" data-hr-leave-emp="' + e.id + '">متابعة إخلاء الطرف</a>' : '') +
+            '<button class="btn btn-default btn-action" data-dismiss="modal">إغلاق</button>';
+        var $m = modal('<i class="fa fa-user"></i> ' + esc(e.name), body, foot, 'modal-lg');
+        $m.find('[data-hr-onboard]').on('change', function () {
+            api('hr.onboard', { employee_id: $(this).data('id'), key: $(this).data('hr-onboard'), done: this.checked ? 1 : 0 }).then(function () {
+                return hrLoad();
+            }).then(function () { if (current && current.reload) current.reload(); if (hrEmp(id)) hrEmpCard(id); if (hrEmp(id) && hrEmp(id).hr_status === 'نشط') toast(hrEmp(id).name + ' خلّص إجراءات التعيين وبقى «نشط»'); });
+        });
+    }
+    $(document).on('click', '[data-hr-setup-tab]', function () { S.hrTab = $(this).data('hr-setup-tab'); $('#modal').modal('hide'); });
+
+    // ---------- تعيين موظف (معالج)
+    var HIRE_STEPS = ['البيانات الشخصية', 'الإدارة والوظيفة', 'العهدة', 'المراجعة والحفظ'];
+    views.hrhire = function () {
+        hrView(function () {
+            if (!S.hireDraft) S.hireDraft = { step: 0, d: { name: '', national_id: '', phone: '', code: '', dept_id: S.hireDept || '', title: '', salary: '', hire_date: S.meta.today, items: [] }, store: null };
+            S.hireDept = null;
+            drawHire();
+        });
+        $('#content').on('click', '#hireNext', function () {
+            var H = S.hireDraft, err = readHire();
+            if (err) { $('#hireErr').text(err); return; }
+            if (H.step < HIRE_STEPS.length - 1) { H.step++; drawHire(); return; }
+            var $b = $(this).prop('disabled', true), d = H.d;
+            api('hr.hire', { name: d.name, national_id: d.national_id, phone: d.phone, code: d.code, dept_id: d.dept_id, title: d.title, salary: has('hr_salary') ? d.salary : '', hire_date: d.hire_date, items: d.items }).then(function (r) {
+                toast('تم تعيين ' + d.name + ' في ' + hrDeptName(+d.dept_id) + (r.handover_id ? '، والعهد «جاري التوقيع»' : ''));
+                S.hireDraft = null; S.hrSel = +d.dept_id; S.hrOpenAfter = r.employee_id;
+                location.hash = 'hrorg';
+            }).always(function () { $b.prop('disabled', false); });
+        }).on('click', '#hirePrev', function () { readHire(); if (S.hireDraft.step) S.hireDraft.step--; drawHire(); })
+            .on('change', '#hDept', function () { readHire(); drawHire(); })
+            .on('input', '#hSalary', function () { $('#hireIns').html(hireInsText(+this.value || 0)); })
+            .on('change', '[data-hire-item]', function () {
+                var arr = S.hireDraft.d.items, v = +$(this).data('hire-item'), i = arr.indexOf(v);
+                if (this.checked && i < 0) arr.push(v); if (!this.checked && i >= 0) arr.splice(i, 1);
+                $(this).closest('label').toggleClass('on', this.checked);
+            });
+    };
+    function readHire() {
+        var d = S.hireDraft.d, step = S.hireDraft.step, v = function (id) { var $e = $('#' + id); return $e.length ? $.trim($e.val()) : null; };
+        if (step === 0) { d.name = v('hName'); d.national_id = v('hNid'); d.phone = v('hPhone'); d.code = v('hCode'); if (d.name.length < 5) return 'اكتب اسم الموظف بالكامل'; if (d.national_id && !/^\d{14}$/.test(d.national_id)) return 'الرقم القومي 14 رقم'; }
+        if (step === 1) {
+            d.dept_id = v('hDept'); d.title = v('hTitle'); d.hire_date = v('hHired'); if (has('hr_salary')) d.salary = v('hSalary');
+            if (!d.dept_id) return 'اختر الإدارة'; if (!d.title) return 'اكتب المسمى الوظيفي'; if (has('hr_salary') && !(+d.salary > 0)) return 'اكتب المرتب الشهري';
+        }
+        return '';
+    }
+    function hireInsText(sal) {
+        var r = S.hr.rates;
+        return sal ? 'التأمين الاجتماعي ' + hrNum(sal * r.social / 100) + ' والصحي ' + hrNum(sal * r.health / 100) + '، وإجمالي التكلفة <b>' + hrNum(sal * (1 + (r.social + r.health) / 100)) + ' ج.م</b>.' : 'التأمينات بتتحسب لوحدها من المرتب.';
+    }
+    function drawHire() {
+        var H = S.hireDraft, d = H.d, b = '';
+        if (H.step === 0) b = '<div class="row">' + fg(6, 'الاسم بالكامل *', '<input class="form-control" id="hName" value="' + esc(d.name) + '" placeholder="مثال: مصطفى حسام الدين">') +
+            fg(3, 'الرقم القومي', '<input class="form-control" id="hNid" dir="ltr" maxlength="14" value="' + esc(d.national_id) + '">') + fg(3, 'كود الموظف', '<input class="form-control" id="hCode" value="' + esc(d.code) + '">') +
+            fg(4, 'الموبايل', '<input class="form-control" id="hPhone" dir="ltr" value="' + esc(d.phone) + '" placeholder="01xxxxxxxxx">') + '</div>';
+        if (H.step === 1) {
+            var m = d.dept_id && hrMgr(+d.dept_id), sal = +d.salary || 0;
+            b = '<div class="row">' + fg(4, 'الإدارة / القسم *', '<select class="form-control" id="hDept">' + hrDeptOptions(d.dept_id, '-- اختر --') + '</select>') +
+                fg(4, 'المسمى الوظيفي *', '<input class="form-control" id="hTitle" value="' + esc(d.title) + '" placeholder="مثال: محاسب">') +
+                (has('hr_salary') ? fg(2, 'المرتب الشهري *', '<input class="form-control" id="hSalary" type="number" min="0" step="100" dir="ltr" value="' + esc(d.salary) + '">') : '') +
+                fg(2, 'تاريخ التعيين', '<input class="form-control" id="hHired" type="date" value="' + esc(d.hire_date) + '">') + '</div>' +
+                '<div class="alert alert-info">المدير المباشر هيبقى: <b>' + (m ? esc(m.name) + ' (' + esc(m.title) + ')' : (d.dept_id ? 'مدير الإدارة الأعلى' : 'حسب الإدارة')) + '</b> تلقائي من الشجرة.' +
+                (has('hr_salary') ? ' <span id="hireIns">' + hireInsText(sal) + '</span>' : '') +
+                (has('hr_salary') ? '' : '<br>المرتب بيحدده اللي معاه صلاحية «عرض المرتبات» من تسكين الموظفين.') + '</div>';
+        }
+        if (H.step === 2) {
+            if (!has('edit')) b = '<div class="alert alert-warning">تسليم العهد صلاحية من نظام العهد («تسليم ومرتجع ونقل»). كمّل التعيين، ومسؤول العهد يسلّمه عهدته بعدين.</div>';
+            else if (!H.store) { b = '<div class="empty"><i class="fa fa-spinner fa-spin"></i></div>'; api('items.list', { status: ST.store }, 'GET').then(function (list) { H.store = list; drawHire(); }); }
+            else b = '<p class="info-label">اختار العهد اللي الموظف هيستلمها من المخزن. هيتعمل له سند تسليم، والأصناف هتبقى «جاري التوقيع» لحد ما إقرار الاستلام الموقّع يترفع.</p>' +
+                (H.store.length ? '<div class="hire-pick">' + H.store.map(function (i) {
+                    var on = d.items.indexOf(i.id) >= 0;
+                    return '<label class="' + (on ? 'on' : '') + '"><input type="checkbox" data-hire-item="' + i.id + '"' + (on ? ' checked' : '') + '> <span>' + typeBadge(i) + ' <b>' + esc(i.name) + '</b><br><small dir="ltr">' + esc(i.code) + (i.serial_no ? ' · ' + esc(i.serial_no) : '') + '</small></span></label>';
+                }).join('') + '</div>' : '<p class="info-label">مفيش أصناف في المخزن دلوقتي.</p>');
+        }
+        if (H.step === 3) {
+            var picked = (H.store || []).filter(function (i) { return d.items.indexOf(i.id) >= 0; });
+            b = '<div class="emp-info">' + [['الاسم', d.name], ['الإدارة', hrDeptName(+d.dept_id)], ['المسمى', d.title], ['تاريخ التعيين', d.hire_date], ['الموبايل', d.phone || '-']].map(function (x) { return '<span><span class="info-label">' + x[0] + ':</span> ' + esc(x[1]) + '</span>'; }).join('') +
+                (has('hr_salary') ? '<span><span class="info-label">المرتب:</span> ' + money(d.salary) + '</span>' : '') + '</div>' +
+                '<p><span class="info-label">العهدة:</span> ' + (picked.length ? picked.map(function (i) { return hrChip({ code: i.code, name: i.name, status: ST.sign }); }).join(' ') : 'من غير عهدة') + '</p>' +
+                '<div class="alert alert-info">بعد الحفظ: الموظف هيظهر في الشجرة <b>«تحت التعيين»</b>' + (picked.length ? '، وهيتعمل له سند تسليم بالعهد (جاري التوقيع)' : '') + '، وقدامه بنود التعيين في كارته.</div>';
+        }
+        $('#content').html('<div class="page-head"><h3><i class="fa fa-user-plus"></i> تعيين موظف جديد</h3></div><div class="box"><div class="hire-steps">' +
+            HIRE_STEPS.map(function (s, n) { return '<span class="hire-step' + (n === H.step ? ' on' : n < H.step ? ' ok' : '') + '"><span class="n">' + (n + 1) + '</span> ' + s + '</span>'; }).join('') + '</div>' + b +
+            '<div class="hire-foot"><button class="btn btn-default btn-action" id="hirePrev"' + (H.step ? '' : ' disabled') + '>السابق</button><span class="text-danger" id="hireErr"></span>' +
+            '<button class="btn btn-' + (H.step === HIRE_STEPS.length - 1 ? 'success' : 'primary') + ' btn-action" id="hireNext">' + (H.step === HIRE_STEPS.length - 1 ? '<i class="fa fa-check"></i> حفظ وتعيين الموظف' : 'التالي') + '</button></div></div>');
+    }
+
+    // ---------- إنهاء الخدمة وإخلاء الطرف
+    views.hrleave = function () {
+        hrView(drawLeave);
+        $('#content').on('click', '#leaveStart', function () {
+            var $b = $(this).prop('disabled', true);
+            api('hr.leave_start', { employee_id: $('#leaveEmp').val(), reason: $('#leaveReason').val(), last_day: $('#leaveDate').val(), notes: $('#leaveNotes').val() }).then(function () {
+                S.hrLeaveSel = +$('#leaveEmp').val(); toast('بدأ إخلاء الطرف'); current.reload();
+            }).always(function () { $b.prop('disabled', false); });
+        }).on('click', '[data-leave-open]', function () { S.hrLeaveSel = +$(this).data('leave-open'); drawLeave(); })
+            .on('change', '[data-hr-off]', function () {
+                api('hr.offboard_check', { employee_id: S.hrLeaveSel, key: $(this).data('hr-off'), done: this.checked ? 1 : 0 }).then(function () { current.reload(); });
+            }).on('click', '#hrCertify', function () {
+                var e = hrEmp(S.hrLeaveSel);
+                confirmBox('إصدار شهادة إخلاء الطرف لـ «' + e.name + '»؟ الموظف هيتشال من الشجرة، وحساب «عهدتي» بتاعه هيتقفل.').then(function () {
+                    api('hr.certify', { employee_id: e.id }).then(function (r) { toast('اتصدرت شهادة إخلاء الطرف ' + r.cert_no + ' لـ ' + e.name); S.hrLeaveSel = null; current.reload(); });
+                });
+            }).on('click', '#hrLeaveCancel', function () {
+                var e = hrEmp(S.hrLeaveSel);
+                confirmBox('إلغاء إخلاء طرف «' + e.name + '» ورجوعه «نشط»؟').then(function () { api('hr.leave_cancel', { employee_id: e.id }).then(function () { toast('اتلغى إخلاء الطرف'); current.reload(); }); });
+            }).on('click', '[data-hr-return]', function () {
+                // المرتجع بنفس شاشة نظام العهد (سند مرتجع + جاري التوقيع لحد رفع الإقرار)
+                var only = $(this).data('hr-return'), e = hrEmp(S.hrLeaveSel);
+                api('custody.list', { employee_id: e.id, state: 'active' }, 'GET').then(function (rows) {
+                    rows = rows.filter(function (r) { return !r.in_handover_id && r.item_status !== ST.maint && (only === 'all' || +r.id === +only); });
+                    if (!rows.length) { toast('مفيش عهدة ينفع ترجع دلوقتي', 'warning'); return; }
+                    returnDialog(rows, false);
+                });
+            });
+    };
+    function drawLeave() {
+        var act = S.hr.employees.filter(function (e) { return e.dept_id && (e.hr_status === 'نشط' || e.hr_status === 'تحت التعيين'); });
+        var leaving = S.hr.employees.filter(function (e) { return e.hr_status === 'إخلاء طرف'; });
+        if (S.hrLeavePick) { var p = hrEmp(S.hrLeavePick); S.hrLeavePick = null; if (p && p.hr_status === 'إخلاء طرف') S.hrLeaveSel = p.id; else if (p) S.hrPre = p.id; }
+        if (!S.hrLeaveSel || !leaving.some(function (e) { return e.id === S.hrLeaveSel; })) S.hrLeaveSel = leaving.length ? leaving[0].id : null;
+        var html = '<div class="page-head"><h3><i class="fa fa-user-times"></i> إنهاء الخدمة وإخلاء الطرف</h3></div><div class="row"><div class="col-md-6"><div class="box">' +
+            '<div class="vs-group-label">بدء إنهاء خدمة موظف</div><div class="row">' +
+            fg(12, 'الموظف', '<select class="form-control" id="leaveEmp">' + act.map(function (e) { return '<option value="' + e.id + '"' + (S.hrPre === e.id ? ' selected' : '') + '>' + esc(e.name) + ' — ' + esc(e.title || '') + ' (' + e.items.length + ' عهدة)</option>'; }).join('') + '</select>') +
+            fg(6, 'السبب', '<select class="form-control" id="leaveReason">' + options(S.hr.reasons) + '</select>') + fg(6, 'آخر يوم عمل', '<input class="form-control" type="date" id="leaveDate" value="' + S.meta.today + '">') +
+            fg(12, 'ملاحظات', '<input class="form-control" id="leaveNotes">') + '</div>' +
+            '<button class="btn btn-warning btn-action" id="leaveStart"' + (act.length ? '' : ' disabled') + '><i class="fa fa-sign-out"></i> بدء إخلاء الطرف</button>' +
+            '<p class="info-label small" style="margin-top:8px">أول ما تبدأ، الموظف بيبقى «إخلاء طرف» ومايقدرش يستلم عهد جديدة. وشهادة إخلاء الطرف مابتطلعش غير لما كل عهده ترجع بإقرار موقّع وكل البنود تتقفل.</p></div></div>' +
+            '<div class="col-md-6"><div class="box"><div class="vs-group-label">موظفين في إخلاء طرف (' + leaving.length + ')</div>' +
+            (leaving.length ? leaving.map(function (e) {
+                return '<div class="hr-item' + (e.id === S.hrLeaveSel ? ' sel' : '') + '"><div><b>' + esc(e.name) + '</b> <small class="info-label">' + esc((e.offboard || {}).reason || '') + ' — آخر يوم ' + dt((e.offboard || {}).last_day || '') + '</small></div><div>' +
+                    (e.items.length ? '<span class="label label-warning">' + e.items.length + ' عهدة لسه معاه</span>' : '<span class="label label-success">العهد رجعت كلها</span>') +
+                    ' <button class="btn btn-primary btn-xs" data-leave-open="' + e.id + '">فتح</button></div></div>';
+            }).join('') : '<p class="info-label">مفيش حد في إخلاء طرف دلوقتي.</p>') + '</div></div></div>';
+        S.hrPre = null;
+        var e = S.hrLeaveSel && hrEmp(S.hrLeaveSel);
+        if (e) {
+            var off = e.offboard || {}, checks = off.checks || {}, done = Object.keys(S.hr.offboard).every(function (k) { return checks[k]; });
+            var returnable = e.items.filter(function (i) { return i.status !== ST.maint && !+i.pending_return && i.status !== ST.sign; }).length;
+            var unsignedOut = e.items.filter(function (i) { return i.status === ST.sign && !+i.pending_return; }).length;
+            var why = []; if (e.items.length) why.push('لسه معاه ' + e.items.length + ' عهدة'); if (!done) why.push('فيه بنود لسه ماتقفلتش');
+            html += '<div class="box"><div class="vs-group-label">إخلاء طرف: ' + esc(e.name) + ' ' + hrPill(e.hr_status) + ' <small class="info-label">' + esc(e.title || '') + ' — ' + esc(hrDeptName(e.dept_id)) + ' — آخر يوم ' + dt(off.last_day || '') + '</small></div><div class="row"><div class="col-md-7">' +
+                '<div class="vs-group-label">1. مرتجع العهد (بنفس مسار نظام العهد)</div>' +
+                (e.items.length ? e.items.map(function (i) {
+                    var act2 = has('edit') && i.status !== ST.maint && !+i.pending_return ? '<button class="btn btn-warning btn-xs btn-action" data-hr-return="' + i.custody_id + '"><i class="fa fa-undo"></i> ' + (i.status === ST.sign ? 'إلغاء التسليم' : 'عمل مرتجع') + '</button>' : '';
+                    return hrItemLine(i).replace(/<\/div>$/, (act2 ? ' ' + act2 : '') + '</div>');
+                }).join('') : '<div class="alert alert-success">كل العهد رجعت.</div>') +
+                (has('edit') && returnable + unsignedOut > 1 ? '<button class="btn btn-warning btn-sm btn-action" data-hr-return="all"><i class="fa fa-undo"></i> مرتجع كل العهد مرة واحدة</button>' : '') +
+                (!has('edit') && e.items.length ? '<p class="info-label small">المرتجع بيعمله مسؤول العهد من نظام العهد (صلاحية «تسليم ومرتجع ونقل»).</p>' : '') +
+                '<p class="info-label small">«عمل مرتجع» بيعمل سند مرتجع والعهدة بتبقى «جاري التوقيع». ولما إقرار المرتجع الموقّع يترفع على السند، بتبقى المخزن أو هالك أو مفقودة.</p></div>' +
+                '<div class="col-md-5"><div class="vs-group-label">2. بنود إخلاء الطرف</div><div class="hr-checks">' + Object.keys(S.hr.offboard).map(function (k) {
+                    return '<label class="hr-check' + (checks[k] ? ' done' : '') + '"><input type="checkbox" data-hr-off="' + k + '"' + (checks[k] ? ' checked' : '') + '> ' + esc(S.hr.offboard[k]) + '</label>';
+                }).join('') + '</div><div class="vs-group-label">3. شهادة إخلاء الطرف</div>' +
+                '<button class="btn btn-success btn-action" id="hrCertify"' + (!e.items.length && done ? '' : ' disabled') + '><i class="fa fa-certificate"></i> إصدار شهادة إخلاء الطرف</button> ' +
+                '<button class="btn btn-default btn-action" id="hrLeaveCancel">إلغاء إخلاء الطرف</button>' +
+                (!e.items.length && done ? '' : '<p class="text-danger small" style="margin-top:6px">مينفعش لسه: ' + why.join('، ') + '</p>') + '</div></div></div>';
+        }
+        $('#content').html(html);
+    }
+
+    // ---------- إعدادات الـ HR: الإدارات، والتسكين، والتأمينات
+    var HR_TABS = [['structure', 'الإدارات والهيكل', 'hr_structure'], ['place', 'تسكين الموظفين', 'hr_place'], ['insurance', 'التأمينات', 'hr_settings']];
+    views.hrsetup = function () {
+        hrView(drawSetup);
+        var keepFocus = function (id) { return function () { var $e = $('#' + id); if ($e.length) $e.focus(); }; };
+        $('#content').on('click', '[data-hr-emp]', function (e) { e.preventDefault(); hrEmpCard(+$(this).data('hr-emp')); })
+            .on('click', '[data-hr-tab]', function () { S.hrTab = $(this).data('hr-tab'); drawSetup(); })
+            .on('click', '#addDept', function () {
+                api('hr.dept_save', { name: $('#newDeptName').val(), parent_id: $('#newDeptParent').val() }).then(function () { toast('الإدارة اتضافت للشجرة'); current.reload(); });
+            }).on('change', '[data-dept-row] input, [data-dept-row] select', function () {
+                var $r = $(this).closest('[data-dept-row]'), id = $r.data('dept-row'), focus = this.id;
+                api('hr.dept_save', { id: id, name: $r.find('.d-name').val(), parent_id: $r.find('.d-parent').val() || '', manager_id: $r.find('.d-mgr').val() || 0 })
+                    .then(function () { loadLookups(); return current.reload(); }, function () { current.reload(); }).then(keepFocus(focus));
+            }).on('click', '[data-dept-del]', function () {
+                var id = $(this).data('dept-del');
+                confirmBox('حذف الإدارة دي من الشجرة؟').then(function () { api('hr.dept_delete', { id: id }).then(function () { toast('اتحذفت'); loadLookups(); current.reload(); }); });
+            }).on('change', '[data-place]', function () {
+                var f = $(this).data('place'), data = { employee_id: $(this).closest('tr').data('emp') }, focus = this.id;
+                data[f] = this.type === 'checkbox' ? (this.checked ? 1 : 0) : $(this).val();
+                api('hr.place', data).then(function () { loadLookups(); return current.reload(); }, function () { current.reload(); }).then(keepFocus(focus));
+            }).on('click', '#saveRates', function () {
+                api('hr.rates_save', { social: $('#rateSocial').val(), health: $('#rateHealth').val() }).then(function () { toast('اتحفظت نسب التأمينات'); current.reload(); });
+            });
+    };
+    function drawSetup() {
+        var tabs = HR_TABS.filter(function (t) { return has(t[2]); });
+        if (!tabs.some(function (t) { return t[0] === S.hrTab; })) S.hrTab = tabs[0][0];
+        var html = '<div class="page-head"><h3><i class="fa fa-sliders"></i> إعدادات الـ HR</h3></div><div class="box"><div class="hr-tabs">' +
+            tabs.map(function (t) { return '<button type="button" class="btn btn-' + (t[0] === S.hrTab ? 'primary' : 'default') + ' btn-action" data-hr-tab="' + t[0] + '">' + t[1] + '</button>'; }).join(' ') +
+            (has('users') ? ' <a class="btn btn-link" href="#users"><i class="fa fa-user-secret"></i> صلاحيات الـ HR لكل مستخدم من «المستخدمين والصلاحيات»</a>' : '') + '</div>';
+        if (S.hrTab === 'structure') {
+            var rows = '';
+            (function walk(d, depth) {
+                var sub = hrSub(d.id), members = S.hr.employees.filter(function (e) { return e.dept_id === d.id; }), m = hrMgr(d.id);
+                rows += '<tr data-dept-row="' + d.id + '"><td class="nowrap info-label">' + new Array(depth + 1).join('— ') + '</td>' +
+                    '<td><input class="form-control input-sm d-name" id="dn' + d.id + '" value="' + esc(d.name) + '"></td>' +
+                    '<td>' + (d.parent_id ? '<select class="form-control input-sm d-parent" id="dp' + d.id + '">' + hrDeptOptions(d.parent_id, undefined, sub) + '</select>' : '<span class="info-label">أعلى الشجرة</span>') + '</td>' +
+                    '<td><select class="form-control input-sm d-mgr" id="dm' + d.id + '"><option value="0">— بدون مدير —</option>' + members.map(function (e) { return '<option value="' + e.id + '"' + (m && m.id === e.id ? ' selected' : '') + '>' + esc(e.name) + '</option>'; }).join('') + '</select></td>' +
+                    '<td>' + members.length + '</td><td>' + (d.parent_id ? '<button class="btn btn-danger btn-xs" data-dept-del="' + d.id + '"' + (members.length || hrKids(d.id).length ? ' disabled title="فيها موظفين أو أقسام تحتها، انقلهم الأول"' : '') + '><i class="fa fa-trash"></i></button>' : '') + '</td></tr>';
+                hrKids(d.id).forEach(function (k) { walk(k, depth + 1); });
+            })(hrRoot(), 0);
+            html += '<div class="row hr-add">' + fg(5, 'اسم الإدارة أو القسم الجديد', '<input class="form-control" id="newDeptName" placeholder="مثال: التسويق">') +
+                fg(5, 'تابعة لـ', '<select class="form-control" id="newDeptParent">' + hrDeptOptions(hrRoot().id) + '</select>') +
+                '<div class="col-sm-2 form-group"><label>&nbsp;</label><button class="btn btn-success btn-block btn-action" id="addDept"><i class="fa fa-plus"></i> إضافة للشجرة</button></div></div>' +
+                '<div class="table-scroll"><table class="table table-bordered table-condensed hr-edit"><thead><tr><th>المستوى</th><th>اسم الإدارة</th><th>تابعة لـ</th><th>مدير الإدارة</th><th>الموظفين</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+                '<p class="info-label small">أي تغيير بيتحفظ ويظهر في الشجرة على طول. نقل إدارة لتحت إدارة تانية بيشيل معاها أقسامها وموظفيها. المدير بيتختار من موظفين الإدارة نفسها، ومنه بيتحدد «المدير المباشر» لباقي موظفيها. واسم الإدارة هو نفسه «القسم» في نظام العهد.</p>';
+        }
+        if (S.hrTab === 'place') {
+            var sal = has('hr_salary'), list = S.hr.employees.slice().sort(function (a, b) { return (!!a.dept_id - !!b.dept_id) || a.name.localeCompare(b.name, 'ar'); });
+            html += '<div class="alert alert-info">سكّن كل موظف في مكانه في الشجرة' + (sal ? '، وحدد مرتبه. خانة التأمين لو فاضية بتتحسب بالنسبة من المرتب (' + S.hr.rates.social + '% اجتماعي و' + S.hr.rates.health + '% صحي)، ولو كتبت مبلغ بيتحسب المبلغ ده للموظف.' : '. المرتبات مش ظاهرة لأن حسابك مالوش صلاحية «عرض المرتبات والتأمينات».') +
+                ' الموظفين الجداد بيتضافوا من «تعيين موظف» أو من صفحة الموظفين في نظام العهد.</div>' +
+                '<div class="table-scroll"><table class="table table-bordered table-condensed hr-edit"><thead><tr><th>الموظف</th><th>الإدارة</th><th>المسمى الوظيفي</th><th>مدير الإدارة</th>' + (sal ? '<th>المرتب</th><th>تأمين اجتماعي</th><th>تأمين صحي</th><th>إجمالي التكلفة</th>' : '') + '</tr></thead><tbody>' +
+                list.map(function (e) {
+                    return '<tr data-emp="' + e.id + '" class="' + (e.dept_id ? '' : 'warning') + '"><td><a href="#" data-hr-emp="' + e.id + '">' + esc(e.name) + '</a>' + (e.dept_id ? '' : '<br><small class="text-warning">لسه ماتسكنش</small>') + '</td>' +
+                        '<td><select class="form-control input-sm" id="pd' + e.id + '" data-place="dept_id">' + hrDeptOptions(e.dept_id, '— غير مسكّن —') + '</select></td>' +
+                        '<td><input class="form-control input-sm" id="pt' + e.id + '" data-place="title" value="' + esc(e.title) + '"></td>' +
+                        '<td class="text-center"><input type="checkbox" id="pm' + e.id + '" data-place="is_manager"' + (+e.is_manager ? ' checked' : '') + (e.dept_id ? '' : ' disabled') + '></td>' +
+                        (sal ? '<td><input class="form-control input-sm" type="number" min="0" step="100" dir="ltr" id="ps' + e.id + '" data-place="salary" value="' + (+e.salary || '') + '"></td>' +
+                            '<td><input class="form-control input-sm" type="number" min="0" step="10" dir="ltr" id="pso' + e.id + '" data-place="social_ins" value="' + (e.social_ins !== null ? e.social_ins : '') + '" placeholder="' + hrNum(e.social) + ' تلقائي"></td>' +
+                            '<td><input class="form-control input-sm" type="number" min="0" step="10" dir="ltr" id="ph' + e.id + '" data-place="health_ins" value="' + (e.health_ins !== null ? e.health_ins : '') + '" placeholder="' + hrNum(e.health) + ' تلقائي"></td>' +
+                            '<td class="nowrap"><b>' + hrNum(e.total) + '</b> ج.م</td>' : '') + '</tr>';
+                }).join('') + '</tbody></table></div>';
+        }
+        if (S.hrTab === 'insurance') {
+            var r = S.hr.rates || { social: 0, health: 0 }, ex = 10000;
+            html += '<div class="row" style="max-width:720px">' + fg(4, 'التأمين الاجتماعي (% من المرتب)', '<input class="form-control" type="number" min="0" max="100" step="0.25" dir="ltr" id="rateSocial" value="' + r.social + '">') +
+                fg(4, 'التأمين الصحي (% من المرتب)', '<input class="form-control" type="number" min="0" max="100" step="0.25" dir="ltr" id="rateHealth" value="' + r.health + '">') +
+                '<div class="col-sm-4 form-group"><label>&nbsp;</label><button class="btn btn-success btn-block btn-action" id="saveRates"><i class="fa fa-check"></i> حفظ</button></div></div>' +
+                '<div class="alert alert-info" style="max-width:720px">مثال على مرتب ' + hrNum(ex) + ' ج.م: تأمين اجتماعي <b>' + hrNum(ex * r.social / 100) + '</b> + تأمين صحي <b>' + hrNum(ex * r.health / 100) + '</b> = إجمالي تكلفة <b>' + hrNum(ex * (1 + (r.social + r.health) / 100)) + ' ج.م</b>.<br>' +
+                'أي موظف ليه مبلغ مختلف (زي الحد الأقصى للأجر التأميني) بيتكتب له من «تسكين الموظفين».</div>';
+        }
+        $('#content').html(html + '</div>');
     }
 
     // ------------------------------------------------------------ global actions

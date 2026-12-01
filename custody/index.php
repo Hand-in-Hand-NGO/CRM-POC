@@ -54,6 +54,10 @@ page_head(cfg('app_name'));
             <li data-view="items" data-section="system"><a href="#items"><i class="fa fa-cubes"></i> <span>الأصناف والأصول</span></a></li>
             <li data-view="employees" data-section="system"><a href="#employees"><i class="fa fa-users"></i> <span>الموظفين</span></a></li>
             <li data-view="data" data-section="system"><a href="#data"><i class="fa fa-file-excel-o"></i> <span>استيراد وتصدير Excel</span></a></li>
+            <li data-view="hrorg" data-section="hr"><a href="#hrorg"><i class="fa fa-sitemap"></i> <span>الهيكل التنظيمي</span></a></li>
+            <li data-view="hrhire" data-section="hr"><a href="#hrhire"><i class="fa fa-user-plus"></i> <span>تعيين موظف</span></a></li>
+            <li data-view="hrleave" data-section="hr"><a href="#hrleave"><i class="fa fa-user-times"></i> <span>إنهاء الخدمة وإخلاء الطرف</span></a></li>
+            <li data-view="hrsetup" data-section="hr"><a href="#hrsetup"><i class="fa fa-sliders"></i> <span>إعدادات الـ HR</span></a></li>
             <li data-view="users" data-section="users"><a href="#users"><i class="fa fa-user-secret"></i> <span>المستخدمين والصلاحيات</span></a></li>
             <li data-view="log" data-section="users"><a href="#log"><i class="fa fa-history"></i> <span>سجل العمليات</span></a></li>
             <li data-view="types" data-section="settings"><a href="#types"><i class="fa fa-sliders"></i> <span>إعدادات الأصناف</span></a></li>

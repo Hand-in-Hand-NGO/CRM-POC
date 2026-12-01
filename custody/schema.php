@@ -34,6 +34,23 @@ return [
         email VARCHAR(190),
         active INT NOT NULL DEFAULT 1,
         notes TEXT,
+        created_at VARCHAR(19) NOT NULL,
+        dept_id INT,
+        is_manager INT NOT NULL DEFAULT 0,
+        salary DECIMAL(12,2),
+        social_ins DECIMAL(12,2),
+        health_ins DECIMAL(12,2),
+        hire_date VARCHAR(10),
+        hr_status VARCHAR(32) NOT NULL DEFAULT 'نشط',
+        hr_onboard TEXT,
+        hr_offboard TEXT
+    ){TBL}",
+
+    "CREATE TABLE IF NOT EXISTS departments (
+        id {PK},
+        name VARCHAR(190) NOT NULL,
+        parent_id INT,
+        sort INT NOT NULL DEFAULT 0,
         created_at VARCHAR(19) NOT NULL
     ){TBL}",
 

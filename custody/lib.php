@@ -30,8 +30,15 @@ const PERMS = [
     'settings' => ['section' => 'settings', 'label' => 'إعدادات الأصناف وحقولها'],
     'maint' => ['section' => 'system', 'label' => 'طلبات الصيانة (IT): تحديد العطل ومدة الصيانة وإنهاء الطلب'],
     'self' => ['section' => 'portal', 'label' => 'عهدتي: يشوف العهدة اللي معاه ويطلب صيانة (لازم الحساب يكون مربوط بموظف)'],
+    'hr_view' => ['section' => 'hr', 'label' => 'الدخول على سيستم الـ HR: الهيكل التنظيمي والموظفين وعهدهم — مشاهدة'],
+    'hr_salary' => ['section' => 'hr', 'label' => 'عرض المرتبات والتأمينات وتعديلها'],
+    'hr_structure' => ['section' => 'hr', 'label' => 'تعديل الهيكل: إضافة وتعديل ونقل الإدارات ومديريها'],
+    'hr_place' => ['section' => 'hr', 'label' => 'تسكين الموظفين: الإدارة والمسمى ومدير الإدارة'],
+    'hr_hire' => ['section' => 'hr', 'label' => 'تعيين موظفين وإجراءات التعيين'],
+    'hr_leave' => ['section' => 'hr', 'label' => 'إنهاء الخدمة وإخلاء الطرف'],
+    'hr_settings' => ['section' => 'hr', 'label' => 'إعدادات التأمينات'],
 ];
-const SECTIONS = ['system' => 'نظام العهد', 'users' => 'المستخدمين', 'settings' => 'الإعدادات', 'portal' => 'عهدتي'];
+const SECTIONS = ['system' => 'نظام العهد', 'hr' => 'سيستم الـ HR', 'users' => 'المستخدمين', 'settings' => 'الإعدادات', 'portal' => 'عهدتي'];
 // حالات طلب الصيانة
 const MAINT_STATUSES = ['new' => 'جديد', 'in_progress' => 'جاري التنفيذ', 'done' => 'تم الإصلاح', 'rejected' => 'مرفوض'];
 
@@ -83,7 +90,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 14;
+const SCHEMA_VERSION = 15;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -206,6 +213,36 @@ function install_schema(PDO $pdo, $driver)
             // الإصدار 14: المرتجع بيستنى توقيع إقراره. الحالة اللي هيروح لها الصنف بعد التوقيع
             $pdo->exec('ALTER TABLE custody ADD COLUMN return_status VARCHAR(32)');
         }
+        if ($v < 15) {
+            // الإصدار 15: سيستم الـ HR: الإدارات (شجرة) وتسكين الموظفين والمرتبات والتأمينات والتعيين وإخلاء الطرف
+            $pk = $driver === 'mysql' ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+            $tbl = $driver === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+            foreach (require __DIR__ . '/schema.php' as $sql) {
+                if (preg_match('/TABLE IF NOT EXISTS departments/', $sql)) {
+                    $pdo->exec(str_replace(['{PK}', '{TBL}'], [$pk, $tbl], $sql));
+                }
+            }
+            $cols = $driver === 'mysql' ? array_column($pdo->query('SHOW COLUMNS FROM employees')->fetchAll(PDO::FETCH_ASSOC), 'Field')
+                : array_column($pdo->query('PRAGMA table_info(employees)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+            foreach (['dept_id' => 'INT', 'is_manager' => 'INT NOT NULL DEFAULT 0', 'salary' => 'DECIMAL(12,2)', 'social_ins' => 'DECIMAL(12,2)',
+                'health_ins' => 'DECIMAL(12,2)', 'hire_date' => 'VARCHAR(10)', 'hr_status' => "VARCHAR(32) NOT NULL DEFAULT 'نشط'", 'hr_onboard' => 'TEXT', 'hr_offboard' => 'TEXT'] as $c => $t) {
+                if (!in_array($c, $cols, true)) {
+                    $pdo->exec("ALTER TABLE employees ADD COLUMN $c $t");
+                }
+            }
+            // الشجرة بتبدأ بالإدارة العليا، وتحتها الأقسام اللي كانت مكتوبة للموظفين
+            $now = date('Y-m-d H:i:s');
+            $pdo->prepare('INSERT INTO departments (name, parent_id, sort, created_at) VALUES (?, NULL, 0, ?)')->execute(['الإدارة العليا', $now]);
+            $root = (int)$pdo->lastInsertId();
+            $ins = $pdo->prepare('INSERT INTO departments (name, parent_id, sort, created_at) VALUES (?, ?, ?, ?)');
+            $set = $pdo->prepare('UPDATE employees SET dept_id = ? WHERE department = ?');
+            $n = 0;
+            foreach ($pdo->query("SELECT DISTINCT department FROM employees WHERE department IS NOT NULL AND department <> '' ORDER BY department")->fetchAll(PDO::FETCH_COLUMN) as $dn) {
+                $ins->execute([$dn, $root, ++$n * 10, $now]);
+                $set->execute([(int)$pdo->lastInsertId(), $dn]);
+            }
+            $pdo->exec("UPDATE employees SET hr_status = 'ترك العمل' WHERE active = 0");
+        }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;
     }
@@ -227,6 +264,10 @@ function install_schema(PDO $pdo, $driver)
         $st->execute(['admin', 'مدير النظام', password_hash('admin123', PASSWORD_DEFAULT), 'admin', now()]);
     }
     seed_item_types($pdo);
+    // سيستم الـ HR: الشجرة بتبدأ بالإدارة العليا
+    if (!(int)$pdo->query('SELECT COUNT(*) FROM departments')->fetchColumn()) {
+        $pdo->prepare('INSERT INTO departments (name, parent_id, sort, created_at) VALUES (?, NULL, 0, ?)')->execute(['الإدارة العليا', now()]);
+    }
     $pdo->prepare('INSERT INTO meta (k, v) VALUES (?, ?)')->execute(['schema_version', (string)SCHEMA_VERSION]);
 }
 
@@ -499,6 +540,10 @@ function user_perms(array $u)
     // صلاحيات نظام العهد (تعديل، حذف، Excel) محتاجة الدخول على النظام نفسه
     if (!in_array('system', $p, true)) {
         $p = array_values(array_diff($p, ['edit', 'delete', 'excel']));
+    }
+    // وصلاحيات الـ HR محتاجة الدخول على سيستم الـ HR
+    if (!in_array('hr_view', $p, true)) {
+        $p = array_values(array_diff($p, ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_settings']));
     }
     return $p;
 }
