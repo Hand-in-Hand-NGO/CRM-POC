@@ -205,6 +205,32 @@ table.data tr.sub td { background: var(--surface-2); font-weight: 700; color: va
 .two-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 900px) { .two-col { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .brand { font-size: 14px; } .nav a { padding: 5px 10px; } }
+/* ---------- settings & permissions ---------- */
+.viewas { display: inline-flex; align-items: center; gap: 6px; color: var(--head-text); font-size: 12.5px; font-weight: 600; background: rgba(255,255,255,.6); border: 1px solid var(--box-border); border-radius: 10px; padding: 3px 8px; }
+.viewas select { border: 1px solid #d2d6de; background: #fff; padding: 2px 6px; color: var(--text); }
+.subtabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.subtabs button { border: 1px solid #ddd; background: #f4f4f4; color: #444; border-radius: 10px; padding: 7px 14px; font-weight: 600; cursor: pointer; }
+.subtabs button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+table.edit { width: 100%; border-collapse: collapse; min-width: 980px; }
+table.edit th { background: #e9eef3; font-size: 13px; padding: 7px 8px; border: 1px solid var(--border); white-space: nowrap; text-align: right; }
+table.edit td { padding: 6px 8px; border: 1px solid var(--border); vertical-align: middle; text-align: right; }
+table.edit input[type=text], table.edit input[type=number], table.edit select { border: 1px solid #d2d6de; border-radius: 0; padding: 4px 8px; background: #fff; width: 100%; min-width: 0; color: var(--text); }
+table.edit input[type=number] { direction: ltr; text-align: right; }
+table.edit tr.unplaced td { background: #fff8ec; }
+table.edit td.lvl { white-space: nowrap; }
+table.edit .indent { display: inline-block; color: var(--faint); }
+.addrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
+.addrow .field { flex: 1 1 200px; }
+table.perms { border-collapse: collapse; min-width: 760px; width: 100%; }
+table.perms th, table.perms td { border: 1px solid var(--border); padding: 7px 8px; text-align: center; }
+table.perms th { background: #e9eef3; font-size: 13px; }
+table.perms td:first-child, table.perms th:first-child { text-align: right; }
+table.perms td small { display: block; color: var(--dim); font-size: 11.5px; }
+table.perms input { width: 16px; height: 16px; accent-color: var(--success); }
+.locked { display: inline-flex; gap: 6px; align-items: center; color: var(--dim); font-size: 13px; }
+.cost b { font-variant-numeric: tabular-nums; }
+.cost small { display: block; color: var(--faint); font-size: 11px; }
+.no-perm { padding: 20px; text-align: center; color: var(--dim); }
 @media (prefers-reduced-motion: no-preference) { .node, .btn, .nav a { transition: border-color .15s, background .15s, filter .15s; } }
 </style>
 </head>
@@ -215,10 +241,12 @@ table.data tr.sub td { background: var(--surface-2); font-weight: 700; color: va
         <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.2c2.9.3 5 2.6 5 5.8"/></svg> الموارد البشرية</div>
         <span class="proto">تصور مقترح — بيانات تجريبية</span>
         <span class="spacer"></span>
+        <label class="viewas" for="viewAs">عرض الصفحة كـ <select id="viewAs"></select></label>
         <nav class="nav" aria-label="أقسام الصفحة">
             <a href="#org" data-view="org"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="5" rx="1"/><rect x="2.5" y="16.5" width="6" height="5" rx="1"/><rect x="15.5" y="16.5" width="6" height="5" rx="1"/><path d="M12 7.5v4.5M5.5 16.5V12h13v4.5"/></svg> الهيكل التنظيمي</a>
             <a href="#hire" data-view="hire"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="3.5"/><path d="M3 20c0-3.6 3.1-6.5 7-6.5 1.6 0 3 .5 4.2 1.3"/><path d="M18 14v6M15 17h6"/></svg> تعيين موظف</a>
             <a href="#leave" data-view="leave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="3.5"/><path d="M3 20c0-3.6 3.1-6.5 7-6.5 1.6 0 3 .5 4.2 1.3"/><path d="M15 17h6"/></svg> إنهاء خدمة</a>
+            <a href="#hrsetup" data-view="hrsetup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg> الإعدادات</a>
         </nav>
     </div>
 </header>
@@ -245,7 +273,7 @@ table.data tr.sub td { background: var(--surface-2); font-weight: 700; color: va
                 الهيكل التنظيمي
                 <span class="faint" style="font-weight:400;font-size:12.5px">اضغط على أي إدارة تشوف موظفيها ومرتباتهم وعهدهم</span>
                 <span style="margin-right:auto;display:flex;gap:6px;flex-wrap:wrap">
-                    <button class="btn btn-sm" id="toggleSalary" type="button"></button>
+                    <a class="btn btn-sm" href="#hrsetup" id="editTreeBtn">تعديل الهيكل</a>
                     <button class="btn btn-sm" id="resetData" type="button">إعادة البيانات التجريبية</button>
                 </span>
             </div>
@@ -286,6 +314,17 @@ table.data tr.sub td { background: var(--surface-2); font-weight: 700; color: va
         </div>
         <div class="panel" id="clearPanel"></div>
     </section>
+
+    <!-- ===================== الإعدادات ===================== -->
+    <section class="view" id="view-hrsetup" hidden>
+        <div class="panel">
+            <div class="panel-head">إعدادات الموارد البشرية <span class="faint" style="font-weight:400;font-size:12.5px">كل جزء هنا بصلاحية منفصلة</span></div>
+            <div class="panel-body" style="display:flex;flex-direction:column;gap:14px">
+                <div class="subtabs" id="setTabs"></div>
+                <div id="setBody"></div>
+            </div>
+        </div>
+    </section>
 </main>
 
 <div class="scrim" id="scrim" hidden></div>
@@ -297,10 +336,22 @@ table.data tr.sub td { background: var(--surface-2); font-weight: 700; color: va
     'use strict';
     var ST = { store: 'المخزن', sign: 'جاري التوقيع', service: 'في الخدمة', maint: 'جاري الصيانة', scrap: 'هالك', lost: 'مفقودة' };
     var ST_COLOR = { 'المخزن': 'var(--st-store)', 'جاري التوقيع': 'var(--st-sign)', 'في الخدمة': 'var(--st-service)', 'جاري الصيانة': 'var(--st-maint)', 'هالك': 'var(--st-scrap)', 'مفقودة': 'var(--st-lost)' };
-    var HR_CLASS = { 'نشط': 'hr-active', 'تحت التعيين': 'hr-new', 'إخلاء طرف': 'hr-leaving', 'ترك العمل': 'hr-left' };
+    var HR_CLASS = { 'نشط': 'hr-active', 'تحت التعيين': 'hr-new', 'إخلاء طرف': 'hr-leaving', 'ترك العمل': 'hr-left', 'غير مسكّن': 'hr-left' };
     var ONBOARD = [['contract', 'توقيع عقد العمل'], ['docs', 'استلام المستندات (البطاقة، المؤهل، الفيش)'], ['insurance', 'التسجيل في التأمينات'], ['account', 'إنشاء حساب «عهدتي» على نظام العهد']];
     var OFFBOARD = [['account', 'قفل حساب «عهدتي» وحسابات الشغل (الإيميل، السيستم)'], ['handover', 'تسليم الشغل والملفات للمدير المباشر'], ['settlement', 'التسوية المالية: آخر مرتب ورصيد الإجازات']];
     var ICON_DEPT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M9 10h.01M15 10h.01"/></svg>';
+
+    // الصلاحيات: كل جزء من الموارد البشرية بصلاحية لوحده (زي صلاحيات نظام العهد)
+    var PERMS = [
+        ['view', 'عرض الهيكل التنظيمي', 'الشجرة والموظفين وعهدهم'],
+        ['salary', 'عرض المرتبات والتأمينات', 'من غيرها المرتبات بتظهر نجوم'],
+        ['structure', 'تعديل الهيكل', 'إضافة وتعديل ونقل الإدارات ومديريها'],
+        ['place', 'تسكين الموظفين', 'الإدارة والمسمى ومدير الإدارة، والمرتب لو معاه عرض المرتبات'],
+        ['hire', 'تعيين موظفين', 'معالج التعيين وبنوده'],
+        ['leave', 'إنهاء خدمة وإخلاء طرف', 'بما فيها مرتجع العهد'],
+        ['settings', 'إعدادات التأمينات والصلاحيات', '']
+    ];
+    var ADMIN = 'مدير النظام';
 
     function seed() {
         var depts = [
@@ -315,24 +366,31 @@ table.data tr.sub td { background: var(--surface-2); font-weight: 700; color: va
             { id: 'cs', name: 'خدمة العملاء', parent: 'ceo' },
             { id: 'admin', name: 'الشؤون الإدارية', parent: 'ceo' }
         ];
-        var E = function (id, name, title, dept, salary, hired, items, mgr) { return { id: id, name: name, title: title, dept: dept, salary: salary, hired: hired, hr: 'نشط', mgr: !!mgr, phone: '0100' + (1000000 + id * 7919).toString().slice(-7), nid: '2' + (9000000000000 + id * 104729).toString().slice(-13) }; };
+        var E = function (id, name, title, dept, salary, hired, mgr) {
+            return { id: id, name: name, title: title, dept: dept, salary: salary, hired: hired, hr: dept ? 'نشط' : 'غير مسكّن', mgr: !!mgr, social: null, health: null,
+                phone: '0100' + (1000000 + id * 7919).toString().slice(-7), nid: '2' + (9000000000000 + id * 104729).toString().slice(-13) };
+        };
         var emps = [
-            E(1, 'هشام عبد الرحمن', 'المدير التنفيذي', 'ceo', 85000, '2018-03-01', 0, 1),
-            E(2, 'نهى سمير', 'مدير الموارد البشرية', 'hr', 32000, '2019-06-15', 0, 1),
+            E(1, 'هشام عبد الرحمن', 'المدير التنفيذي', 'ceo', 85000, '2018-03-01', 1),
+            E(2, 'نهى سمير', 'مدير الموارد البشرية', 'hr', 32000, '2019-06-15', 1),
             E(3, 'ريم أشرف', 'أخصائي موارد بشرية', 'hr', 14000, '2023-02-01'),
-            E(4, 'وليد منصور', 'المدير المالي', 'fin', 38000, '2019-01-10', 0, 1),
+            E(4, 'وليد منصور', 'المدير المالي', 'fin', 38000, '2019-01-10', 1),
             E(5, 'إسلام فؤاد', 'محاسب', 'fin', 13500, '2022-09-04'),
-            E(6, 'طارق جمال', 'مدير تكنولوجيا المعلومات', 'it', 36000, '2020-04-12', 0, 1),
+            E(6, 'طارق جمال', 'مدير تكنولوجيا المعلومات', 'it', 36000, '2020-04-12', 1),
             E(7, 'يوسف عادل', 'أخصائي دعم فني', 'it', 12000, '2024-01-07'),
-            E(8, 'باسم رمزي', 'مدير العمليات', 'ops', 40000, '2018-11-20', 0, 1),
-            E(9, 'سارة إبراهيم', 'مشرف زيارات', 'visits', 15000, '2021-05-02', 0, 1),
-            E(10, 'منى علي حسن', 'فني تصنيع', 'factory', 11000, '2022-03-13', 0, 1),
-            E(11, 'محمود السيد', 'فني صيانة', 'maint', 11500, '2021-08-22', 0, 1),
-            E(12, 'أحمد محمد عبد الله', 'رئيس قسم خدمة العملاء', 'cs', 18000, '2020-10-01', 0, 1),
+            E(8, 'باسم رمزي', 'مدير العمليات', 'ops', 40000, '2018-11-20', 1),
+            E(9, 'سارة إبراهيم', 'مشرف زيارات', 'visits', 15000, '2021-05-02', 1),
+            E(10, 'منى علي حسن', 'فني تصنيع', 'factory', 11000, '2022-03-13', 1),
+            E(11, 'محمود السيد', 'فني صيانة', 'maint', 11500, '2021-08-22', 1),
+            E(12, 'أحمد محمد عبد الله', 'رئيس قسم خدمة العملاء', 'cs', 18000, '2020-10-01', 1),
             E(13, 'كريم حسن مصطفى', 'ممثل خدمة عملاء', 'cs', 9500, '2026-11-29'),
-            E(14, 'عمرو فتحي', 'مدير الشؤون الإدارية', 'admin', 22000, '2019-09-09', 0, 1),
-            E(15, 'ياسمين خالد', 'موظفة استقبال', 'admin', 8500, '2023-07-16')
+            E(14, 'عمرو فتحي', 'مدير الشؤون الإدارية', 'admin', 22000, '2019-09-09', 1),
+            E(15, 'ياسمين خالد', 'موظفة استقبال', 'admin', 8500, '2023-07-16'),
+            // مستخدمين على النظام لسه ماتسكنوش في إدارة
+            E(16, 'هاني مجدي', '', null, 0, '2026-11-25'),
+            E(17, 'دينا وائل', '', null, 0, '2026-11-27')
         ];
+        emps[0].social = 2600;   // مثال: مبلغ تأمين اجتماعي متحدد بإيده بدل النسبة (الحد الأقصى للأجر التأميني)
         emps[12].hr = 'تحت التعيين';
         emps[12].onboard = { contract: true, docs: true, insurance: false, account: false };
         var I = function (code, name, status, emp) { return { code: code, name: name, status: status, emp: emp }; };
@@ -346,89 +404,122 @@ table.data tr.sub td { background: var(--surface-2); font-weight: 700; color: va
             I('LT-00006', 'Dell Vostro 3520', ST.store, null), I('LT-00007', 'Lenovo IdeaPad 3', ST.store, null),
             I('LT-00012', 'HP 250 G9', ST.store, null), I('MB-00002', 'Samsung Galaxy A15', ST.store, null)
         ];
-        return { depts: depts, emps: emps, items: items, former: [], seq: 16 };
+        var roles = {};
+        roles[ADMIN] = PERMS.map(function (p) { return p[0]; });
+        roles['مدير الموارد البشرية'] = ['view', 'salary', 'structure', 'place', 'hire', 'leave'];
+        roles['أخصائي موارد بشرية'] = ['view', 'place', 'hire', 'leave'];
+        roles['مدير إدارة'] = ['view'];
+        roles['مسؤول العهد'] = ['view', 'leave'];
+        return { depts: depts, emps: emps, items: items, former: [], seq: 18, deptSeq: 1,
+            // نسب افتراضية للتجربة بس، وبتتظبط من الإعدادات حسب اللي الحسابات بتطبقه
+            rates: { social: 18.75, health: 4 }, roles: roles };
     }
 
-    var S = seed(), sel = 'ops', showSalary = true;
+    var S = seed(), sel = 'ops', role = ADMIN, setTab = null;
 
     // ---------- helpers ----------
     function $(id) { return document.getElementById(id); }
     function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-    function money(n) { return showSalary ? '<span class="num">' + Number(n).toLocaleString('en-US') + '</span> ج.م' : '<span class="salary-hidden">••••••</span>'; }
+    function can(p) { return role === ADMIN || (S.roles[role] || []).indexOf(p) >= 0; }
+    function fmt(n) { return Math.round(Number(n) || 0).toLocaleString('en-US'); }
+    function money(n) { return can('salary') ? '<span class="num">' + fmt(n) + '</span> ج.م' : '<span class="salary-hidden">••••••</span>'; }
     function today() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
     function emp(id) { return S.emps.filter(function (e) { return e.id === id; })[0]; }
     function dept(id) { return S.depts.filter(function (d) { return d.id === id; })[0]; }
+    function deptName(id) { var d = dept(id); return d ? d.name : 'غير مسكّن'; }
     function kids(id) { return S.depts.filter(function (d) { return d.parent === id; }); }
     function subtree(id) { return [id].concat(kids(id).reduce(function (a, k) { return a.concat(subtree(k.id)); }, [])); }
+    function placed() { return S.emps.filter(function (e) { return e.dept; }); }
     function itemsOf(empId) { return S.items.filter(function (i) { return i.emp === empId; }); }
     function deptManager(id) { return S.emps.filter(function (e) { return e.dept === id && e.mgr; })[0]; }
     function directManager(e) {
         var d = dept(e.dept);
+        if (!d) return null;
         var m = deptManager(e.dept);
         if (m && m.id !== e.id) return m;
         while (d && d.parent) { d = dept(d.parent); m = d && deptManager(d.id); if (m && m.id !== e.id) return m; }
         return null;
     }
+    // التأمينات: المبلغ المتحدد للموظف، ولو فاضي بيتحسب بالنسبة من المرتب
+    function ins(e) {
+        var social = e.social != null ? +e.social : e.salary * S.rates.social / 100;
+        var health = e.health != null ? +e.health : e.salary * S.rates.health / 100;
+        return { social: Math.round(social), health: Math.round(health), total: Math.round(e.salary + social + health) };
+    }
+    function costOf(list) { return list.reduce(function (a, e) { var x = ins(e); a.salary += e.salary; a.social += x.social; a.health += x.health; a.total += x.total; return a; }, { salary: 0, social: 0, health: 0, total: 0 }); }
     function statusPill(s) { return '<span class="pill" style="background:' + ST_COLOR[s] + '">' + esc(s) + '</span>'; }
     function hrPill(s) { return '<span class="hr-pill ' + HR_CLASS[s] + '">' + esc(s) + '</span>'; }
     function chip(i) { return '<span class="item-chip" title="' + esc(i.name + ' — ' + i.status) + '"><i style="background:' + ST_COLOR[i.status] + '"></i><code>' + esc(i.code) + '</code>' + esc(i.name.split(' ').slice(0, 2).join(' ')) + '</span>'; }
-    function toast(msg) { var t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true; }, 3200); }
-    function refresh() { renderKpis(); renderTree(); renderDept(); renderFormer(); renderLeaveSelect(); renderLeaving(); renderClear(); if (!$('drawer').hidden && openId) openEmp(openId); }
+    function toast(msg, bad) { var t = $('toast'); t.textContent = msg; t.style.background = bad ? '#c62828' : '#1f8a43'; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true; }, 3200); }
+    function noPerm(what) { return '<div class="no-perm">الدور «' + esc(role) + '» مالوش صلاحية ' + esc(what) + '.</div>'; }
+    function refresh() { renderKpis(); renderTree(); renderDept(); renderFormer(); renderLeaveSelect(); renderLeaving(); renderClear(); renderSetup(); if (!$('drawer').hidden && openId) openEmp(openId); }
 
     // ---------- KPIs ----------
     function renderKpis() {
-        var act = S.emps;
-        var payroll = act.reduce(function (s, e) { return s + e.salary; }, 0);
-        var withItems = act.filter(function (e) { return itemsOf(e.id).length; }).length;
+        var act = placed(), c = costOf(act), sal = can('salary');
         var k = [
             [act.length, 'موظف على رأس العمل'],
-            [S.depts.length, 'إدارة وقسم'],
-            [showSalary ? payroll.toLocaleString('en-US') : '••••', 'إجمالي المرتبات الشهرية (ج.م)'],
-            [withItems, 'موظف معاه عهدة'],
-            [act.filter(function (e) { return e.hr === 'تحت التعيين'; }).length, 'تحت التعيين'],
-            [act.filter(function (e) { return e.hr === 'إخلاء طرف'; }).length, 'في إخلاء طرف'],
-            [S.items.filter(function (i) { return i.status === ST.sign; }).length, 'عهدة جاري التوقيع']
+            [S.depts.length, 'إدارة وقسم']
         ];
+        if (sal) k.push([fmt(c.salary), 'إجمالي المرتبات (ج.م)'], [fmt(c.social + c.health), 'التأمين الاجتماعي والصحي (ج.م)'], [fmt(c.total), 'إجمالي التكلفة الشهرية (ج.م)']);
+        k.push([act.filter(function (e) { return itemsOf(e.id).length; }).length, 'موظف معاه عهدة'],
+            [S.emps.filter(function (e) { return !e.dept; }).length, 'مستخدم لسه ماتسكنش'],
+            [act.filter(function (e) { return e.hr === 'إخلاء طرف'; }).length, 'في إخلاء طرف']);
         $('kpis').innerHTML = k.map(function (x) { return '<div class="kpi' + (x[0] === 0 ? ' zero' : '') + '"><span class="v">' + x[0] + '</span><span class="l">' + x[1] + '</span></div>'; }).join('');
     }
 
     // ---------- tree ----------
     function nodeHtml(d) {
         var ids = subtree(d.id), people = S.emps.filter(function (e) { return ids.indexOf(e.dept) >= 0; });
-        var pay = people.reduce(function (s, e) { return s + e.salary; }, 0);
+        var c = costOf(people);
         var its = S.items.filter(function (i) { return i.emp && people.some(function (p) { return p.id === i.emp; }); });
         var pend = its.filter(function (i) { return i.status === ST.sign; }).length;
         var m = deptManager(d.id);
         return '<button type="button" class="node' + (d.parent ? '' : ' root') + (sel === d.id ? ' sel' : '') + '" data-dept="' + d.id + '">' +
             '<span class="dn">' + ICON_DEPT + esc(d.name) + '</span>' +
-            '<span class="mg">' + (m ? esc(m.name) + ' — ' + esc(m.title) : 'بدون مدير') + '</span>' +
-            '<span class="stats"><span class="stat">' + people.length + ' موظف</span><span class="stat">' + (showSalary ? pay.toLocaleString('en-US') + ' ج.م' : '•••• ج.م') + '</span>' +
+            '<span class="mg">' + (m ? esc(m.name) + ' — ' + esc(m.title) : 'لسه مالهاش مدير') + '</span>' +
+            '<span class="stats"><span class="stat">' + people.length + ' موظف</span>' + (can('salary') ? '<span class="stat" title="المرتبات + التأمين الاجتماعي والصحي">' + fmt(c.total) + ' ج.م</span>' : '') +
             '<span class="stat">' + its.length + ' عهدة</span>' + (pend ? '<span class="stat warn">' + pend + ' جاري التوقيع</span>' : '') + '</span></button>';
     }
     function branch(d) {
         var ch = kids(d.id).slice().reverse(); // الشجرة متبنية LTR، فبنعكس علشان أول إدارة تبقى على اليمين
         return '<li>' + nodeHtml(d) + (ch.length ? '<ul>' + ch.map(branch).join('') + '</ul>' : '') + '</li>';
     }
-    function renderTree() { $('tree').innerHTML = '<ul>' + branch(S.depts[0]) + '</ul>'; }
+    function renderTree() {
+        var root = S.depts.filter(function (d) { return !d.parent; })[0];
+        $('tree').innerHTML = '<ul>' + branch(root) + '</ul>';
+        $('editTreeBtn').hidden = !(can('structure') || can('place'));
+    }
 
     // ---------- department detail ----------
+    function costCells(e) {
+        if (!can('salary')) return '<td>' + money(0) + '</td>';
+        var x = ins(e);
+        return '<td>' + money(e.salary) + '</td><td class="num">' + fmt(x.social) + (e.social != null ? ' <span class="faint" title="مبلغ متحدد للموظف">*</span>' : '') + '</td><td class="num">' + fmt(x.health) + '</td><td class="cost"><b>' + fmt(x.total) + '</b> ج.م</td>';
+    }
     function empRow(e) {
         var its = itemsOf(e.id), dm = directManager(e);
         return '<tr class="' + (e.mgr ? 'mgr' : '') + '"><td><button type="button" class="emp-link" data-emp="' + e.id + '">' + esc(e.name) + '</button>' + (e.mgr ? ' <span class="faint" style="font-size:12px">(مدير)</span>' : '') + '</td>' +
-            '<td>' + esc(e.title) + '</td><td>' + (dm ? esc(dm.name) : '-') + '</td><td>' + money(e.salary) + '</td><td class="num">' + esc(e.hired) + '</td>' +
+            '<td>' + esc(e.title) + '</td><td>' + (dm ? esc(dm.name) : '-') + '</td>' + costCells(e) + '<td class="num">' + esc(e.hired) + '</td>' +
             '<td>' + hrPill(e.hr) + '</td><td><div class="items">' + (its.length ? its.map(chip).join('') : '<span class="faint">مفيش عهدة</span>') + '</div></td></tr>';
     }
     function renderDept() {
-        var d = dept(sel), ids = subtree(sel);
+        if (!dept(sel)) sel = S.depts[0].id;
+        var d = dept(sel), ids = subtree(sel), sal = can('salary'), cols = sal ? 10 : 7;
+        var heads = '<th>الموظف</th><th>المسمى الوظيفي</th><th>المدير المباشر</th>' + (sal ? '<th>المرتب</th><th>تأمين اجتماعي</th><th>تأمين صحي</th><th>إجمالي التكلفة</th>' : '<th>المرتب</th>') + '<th>تاريخ التعيين</th><th>الحالة</th><th>العهدة (لون = حالة العهدة)</th>';
         var rows = ids.map(function (id) {
             var list = S.emps.filter(function (e) { return e.dept === id; }).sort(function (a, b) { return b.mgr - a.mgr; });
             if (!list.length) return '';
-            return (id !== sel ? '<tr class="sub"><td colspan="7">' + esc(dept(id).name) + '</td></tr>' : '') + list.map(empRow).join('');
+            return (id !== sel ? '<tr class="sub"><td colspan="' + cols + '">' + esc(dept(id).name) + '</td></tr>' : '') + list.map(empRow).join('');
         }).join('');
-        $('deptPanel').innerHTML = '<div class="panel-head">' + ICON_DEPT + esc(d.name) + ' <span class="faint" style="font-weight:400;font-size:12.5px">الموظفين والمسميات والمرتبات وعهدة كل واحد</span>' +
-            '<span style="margin-right:auto"><a class="btn btn-sm btn-success" href="#hire" data-hire-dept="' + d.id + '">تعيين موظف في الإدارة دي</a></span></div>' +
-            '<div class="panel-body"><div class="table-scroll"><table class="data"><thead><tr><th>الموظف</th><th>المسمى الوظيفي</th><th>المدير المباشر</th><th>المرتب</th><th>تاريخ التعيين</th><th>الحالة</th><th>العهدة (لون = حالة العهدة)</th></tr></thead><tbody>' +
-            (rows || '<tr><td colspan="7" class="faint">مفيش موظفين في الإدارة دي لسه</td></tr>') + '</tbody></table></div>' +
+        var people = S.emps.filter(function (e) { return ids.indexOf(e.dept) >= 0; }), c = costOf(people);
+        $('deptPanel').innerHTML = '<div class="panel-head">' + ICON_DEPT + esc(d.name) + ' <span class="faint" style="font-weight:400;font-size:12.5px">الموظفين والمسميات' + (sal ? ' والمرتبات والتأمينات' : '') + ' وعهدة كل واحد</span>' +
+            (can('hire') ? '<span style="margin-right:auto"><a class="btn btn-sm btn-success" href="#hire" data-hire-dept="' + d.id + '">تعيين موظف في الإدارة دي</a></span>' : '') + '</div>' +
+            '<div class="panel-body"><div class="table-scroll"><table class="data"><thead><tr>' + heads + '</tr></thead><tbody>' +
+            (rows || '<tr><td colspan="' + cols + '" class="faint">مفيش موظفين في الإدارة دي لسه</td></tr>') + '</tbody>' +
+            (sal && people.length ? '<tfoot><tr><th colspan="3">الإجمالي (' + people.length + ' موظف)</th><th class="num">' + fmt(c.salary) + '</th><th class="num">' + fmt(c.social) + '</th><th class="num">' + fmt(c.health) + '</th><th class="num">' + fmt(c.total) + ' ج.م</th><th colspan="3"></th></tr></tfoot>' : '') +
+            '</table></div>' +
+            (sal ? '<p class="faint" style="font-size:12px;margin:8px 0 0">التأمين بيتحسب بنسبة ' + S.rates.social + '% اجتماعي و' + S.rates.health + '% صحي من المرتب، إلا اللي جنبه * فمبلغه متحدد للموظف من التسكين.</p>' : '') +
             '<div class="items" style="margin-top:10px;gap:10px">' + Object.keys(ST_COLOR).map(function (s) { return '<span class="item-chip"><i style="background:' + ST_COLOR[s] + '"></i>' + s + '</span>'; }).join('') + '</div></div>';
     }
     function renderFormer() {
@@ -436,17 +527,18 @@ table.data tr.sub td { background: var(--surface-2); font-weight: 700; color: va
         if (!S.former.length) return;
         $('formerPanel').innerHTML = '<div class="panel-head">الموظفين اللي تركوا العمل</div><div class="panel-body"><div class="table-scroll"><table class="data"><thead><tr><th>الموظف</th><th>المسمى</th><th>الإدارة</th><th>آخر يوم</th><th>السبب</th><th>العهد اللي رجّعها</th><th>شهادة إخلاء الطرف</th></tr></thead><tbody>' +
             S.former.map(function (f) {
-                return '<tr><td>' + esc(f.name) + '</td><td>' + esc(f.title) + '</td><td>' + esc(dept(f.dept).name) + '</td><td class="num">' + esc(f.off.last) + '</td><td>' + esc(f.off.reason) + '</td><td>' + (f.off.returned.length ? esc(f.off.returned.join('، ')) : '-') + '</td><td>' + hrPill('ترك العمل') + ' <span class="faint num">' + esc(f.off.cert) + '</span></td></tr>';
+                return '<tr><td>' + esc(f.name) + '</td><td>' + esc(f.title) + '</td><td>' + esc(deptName(f.dept)) + '</td><td class="num">' + esc(f.off.last) + '</td><td>' + esc(f.off.reason) + '</td><td>' + (f.off.returned.length ? esc(f.off.returned.join('، ')) : '-') + '</td><td>' + hrPill('ترك العمل') + ' <span class="faint num">' + esc(f.off.cert) + '</span></td></tr>';
             }).join('') + '</tbody></table></div></div>';
     }
 
     // ---------- custody actions (نفس مسار نظام العهد) ----------
     function itemActions(i, ctx) {
+        var mayLeave = ctx === 'leave' && can('leave');
         if (i.status === ST.sign && !i.returnTo) return '<button type="button" class="btn btn-sm btn-sign" data-act="sign-out" data-code="' + i.code + '">رفع إقرار الاستلام الموقّع</button>' +
-            (ctx === 'leave' ? '<button type="button" class="btn btn-sm" data-act="cancel" data-code="' + i.code + '">إلغاء التسليم (يرجع المخزن)</button>' : '');
+            (mayLeave ? '<button type="button" class="btn btn-sm" data-act="cancel" data-code="' + i.code + '">إلغاء التسليم (يرجع المخزن)</button>' : '');
         if (i.status === ST.sign && i.returnTo) return '<span class="faint" style="font-size:12px">مرتجع، هيبقى «' + esc(i.returnTo) + '»</span><button type="button" class="btn btn-sm btn-sign" data-act="sign-in" data-code="' + i.code + '">رفع إقرار المرتجع الموقّع</button>';
         if (i.status === ST.maint) return '<span class="faint" style="font-size:12px">مع الـ IT، مينفعش يترجع دلوقتي</span><button type="button" class="btn btn-sm" data-act="fix" data-code="' + i.code + '">محاكاة: الـ IT خلّص الصيانة</button>';
-        if (i.status === ST.service && ctx === 'leave') return '<label class="faint" style="font-size:12px" for="rt-' + i.code + '">بعد المرتجع:</label><select id="rt-' + i.code + '"><option>المخزن</option><option>هالك</option><option>مفقودة</option></select>' +
+        if (i.status === ST.service && mayLeave) return '<label class="faint" style="font-size:12px" for="rt-' + i.code + '">بعد المرتجع:</label><select id="rt-' + i.code + '"><option>المخزن</option><option>هالك</option><option>مفقودة</option></select>' +
             '<button type="button" class="btn btn-sm btn-warning" data-act="return" data-code="' + i.code + '">عمل مرتجع</button>';
         return '';
     }
@@ -458,13 +550,13 @@ table.data tr.sub td { background: var(--surface-2); font-weight: 700; color: va
         if (!i) return;
         if (act === 'sign-out') { i.status = ST.service; toast('الإقرار اترفع، و' + i.code + ' بقى «في الخدمة»'); checkOnboardDone(e); }
         if (act === 'cancel') { i.status = ST.store; i.emp = null; toast(i.code + ' رجع المخزن (التسليم اتلغى)'); }
-        if (act === 'return') { var sel2 = $('rt-' + code); i.returnTo = sel2 ? sel2.value : ST.store; i.status = ST.sign; toast('اتعمل سند مرتجع لـ ' + i.code + '، ومستني توقيع الموظف'); }
+        if (act === 'return') { var s2 = $('rt-' + code); i.returnTo = s2 ? s2.value : ST.store; i.status = ST.sign; toast('اتعمل سند مرتجع لـ ' + i.code + '، ومستني توقيع الموظف'); }
         if (act === 'sign-in') { i.status = i.returnTo; if (e && e.off) e.off.returned.push(i.code); i.returnTo = null; i.emp = null; toast('إقرار المرتجع اترفع، و' + i.code + ' بقى «' + i.status + '»'); }
         if (act === 'fix') { i.status = ST.service; toast('الصيانة خلصت، و' + i.code + ' رجع «في الخدمة»'); }
         refresh();
     }
     function checkOnboardDone(e) {
-        if (!e || e.hr !== 'تحت التعيين') return;
+        if (!e || e.hr !== 'تحت التعيين' || !e.onboard) return;
         var allChecks = ONBOARD.every(function (c) { return e.onboard[c[0]]; });
         var allSigned = itemsOf(e.id).every(function (i) { return i.status !== ST.sign; });
         if (allChecks && allSigned) { e.hr = 'نشط'; toast(e.name + ' خلّص إجراءات التعيين وبقى «نشط»'); }
@@ -475,41 +567,58 @@ table.data tr.sub td { background: var(--surface-2); font-weight: 700; color: va
     function openEmp(id) {
         var e = emp(id); if (!e) return closeDrawer();
         openId = id;
-        var its = itemsOf(id), dm = directManager(e);
+        var its = itemsOf(id), dm = directManager(e), x = ins(e);
         var html = '<div class="panel-head">' + esc(e.name) + ' ' + hrPill(e.hr) + '<button type="button" class="btn btn-sm close" data-act="close">إغلاق</button></div><div class="drawer-body">' +
-            '<div class="kv">' + [['المسمى الوظيفي', e.title], ['الإدارة', dept(e.dept).name], ['المدير المباشر', dm ? dm.name : '-'], ['تاريخ التعيين', e.hired], ['الموبايل', e.phone], ['الرقم القومي', e.nid]]
-                .map(function (x) { return '<div><span>' + x[0] + '</span><b>' + esc(x[1]) + '</b></div>'; }).join('') + '<div><span>المرتب الشهري</span><b>' + money(e.salary) + '</b></div></div>';
-        if (e.hr === 'تحت التعيين') {
+            '<div class="kv">' + [['المسمى الوظيفي', e.title || '-'], ['الإدارة', deptName(e.dept)], ['المدير المباشر', dm ? dm.name : '-'], ['تاريخ التعيين', e.hired], ['الموبايل', e.phone], ['الرقم القومي', e.nid]]
+                .map(function (r) { return '<div><span>' + r[0] + '</span><b>' + esc(r[1]) + '</b></div>'; }).join('') + '</div>';
+        if (can('salary') && e.dept) {
+            html += '<div><div class="section-label">المرتب والتأمينات (شهريًا)</div><div class="kv" style="margin-top:4px">' +
+                [['المرتب', e.salary], ['تأمين اجتماعي', x.social], ['تأمين صحي', x.health], ['إجمالي التكلفة', x.total]].map(function (r) { return '<div><span>' + r[0] + '</span><b>' + money(r[1]) + '</b></div>'; }).join('') + '</div></div>';
+        }
+        if (e.hr === 'تحت التعيين' && e.onboard) {
             html += '<div><div class="section-label">إجراءات التعيين</div><div class="checks">' + ONBOARD.map(function (c) {
                 var on = e.onboard[c[0]];
-                return '<label class="check' + (on ? ' done' : '') + '"><input type="checkbox" data-onboard="' + c[0] + '"' + (on ? ' checked' : '') + '> ' + c[1] + '</label>';
+                return '<label class="check' + (on ? ' done' : '') + '"><input type="checkbox" data-onboard="' + c[0] + '"' + (on ? ' checked' : '') + (can('hire') ? '' : ' disabled') + '> ' + c[1] + '</label>';
             }).join('') + '</div><p class="faint" style="margin:6px 0 0;font-size:12.5px">الموظف بيبقى «نشط» لما البنود دي تخلص وإقرارات استلام عهده تترفع.</p></div>';
         }
+        if (!e.dept) html += '<div class="note">المستخدم ده لسه <b>ماتسكنش</b> في أي إدارة. ' + (can('place') ? '<a href="#hrsetup" data-setup-tab="place">سكّنه من الإعدادات</a>' : 'محتاج حد معاه صلاحية «تسكين الموظفين».') + '</div>';
         html += '<div><div class="section-label">العهدة اللي معاه (' + its.length + ')</div><div class="list">' + (its.length ? its.map(function (i) { return itemRow(i, e.hr === 'إخلاء طرف' ? 'leave' : 'emp'); }).join('') : '<div class="faint">مفيش عهدة مع الموظف ده</div>') + '</div></div>';
-        if (e.hr === 'نشط' || e.hr === 'تحت التعيين') html += '<div><a class="btn btn-warning" href="#leave" data-leave-emp="' + e.id + '">إنهاء خدمة الموظف ده</a></div>';
-        if (e.hr === 'إخلاء طرف') html += '<div><a class="btn btn-warning" href="#leave">متابعة إخلاء الطرف</a></div>';
+        if (can('leave') && e.dept && (e.hr === 'نشط' || e.hr === 'تحت التعيين')) html += '<div><a class="btn btn-warning" href="#leave" data-leave-emp="' + e.id + '">إنهاء خدمة الموظف ده</a></div>';
+        if (can('leave') && e.hr === 'إخلاء طرف') html += '<div><a class="btn btn-warning" href="#leave">متابعة إخلاء الطرف</a></div>';
         html += '</div>';
         $('drawer').innerHTML = html; $('drawer').hidden = false; $('scrim').hidden = false;
     }
     function closeDrawer() { openId = null; $('drawer').hidden = true; $('scrim').hidden = true; }
 
     // ---------- hiring wizard ----------
-    var H = { step: 0, d: { name: '', nid: '', phone: '', dept: 'cs', title: '', salary: '', hired: today(), items: [] } };
+    function blankHire() { return { step: 0, d: { name: '', nid: '', phone: '', dept: 'cs', title: '', salary: '', hired: today(), items: [] } }; }
+    var H = blankHire();
     var HSTEPS = ['البيانات الشخصية', 'الإدارة والوظيفة', 'العهدة', 'المراجعة والحفظ'];
-    function deptOptions(v) { return S.depts.map(function (d) { return '<option value="' + d.id + '"' + (d.id === v ? ' selected' : '') + '>' + (d.parent && dept(d.parent).parent ? '— ' : '') + esc(d.name) + '</option>'; }).join(''); }
+    function deptOptions(v, extra) {
+        var out = extra || '';
+        (function walk(id, depth) {
+            var d = dept(id); if (!d) return;
+            out += '<option value="' + d.id + '"' + (d.id === v ? ' selected' : '') + '>' + (depth ? new Array(depth + 1).join('— ') : '') + esc(d.name) + '</option>';
+            kids(id).forEach(function (k) { walk(k.id, depth + 1); });
+        })(S.depts.filter(function (d) { return !d.parent; })[0].id, 0);
+        return out;
+    }
     function renderHire() {
         $('hireSteps').innerHTML = HSTEPS.map(function (s, n) { return '<span class="step' + (n === H.step ? ' on' : n < H.step ? ' ok' : '') + '"><span class="n">' + (n + 1) + '</span>' + s + '</span>'; }).join('');
         var d = H.d, b = '';
+        if (!dept(d.dept)) d.dept = S.depts[0].id;
         if (H.step === 0) b = '<div class="grid-2"><div class="field"><label for="hName">الاسم بالكامل</label><input id="hName" value="' + esc(d.name) + '" placeholder="مثال: مصطفى حسام الدين"></div>' +
             '<div class="field"><label for="hNid">الرقم القومي</label><input id="hNid" dir="ltr" maxlength="14" value="' + esc(d.nid) + '" placeholder="14 رقم"></div>' +
             '<div class="field"><label for="hPhone">الموبايل</label><input id="hPhone" dir="ltr" value="' + esc(d.phone) + '" placeholder="01xxxxxxxxx"></div></div>';
         if (H.step === 1) {
-            var m = deptManager(d.dept);
+            var m = deptManager(d.dept), sal = +d.salary || 0;
             b = '<div class="grid-2"><div class="field"><label for="hDept">الإدارة / القسم</label><select id="hDept">' + deptOptions(d.dept) + '</select></div>' +
                 '<div class="field"><label for="hTitle">المسمى الوظيفي</label><input id="hTitle" value="' + esc(d.title) + '" placeholder="مثال: محاسب"></div>' +
-                '<div class="field"><label for="hSalary">المرتب الشهري (ج.م)</label><input id="hSalary" type="number" min="0" step="100" dir="ltr" value="' + esc(d.salary) + '"></div>' +
+                (can('salary') ? '<div class="field"><label for="hSalary">المرتب الشهري (ج.م)</label><input id="hSalary" type="number" min="0" step="100" dir="ltr" value="' + esc(d.salary) + '"></div>' : '') +
                 '<div class="field"><label for="hHired">تاريخ التعيين</label><input id="hHired" type="date" value="' + esc(d.hired) + '"></div></div>' +
-                '<div class="note" style="margin-top:10px">المدير المباشر هيبقى: <b>' + (m ? esc(m.name) + ' (' + esc(m.title) + ')' : 'مدير الإدارة الأعلى') + '</b> تلقائي من الشجرة.</div>';
+                '<div class="note" style="margin-top:10px">المدير المباشر هيبقى: <b>' + (m ? esc(m.name) + ' (' + esc(m.title) + ')' : 'مدير الإدارة الأعلى') + '</b> تلقائي من الشجرة.' +
+                (can('salary') ? (sal ? ' التأمين الاجتماعي ' + fmt(sal * S.rates.social / 100) + ' والصحي ' + fmt(sal * S.rates.health / 100) + '، وإجمالي التكلفة <b>' + fmt(sal * (1 + (S.rates.social + S.rates.health) / 100)) + ' ج.م</b>.' : ' التأمينات بتتحسب لوحدها من المرتب.')
+                    : ' <br>المرتب بيحدده اللي معاه صلاحية «عرض المرتبات» من تسكين الموظفين.') + '</div>';
         }
         if (H.step === 2) {
             var store = S.items.filter(function (i) { return i.status === ST.store; });
@@ -521,9 +630,9 @@ table.data tr.sub td { background: var(--surface-2); font-weight: 700; color: va
         }
         if (H.step === 3) {
             var picked = S.items.filter(function (i) { return d.items.indexOf(i.code) >= 0; });
-            b = '<div class="summary-box"><div class="kv">' + [['الاسم', d.name], ['الإدارة', dept(d.dept).name], ['المسمى', d.title], ['تاريخ التعيين', d.hired], ['الموبايل', d.phone || '-']]
-                .map(function (x) { return '<div><span>' + x[0] + '</span><b>' + esc(x[1]) + '</b></div>'; }).join('') + '<div><span>المرتب</span><b>' + money(d.salary || 0) + '</b></div></div>' +
-                '<div style="margin-top:10px"><span class="section-label">العهدة</span><div class="items" style="margin-top:4px">' + (picked.length ? picked.map(function (i) { return chip($.extend({}, i, { status: ST.sign })); }).join('') : '<span class="faint">من غير عهدة</span>') + '</div></div></div>' +
+            b = '<div class="summary-box"><div class="kv">' + [['الاسم', d.name], ['الإدارة', deptName(d.dept)], ['المسمى', d.title], ['تاريخ التعيين', d.hired], ['الموبايل', d.phone || '-']]
+                .map(function (r) { return '<div><span>' + r[0] + '</span><b>' + esc(r[1]) + '</b></div>'; }).join('') + (can('salary') ? '<div><span>المرتب</span><b>' + money(d.salary || 0) + '</b></div>' : '') + '</div>' +
+                '<div style="margin-top:10px"><span class="section-label">العهدة</span><div class="items" style="margin-top:4px">' + (picked.length ? picked.map(function (i) { return chip({ code: i.code, name: i.name, status: ST.sign }); }).join('') : '<span class="faint">من غير عهدة</span>') + '</div></div></div>' +
                 '<div class="note" style="margin-top:10px">بعد الحفظ: الموظف هيظهر في الشجرة <b>«تحت التعيين»</b>، وهيتعمل له سند تسليم بالعهد (جاري التوقيع)، وقدامه بنود التعيين: العقد، المستندات، التأمينات، حساب «عهدتي».</div>';
         }
         $('hireBody').innerHTML = b;
@@ -532,20 +641,25 @@ table.data tr.sub td { background: var(--surface-2); font-weight: 700; color: va
         $('hireNext').className = 'btn ' + (H.step === HSTEPS.length - 1 ? 'btn-success' : 'btn-primary');
         $('hireErr').textContent = '';
     }
-    $.extend = function (a, b) { for (var k in b) a[k] = b[k]; return a; };
     function readHire() {
         var d = H.d, v = function (id) { var el = $(id); return el ? el.value.trim() : null; };
         if (H.step === 0) { d.name = v('hName'); d.nid = v('hNid'); d.phone = v('hPhone'); if (d.name.length < 5) return 'اكتب اسم الموظف بالكامل'; if (d.nid && !/^\d{14}$/.test(d.nid)) return 'الرقم القومي 14 رقم'; }
-        if (H.step === 1) { d.dept = v('hDept'); d.title = v('hTitle'); d.salary = v('hSalary'); d.hired = v('hHired'); if (!d.title) return 'اكتب المسمى الوظيفي'; if (!(+d.salary > 0)) return 'اكتب المرتب الشهري'; }
+        if (H.step === 1) {
+            d.dept = v('hDept'); d.title = v('hTitle'); d.hired = v('hHired');
+            if (can('salary')) d.salary = v('hSalary');
+            if (!d.title) return 'اكتب المسمى الوظيفي';
+            if (can('salary') && !(+d.salary > 0)) return 'اكتب المرتب الشهري';
+        }
         return '';
     }
     function saveHire() {
         var d = H.d, id = S.seq++;
-        S.emps.push({ id: id, name: d.name, title: d.title, dept: d.dept, salary: +d.salary, hired: d.hired || today(), hr: 'تحت التعيين', mgr: false, phone: d.phone || '-', nid: d.nid || '-', onboard: { contract: false, docs: false, insurance: false, account: false } });
+        S.emps.push({ id: id, name: d.name, title: d.title, dept: d.dept, salary: +d.salary || 0, hired: d.hired || today(), hr: 'تحت التعيين', mgr: false, social: null, health: null,
+            phone: d.phone || '-', nid: d.nid || '-', onboard: { contract: false, docs: false, insurance: false, account: false } });
         S.items.forEach(function (i) { if (d.items.indexOf(i.code) >= 0) { i.status = ST.sign; i.emp = id; } });
         sel = d.dept;
-        toast('تم تعيين ' + d.name + ' في ' + dept(d.dept).name + (d.items.length ? '، والعهد «جاري التوقيع»' : ''));
-        H = { step: 0, d: { name: '', nid: '', phone: '', dept: 'cs', title: '', salary: '', hired: today(), items: [] } };
+        toast('تم تعيين ' + d.name + ' في ' + deptName(d.dept) + (d.items.length ? '، والعهد «جاري التوقيع»' : ''));
+        H = blankHire();
         location.hash = 'org';
         refresh(); renderHire();
         openEmp(id);
@@ -554,7 +668,7 @@ table.data tr.sub td { background: var(--surface-2); font-weight: 700; color: va
     // ---------- offboarding ----------
     function renderLeaveSelect() {
         var cur = $('leaveEmp').value;
-        var list = S.emps.filter(function (e) { return e.hr === 'نشط' || e.hr === 'تحت التعيين'; });
+        var list = placed().filter(function (e) { return e.hr === 'نشط' || e.hr === 'تحت التعيين'; });
         $('leaveEmp').innerHTML = list.map(function (e) { return '<option value="' + e.id + '">' + esc(e.name) + ' — ' + esc(e.title) + ' (' + itemsOf(e.id).length + ' عهدة)</option>'; }).join('');
         if (cur && list.some(function (e) { return String(e.id) === cur; })) $('leaveEmp').value = cur;
         if (!$('leaveDate').value) $('leaveDate').value = today();
@@ -579,7 +693,7 @@ table.data tr.sub td { background: var(--surface-2); font-weight: 700; color: va
         var why = [];
         if (its.length) why.push('لسه معاه ' + its.length + ' عهدة');
         if (!checksDone) why.push('فيه بنود لسه ماتقفلتش');
-        $('clearPanel').innerHTML = '<div class="panel-head">إخلاء طرف: ' + esc(e.name) + ' ' + hrPill(e.hr) + '<span class="faint" style="font-weight:400;font-size:12.5px">' + esc(e.title) + ' — ' + esc(dept(e.dept).name) + ' — آخر يوم ' + esc(e.off.last) + '</span></div>' +
+        $('clearPanel').innerHTML = '<div class="panel-head">إخلاء طرف: ' + esc(e.name) + ' ' + hrPill(e.hr) + '<span class="faint" style="font-weight:400;font-size:12.5px">' + esc(e.title) + ' — ' + esc(deptName(e.dept)) + ' — آخر يوم ' + esc(e.off.last) + '</span></div>' +
             '<div class="panel-body two-col">' +
             '<div><div class="section-label">1. مرتجع العهد (بنفس مسار نظام العهد)</div><div class="list" style="margin-top:6px">' +
             (its.length ? its.map(function (i) { return itemRow(i, 'leave'); }).join('') : '<div class="note">كل العهد رجعت' + (e.off.returned.length ? ': ' + esc(e.off.returned.join('، ')) : '') + '</div>') + '</div>' +
@@ -606,31 +720,146 @@ table.data tr.sub td { background: var(--surface-2); font-weight: 700; color: va
         toast('اتصدرت شهادة إخلاء الطرف ' + e.off.cert + ' لـ ' + e.name); clearId = null; refresh();
     }
 
-    // ---------- routing & events ----------
+    // ---------- الإعدادات: الهيكل، التسكين، التأمينات، الصلاحيات ----------
+    var SETUP_TABS = [['structure', 'الإدارات والهيكل', 'structure'], ['place', 'تسكين الموظفين', 'place'], ['insurance', 'التأمينات', 'settings'], ['perms', 'الصلاحيات', 'settings']];
+    function setupAllowed() { return SETUP_TABS.filter(function (t) { return can(t[2]); }); }
+    function renderSetup() {
+        var allowed = setupAllowed();
+        if (!allowed.length) { $('setTabs').innerHTML = ''; $('setBody').innerHTML = noPerm('أي جزء من الإعدادات'); return; }
+        if (!allowed.some(function (t) { return t[0] === setTab; })) setTab = allowed[0][0];
+        $('setTabs').innerHTML = allowed.map(function (t) { return '<button type="button" class="' + (t[0] === setTab ? 'on' : '') + '" data-stab="' + t[0] + '">' + t[1] + '</button>'; }).join('');
+        $('setBody').innerHTML = { structure: setupStructure, place: setupPlace, insurance: setupInsurance, perms: setupPerms }[setTab]();
+    }
+    function setupStructure() {
+        var rows = '';
+        (function walk(id, depth) {
+            var d = dept(id); if (!d) return;
+            var sub = subtree(d.id), mgr = deptManager(d.id), members = S.emps.filter(function (e) { return e.dept === d.id; });
+            var parentOpts = S.depts.filter(function (x) { return sub.indexOf(x.id) < 0; }).map(function (x) { return '<option value="' + x.id + '"' + (x.id === d.parent ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('');
+            var mgrOpts = '<option value="">— بدون مدير —</option>' + members.map(function (e) { return '<option value="' + e.id + '"' + (mgr && mgr.id === e.id ? ' selected' : '') + '>' + esc(e.name) + '</option>'; }).join('');
+            var canDel = d.parent && !members.length && !kids(d.id).length;
+            rows += '<tr><td class="lvl"><span class="indent">' + new Array(depth + 1).join('— ') + '</span></td>' +
+                '<td><input type="text" id="dn-' + d.id + '" data-dname="' + d.id + '" value="' + esc(d.name) + '"></td>' +
+                '<td>' + (d.parent ? '<select id="dp-' + d.id + '" data-dparent="' + d.id + '">' + parentOpts + '</select>' : '<span class="faint">أعلى الشجرة</span>') + '</td>' +
+                '<td><select id="dm-' + d.id + '" data-dmgr="' + d.id + '">' + mgrOpts + '</select></td>' +
+                '<td class="num">' + members.length + '</td>' +
+                '<td>' + (d.parent ? '<button type="button" class="btn btn-sm btn-danger" data-ddel="' + d.id + '"' + (canDel ? '' : ' disabled title="فيها موظفين أو أقسام تحتها، انقلهم الأول"') + '>حذف</button>' : '') + '</td></tr>';
+            kids(id).forEach(function (k) { walk(k.id, depth + 1); });
+        })(S.depts.filter(function (d) { return !d.parent; })[0].id, 0);
+        return '<div class="addrow"><div class="field"><label for="newDeptName">اسم الإدارة أو القسم الجديد</label><input id="newDeptName" placeholder="مثال: التسويق"></div>' +
+            '<div class="field"><label for="newDeptParent">تابعة لـ</label><select id="newDeptParent">' + deptOptions('ceo') + '</select></div>' +
+            '<button type="button" class="btn btn-success" data-act="add-dept">إضافة للشجرة</button></div>' +
+            '<div class="table-scroll"><table class="edit" style="min-width:820px"><thead><tr><th style="width:60px">المستوى</th><th>اسم الإدارة</th><th>تابعة لـ</th><th>مدير الإدارة</th><th>عدد الموظفين</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+            '<p class="faint" style="font-size:12.5px;margin:0">أي تغيير هنا بيظهر في الشجرة على طول. نقل إدارة لتحت إدارة تانية بيشيل معاها أقسامها وموظفيها. والمدير بيتختار من موظفين الإدارة نفسها، ومنه بيتحدد «المدير المباشر» لباقي موظفيها.</p>';
+    }
+    function setupPlace() {
+        var sal = can('salary');
+        var list = S.emps.slice().sort(function (a, b) { return (!!a.dept - !!b.dept) || a.id - b.id; });
+        var rows = list.map(function (e) {
+            var x = ins(e);
+            return '<tr class="' + (e.dept ? '' : 'unplaced') + '"><td><button type="button" class="emp-link" data-emp="' + e.id + '">' + esc(e.name) + '</button>' + (e.dept ? '' : '<br><span class="faint" style="font-size:12px">لسه ماتسكنش</span>') + '</td>' +
+                '<td><select id="pd-' + e.id + '" data-pdept="' + e.id + '">' + deptOptions(e.dept, '<option value="">— غير مسكّن —</option>') + '</select></td>' +
+                '<td><input type="text" id="pt-' + e.id + '" data-ptitle="' + e.id + '" value="' + esc(e.title) + '" placeholder="المسمى الوظيفي"></td>' +
+                '<td style="text-align:center"><input type="checkbox" id="pm-' + e.id + '" data-pmgr="' + e.id + '"' + (e.mgr ? ' checked' : '') + (e.dept ? '' : ' disabled') + ' title="مدير الإدارة"></td>' +
+                (sal ? '<td><input type="number" min="0" step="100" id="ps-' + e.id + '" data-psal="' + e.id + '" value="' + (e.salary || '') + '"></td>' +
+                    '<td><input type="number" min="0" step="10" id="pso-' + e.id + '" data-psoc="' + e.id + '" value="' + (e.social != null ? e.social : '') + '" placeholder="' + fmt(e.salary * S.rates.social / 100) + ' (تلقائي)"></td>' +
+                    '<td><input type="number" min="0" step="10" id="ph-' + e.id + '" data-phea="' + e.id + '" value="' + (e.health != null ? e.health : '') + '" placeholder="' + fmt(e.salary * S.rates.health / 100) + ' (تلقائي)"></td>' +
+                    '<td class="cost"><b>' + fmt(x.total) + '</b> ج.م</td>' : '') + '</tr>';
+        }).join('');
+        return '<div class="note">هنا بتسكّن كل مستخدم في مكانه في الشجرة: الإدارة، والمسمى، ومدير الإدارة' + (sal ? '، والمرتب والتأمينات. خانة التأمين لو سبتها فاضية بتتحسب بالنسبة من المرتب، ولو كتبت مبلغ بيتحسب المبلغ ده للموظف.' : '. المرتبات مش ظاهرة لأن الدور ده مالوش صلاحية «عرض المرتبات والتأمينات».') + '</div>' +
+            '<div class="table-scroll"><table class="edit"' + (sal ? '' : ' style="min-width:700px"') + '><thead><tr><th>الموظف</th><th>الإدارة</th><th>المسمى الوظيفي</th><th>مدير الإدارة</th>' +
+            (sal ? '<th>المرتب</th><th>تأمين اجتماعي</th><th>تأمين صحي</th><th>إجمالي التكلفة</th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+    }
+    function setupInsurance() {
+        var ex = 10000;
+        return '<div class="grid-2" style="max-width:640px"><div class="field"><label for="rateSocial">التأمين الاجتماعي (% من المرتب)</label><input id="rateSocial" type="number" min="0" max="100" step="0.25" dir="ltr" value="' + S.rates.social + '"></div>' +
+            '<div class="field"><label for="rateHealth">التأمين الصحي (% من المرتب)</label><input id="rateHealth" type="number" min="0" max="100" step="0.25" dir="ltr" value="' + S.rates.health + '"></div></div>' +
+            '<div class="note" style="max-width:640px">مثال على مرتب ' + fmt(ex) + ' ج.م: تأمين اجتماعي <b>' + fmt(ex * S.rates.social / 100) + '</b> + تأمين صحي <b>' + fmt(ex * S.rates.health / 100) + '</b> = إجمالي تكلفة <b>' + fmt(ex * (1 + (S.rates.social + S.rates.health) / 100)) + ' ج.م</b>.<br>' +
+            'النسب دي افتراضية للتجربة، وبتتظبط حسب اللي الحسابات بتطبقه. وأي موظف ليه مبلغ مختلف (زي الحد الأقصى للأجر التأميني) بيتكتب له من «تسكين الموظفين».</div>';
+    }
+    function setupPerms() {
+        var names = Object.keys(S.roles);
+        return '<div class="note">كل دور بيتدّي الصلاحيات اللي محتاجها بس، وبعدين أي مستخدم بيتربط بدور. جرّب «عرض الصفحة كـ» فوق علشان تشوف كل دور بيشوف إيه.</div>' +
+            '<div class="table-scroll"><table class="perms"><thead><tr><th>الصلاحية</th>' + names.map(function (n) { return '<th>' + esc(n) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+            PERMS.map(function (p) {
+                return '<tr><td><b>' + p[1] + '</b>' + (p[2] ? '<small>' + p[2] + '</small>' : '') + '</td>' + names.map(function (n) {
+                    var on = n === ADMIN || S.roles[n].indexOf(p[0]) >= 0;
+                    return '<td><input type="checkbox" aria-label="' + esc(n + ': ' + p[1]) + '" data-perm="' + p[0] + '" data-role="' + esc(n) + '"' + (on ? ' checked' : '') + (n === ADMIN ? ' disabled' : '') + '></td>';
+                }).join('') + '</tr>';
+            }).join('') + '</tbody></table></div><p class="faint" style="font-size:12.5px;margin:0">مدير النظام معاه كل الصلاحيات دايمًا.</p>';
+    }
+    function setupChange(t) {
+        var id;
+        if ((id = t.dataset.dname)) { var nm = t.value.trim(); if (nm.length < 2) { toast('اسم الإدارة حرفين على الأقل', true); return renderSetup(); } dept(id).name = nm; }
+        else if ((id = t.dataset.dparent)) dept(id).parent = t.value;
+        else if ((id = t.dataset.dmgr)) { S.emps.forEach(function (e) { if (e.dept === id) e.mgr = String(e.id) === t.value; }); }
+        else if ((id = t.dataset.pdept)) { var e1 = emp(+id); e1.dept = t.value || null; e1.mgr = false; if (e1.dept && e1.hr === 'غير مسكّن') e1.hr = 'نشط'; if (!e1.dept) e1.hr = 'غير مسكّن'; }
+        else if ((id = t.dataset.ptitle)) emp(+id).title = t.value.trim();
+        else if ((id = t.dataset.pmgr)) { var e2 = emp(+id); if (t.checked) S.emps.forEach(function (e) { if (e.dept === e2.dept) e.mgr = false; }); e2.mgr = t.checked; }
+        else if ((id = t.dataset.psal)) emp(+id).salary = Math.max(0, +t.value || 0);
+        else if ((id = t.dataset.psoc)) emp(+id).social = t.value === '' ? null : Math.max(0, +t.value);
+        else if ((id = t.dataset.phea)) emp(+id).health = t.value === '' ? null : Math.max(0, +t.value);
+        else if (t.id === 'rateSocial' || t.id === 'rateHealth') S.rates[t.id === 'rateSocial' ? 'social' : 'health'] = Math.min(100, Math.max(0, +t.value || 0));
+        else if (t.dataset.perm) { var list = S.roles[t.dataset.role], i = list.indexOf(t.dataset.perm); if (t.checked && i < 0) list.push(t.dataset.perm); if (!t.checked && i >= 0) list.splice(i, 1); }
+        else return false;
+        refresh(); renderRoleSelect(); route();
+        var again = t.id && $(t.id); if (again && again.focus) again.focus();
+        return true;
+    }
+    function addDept() {
+        var nm = $('newDeptName').value.trim(), parent = $('newDeptParent').value;
+        if (nm.length < 2) { toast('اكتب اسم الإدارة', true); return; }
+        var id = 'd' + (S.deptSeq++);
+        S.depts.push({ id: id, name: nm, parent: parent });
+        sel = id; toast('اتضافت «' + nm + '» تحت «' + deptName(parent) + '»'); refresh();
+    }
+    function delDept(id) {
+        var d = dept(id); if (!d || !d.parent || kids(id).length || S.emps.some(function (e) { return e.dept === id; })) return;
+        S.depts = S.depts.filter(function (x) { return x.id !== id; });
+        if (sel === id) sel = d.parent;
+        toast('اتحذفت «' + d.name + '»'); refresh();
+    }
+
+    // ---------- routing, roles & events ----------
+    var VIEWS = [['org', 'view'], ['hire', 'hire'], ['leave', 'leave'], ['hrsetup', null]];
+    function viewAllowed(v) { return v === 'hrsetup' ? setupAllowed().length > 0 : can(VIEWS.filter(function (x) { return x[0] === v; })[0][1]); }
     function route() {
-        var v = (location.hash || '#org').slice(1); if (['org', 'hire', 'leave'].indexOf(v) < 0) v = 'org';
-        ['org', 'hire', 'leave'].forEach(function (n) { $('view-' + n).hidden = n !== v; });
-        document.querySelectorAll('.nav a').forEach(function (a) { a.classList.toggle('active', a.dataset.view === v); });
+        var v = (location.hash || '#org').slice(1);
+        if (VIEWS.map(function (x) { return x[0]; }).indexOf(v) < 0) v = 'org';
+        if (!viewAllowed(v)) v = VIEWS.map(function (x) { return x[0]; }).filter(viewAllowed)[0] || 'org';
+        VIEWS.forEach(function (x) { $('view-' + x[0]).hidden = x[0] !== v; });
+        document.querySelectorAll('.nav a').forEach(function (a) { a.hidden = !viewAllowed(a.dataset.view); a.classList.toggle('active', a.dataset.view === v); });
+        if (v === 'org' && !can('view')) $('view-org').hidden = true;
+    }
+    function renderRoleSelect() {
+        $('viewAs').innerHTML = Object.keys(S.roles).map(function (n) { return '<option' + (n === role ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('');
     }
     window.addEventListener('hashchange', route);
     document.addEventListener('click', function (ev) {
-        var t = ev.target.closest('[data-dept],[data-emp],[data-act],[data-clear],[data-hire-dept],[data-leave-emp]'); if (!t) return;
+        var t = ev.target.closest('[data-dept],[data-emp],[data-act],[data-clear],[data-hire-dept],[data-leave-emp],[data-stab],[data-ddel],[data-setup-tab]'); if (!t) return;
         if (t.dataset.dept) { sel = t.dataset.dept; renderTree(); renderDept(); return; }
         if (t.dataset.emp) { openEmp(+t.dataset.emp); return; }
+        if (t.dataset.stab) { setTab = t.dataset.stab; renderSetup(); return; }
+        if (t.dataset.setupTab) { setTab = t.dataset.setupTab; closeDrawer(); renderSetup(); return; }
+        if (t.dataset.ddel) { delDept(t.dataset.ddel); return; }
         if (t.dataset.clear) { clearId = +t.dataset.clear; renderClear(); $('clearPanel').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
         if (t.dataset.hireDept) { H.d.dept = t.dataset.hireDept; H.step = 0; renderHire(); return; }
         if (t.dataset.leaveEmp) { closeDrawer(); renderLeaveSelect(); $('leaveEmp').value = t.dataset.leaveEmp; return; }
         var a = t.dataset.act;
         if (a === 'close') return closeDrawer();
         if (a === 'certify') return certify();
+        if (a === 'add-dept') return addDept();
         if (a) custodyAct(a, t.dataset.code);
     });
     document.addEventListener('change', function (ev) {
         var t = ev.target;
-        if (t.dataset.onboard) { var e = emp(openId); e.onboard[t.dataset.onboard] = t.checked; checkOnboardDone(e); refresh(); }
-        if (t.dataset.offboard) { var x = emp(clearId); x.off.checks[t.dataset.offboard] = t.checked; renderClear(); }
-        if (t.dataset.pick) { var arr = H.d.items, i = arr.indexOf(t.dataset.pick); if (t.checked && i < 0) arr.push(t.dataset.pick); if (!t.checked && i >= 0) arr.splice(i, 1); t.closest('label').classList.toggle('on', t.checked); }
-        if (t.id === 'hDept') { H.d.dept = t.value; H.d.title = $('hTitle').value; H.d.salary = $('hSalary').value; H.d.hired = $('hHired').value; renderHire(); }
+        if (t.id === 'viewAs') { role = t.value; closeDrawer(); refresh(); renderHire(); route(); toast('بتشوف الصفحة دلوقتي بصلاحيات «' + role + '»'); return; }
+        if (t.dataset.onboard) { var e = emp(openId); e.onboard[t.dataset.onboard] = t.checked; checkOnboardDone(e); refresh(); return; }
+        if (t.dataset.offboard) { var x = emp(clearId); x.off.checks[t.dataset.offboard] = t.checked; renderClear(); return; }
+        if (t.dataset.pick) { var arr = H.d.items, i = arr.indexOf(t.dataset.pick); if (t.checked && i < 0) arr.push(t.dataset.pick); if (!t.checked && i >= 0) arr.splice(i, 1); t.closest('label').classList.toggle('on', t.checked); return; }
+        if (t.id === 'hDept') { H.d.dept = t.value; H.d.title = $('hTitle').value; if ($('hSalary')) H.d.salary = $('hSalary').value; H.d.hired = $('hHired').value; renderHire(); return; }
+        if (t.id === 'hSalary') { H.d.salary = t.value; H.d.title = $('hTitle').value; H.d.hired = $('hHired').value; H.d.dept = $('hDept').value; renderHire(); return; }
+        setupChange(t);
     });
     $('scrim').addEventListener('click', closeDrawer);
     document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !$('drawer').hidden) closeDrawer(); });
@@ -641,11 +870,10 @@ table.data tr.sub td { background: var(--surface-2); font-weight: 700; color: va
     });
     $('hirePrev').addEventListener('click', function () { readHire(); if (H.step) H.step--; renderHire(); });
     $('leaveStart').addEventListener('click', startLeave);
-    $('toggleSalary').addEventListener('click', function () { showSalary = !showSalary; this.textContent = showSalary ? 'إخفاء المرتبات' : 'إظهار المرتبات'; refresh(); renderHire(); });
-    $('resetData').addEventListener('click', function () { S = seed(); sel = 'ops'; clearId = null; closeDrawer(); refresh(); toast('رجعت البيانات التجريبية زي الأول'); });
+    $('editTreeBtn').addEventListener('click', function () { setTab = can('structure') ? 'structure' : 'place'; });
+    $('resetData').addEventListener('click', function () { S = seed(); sel = 'ops'; clearId = null; role = ADMIN; H = blankHire(); closeDrawer(); renderRoleSelect(); refresh(); renderHire(); route(); toast('رجعت البيانات التجريبية زي الأول'); });
 
-    $('toggleSalary').textContent = 'إخفاء المرتبات';
-    route(); refresh(); renderHire();
+    renderRoleSelect(); route(); refresh(); renderHire();
 })();
 </script>
 </body>
