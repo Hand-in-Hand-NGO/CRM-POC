@@ -1,0 +1,652 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>الموارد البشرية والعهد</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: CMS shell (gradient header + white panels), org tree on top, details below, employee drawer from the left.
+   Single light look on purpose: it mirrors the live HandinHand CMS, which has no dark theme. */
+:root {
+    color-scheme: light;
+    --font: 'Droid Arabic Kufi', 'Noto Kufi Arabic', Tahoma, Arial, sans-serif;
+    --grad: linear-gradient(90deg, #d3f1f8 0%, #ebf6ed 17%, #fff9e4 34%, #f9e7de 47%, #f8f2e4 57%, #d9eaf4 64%, #e9efec 74%, #baeae6 100%);
+    --head-text: #535252;
+    --bg: #f5f6f8;
+    --surface: #ffffff;
+    --surface-2: #eef0f3;
+    --border: #e2e5ea;
+    --box: #f6f6f6;
+    --box-border: #d7dbe0;
+    --text: #1a1d23;
+    --dim: #62697a;
+    --faint: #97a0ad;
+    --primary: #0093e9;
+    --success: #31c860;
+    --danger: #f96a74;
+    --warning: #ff6a00;
+    --line: #b9c3cf;
+    --chip-bg: #e6f1fb;
+    /* حالة العهدة: نفس ألوان نظام العهد */
+    --st-store: #0093e9;
+    --st-sign: #7b5ea7;
+    --st-service: #2fa84f;
+    --st-maint: #f39c12;
+    --st-scrap: #c0392b;
+    --st-lost: #8a9099;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px; line-height: 1.7; direction: rtl; }
+button, input, select, textarea { font-family: inherit; font-size: inherit; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* ---------- header ---------- */
+.topbar { background: var(--grad); border-bottom: 1px solid var(--box-border); position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: #d3f1f8; }
+.wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); max-width: 1500px; margin: 0 auto; }
+.topbar .wrap { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-block: 10px; }
+.brand { display: flex; align-items: center; gap: 8px; color: var(--head-text); font-weight: 700; font-size: 16px; }
+.brand svg { width: 22px; height: 22px; }
+.proto { background: var(--warning); color: #fff; font-size: 12px; font-weight: 600; padding: 2px 12px; border-radius: 12px; }
+.topbar .spacer { flex: 1; }
+.nav { display: flex; gap: 6px; flex-wrap: wrap; }
+.nav a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 10px; color: var(--head-text); text-decoration: none; font-weight: 600; border: 1px solid transparent; }
+.nav a svg { width: 16px; height: 16px; }
+.nav a:hover { background: rgba(255,255,255,.55); }
+.nav a.active { background: #fff; border-color: var(--box-border); color: var(--primary); }
+.nav a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #67b9ec; outline-offset: 2px; }
+
+main.wrap { padding-block: 18px 40px; display: flex; flex-direction: column; gap: 16px; }
+.view[hidden] { display: none !important; }
+h2 { margin: 0; font-size: 18px; text-wrap: balance; }
+h3 { margin: 0; font-size: 15px; }
+.section-label { color: var(--faint); font-size: 12.5px; font-weight: 700; letter-spacing: .2px; }
+
+/* ---------- generic ---------- */
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+.panel-head { background: var(--grad); border-radius: 10px 10px 0 0; padding: 10px 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--head-text); font-weight: 700; border-bottom: 1px solid var(--box-border); }
+.panel-head svg { width: 18px; height: 18px; }
+.panel-body { padding: 14px; }
+.btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #ddd; background: #f4f4f4; color: #444; border-radius: 10px; padding: 6px 12px; cursor: pointer; font-weight: 600; white-space: nowrap; }
+.btn svg { width: 15px; height: 15px; }
+.btn:hover { filter: brightness(.96); }
+.btn[disabled] { opacity: .45; cursor: not-allowed; filter: none; }
+.btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn-success { background: var(--success); border-color: var(--success); color: #fff; }
+.btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn-warning { background: var(--warning); border-color: var(--warning); color: #fff; }
+.btn-sign { background: var(--st-sign); border-color: var(--st-sign); color: #fff; }
+.btn-sm { padding: 3px 9px; font-size: 12.5px; }
+.pill { display: inline-flex; align-items: center; gap: 4px; color: #fff; font-size: 12px; font-weight: 600; padding: 1px 9px; border-radius: 4px; white-space: nowrap; }
+.hr-pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 9px; border-radius: 12px; border: 1px solid; white-space: nowrap; }
+.hr-active { color: #1f8a43; border-color: #9fd9b2; background: #ecf8f0; }
+.hr-new { color: #6b4b98; border-color: #cdbfe6; background: #f4f0fa; }
+.hr-leaving { color: #b25a00; border-color: #ffc999; background: #fff4ea; }
+.hr-left { color: #6b737e; border-color: #cfd4da; background: #f1f3f5; }
+.muted { color: var(--dim); }
+.faint { color: var(--faint); }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field label { font-weight: 700; font-size: 13px; }
+.field input, .field select, .field textarea { border: 1px solid #d2d6de; border-radius: 0; padding: 6px 10px; background: #fff; color: var(--text); width: 100%; }
+.field input:focus, .field select:focus { border-color: #67b9ec; outline: none; }
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.note { background: var(--box); border: 1px solid var(--box-border); border-radius: 10px; padding: 10px 12px; color: var(--dim); font-size: 13px; }
+.note b { color: var(--text); }
+.toast { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); background: #1f8a43; color: #fff; padding: 10px 16px; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.18); z-index: 60; max-width: min(420px, calc(100vw - 32px)); }
+.toast[hidden] { display: none; }
+
+/* ---------- lifecycle strip ---------- */
+.life { display: flex; align-items: stretch; gap: 0; overflow-x: auto; padding: 4px 2px 8px; }
+.life-step { flex: 1 0 150px; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--border); position: relative; min-width: 0; }
+.life-step:first-child { border-radius: 0 10px 10px 0; }
+.life-step:last-child { border-radius: 10px 0 0 10px; }
+.life-step + .life-step { border-right: 0; }
+.life-step b { font-size: 13.5px; }
+.life-step span { font-size: 12px; color: var(--dim); }
+.life-step .k { font-size: 11px; font-weight: 700; color: var(--faint); }
+.life-step.join { box-shadow: inset 0 3px 0 var(--st-store); }
+.life-step.sign { box-shadow: inset 0 3px 0 var(--st-sign); }
+.life-step.work { box-shadow: inset 0 3px 0 var(--st-service); }
+.life-step.leave { box-shadow: inset 0 3px 0 var(--warning); }
+.life-step.done { box-shadow: inset 0 3px 0 var(--st-lost); }
+
+/* ---------- KPIs ---------- */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; display: flex; flex-direction: column; }
+.kpi .v { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpi .l { font-size: 12.5px; color: var(--dim); }
+.kpi.zero .v { color: var(--faint); }
+
+/* ---------- org tree ---------- */
+.tree-scroll { overflow-x: auto; padding: 6px 0 10px; }
+.tree { direction: ltr; display: flex; justify-content: center; min-width: max-content; }
+.tree ul { padding: 20px 0 0; margin: 0; position: relative; display: flex; justify-content: center; }
+.tree > ul { padding-top: 0; }
+.tree li { list-style: none; position: relative; padding: 20px 4px 0; display: flex; flex-direction: column; align-items: center; }
+.tree li::before, .tree li::after { content: ""; position: absolute; top: 0; right: 50%; width: 50%; height: 20px; border-top: 2px solid var(--line); }
+.tree li::after { right: auto; left: 50%; border-left: 2px solid var(--line); }
+.tree li:only-child::before, .tree li:only-child::after { display: none; }
+.tree li:only-child { padding-top: 0; }
+.tree > ul > li { padding-top: 0; }
+.tree li:first-child::before, .tree li:last-child::after { border: 0 none; }
+.tree li:last-child::before { border-right: 2px solid var(--line); border-radius: 0 6px 0 0; }
+.tree li:first-child::after { border-radius: 6px 0 0 0; }
+.tree ul ul::before { content: ""; position: absolute; top: 0; left: 50%; height: 20px; border-left: 2px solid var(--line); }
+.node { direction: rtl; width: 158px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; text-align: right; cursor: pointer; display: flex; flex-direction: column; gap: 3px; color: var(--text); }
+.node:hover { border-color: #9fcff0; }
+.node.sel { border-color: var(--primary); box-shadow: 0 0 0 2px #cfe8fa; }
+.node.root { width: 220px; background: #fbfcfd; }
+.node .dn { font-weight: 700; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.node .dn svg { width: 15px; height: 15px; color: var(--primary); flex: none; }
+.node .mg { font-size: 11.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.node .stats { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.node .stat { font-size: 11px; background: var(--surface-2); border-radius: 6px; padding: 0 6px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.node .stat.warn { background: #f4f0fa; color: #6b4b98; }
+
+/* ---------- department detail ---------- */
+.table-scroll { overflow-x: auto; }
+table.data { width: 100%; border-collapse: collapse; min-width: 860px; }
+table.data th { background: #e9eef3; font-size: 13px; padding: 8px; border: 1px solid var(--border); white-space: nowrap; text-align: right; }
+table.data td { padding: 8px; border: 1px solid var(--border); vertical-align: top; text-align: right; }
+table.data tbody tr:hover td { background: #f96a7412; }
+table.data tr.mgr td { background: #f7fbfe; }
+table.data tr.sub td { background: var(--surface-2); font-weight: 700; color: var(--dim); font-size: 12.5px; padding: 5px 8px; }
+.emp-link { color: var(--primary); font-weight: 700; background: none; border: 0; padding: 0; cursor: pointer; text-align: right; }
+.emp-link:hover { text-decoration: underline; }
+.items { display: flex; flex-wrap: wrap; gap: 4px; }
+.item-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border); border-radius: 15px; padding: 0 8px 0 4px; font-size: 12px; background: #fff; white-space: nowrap; }
+.item-chip i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.item-chip code { font-family: var(--font); direction: ltr; color: var(--dim); }
+.salary-hidden { letter-spacing: 2px; color: var(--faint); }
+
+/* ---------- drawer ---------- */
+.scrim { position: fixed; inset: 0; background: rgba(20,28,36,.35); z-index: 40; }
+.scrim[hidden] { display: none; }
+.drawer { position: fixed; top: 0; bottom: 0; left: 0; width: min(560px, 100vw); background: var(--surface); z-index: 50; box-shadow: 6px 0 30px rgba(0,0,0,.18); display: flex; flex-direction: column;
+    padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: env(safe-area-inset-left, 0px); }
+.drawer[hidden] { display: none; }
+.drawer .panel-head { border-radius: 0; }
+.drawer-body { overflow-y: auto; padding: 14px 16px 24px; display: flex; flex-direction: column; gap: 14px; }
+.close { margin-right: auto; }
+.kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 14px; }
+.kv div { display: flex; flex-direction: column; min-width: 0; }
+.kv span { font-size: 12px; color: var(--faint); }
+.kv b { font-weight: 600; overflow-wrap: anywhere; }
+.list { display: flex; flex-direction: column; gap: 8px; }
+.row-item { border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.row-item .t { flex: 1 1 200px; min-width: 0; }
+.row-item .t small { display: block; color: var(--dim); font-size: 12px; }
+.row-item .acts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.row-item select { border: 1px solid #d2d6de; padding: 3px 6px; background: #fff; }
+.checks { display: flex; flex-direction: column; gap: 6px; }
+.check { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+.check input { width: 16px; height: 16px; accent-color: var(--success); }
+.check.done { background: #f1faf4; border-color: #bfe6cb; }
+
+/* ---------- wizard ---------- */
+.steps { display: flex; gap: 6px; flex-wrap: wrap; }
+.step { display: flex; align-items: center; gap: 6px; padding: 5px 12px 5px 6px; border-radius: 20px; background: var(--surface-2); color: var(--dim); font-weight: 600; font-size: 13px; }
+.step .n { width: 22px; height: 22px; border-radius: 50%; background: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; border: 1px solid var(--border); }
+.step.on { background: var(--primary); color: #fff; }
+.step.on .n { color: var(--primary); border-color: #fff; }
+.step.ok { background: #e7f6ec; color: #1f8a43; }
+.wiz-foot { display: flex; gap: 8px; justify-content: space-between; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 12px; margin-top: 4px; }
+.pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.pick label { display: flex; gap: 8px; align-items: flex-start; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; cursor: pointer; }
+.pick label.on { border-color: var(--primary); background: #f3f9fe; }
+.pick input { margin-top: 5px; accent-color: var(--primary); }
+.pick small { display: block; color: var(--dim); font-size: 12px; }
+.err { color: #c62828; font-size: 13px; }
+.summary-box { border: 1px dashed var(--box-border); border-radius: 10px; padding: 12px; background: #fbfcfd; }
+
+.two-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .two-col { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) { .brand { font-size: 14px; } .nav a { padding: 5px 10px; } }
+@media (prefers-reduced-motion: no-preference) { .node, .btn, .nav a { transition: border-color .15s, background .15s, filter .15s; } }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+    <div class="wrap">
+        <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.2c2.9.3 5 2.6 5 5.8"/></svg> الموارد البشرية</div>
+        <span class="proto">تصور مقترح — بيانات تجريبية</span>
+        <span class="spacer"></span>
+        <nav class="nav" aria-label="أقسام الصفحة">
+            <a href="#org" data-view="org"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="5" rx="1"/><rect x="2.5" y="16.5" width="6" height="5" rx="1"/><rect x="15.5" y="16.5" width="6" height="5" rx="1"/><path d="M12 7.5v4.5M5.5 16.5V12h13v4.5"/></svg> الهيكل التنظيمي</a>
+            <a href="#hire" data-view="hire"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="3.5"/><path d="M3 20c0-3.6 3.1-6.5 7-6.5 1.6 0 3 .5 4.2 1.3"/><path d="M18 14v6M15 17h6"/></svg> تعيين موظف</a>
+            <a href="#leave" data-view="leave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="3.5"/><path d="M3 20c0-3.6 3.1-6.5 7-6.5 1.6 0 3 .5 4.2 1.3"/><path d="M15 17h6"/></svg> إنهاء خدمة</a>
+        </nav>
+    </div>
+</header>
+
+<main class="wrap">
+    <!-- دورة حياة الموظف: ترتيب حقيقي للخطوات -->
+    <section aria-label="دورة حياة الموظف">
+        <div class="section-label">دورة حياة الموظف وعلاقتها بالعهد</div>
+        <div class="life">
+            <div class="life-step join"><span class="k">1 · التعيين</span><b>بيانات الموظف والوظيفة</b><span>الإدارة، المسمى، المدير المباشر، المرتب</span></div>
+            <div class="life-step sign"><span class="k">2 · استلام العهد</span><b>جاري التوقيع</b><span>الأصناف بتطلع من المخزن لحد ما الإقرار الموقّع يترفع</span></div>
+            <div class="life-step work"><span class="k">3 · نشط</span><b>في الخدمة</b><span>الموظف ظاهر في الشجرة بإدارته وعهده</span></div>
+            <div class="life-step leave"><span class="k">4 · إنهاء الخدمة</span><b>إخلاء طرف</b><span>مرتجع كل العهد بإقرار موقّع + قفل الحسابات + التسوية</span></div>
+            <div class="life-step done"><span class="k">5 · ترك العمل</span><b>شهادة إخلاء الطرف</b><span>مابتطلعش غير لما مايبقاش معاه أي عهدة</span></div>
+        </div>
+    </section>
+
+    <!-- ===================== الهيكل التنظيمي ===================== -->
+    <section class="view" id="view-org">
+        <div class="kpis" id="kpis"></div>
+        <div class="panel">
+            <div class="panel-head">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="5" rx="1"/><rect x="2.5" y="16.5" width="6" height="5" rx="1"/><rect x="15.5" y="16.5" width="6" height="5" rx="1"/><path d="M12 7.5v4.5M5.5 16.5V12h13v4.5"/></svg>
+                الهيكل التنظيمي
+                <span class="faint" style="font-weight:400;font-size:12.5px">اضغط على أي إدارة تشوف موظفيها ومرتباتهم وعهدهم</span>
+                <span style="margin-right:auto;display:flex;gap:6px;flex-wrap:wrap">
+                    <button class="btn btn-sm" id="toggleSalary" type="button"></button>
+                    <button class="btn btn-sm" id="resetData" type="button">إعادة البيانات التجريبية</button>
+                </span>
+            </div>
+            <div class="panel-body"><div class="tree-scroll"><div class="tree" id="tree"></div></div></div>
+        </div>
+        <div class="panel" id="deptPanel"></div>
+        <div class="panel" id="formerPanel"></div>
+    </section>
+
+    <!-- ===================== تعيين موظف ===================== -->
+    <section class="view" id="view-hire" hidden>
+        <div class="panel">
+            <div class="panel-head">تعيين موظف جديد</div>
+            <div class="panel-body" style="display:flex;flex-direction:column;gap:14px">
+                <div class="steps" id="hireSteps"></div>
+                <div id="hireBody"></div>
+                <div class="wiz-foot"><button class="btn" id="hirePrev" type="button">السابق</button><span class="err" id="hireErr"></span><button class="btn btn-primary" id="hireNext" type="button">التالي</button></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================== إنهاء خدمة ===================== -->
+    <section class="view" id="view-leave" hidden>
+        <div class="two-col">
+            <div class="panel">
+                <div class="panel-head">بدء إنهاء خدمة موظف</div>
+                <div class="panel-body" style="display:flex;flex-direction:column;gap:12px">
+                    <div class="field"><label for="leaveEmp">الموظف</label><select id="leaveEmp"></select></div>
+                    <div class="grid-2">
+                        <div class="field"><label for="leaveReason">السبب</label><select id="leaveReason"><option>استقالة</option><option>انتهاء العقد</option><option>إنهاء تعاقد من الجمعية</option><option>أخرى</option></select></div>
+                        <div class="field"><label for="leaveDate">آخر يوم عمل</label><input id="leaveDate" type="date"></div>
+                    </div>
+                    <div><button class="btn btn-warning" id="leaveStart" type="button">بدء إخلاء الطرف</button></div>
+                    <div class="note">أول ما تبدأ، الموظف بيبقى <b>«إخلاء طرف»</b>، ومايقدرش يستلم عهد جديدة. شهادة إخلاء الطرف مابتطلعش غير لما <b>كل عهده ترجع بإقرار موقّع</b> وكل البنود تتقفل.</div>
+                </div>
+            </div>
+            <div class="panel" id="leavingPanel"></div>
+        </div>
+        <div class="panel" id="clearPanel"></div>
+    </section>
+</main>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" hidden aria-label="بيانات الموظف"></aside>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+(function () {
+    'use strict';
+    var ST = { store: 'المخزن', sign: 'جاري التوقيع', service: 'في الخدمة', maint: 'جاري الصيانة', scrap: 'هالك', lost: 'مفقودة' };
+    var ST_COLOR = { 'المخزن': 'var(--st-store)', 'جاري التوقيع': 'var(--st-sign)', 'في الخدمة': 'var(--st-service)', 'جاري الصيانة': 'var(--st-maint)', 'هالك': 'var(--st-scrap)', 'مفقودة': 'var(--st-lost)' };
+    var HR_CLASS = { 'نشط': 'hr-active', 'تحت التعيين': 'hr-new', 'إخلاء طرف': 'hr-leaving', 'ترك العمل': 'hr-left' };
+    var ONBOARD = [['contract', 'توقيع عقد العمل'], ['docs', 'استلام المستندات (البطاقة، المؤهل، الفيش)'], ['insurance', 'التسجيل في التأمينات'], ['account', 'إنشاء حساب «عهدتي» على نظام العهد']];
+    var OFFBOARD = [['account', 'قفل حساب «عهدتي» وحسابات الشغل (الإيميل، السيستم)'], ['handover', 'تسليم الشغل والملفات للمدير المباشر'], ['settlement', 'التسوية المالية: آخر مرتب ورصيد الإجازات']];
+    var ICON_DEPT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M9 10h.01M15 10h.01"/></svg>';
+
+    function seed() {
+        var depts = [
+            { id: 'ceo', name: 'الإدارة العليا', parent: null },
+            { id: 'hr', name: 'الموارد البشرية', parent: 'ceo' },
+            { id: 'fin', name: 'المالية', parent: 'ceo' },
+            { id: 'it', name: 'تكنولوجيا المعلومات', parent: 'ceo' },
+            { id: 'ops', name: 'العمليات', parent: 'ceo' },
+            { id: 'visits', name: 'الزيارات', parent: 'ops' },
+            { id: 'factory', name: 'المصنع', parent: 'ops' },
+            { id: 'maint', name: 'الصيانة', parent: 'ops' },
+            { id: 'cs', name: 'خدمة العملاء', parent: 'ceo' },
+            { id: 'admin', name: 'الشؤون الإدارية', parent: 'ceo' }
+        ];
+        var E = function (id, name, title, dept, salary, hired, items, mgr) { return { id: id, name: name, title: title, dept: dept, salary: salary, hired: hired, hr: 'نشط', mgr: !!mgr, phone: '0100' + (1000000 + id * 7919).toString().slice(-7), nid: '2' + (9000000000000 + id * 104729).toString().slice(-13) }; };
+        var emps = [
+            E(1, 'هشام عبد الرحمن', 'المدير التنفيذي', 'ceo', 85000, '2018-03-01', 0, 1),
+            E(2, 'نهى سمير', 'مدير الموارد البشرية', 'hr', 32000, '2019-06-15', 0, 1),
+            E(3, 'ريم أشرف', 'أخصائي موارد بشرية', 'hr', 14000, '2023-02-01'),
+            E(4, 'وليد منصور', 'المدير المالي', 'fin', 38000, '2019-01-10', 0, 1),
+            E(5, 'إسلام فؤاد', 'محاسب', 'fin', 13500, '2022-09-04'),
+            E(6, 'طارق جمال', 'مدير تكنولوجيا المعلومات', 'it', 36000, '2020-04-12', 0, 1),
+            E(7, 'يوسف عادل', 'أخصائي دعم فني', 'it', 12000, '2024-01-07'),
+            E(8, 'باسم رمزي', 'مدير العمليات', 'ops', 40000, '2018-11-20', 0, 1),
+            E(9, 'سارة إبراهيم', 'مشرف زيارات', 'visits', 15000, '2021-05-02', 0, 1),
+            E(10, 'منى علي حسن', 'فني تصنيع', 'factory', 11000, '2022-03-13', 0, 1),
+            E(11, 'محمود السيد', 'فني صيانة', 'maint', 11500, '2021-08-22', 0, 1),
+            E(12, 'أحمد محمد عبد الله', 'رئيس قسم خدمة العملاء', 'cs', 18000, '2020-10-01', 0, 1),
+            E(13, 'كريم حسن مصطفى', 'ممثل خدمة عملاء', 'cs', 9500, '2026-11-29'),
+            E(14, 'عمرو فتحي', 'مدير الشؤون الإدارية', 'admin', 22000, '2019-09-09', 0, 1),
+            E(15, 'ياسمين خالد', 'موظفة استقبال', 'admin', 8500, '2023-07-16')
+        ];
+        emps[12].hr = 'تحت التعيين';
+        emps[12].onboard = { contract: true, docs: true, insurance: false, account: false };
+        var I = function (code, name, status, emp) { return { code: code, name: name, status: status, emp: emp }; };
+        var items = [
+            I('LT-00001', 'Dell Latitude 5420', ST.service, 12), I('LT-00002', 'Lenovo ThinkPad E14', ST.service, 9),
+            I('LT-00003', 'HP ProBook 450 G9', ST.maint, 11), I('LT-00004', 'Apple MacBook Air', ST.service, 14),
+            I('LT-00005', 'Asus VivoBook 15', ST.sign, 10), I('LT-00008', 'HP EliteBook 840 G8', ST.maint, 15),
+            I('LT-00010', 'Dell Latitude 7430', ST.sign, 13), I('LT-00011', 'Lenovo ThinkPad T14', ST.service, 6),
+            I('LT-00013', 'Dell Latitude 7440', ST.service, 1), I('LT-00014', 'HP EliteBook 860', ST.service, 4),
+            I('MB-00001', 'Samsung Galaxy S23', ST.service, 8), I('MB-00003', 'iPhone 13', ST.service, 1),
+            I('LT-00006', 'Dell Vostro 3520', ST.store, null), I('LT-00007', 'Lenovo IdeaPad 3', ST.store, null),
+            I('LT-00012', 'HP 250 G9', ST.store, null), I('MB-00002', 'Samsung Galaxy A15', ST.store, null)
+        ];
+        return { depts: depts, emps: emps, items: items, former: [], seq: 16 };
+    }
+
+    var S = seed(), sel = 'ops', showSalary = true;
+
+    // ---------- helpers ----------
+    function $(id) { return document.getElementById(id); }
+    function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function money(n) { return showSalary ? '<span class="num">' + Number(n).toLocaleString('en-US') + '</span> ج.م' : '<span class="salary-hidden">••••••</span>'; }
+    function today() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+    function emp(id) { return S.emps.filter(function (e) { return e.id === id; })[0]; }
+    function dept(id) { return S.depts.filter(function (d) { return d.id === id; })[0]; }
+    function kids(id) { return S.depts.filter(function (d) { return d.parent === id; }); }
+    function subtree(id) { return [id].concat(kids(id).reduce(function (a, k) { return a.concat(subtree(k.id)); }, [])); }
+    function itemsOf(empId) { return S.items.filter(function (i) { return i.emp === empId; }); }
+    function deptManager(id) { return S.emps.filter(function (e) { return e.dept === id && e.mgr; })[0]; }
+    function directManager(e) {
+        var d = dept(e.dept);
+        var m = deptManager(e.dept);
+        if (m && m.id !== e.id) return m;
+        while (d && d.parent) { d = dept(d.parent); m = d && deptManager(d.id); if (m && m.id !== e.id) return m; }
+        return null;
+    }
+    function statusPill(s) { return '<span class="pill" style="background:' + ST_COLOR[s] + '">' + esc(s) + '</span>'; }
+    function hrPill(s) { return '<span class="hr-pill ' + HR_CLASS[s] + '">' + esc(s) + '</span>'; }
+    function chip(i) { return '<span class="item-chip" title="' + esc(i.name + ' — ' + i.status) + '"><i style="background:' + ST_COLOR[i.status] + '"></i><code>' + esc(i.code) + '</code>' + esc(i.name.split(' ').slice(0, 2).join(' ')) + '</span>'; }
+    function toast(msg) { var t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true; }, 3200); }
+    function refresh() { renderKpis(); renderTree(); renderDept(); renderFormer(); renderLeaveSelect(); renderLeaving(); renderClear(); if (!$('drawer').hidden && openId) openEmp(openId); }
+
+    // ---------- KPIs ----------
+    function renderKpis() {
+        var act = S.emps;
+        var payroll = act.reduce(function (s, e) { return s + e.salary; }, 0);
+        var withItems = act.filter(function (e) { return itemsOf(e.id).length; }).length;
+        var k = [
+            [act.length, 'موظف على رأس العمل'],
+            [S.depts.length, 'إدارة وقسم'],
+            [showSalary ? payroll.toLocaleString('en-US') : '••••', 'إجمالي المرتبات الشهرية (ج.م)'],
+            [withItems, 'موظف معاه عهدة'],
+            [act.filter(function (e) { return e.hr === 'تحت التعيين'; }).length, 'تحت التعيين'],
+            [act.filter(function (e) { return e.hr === 'إخلاء طرف'; }).length, 'في إخلاء طرف'],
+            [S.items.filter(function (i) { return i.status === ST.sign; }).length, 'عهدة جاري التوقيع']
+        ];
+        $('kpis').innerHTML = k.map(function (x) { return '<div class="kpi' + (x[0] === 0 ? ' zero' : '') + '"><span class="v">' + x[0] + '</span><span class="l">' + x[1] + '</span></div>'; }).join('');
+    }
+
+    // ---------- tree ----------
+    function nodeHtml(d) {
+        var ids = subtree(d.id), people = S.emps.filter(function (e) { return ids.indexOf(e.dept) >= 0; });
+        var pay = people.reduce(function (s, e) { return s + e.salary; }, 0);
+        var its = S.items.filter(function (i) { return i.emp && people.some(function (p) { return p.id === i.emp; }); });
+        var pend = its.filter(function (i) { return i.status === ST.sign; }).length;
+        var m = deptManager(d.id);
+        return '<button type="button" class="node' + (d.parent ? '' : ' root') + (sel === d.id ? ' sel' : '') + '" data-dept="' + d.id + '">' +
+            '<span class="dn">' + ICON_DEPT + esc(d.name) + '</span>' +
+            '<span class="mg">' + (m ? esc(m.name) + ' — ' + esc(m.title) : 'بدون مدير') + '</span>' +
+            '<span class="stats"><span class="stat">' + people.length + ' موظف</span><span class="stat">' + (showSalary ? pay.toLocaleString('en-US') + ' ج.م' : '•••• ج.م') + '</span>' +
+            '<span class="stat">' + its.length + ' عهدة</span>' + (pend ? '<span class="stat warn">' + pend + ' جاري التوقيع</span>' : '') + '</span></button>';
+    }
+    function branch(d) {
+        var ch = kids(d.id).slice().reverse(); // الشجرة متبنية LTR، فبنعكس علشان أول إدارة تبقى على اليمين
+        return '<li>' + nodeHtml(d) + (ch.length ? '<ul>' + ch.map(branch).join('') + '</ul>' : '') + '</li>';
+    }
+    function renderTree() { $('tree').innerHTML = '<ul>' + branch(S.depts[0]) + '</ul>'; }
+
+    // ---------- department detail ----------
+    function empRow(e) {
+        var its = itemsOf(e.id), dm = directManager(e);
+        return '<tr class="' + (e.mgr ? 'mgr' : '') + '"><td><button type="button" class="emp-link" data-emp="' + e.id + '">' + esc(e.name) + '</button>' + (e.mgr ? ' <span class="faint" style="font-size:12px">(مدير)</span>' : '') + '</td>' +
+            '<td>' + esc(e.title) + '</td><td>' + (dm ? esc(dm.name) : '-') + '</td><td>' + money(e.salary) + '</td><td class="num">' + esc(e.hired) + '</td>' +
+            '<td>' + hrPill(e.hr) + '</td><td><div class="items">' + (its.length ? its.map(chip).join('') : '<span class="faint">مفيش عهدة</span>') + '</div></td></tr>';
+    }
+    function renderDept() {
+        var d = dept(sel), ids = subtree(sel);
+        var rows = ids.map(function (id) {
+            var list = S.emps.filter(function (e) { return e.dept === id; }).sort(function (a, b) { return b.mgr - a.mgr; });
+            if (!list.length) return '';
+            return (id !== sel ? '<tr class="sub"><td colspan="7">' + esc(dept(id).name) + '</td></tr>' : '') + list.map(empRow).join('');
+        }).join('');
+        $('deptPanel').innerHTML = '<div class="panel-head">' + ICON_DEPT + esc(d.name) + ' <span class="faint" style="font-weight:400;font-size:12.5px">الموظفين والمسميات والمرتبات وعهدة كل واحد</span>' +
+            '<span style="margin-right:auto"><a class="btn btn-sm btn-success" href="#hire" data-hire-dept="' + d.id + '">تعيين موظف في الإدارة دي</a></span></div>' +
+            '<div class="panel-body"><div class="table-scroll"><table class="data"><thead><tr><th>الموظف</th><th>المسمى الوظيفي</th><th>المدير المباشر</th><th>المرتب</th><th>تاريخ التعيين</th><th>الحالة</th><th>العهدة (لون = حالة العهدة)</th></tr></thead><tbody>' +
+            (rows || '<tr><td colspan="7" class="faint">مفيش موظفين في الإدارة دي لسه</td></tr>') + '</tbody></table></div>' +
+            '<div class="items" style="margin-top:10px;gap:10px">' + Object.keys(ST_COLOR).map(function (s) { return '<span class="item-chip"><i style="background:' + ST_COLOR[s] + '"></i>' + s + '</span>'; }).join('') + '</div></div>';
+    }
+    function renderFormer() {
+        $('formerPanel').hidden = !S.former.length;
+        if (!S.former.length) return;
+        $('formerPanel').innerHTML = '<div class="panel-head">الموظفين اللي تركوا العمل</div><div class="panel-body"><div class="table-scroll"><table class="data"><thead><tr><th>الموظف</th><th>المسمى</th><th>الإدارة</th><th>آخر يوم</th><th>السبب</th><th>العهد اللي رجّعها</th><th>شهادة إخلاء الطرف</th></tr></thead><tbody>' +
+            S.former.map(function (f) {
+                return '<tr><td>' + esc(f.name) + '</td><td>' + esc(f.title) + '</td><td>' + esc(dept(f.dept).name) + '</td><td class="num">' + esc(f.off.last) + '</td><td>' + esc(f.off.reason) + '</td><td>' + (f.off.returned.length ? esc(f.off.returned.join('، ')) : '-') + '</td><td>' + hrPill('ترك العمل') + ' <span class="faint num">' + esc(f.off.cert) + '</span></td></tr>';
+            }).join('') + '</tbody></table></div></div>';
+    }
+
+    // ---------- custody actions (نفس مسار نظام العهد) ----------
+    function itemActions(i, ctx) {
+        if (i.status === ST.sign && !i.returnTo) return '<button type="button" class="btn btn-sm btn-sign" data-act="sign-out" data-code="' + i.code + '">رفع إقرار الاستلام الموقّع</button>' +
+            (ctx === 'leave' ? '<button type="button" class="btn btn-sm" data-act="cancel" data-code="' + i.code + '">إلغاء التسليم (يرجع المخزن)</button>' : '');
+        if (i.status === ST.sign && i.returnTo) return '<span class="faint" style="font-size:12px">مرتجع، هيبقى «' + esc(i.returnTo) + '»</span><button type="button" class="btn btn-sm btn-sign" data-act="sign-in" data-code="' + i.code + '">رفع إقرار المرتجع الموقّع</button>';
+        if (i.status === ST.maint) return '<span class="faint" style="font-size:12px">مع الـ IT، مينفعش يترجع دلوقتي</span><button type="button" class="btn btn-sm" data-act="fix" data-code="' + i.code + '">محاكاة: الـ IT خلّص الصيانة</button>';
+        if (i.status === ST.service && ctx === 'leave') return '<label class="faint" style="font-size:12px" for="rt-' + i.code + '">بعد المرتجع:</label><select id="rt-' + i.code + '"><option>المخزن</option><option>هالك</option><option>مفقودة</option></select>' +
+            '<button type="button" class="btn btn-sm btn-warning" data-act="return" data-code="' + i.code + '">عمل مرتجع</button>';
+        return '';
+    }
+    function itemRow(i, ctx) {
+        return '<div class="row-item"><div class="t"><b>' + esc(i.name) + '</b> <code class="muted" style="font-family:var(--font)" dir="ltr">' + esc(i.code) + '</code><small>' + statusPill(i.status) + '</small></div><div class="acts">' + itemActions(i, ctx) + '</div></div>';
+    }
+    function custodyAct(act, code) {
+        var i = S.items.filter(function (x) { return x.code === code; })[0], e = i && emp(i.emp);
+        if (!i) return;
+        if (act === 'sign-out') { i.status = ST.service; toast('الإقرار اترفع، و' + i.code + ' بقى «في الخدمة»'); checkOnboardDone(e); }
+        if (act === 'cancel') { i.status = ST.store; i.emp = null; toast(i.code + ' رجع المخزن (التسليم اتلغى)'); }
+        if (act === 'return') { var sel2 = $('rt-' + code); i.returnTo = sel2 ? sel2.value : ST.store; i.status = ST.sign; toast('اتعمل سند مرتجع لـ ' + i.code + '، ومستني توقيع الموظف'); }
+        if (act === 'sign-in') { i.status = i.returnTo; if (e && e.off) e.off.returned.push(i.code); i.returnTo = null; i.emp = null; toast('إقرار المرتجع اترفع، و' + i.code + ' بقى «' + i.status + '»'); }
+        if (act === 'fix') { i.status = ST.service; toast('الصيانة خلصت، و' + i.code + ' رجع «في الخدمة»'); }
+        refresh();
+    }
+    function checkOnboardDone(e) {
+        if (!e || e.hr !== 'تحت التعيين') return;
+        var allChecks = ONBOARD.every(function (c) { return e.onboard[c[0]]; });
+        var allSigned = itemsOf(e.id).every(function (i) { return i.status !== ST.sign; });
+        if (allChecks && allSigned) { e.hr = 'نشط'; toast(e.name + ' خلّص إجراءات التعيين وبقى «نشط»'); }
+    }
+
+    // ---------- employee drawer ----------
+    var openId = null;
+    function openEmp(id) {
+        var e = emp(id); if (!e) return closeDrawer();
+        openId = id;
+        var its = itemsOf(id), dm = directManager(e);
+        var html = '<div class="panel-head">' + esc(e.name) + ' ' + hrPill(e.hr) + '<button type="button" class="btn btn-sm close" data-act="close">إغلاق</button></div><div class="drawer-body">' +
+            '<div class="kv">' + [['المسمى الوظيفي', e.title], ['الإدارة', dept(e.dept).name], ['المدير المباشر', dm ? dm.name : '-'], ['تاريخ التعيين', e.hired], ['الموبايل', e.phone], ['الرقم القومي', e.nid]]
+                .map(function (x) { return '<div><span>' + x[0] + '</span><b>' + esc(x[1]) + '</b></div>'; }).join('') + '<div><span>المرتب الشهري</span><b>' + money(e.salary) + '</b></div></div>';
+        if (e.hr === 'تحت التعيين') {
+            html += '<div><div class="section-label">إجراءات التعيين</div><div class="checks">' + ONBOARD.map(function (c) {
+                var on = e.onboard[c[0]];
+                return '<label class="check' + (on ? ' done' : '') + '"><input type="checkbox" data-onboard="' + c[0] + '"' + (on ? ' checked' : '') + '> ' + c[1] + '</label>';
+            }).join('') + '</div><p class="faint" style="margin:6px 0 0;font-size:12.5px">الموظف بيبقى «نشط» لما البنود دي تخلص وإقرارات استلام عهده تترفع.</p></div>';
+        }
+        html += '<div><div class="section-label">العهدة اللي معاه (' + its.length + ')</div><div class="list">' + (its.length ? its.map(function (i) { return itemRow(i, e.hr === 'إخلاء طرف' ? 'leave' : 'emp'); }).join('') : '<div class="faint">مفيش عهدة مع الموظف ده</div>') + '</div></div>';
+        if (e.hr === 'نشط' || e.hr === 'تحت التعيين') html += '<div><a class="btn btn-warning" href="#leave" data-leave-emp="' + e.id + '">إنهاء خدمة الموظف ده</a></div>';
+        if (e.hr === 'إخلاء طرف') html += '<div><a class="btn btn-warning" href="#leave">متابعة إخلاء الطرف</a></div>';
+        html += '</div>';
+        $('drawer').innerHTML = html; $('drawer').hidden = false; $('scrim').hidden = false;
+    }
+    function closeDrawer() { openId = null; $('drawer').hidden = true; $('scrim').hidden = true; }
+
+    // ---------- hiring wizard ----------
+    var H = { step: 0, d: { name: '', nid: '', phone: '', dept: 'cs', title: '', salary: '', hired: today(), items: [] } };
+    var HSTEPS = ['البيانات الشخصية', 'الإدارة والوظيفة', 'العهدة', 'المراجعة والحفظ'];
+    function deptOptions(v) { return S.depts.map(function (d) { return '<option value="' + d.id + '"' + (d.id === v ? ' selected' : '') + '>' + (d.parent && dept(d.parent).parent ? '— ' : '') + esc(d.name) + '</option>'; }).join(''); }
+    function renderHire() {
+        $('hireSteps').innerHTML = HSTEPS.map(function (s, n) { return '<span class="step' + (n === H.step ? ' on' : n < H.step ? ' ok' : '') + '"><span class="n">' + (n + 1) + '</span>' + s + '</span>'; }).join('');
+        var d = H.d, b = '';
+        if (H.step === 0) b = '<div class="grid-2"><div class="field"><label for="hName">الاسم بالكامل</label><input id="hName" value="' + esc(d.name) + '" placeholder="مثال: مصطفى حسام الدين"></div>' +
+            '<div class="field"><label for="hNid">الرقم القومي</label><input id="hNid" dir="ltr" maxlength="14" value="' + esc(d.nid) + '" placeholder="14 رقم"></div>' +
+            '<div class="field"><label for="hPhone">الموبايل</label><input id="hPhone" dir="ltr" value="' + esc(d.phone) + '" placeholder="01xxxxxxxxx"></div></div>';
+        if (H.step === 1) {
+            var m = deptManager(d.dept);
+            b = '<div class="grid-2"><div class="field"><label for="hDept">الإدارة / القسم</label><select id="hDept">' + deptOptions(d.dept) + '</select></div>' +
+                '<div class="field"><label for="hTitle">المسمى الوظيفي</label><input id="hTitle" value="' + esc(d.title) + '" placeholder="مثال: محاسب"></div>' +
+                '<div class="field"><label for="hSalary">المرتب الشهري (ج.م)</label><input id="hSalary" type="number" min="0" step="100" dir="ltr" value="' + esc(d.salary) + '"></div>' +
+                '<div class="field"><label for="hHired">تاريخ التعيين</label><input id="hHired" type="date" value="' + esc(d.hired) + '"></div></div>' +
+                '<div class="note" style="margin-top:10px">المدير المباشر هيبقى: <b>' + (m ? esc(m.name) + ' (' + esc(m.title) + ')' : 'مدير الإدارة الأعلى') + '</b> تلقائي من الشجرة.</div>';
+        }
+        if (H.step === 2) {
+            var store = S.items.filter(function (i) { return i.status === ST.store; });
+            b = '<p class="muted" style="margin:0 0 8px">اختار العهد اللي الموظف هيستلمها من المخزن. هتبقى «جاري التوقيع» لحد ما إقرار الاستلام الموقّع يترفع.</p>' +
+                (store.length ? '<div class="pick">' + store.map(function (i) {
+                    var on = d.items.indexOf(i.code) >= 0;
+                    return '<label class="' + (on ? 'on' : '') + '"><input type="checkbox" data-pick="' + i.code + '"' + (on ? ' checked' : '') + '><span><b>' + esc(i.name) + '</b><small dir="ltr" style="text-align:right">' + esc(i.code) + '</small></span></label>';
+                }).join('') + '</div>' : '<div class="faint">مفيش أصناف في المخزن دلوقتي</div>');
+        }
+        if (H.step === 3) {
+            var picked = S.items.filter(function (i) { return d.items.indexOf(i.code) >= 0; });
+            b = '<div class="summary-box"><div class="kv">' + [['الاسم', d.name], ['الإدارة', dept(d.dept).name], ['المسمى', d.title], ['تاريخ التعيين', d.hired], ['الموبايل', d.phone || '-']]
+                .map(function (x) { return '<div><span>' + x[0] + '</span><b>' + esc(x[1]) + '</b></div>'; }).join('') + '<div><span>المرتب</span><b>' + money(d.salary || 0) + '</b></div></div>' +
+                '<div style="margin-top:10px"><span class="section-label">العهدة</span><div class="items" style="margin-top:4px">' + (picked.length ? picked.map(function (i) { return chip($.extend({}, i, { status: ST.sign })); }).join('') : '<span class="faint">من غير عهدة</span>') + '</div></div></div>' +
+                '<div class="note" style="margin-top:10px">بعد الحفظ: الموظف هيظهر في الشجرة <b>«تحت التعيين»</b>، وهيتعمل له سند تسليم بالعهد (جاري التوقيع)، وقدامه بنود التعيين: العقد، المستندات، التأمينات، حساب «عهدتي».</div>';
+        }
+        $('hireBody').innerHTML = b;
+        $('hirePrev').disabled = H.step === 0;
+        $('hireNext').textContent = H.step === HSTEPS.length - 1 ? 'حفظ وتعيين الموظف' : 'التالي';
+        $('hireNext').className = 'btn ' + (H.step === HSTEPS.length - 1 ? 'btn-success' : 'btn-primary');
+        $('hireErr').textContent = '';
+    }
+    $.extend = function (a, b) { for (var k in b) a[k] = b[k]; return a; };
+    function readHire() {
+        var d = H.d, v = function (id) { var el = $(id); return el ? el.value.trim() : null; };
+        if (H.step === 0) { d.name = v('hName'); d.nid = v('hNid'); d.phone = v('hPhone'); if (d.name.length < 5) return 'اكتب اسم الموظف بالكامل'; if (d.nid && !/^\d{14}$/.test(d.nid)) return 'الرقم القومي 14 رقم'; }
+        if (H.step === 1) { d.dept = v('hDept'); d.title = v('hTitle'); d.salary = v('hSalary'); d.hired = v('hHired'); if (!d.title) return 'اكتب المسمى الوظيفي'; if (!(+d.salary > 0)) return 'اكتب المرتب الشهري'; }
+        return '';
+    }
+    function saveHire() {
+        var d = H.d, id = S.seq++;
+        S.emps.push({ id: id, name: d.name, title: d.title, dept: d.dept, salary: +d.salary, hired: d.hired || today(), hr: 'تحت التعيين', mgr: false, phone: d.phone || '-', nid: d.nid || '-', onboard: { contract: false, docs: false, insurance: false, account: false } });
+        S.items.forEach(function (i) { if (d.items.indexOf(i.code) >= 0) { i.status = ST.sign; i.emp = id; } });
+        sel = d.dept;
+        toast('تم تعيين ' + d.name + ' في ' + dept(d.dept).name + (d.items.length ? '، والعهد «جاري التوقيع»' : ''));
+        H = { step: 0, d: { name: '', nid: '', phone: '', dept: 'cs', title: '', salary: '', hired: today(), items: [] } };
+        location.hash = 'org';
+        refresh(); renderHire();
+        openEmp(id);
+    }
+
+    // ---------- offboarding ----------
+    function renderLeaveSelect() {
+        var cur = $('leaveEmp').value;
+        var list = S.emps.filter(function (e) { return e.hr === 'نشط' || e.hr === 'تحت التعيين'; });
+        $('leaveEmp').innerHTML = list.map(function (e) { return '<option value="' + e.id + '">' + esc(e.name) + ' — ' + esc(e.title) + ' (' + itemsOf(e.id).length + ' عهدة)</option>'; }).join('');
+        if (cur && list.some(function (e) { return String(e.id) === cur; })) $('leaveEmp').value = cur;
+        if (!$('leaveDate').value) $('leaveDate').value = today();
+    }
+    var clearId = null;
+    function renderLeaving() {
+        var list = S.emps.filter(function (e) { return e.hr === 'إخلاء طرف'; });
+        $('leavingPanel').innerHTML = '<div class="panel-head">موظفين في إخلاء طرف (' + list.length + ')</div><div class="panel-body"><div class="list">' +
+            (list.length ? list.map(function (e) {
+                var left = itemsOf(e.id).length;
+                return '<div class="row-item"><div class="t"><b>' + esc(e.name) + '</b><small>' + esc(e.off.reason) + ' — آخر يوم ' + esc(e.off.last) + '</small></div><div class="acts">' +
+                    (left ? '<span class="pill" style="background:var(--warning)">' + left + ' عهدة لسه معاه</span>' : '<span class="pill" style="background:var(--st-service)">العهد رجعت كلها</span>') +
+                    '<button type="button" class="btn btn-sm btn-primary" data-clear="' + e.id + '">فتح</button></div></div>';
+            }).join('') : '<div class="faint">مفيش حد في إخلاء طرف دلوقتي. اختار موظف واضغط «بدء إخلاء الطرف».</div>') + '</div></div>';
+    }
+    function renderClear() {
+        var e = clearId && emp(clearId);
+        if (!e || e.hr !== 'إخلاء طرف') { e = S.emps.filter(function (x) { return x.hr === 'إخلاء طرف'; })[0]; clearId = e ? e.id : null; }
+        $('clearPanel').hidden = !e;
+        if (!e) return;
+        var its = itemsOf(e.id), checksDone = OFFBOARD.every(function (c) { return e.off.checks[c[0]]; }), ready = !its.length && checksDone;
+        var why = [];
+        if (its.length) why.push('لسه معاه ' + its.length + ' عهدة');
+        if (!checksDone) why.push('فيه بنود لسه ماتقفلتش');
+        $('clearPanel').innerHTML = '<div class="panel-head">إخلاء طرف: ' + esc(e.name) + ' ' + hrPill(e.hr) + '<span class="faint" style="font-weight:400;font-size:12.5px">' + esc(e.title) + ' — ' + esc(dept(e.dept).name) + ' — آخر يوم ' + esc(e.off.last) + '</span></div>' +
+            '<div class="panel-body two-col">' +
+            '<div><div class="section-label">1. مرتجع العهد (بنفس مسار نظام العهد)</div><div class="list" style="margin-top:6px">' +
+            (its.length ? its.map(function (i) { return itemRow(i, 'leave'); }).join('') : '<div class="note">كل العهد رجعت' + (e.off.returned.length ? ': ' + esc(e.off.returned.join('، ')) : '') + '</div>') + '</div>' +
+            '<p class="faint" style="font-size:12.5px;margin:8px 0 0">«عمل مرتجع» بيعمل سند مرتجع والعهدة بتبقى «جاري التوقيع». ولما إقرار المرتجع الموقّع يترفع، بتبقى المخزن أو هالك أو مفقودة.</p></div>' +
+            '<div><div class="section-label">2. بنود إخلاء الطرف</div><div class="checks" style="margin-top:6px">' + OFFBOARD.map(function (c) {
+                var on = e.off.checks[c[0]];
+                return '<label class="check' + (on ? ' done' : '') + '"><input type="checkbox" data-offboard="' + c[0] + '"' + (on ? ' checked' : '') + '> ' + c[1] + '</label>';
+            }).join('') + '</div>' +
+            '<div style="margin-top:14px;display:flex;flex-direction:column;gap:6px;align-items:flex-start"><div class="section-label">3. شهادة إخلاء الطرف</div>' +
+            '<button type="button" class="btn btn-success" data-act="certify"' + (ready ? '' : ' disabled') + '>إصدار شهادة إخلاء الطرف</button>' +
+            (ready ? '<span class="muted" style="font-size:12.5px">كل حاجة خلصت. الموظف هيتشال من الشجرة ويتنقل للي تركوا العمل.</span>' : '<span class="err">مينفعش لسه: ' + why.join('، ') + '</span>') + '</div></div></div>';
+    }
+    function startLeave() {
+        var e = emp(+$('leaveEmp').value); if (!e) return;
+        e.hr = 'إخلاء طرف';
+        e.off = { reason: $('leaveReason').value, last: $('leaveDate').value || today(), checks: { account: false, handover: false, settlement: false }, returned: [] };
+        clearId = e.id; toast('بدأ إخلاء طرف ' + e.name); refresh();
+        $('clearPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    function certify() {
+        var e = emp(clearId); if (!e) return;
+        e.hr = 'ترك العمل'; e.off.cert = 'EKH-' + new Date().getFullYear() + '-' + String(S.former.length + 1).padStart(4, '0');
+        S.former.unshift(e); S.emps = S.emps.filter(function (x) { return x.id !== e.id; });
+        toast('اتصدرت شهادة إخلاء الطرف ' + e.off.cert + ' لـ ' + e.name); clearId = null; refresh();
+    }
+
+    // ---------- routing & events ----------
+    function route() {
+        var v = (location.hash || '#org').slice(1); if (['org', 'hire', 'leave'].indexOf(v) < 0) v = 'org';
+        ['org', 'hire', 'leave'].forEach(function (n) { $('view-' + n).hidden = n !== v; });
+        document.querySelectorAll('.nav a').forEach(function (a) { a.classList.toggle('active', a.dataset.view === v); });
+    }
+    window.addEventListener('hashchange', route);
+    document.addEventListener('click', function (ev) {
+        var t = ev.target.closest('[data-dept],[data-emp],[data-act],[data-clear],[data-hire-dept],[data-leave-emp]'); if (!t) return;
+        if (t.dataset.dept) { sel = t.dataset.dept; renderTree(); renderDept(); return; }
+        if (t.dataset.emp) { openEmp(+t.dataset.emp); return; }
+        if (t.dataset.clear) { clearId = +t.dataset.clear; renderClear(); $('clearPanel').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+        if (t.dataset.hireDept) { H.d.dept = t.dataset.hireDept; H.step = 0; renderHire(); return; }
+        if (t.dataset.leaveEmp) { closeDrawer(); renderLeaveSelect(); $('leaveEmp').value = t.dataset.leaveEmp; return; }
+        var a = t.dataset.act;
+        if (a === 'close') return closeDrawer();
+        if (a === 'certify') return certify();
+        if (a) custodyAct(a, t.dataset.code);
+    });
+    document.addEventListener('change', function (ev) {
+        var t = ev.target;
+        if (t.dataset.onboard) { var e = emp(openId); e.onboard[t.dataset.onboard] = t.checked; checkOnboardDone(e); refresh(); }
+        if (t.dataset.offboard) { var x = emp(clearId); x.off.checks[t.dataset.offboard] = t.checked; renderClear(); }
+        if (t.dataset.pick) { var arr = H.d.items, i = arr.indexOf(t.dataset.pick); if (t.checked && i < 0) arr.push(t.dataset.pick); if (!t.checked && i >= 0) arr.splice(i, 1); t.closest('label').classList.toggle('on', t.checked); }
+        if (t.id === 'hDept') { H.d.dept = t.value; H.d.title = $('hTitle').value; H.d.salary = $('hSalary').value; H.d.hired = $('hHired').value; renderHire(); }
+    });
+    $('scrim').addEventListener('click', closeDrawer);
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !$('drawer').hidden) closeDrawer(); });
+    $('hireNext').addEventListener('click', function () {
+        var err = readHire(); if (err) { $('hireErr').textContent = err; return; }
+        if (H.step === HSTEPS.length - 1) return saveHire();
+        H.step++; renderHire();
+    });
+    $('hirePrev').addEventListener('click', function () { readHire(); if (H.step) H.step--; renderHire(); });
+    $('leaveStart').addEventListener('click', startLeave);
+    $('toggleSalary').addEventListener('click', function () { showSalary = !showSalary; this.textContent = showSalary ? 'إخفاء المرتبات' : 'إظهار المرتبات'; refresh(); renderHire(); });
+    $('resetData').addEventListener('click', function () { S = seed(); sel = 'ops'; clearId = null; closeDrawer(); refresh(); toast('رجعت البيانات التجريبية زي الأول'); });
+
+    $('toggleSalary').textContent = 'إخفاء المرتبات';
+    route(); refresh(); renderHire();
+})();
+</script>
+</body>
+</html>
