@@ -455,8 +455,6 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .doc-req .label { font-size: 12.5px; padding: 4px 9px; }
 .ct-dur { margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .ct-dur .checkbox-inline { padding-top: 0; }
-.contract-alert { background: #fff8ec; }
-.contract-alert a { font-weight: 700; }
 .hire-user select { display: inline-block; width: auto; min-width: 240px; margin: 0 6px; }
 .hr-link select { min-width: 260px; }
 .hr-tabs .badge { background: #f96a74; }

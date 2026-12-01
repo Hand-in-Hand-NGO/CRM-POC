@@ -2250,16 +2250,6 @@
         var ch = hrKids(d.id).slice().reverse(); // الشجرة متبنية LTR، فبنعكس علشان أول إدارة تبقى على اليمين
         return '<li>' + hrNode(d) + (ch.length ? '<ul>' + ch.map(hrBranch).join('') + '</ul>' : '') + '</li>';
     }
-    // تنبيه العقود اللي قربت تخلص أو خلصت
-    function hrContractAlert() {
-        var list = S.hr.employees.filter(function (e) { return e.contract && (e.contract.state === 'soon' || e.contract.state === 'expired'); })
-            .sort(function (a, b) { return a.contract.days_left - b.contract.days_left; });
-        if (!list.length) return '';
-        var exp = list.filter(function (e) { return e.contract.state === 'expired'; }).length;
-        return '<div class="maint-alert contract-alert"><i class="fa fa-file-text-o"></i><span>' + (exp ? '<b>' + exp + '</b> عقد خلص' : '') + (exp && list.length > exp ? ' و' : '') +
-            (list.length > exp ? '<b>' + (list.length - exp) + '</b> عقد هيخلص خلال ' + S.hr.warn_days + ' يوم' : '') + ': ' +
-            list.slice(0, 6).map(function (e) { return '<a href="#" data-hr-emp="' + e.id + '">' + esc(e.name) + '</a> ' + contractPill(e.contract); }).join('، ') + (list.length > 6 ? ' …' : '') + '</span></div>';
-    }
     function drawHrOrg() {
         var placed = S.hr.employees.filter(function (e) { return e.dept_id; }), sal = has('hr_salary'), c = hrCost(placed);
         if (!S.hrSel || !hrDept(S.hrSel)) S.hrSel = hrRoot().id;
@@ -2273,7 +2263,7 @@
             k(placed.filter(function (e) { return e.items.length; }).length, 'موظف معاه عهدة') +
             k(S.hr.employees.filter(function (e) { return !e.dept_id; }).length, 'موظف لسه ماتسكنش', has('hr_place') ? '#hrsetup' : '') +
             k(S.hr.employees.filter(function (e) { return e.hr_status === 'إخلاء طرف'; }).length, 'في إخلاء طرف', has('hr_leave') ? '#hrleave' : '') + '</div>' +
-            hrContractAlert() + '<div class="box"><div class="org-scroll"><div class="org-tree"><ul>' + hrBranch(hrRoot()) + '</ul></div></div></div>';
+            '<div class="box"><div class="org-scroll"><div class="org-tree"><ul>' + hrBranch(hrRoot()) + '</ul></div></div></div>';
         // موظفين الإدارة المختارة (وكل الأقسام اللي تحتها)
         // نشط / غير نشط / الكل
         var show = S.hrShow || 'active', src = show === 'inactive' ? S.hr.former : show === 'all' ? S.hr.employees.concat(S.hr.former) : S.hr.employees;
