@@ -2138,7 +2138,7 @@
 
     // ------------------------------------------------------------ سيستم الـ HR
     // الهيكل التنظيمي والتسكين والمرتبات والتأمينات، والتعيين وإخلاء الطرف — نفس الموظفين ونفس العهد
-    var HR_PILL = { 'نشط': 'hr-active', 'تحت التعيين': 'hr-new', 'إخلاء طرف': 'hr-leaving', 'ترك العمل': 'hr-left' };
+    var HR_PILL = { 'نشط': 'hr-active', 'إخلاء طرف': 'hr-leaving', 'ترك العمل': 'hr-left' };
     function hrPill(s) { return '<span class="hr-pill ' + (HR_PILL[s] || 'hr-left') + '">' + esc(s) + '</span>'; }
     function hrNum(n) { return Math.round(+n || 0).toLocaleString('en-US'); }
     function hrDept(id) { return S.hr.depts.filter(function (d) { return d.id === id; })[0]; }
@@ -2217,14 +2217,13 @@
         var html = '<div class="page-head"><h3><i class="fa fa-sitemap"></i> الهيكل التنظيمي</h3><div class="page-actions">' +
             (has('hr_hire') ? '<a class="btn btn-success btn-action" href="#hrhire"><i class="fa fa-user-plus"></i> تعيين موظف</a> ' : '') +
             (has('hr_structure') || has('hr_place') ? '<a class="btn btn-default btn-action" href="#hrsetup"><i class="fa fa-sliders"></i> تعديل الهيكل والتسكين</a>' : '') + '</div></div>' +
-            '<div class="hr-life">' + [['1 · التعيين', 'بيانات الموظف والوظيفة', 'st-store'], ['2 · استلام العهد', 'جاري التوقيع لحد رفع الإقرار', 'st-sign'], ['3 · نشط', 'في الخدمة', 'st-service'],
+            '<div class="hr-life">' + [['1 · التعيين', 'الموظف بيبقى نشط على طول', 'st-store'], ['2 · استلام العهد', 'العهد جاري التوقيع لحد رفع الإقرار', 'st-sign'], ['3 · في الخدمة', 'العهد مع الموظف', 'st-service'],
                 ['4 · إنهاء الخدمة', 'مرتجع العهد بإقرار موقّع + البنود', 'st-maint'], ['5 · ترك العمل', 'شهادة إخلاء الطرف', 'st-lost']].map(function (x) { return '<div class="hr-life-step ' + x[2] + '"><small>' + x[0] + '</small><b>' + x[1] + '</b></div>'; }).join('') + '</div>' +
             '<div class="vs-kpi-grid hr-kpis">' + k(placed.length, 'موظف على رأس العمل') + k(S.hr.depts.length, 'إدارة وقسم') +
             (sal ? k(hrNum(c.salary), 'إجمالي المرتبات (ج.م)') + k(hrNum(c.social + c.health), 'التأمين الاجتماعي والصحي (ج.م)') + k(hrNum(c.inc), 'حوافز الشهر (ج.م)', has('hr_incentives') ? '#hrincentives' : '') +
                 k(hrNum(c.bonus), 'البونس السنوي (ج.م)', has('hr_incentives') || has('hr_rate') ? '#hrrate' : '') + k(hrNum(c.total), 'إجمالي التكلفة الشهرية (ج.م)') + k(hrNum(c.annual), 'التكلفة السنوية (ج.م)') : '') +
             k(placed.filter(function (e) { return e.items.length; }).length, 'موظف معاه عهدة') +
             k(S.hr.employees.filter(function (e) { return !e.dept_id; }).length, 'موظف لسه ماتسكنش', has('hr_place') ? '#hrsetup' : '') +
-            k(S.hr.employees.filter(function (e) { return e.hr_status === 'تحت التعيين'; }).length, 'تحت التعيين') +
             k(S.hr.employees.filter(function (e) { return e.hr_status === 'إخلاء طرف'; }).length, 'في إخلاء طرف', has('hr_leave') ? '#hrleave' : '') + '</div>' +
             hrContractAlert() + '<div class="box"><div class="org-scroll"><div class="org-tree"><ul>' + hrBranch(hrRoot()) + '</ul></div></div></div>';
         // موظفين الإدارة المختارة (وكل الأقسام اللي تحتها)
@@ -2394,8 +2393,6 @@
                 confirmBox('فك ربط حساب الدخول من الموظف ده؟ «عهدتي» مش هتشتغل للحساب لحد ما يتربط تاني.').then(function () {
                     api('hr.link_user', { employee_id: S.hrProfileId, user_id: 0 }).then(function () { toast('اتفك الربط'); current.reload(); });
                 });
-            }).on('change', '[data-hr-onboard]', function () {
-                api('hr.onboard', { employee_id: S.hrProfileId, key: $(this).data('hr-onboard'), done: this.checked ? 1 : 0 }).then(function () { current.reload(); });
             }).on('click', '[data-dur]', function () {
                 var y = $(this).data('dur'), s = $('#ctStart').val();
                 $('#ctEnd').val(y && s ? addYears(s, +y) : '').prop('disabled', !y);
@@ -2432,7 +2429,7 @@
         var haveKinds = docs.map(function (d) { return d.kind; }), missing = P.required_docs.filter(function (k) { return haveKinds.indexOf(k) < 0; });
         var tile = function (num, lbl, extra) { return '<div class="vs-kpi"><span class="num">' + num + '</span><span class="lbl">' + lbl + '</span>' + (extra || '') + '</div>'; };
         var html = '<div class="page-head"><h3><i class="fa fa-id-card-o"></i> بروفايل الموظف</h3><div class="page-actions"><a class="btn btn-default btn-action" href="#hrorg"><i class="fa fa-arrow-right"></i> الهيكل التنظيمي</a> ' +
-            (has('hr_leave') && e.dept_id && (e.hr_status === 'نشط' || e.hr_status === 'تحت التعيين') ? '<a class="btn btn-warning btn-action" href="#hrleave" data-hr-leave-emp="' + e.id + '"><i class="fa fa-user-times"></i> إنهاء الخدمة</a>' : '') + '</div></div>' +
+            (has('hr_leave') && e.dept_id && e.hr_status === 'نشط' ? '<a class="btn btn-warning btn-action" href="#hrleave" data-hr-leave-emp="' + e.id + '"><i class="fa fa-user-times"></i> إنهاء الخدمة</a>' : '') + '</div></div>' +
             '<div class="box profile-head"><div class="ph-main"><div class="ph-avatar">' + esc(e.name.trim().charAt(0)) + '</div><div><h2>' + esc(e.name) + ' ' + hrPill(e.hr_status) + '</h2>' +
             '<div class="info-label">' + esc(e.title || 'من غير مسمى') + ' — ' + esc(hrDeptName(e.dept_id)) + (e.code ? ' — <span dir="ltr">' + esc(e.code) + '</span>' : '') + '</div>' +
             '<div class="ph-acc">' + (e.account ? '<i class="fa fa-user-circle"></i> حساب الدخول: <b dir="ltr">' + esc(e.account.username) + '</b>' + (+e.account.active ? '' : ' <span class="label label-default">موقوف</span>') : '<i class="fa fa-user-o"></i> <span class="info-label">مش مربوط بحساب مستخدم</span>') + '</div></div></div>' +
@@ -2458,12 +2455,6 @@
                 '<button class="btn btn-primary btn-action" id="linkUser"' + ((S.hrUsers || []).length ? '' : ' disabled') + '><i class="fa fa-link"></i> اسند الموظف للحساب ده</button>' +
                 '<p class="info-label small">الحسابات بتتعمل من «المستخدمين والصلاحيات»، وهنا بتربط بيانات الموظف بحسابه.</p></div>';
             else html += '<p class="info-label">مش مربوط بحساب.</p>';
-            if (e.hr_status === 'تحت التعيين') {
-                html += '<div class="vs-group-label"><i class="fa fa-check-square-o"></i> إجراءات التعيين</div><div class="hr-checks">' + Object.keys(S.hr.onboard).map(function (k) {
-                    var on = !!(e.onboard || {})[k];
-                    return '<label class="hr-check' + (on ? ' done' : '') + '"><input type="checkbox" data-hr-onboard="' + k + '"' + (on ? ' checked' : '') + (has('hr_hire') ? '' : ' disabled') + '> ' + esc(S.hr.onboard[k]) + (k === 'contract' ? ' <small class="info-label">(بيتعلّم لوحده لما العقد الموقّع يترفع)</small>' : '') + '</label>';
-                }).join('') + '</div>';
-            }
         }
         if (tab === 'contracts') {
             if (!e.contracts) html += noDocs;
@@ -2609,7 +2600,7 @@
             b = '<div class="emp-info">' + [['الاسم', d.name], ['حساب الدخول', acc ? acc.username : 'من غير حساب'], ['الإدارة', hrDeptName(+d.dept_id)], ['المسمى', d.title], ['تاريخ التعيين', d.hire_date], ['الموبايل', d.phone || '-']].map(function (x) { return '<span><span class="info-label">' + x[0] + ':</span> ' + esc(x[1]) + '</span>'; }).join('') +
                 (has('hr_salary') ? '<span><span class="info-label">المرتب:</span> ' + money(d.salary) + '</span>' : '') + '</div>' +
                 '<p><span class="info-label">العهدة:</span> ' + (picked.length ? picked.map(function (i) { return hrChip({ code: i.code, name: i.name, status: ST.sign }); }).join(' ') : 'من غير عهدة') + '</p>' +
-                '<div class="alert alert-info">بعد الحفظ: الموظف هيظهر في الشجرة <b>«تحت التعيين»</b>' + (picked.length ? '، وهيتعمل له سند تسليم بالعهد (جاري التوقيع)' : '') + '، وقدامه بنود التعيين في بروفايله. وارفع عقد العمل الموقّع من تبويب «العقود» في البروفايل.</div>';
+                '<div class="alert alert-info">بعد الحفظ: الموظف <b>بيتعيّن على طول ويبقى «نشط»</b> في الشجرة' + (picked.length ? '، وهيتعمل له سند تسليم بالعهد (العهد بتفضل «جاري التوقيع» لحد ما إقرار الاستلام يترفع)' : '') + '. وارفع عقد العمل الموقّع وأوراقه من بروفايله وقت ما تحب.</div>';
         }
         $('#content').html('<div class="page-head"><h3><i class="fa fa-user-plus"></i> تعيين موظف جديد</h3></div><div class="box"><div class="hire-steps">' +
             HIRE_STEPS.map(function (s, n) { return '<span class="hire-step' + (n === H.step ? ' on' : n < H.step ? ' ok' : '') + '"><span class="n">' + (n + 1) + '</span> ' + s + '</span>'; }).join('') + '</div>' + b +
@@ -2647,7 +2638,7 @@
             });
     };
     function drawLeave() {
-        var act = S.hr.employees.filter(function (e) { return e.dept_id && (e.hr_status === 'نشط' || e.hr_status === 'تحت التعيين'); });
+        var act = S.hr.employees.filter(function (e) { return e.dept_id && e.hr_status === 'نشط'; });
         var leaving = S.hr.employees.filter(function (e) { return e.hr_status === 'إخلاء طرف'; });
         if (S.hrLeavePick) { var p = hrEmp(S.hrLeavePick); S.hrLeavePick = null; if (p && p.hr_status === 'إخلاء طرف') S.hrLeaveSel = p.id; else if (p) S.hrPre = p.id; }
         if (!S.hrLeaveSel || !leaving.some(function (e) { return e.id === S.hrLeaveSel; })) S.hrLeaveSel = leaving.length ? leaving[0].id : null;

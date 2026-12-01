@@ -4,13 +4,8 @@
  * والتعيين وإخلاء الطرف. مربوط بنفس جدول الموظفين، وبالعهد (التسليم والمرتجع بنفس مسار جاري التوقيع).
  */
 
-const HR_STATUSES = ['نشط', 'تحت التعيين', 'إخلاء طرف', 'ترك العمل'];
-const HR_ONBOARD = [
-    'contract' => 'توقيع عقد العمل',
-    'docs' => 'استلام المستندات (البطاقة، المؤهل، الفيش)',
-    'insurance' => 'التسجيل في التأمينات',
-    'account' => 'إنشاء حساب «عهدتي» على نظام العهد',
-];
+// الموظف بيتعيّن "نشط" على طول من معالج التعيين (مفيش حالة "تحت التعيين")
+const HR_STATUSES = ['نشط', 'إخلاء طرف', 'ترك العمل'];
 const HR_OFFBOARD = [
     'account' => 'قفل حساب «عهدتي» وحسابات الشغل (الإيميل، السيستم)',
     'handover' => 'تسليم الشغل والملفات للمدير المباشر',
@@ -103,29 +98,13 @@ function hr_custody_by_employee()
     return $out;
 }
 
-// الموظف "تحت التعيين" بيبقى "نشط" لما بنود التعيين تخلص وإقرارات استلام عهده تترفع
-function hr_refresh_onboarding()
-{
-    foreach (q_all("SELECT id, hr_onboard FROM employees WHERE hr_status = 'تحت التعيين'") as $e) {
-        $done = hr_json($e['hr_onboard']);
-        if (array_filter(array_keys(HR_ONBOARD), function ($k) use ($done) { return empty($done[$k]); })) {
-            continue;
-        }
-        $pending = q_val('SELECT COUNT(*) FROM custody c JOIN items i ON i.id = c.item_id WHERE c.employee_id = ? AND c.in_handover_id IS NULL AND i.status = ?', [$e['id'], ST_SIGN]);
-        if (!$pending) {
-            update('employees', $e['id'], ['hr_status' => 'نشط']);
-            log_activity('اكتمال إجراءات التعيين', 'employee', $e['id'], q_val('SELECT name FROM employees WHERE id = ?', [$e['id']]));
-        }
-    }
-}
-
 // صف الموظف لشاشات الـ HR. المرتب والتأمينات بس للي معاه صلاحية عرض المرتبات
 function hr_employee_row(array $e, array $custody, array $rates)
 {
     $row = [
         'id' => (int)$e['id'], 'code' => $e['code'], 'name' => $e['name'], 'title' => (string)$e['job_title'], 'dept_id' => $e['dept_id'] !== null ? (int)$e['dept_id'] : null,
         'is_manager' => (int)$e['is_manager'], 'hire_date' => $e['hire_date'], 'hr_status' => $e['hr_status'], 'active' => (int)$e['active'],
-        'phone' => $e['phone'], 'national_id' => $e['national_id'], 'onboard' => (object)hr_json($e['hr_onboard']), 'offboard' => (object)hr_json($e['hr_offboard']),
+        'phone' => $e['phone'], 'national_id' => $e['national_id'], 'offboard' => (object)hr_json($e['hr_offboard']),
         'items' => $custody[(int)$e['id']] ?? [],
         'eval_pct' => hr_comp_maps()['eval'][(int)$e['id']] ?? null,
     ];
@@ -156,7 +135,6 @@ function hr_employee_row(array $e, array $custody, array $rates)
 function hr_org()
 {
     need('hr_view');
-    hr_refresh_onboarding();
     $custody = hr_custody_by_employee();
     $rates = hr_rates();
     $contracts = hr_contracts_by_employee();
@@ -172,7 +150,7 @@ function hr_org()
         'former' => array_map($map, q_all("SELECT * FROM employees WHERE hr_status = 'ترك العمل' ORDER BY id DESC LIMIT 200")),
         'rates' => can('hr_salary') ? $rates : null,
         'bonus_months' => hr_bonus_months(), 'month' => substr(today(), 0, 7), 'year' => (int)substr(today(), 0, 4),
-        'onboard' => HR_ONBOARD, 'offboard' => HR_OFFBOARD, 'reasons' => HR_LEAVE_REASONS, 'warn_days' => (int)cfg('hr_contract_warn_days'),
+        'offboard' => HR_OFFBOARD, 'reasons' => HR_LEAVE_REASONS, 'warn_days' => (int)cfg('hr_contract_warn_days'),
     ];
 }
 
@@ -382,7 +360,7 @@ function hr_hire()
     $id = insert('employees', [
         'code' => in_str('code', 64), 'name' => $name, 'national_id' => $nid, 'phone' => in_str('phone', 32), 'email' => in_str('email'),
         'dept_id' => (int)$dept['id'], 'department' => $dept['name'], 'job_title' => $title, 'salary' => $salary, 'hire_date' => $hired,
-        'hr_status' => 'تحت التعيين', 'hr_onboard' => json_encode(array_fill_keys(array_keys(HR_ONBOARD), false)), 'active' => 1, 'created_at' => now(),
+        'hr_status' => 'نشط', 'active' => 1, 'created_at' => now(),
     ]);
     if ($uid) {
         q('UPDATE users SET employee_id = ? WHERE id = ?', [$id, $uid]);
@@ -397,28 +375,12 @@ function hr_hire()
     return ['employee_id' => $id, 'handover_id' => $hid];
 }
 
-function hr_onboard()
-{
-    need('hr_hire');
-    $e = hr_employee(in_int('employee_id'));
-    $key = in_str('key', 32);
-    if ($e['hr_status'] !== 'تحت التعيين' || !isset(HR_ONBOARD[$key])) {
-        fail('الموظف ده مش تحت التعيين، حدّث الصفحة');
-    }
-    $done = hr_json($e['hr_onboard']);
-    $done[$key] = (bool)in('done');
-    update('employees', $e['id'], ['hr_onboard' => json_encode($done)]);
-    log_activity('إجراءات التعيين', 'employee', $e['id'], $e['name'] . ' — ' . HR_ONBOARD[$key] . ($done[$key] ? ' ✓' : ' (اتشالت العلامة)'));
-    hr_refresh_onboarding();
-    return ['ok' => true];
-}
-
 // ---------------------------------------------------------------- إنهاء الخدمة وإخلاء الطرف
 function hr_leave_start()
 {
     need('hr_leave');
     $e = hr_employee(in_int('employee_id'));
-    if (!$e['active'] || !in_array($e['hr_status'], ['نشط', 'تحت التعيين'], true)) {
+    if (!$e['active'] || $e['hr_status'] !== 'نشط') {
         fail('الموظف ده مش على رأس العمل أو بدأ إخلاء طرفه بالفعل');
     }
     $reason = in_str('reason', 64);
@@ -585,7 +547,6 @@ function hr_file_meta(array $r)
 function hr_profile()
 {
     need('hr_view');
-    hr_refresh_onboarding();
     $e = hr_employee(in_int('id'));
     $row = hr_employee_row($e, hr_custody_by_employee(), hr_rates());
     $contracts = q_all('SELECT c.*, u.name AS uploaded_by_name FROM employee_contracts c LEFT JOIN users u ON u.id = c.uploaded_by WHERE c.employee_id = ? ORDER BY c.start_date, c.id', [$e['id']]);
@@ -669,13 +630,8 @@ function hr_contract_save()
         'employee_id' => $e['id'], 'kind' => $count ? 'تجديد' : 'عقد أول', 'start_date' => $start, 'end_date' => $end ?: null, 'notes' => in_str('notes', 1000),
         'uploaded_by' => current_user()['id'], 'uploaded_at' => now(),
     ]);
-    // العقد الموقّع بيقفل بند "توقيع عقد العمل" في إجراءات التعيين، وأول عقد بيحدد تاريخ التعيين لو مش متسجل
+    // أول عقد بيحدد تاريخ التعيين لو مش متسجل
     $set = [];
-    if ($e['hr_status'] === 'تحت التعيين') {
-        $on = hr_json($e['hr_onboard']);
-        $on['contract'] = true;
-        $set['hr_onboard'] = json_encode($on);
-    }
     if (!$e['hire_date']) {
         $set['hire_date'] = $start;
     }
@@ -683,7 +639,6 @@ function hr_contract_save()
         update('employees', $e['id'], $set);
     }
     log_activity($count ? 'تجديد عقد' : 'رفع عقد العمل', 'employee', $e['id'], $e['name'] . ' — من ' . $start . ($end ? ' لحد ' . $end : ' (غير محدد المدة)') . ($count ? ' — التجديد رقم ' . $count : ''));
-    hr_refresh_onboarding();
     return ['id' => $id];
 }
 

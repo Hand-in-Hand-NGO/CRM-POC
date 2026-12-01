@@ -1453,8 +1453,6 @@ function handle($action)
             return hr_rates_save();
         case 'hr.hire':
             return hr_hire();
-        case 'hr.onboard':
-            return hr_onboard();
         case 'hr.leave_start':
             return hr_leave_start();
         case 'hr.leave_cancel':

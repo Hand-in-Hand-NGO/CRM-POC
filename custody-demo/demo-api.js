@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v18';
+    var KEY = 'custody-demo-v19';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -121,7 +121,6 @@
             $.extend(e, { dept_id: d ? d.id : null, is_manager: d ? h[1] : 0, salary: h[0], social_ins: null, health_ins: null, hire_date: h[2], hr_status: 'نشط', hr_onboard: null, hr_offboard: null });
         });
         db.employees[7].social_ins = 2600;   // مثال: مبلغ تأمين متحدد للموظف بدل النسبة
-        $.extend(db.employees[2], { hr_status: 'تحت التعيين', hr_onboard: { contract: false, docs: true, insurance: false, account: false } });
         // التقييم السنوي (نسبة البونس) والحوافز الشهرية
         db.hr_bonus = { months: 2 };
         var Y = +today().slice(0, 4), M = today().slice(0, 7);
@@ -1194,7 +1193,6 @@
 
 
     // ------------------------------------------------------------ سيستم الـ HR (نفس hr.php)
-    var HR_ONBOARD = { contract: 'توقيع عقد العمل', docs: 'استلام المستندات (البطاقة، المؤهل، الفيش)', insurance: 'التسجيل في التأمينات', account: 'إنشاء حساب «عهدتي» على نظام العهد' };
     var HR_OFFBOARD = { account: 'قفل حساب «عهدتي» وحسابات الشغل (الإيميل، السيستم)', handover: 'تسليم الشغل والملفات للمدير المباشر', settlement: 'التسوية المالية: آخر مرتب ورصيد الإجازات' };
     var HR_REASONS = ['استقالة', 'انتهاء العقد', 'إنهاء تعاقد من الجمعية', 'أخرى'];
     function hrCan(p) { var u = sessUser(); if (!HR_MONEY && HR_MONEY_PERMS.indexOf(p) >= 0) return false; return u && (u.role === 'admin' || userPerms(u).indexOf(p) >= 0); }
@@ -1211,18 +1209,9 @@
         });
         return out;
     }
-    function hrRefreshOnboarding() {
-        DB.employees.forEach(function (e) {
-            if (e.hr_status !== 'تحت التعيين') return;
-            var done = e.hr_onboard || {};
-            if (Object.keys(HR_ONBOARD).some(function (k) { return !done[k]; })) return;
-            if (activeOf(e.id).some(function (c) { return byId('items', c.item_id).status === ST_SIGN; })) return;
-            e.hr_status = 'نشط'; log('اكتمال إجراءات التعيين', 'employee', e.id, e.name);
-        });
-    }
     function hrRow(e, cust) {
         var row = { id: e.id, code: e.code, name: e.name, title: e.job_title || '', dept_id: e.dept_id || null, is_manager: e.is_manager ? 1 : 0, hire_date: e.hire_date, hr_status: e.hr_status, active: e.active,
-            phone: e.phone, national_id: e.national_id, onboard: e.hr_onboard || {}, offboard: e.hr_offboard || {}, items: cust[e.id] || [] };
+            phone: e.phone, national_id: e.national_id, offboard: e.hr_offboard || {}, items: cust[e.id] || [] };
         var Yn = +today().slice(0, 4), ev = (DB.evals || []).filter(function (v) { return v.employee_id === e.id && v.year === Yn; })[0];
         row.eval_pct = ev ? +ev.pct : null;
         if (hrCan('hr_salary')) {
@@ -1239,13 +1228,12 @@
         return row;
     }
     A['hr.org'] = function () {
-        hrRefreshOnboarding();
         var cust = hrCustody();
         return { depts: DB.depts.map(function (d) { return { id: d.id, name: d.name, parent_id: d.parent_id }; }),
             warn_days: HR_WARN_DAYS,
             employees: DB.employees.filter(function (e) { return +e.active; }).map(function (e) { return hrRowFull(e, cust); }).sort(function (a, b) { return b.is_manager - a.is_manager || a.name.localeCompare(b.name, 'ar'); }),
             former: DB.employees.filter(function (e) { return e.hr_status === 'ترك العمل'; }).reverse().map(function (e) { return hrRowFull(e, cust); }),
-            rates: hrCan('hr_salary') ? $.extend({}, DB.hr_rates) : null, bonus_months: (DB.hr_bonus || {}).months || 2, month: today().slice(0, 7), year: +today().slice(0, 4), onboard: HR_ONBOARD, offboard: HR_OFFBOARD, reasons: HR_REASONS };
+            rates: hrCan('hr_salary') ? $.extend({}, DB.hr_rates) : null, bonus_months: (DB.hr_bonus || {}).months || 2, month: today().slice(0, 7), year: +today().slice(0, 4), offboard: HR_OFFBOARD, reasons: HR_REASONS };
     };
     A['hr.dept_save'] = function (p) {
         var id = +p.id || 0, name = String(p.name || '').trim().slice(0, 100), old = id ? hrDeptRow(id) : null, parent = +p.parent_id || null;
@@ -1326,20 +1314,14 @@
         if (uid && (!uacc || !+uacc.active || uacc.employee_id)) fail('الحساب ده مش موجود أو مربوط بموظف تاني');
         var hired = str(p.hire_date, 10) || today(), id = nextId('employees');
         DB.employees.push({ id: id, code: code, name: name, national_id: nid, department: d.name, job_title: title, branch: '', phone: str(p.phone, 32), email: '', active: 1, notes: '', created_at: now(),
-            dept_id: d.id, is_manager: 0, salary: salary, social_ins: null, health_ins: null, hire_date: hired, hr_status: 'تحت التعيين', hr_onboard: { contract: false, docs: false, insurance: false, account: false }, hr_offboard: null });
+            dept_id: d.id, is_manager: 0, salary: salary, social_ins: null, health_ins: null, hire_date: hired, hr_status: 'نشط', hr_onboard: null, hr_offboard: null });
         if (uacc) uacc.employee_id = id;
         log('تعيين موظف', 'employee', id, name + ' — ' + title + ' — ' + d.name + (uacc ? ' — مربوط بحساب ' + uacc.username : ''));
         var hid = items.length ? assign(id, items.map(function (i) { return { item_id: i }; }), hired < today() ? hired : today(), 'عهدة بداية العمل') : null;
         return { employee_id: id, handover_id: hid };
     };
-    A['hr.onboard'] = function (p) {
-        var e = byId('employees', p.employee_id); if (!e || e.hr_status !== 'تحت التعيين' || !HR_ONBOARD[p.key]) fail('الموظف ده مش تحت التعيين، حدّث الصفحة');
-        e.hr_onboard = e.hr_onboard || {}; e.hr_onboard[p.key] = !!+p.done;
-        log('إجراءات التعيين', 'employee', e.id, e.name + ' — ' + HR_ONBOARD[p.key] + (e.hr_onboard[p.key] ? ' ✓' : ' (اتشالت العلامة)'));
-        hrRefreshOnboarding(); return { ok: true };
-    };
     A['hr.leave_start'] = function (p) {
-        var e = byId('employees', p.employee_id); if (!e || !+e.active || ['نشط', 'تحت التعيين'].indexOf(e.hr_status) < 0) fail('الموظف ده مش على رأس العمل أو بدأ إخلاء طرفه بالفعل');
+        var e = byId('employees', p.employee_id); if (!e || !+e.active || e.hr_status !== 'نشط') fail('الموظف ده مش على رأس العمل أو بدأ إخلاء طرفه بالفعل');
         if (HR_REASONS.indexOf(p.reason) < 0) fail('اختر سبب إنهاء الخدمة');
         e.hr_status = 'إخلاء طرف';
         e.hr_offboard = { reason: p.reason, last_day: str(p.last_day, 10) || today(), notes: str(p.notes, 500), checks: { account: false, handover: false, settlement: false }, started_at: now(), started_by: sessUser().name, returned: [] };
@@ -1410,7 +1392,6 @@
     }
     function hrMeta(r) { return { id: r.id, file_name: r.file_name, mime: r.mime, size: r.size, has_file: !!r.file, uploaded_at: r.uploaded_at, uploaded_by_name: userName(r.uploaded_by) }; }
     A['hr.profile'] = function (p) {
-        hrRefreshOnboarding();
         var e = byId('employees', p.id); if (!e) fail('الموظف غير موجود', 404);
         var row = hrRowFull(e, hrCustody()), acc = DB.users.filter(function (u) { return u.employee_id === e.id; })[0];
         row.tenure = hrTenure(e.hire_date || row.contract.first_start, e.hr_status === 'ترك العمل' && e.hr_offboard ? String(e.hr_offboard.left_at || '').slice(0, 10) : null);
@@ -1453,10 +1434,8 @@
             var n = hrContractsOf(e.id).length, id = nextId('emp_contracts');
             DB.emp_contracts.push({ id: id, employee_id: e.id, kind: n ? 'تجديد' : 'عقد أول', start_date: start, end_date: end, notes: str(p.notes, 1000), file: 'local', file_name: f.name, mime: f.type || 'application/pdf', size: f.size, uploaded_by: sessUser().id, uploaded_at: now() });
             putHrFile('contract', id, url);
-            if (e.hr_status === 'تحت التعيين') { e.hr_onboard = e.hr_onboard || {}; e.hr_onboard.contract = true; }
             if (!e.hire_date) e.hire_date = start;
             log(n ? 'تجديد عقد' : 'رفع عقد العمل', 'employee', e.id, e.name + ' — من ' + start + (end ? ' لحد ' + end : ' (غير محدد المدة)') + (n ? ' — التجديد رقم ' + n : ''));
-            hrRefreshOnboarding();
             return { id: id };
         });
     };
@@ -1590,7 +1569,7 @@
         'users.list': 'users', 'users.save': 'users', 'users.set_active': 'users', 'users.delete': 'users', 'titles.list': 'users', 'titles.save': 'users', 'titles.delete': 'users', 'log.list': 'log', 'types.list': 'settings', 'types.save': 'settings', 'types.delete': 'settings', 'types.reorder': 'settings',
         'employees.delete': 'delete', 'items.delete': 'delete', 'data.import_preview': 'excel', 'data.import_commit': 'excel',
         'employees.save': 'edit', 'items.save': 'edit', 'custody.assign': 'edit', 'custody.return': 'edit', 'custody.transfer': 'edit',
-        'hr.org': 'hr_view', 'hr.dept_save': 'hr_structure', 'hr.dept_delete': 'hr_structure', 'hr.place': 'hr_place', 'hr.rates_save': 'hr_settings', 'hr.hire': 'hr_hire', 'hr.onboard': 'hr_hire',
+        'hr.org': 'hr_view', 'hr.dept_save': 'hr_structure', 'hr.dept_delete': 'hr_structure', 'hr.place': 'hr_place', 'hr.rates_save': 'hr_settings', 'hr.hire': 'hr_hire',
         'hr.leave_start': 'hr_leave', 'hr.leave_cancel': 'hr_leave', 'hr.offboard_check': 'hr_leave', 'hr.certify': 'hr_leave',
         'hr.rate_list': 'login', 'hr.rate_save': 'login', 'hr.incentives_list': 'hr_incentives', 'hr.incentive_add': 'hr_incentives', 'hr.incentive_delete': 'hr_incentives', 'hr.bonus_save': 'hr_settings',
         'hr.profile': 'hr_view', 'hr.user_options': 'hr_view', 'hr.link_user': 'hr_place', 'hr.contract_save': 'hr_docs', 'hr.contract_delete': 'hr_docs', 'hr.doc_upload': 'hr_docs', 'hr.doc_delete': 'hr_docs', 'handovers.paper_upload': 'edit' };

@@ -108,7 +108,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 19;
+const SCHEMA_VERSION = 20;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -313,6 +313,10 @@ function install_schema(PDO $pdo, $driver)
                 $perms[] = 'hr_rate_all';
                 $pdo->prepare('UPDATE job_titles SET perms = ? WHERE id = ?')->execute([json_encode(array_values(array_unique($perms))), $row['id']]);
             }
+        }
+        if ($v < 20) {
+            // الإصدار 20: مفيش حالة "تحت التعيين"، الموظف بيتعيّن نشط على طول
+            $pdo->exec("UPDATE employees SET hr_status = 'نشط' WHERE hr_status = 'تحت التعيين'");
         }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;
