@@ -51,7 +51,6 @@ page_head(cfg('app_name'));
             <li data-view="mycustody" data-section="portal"><a href="#mycustody"><i class="fa fa-id-badge"></i> <span>عهدتي</span></a></li>
             <li data-view="custody" data-section="system"><a href="#custody"><i class="fa fa-cubes"></i> <span>الأصول</span></a></li>
             <li data-view="maintenance" data-section="system"><a href="#maintenance"><i class="fa fa-wrench"></i> <span>طلبات الصيانة</span> <span class="badge maint-badge" style="display:none"></span></a></li>
-            <li data-view="items" data-section="system"><a href="#items"><i class="fa fa-list-alt"></i> <span>سجل الأصناف</span></a></li>
             <li data-view="data" data-section="system"><a href="#data"><i class="fa fa-file-excel-o"></i> <span>استيراد وتصدير Excel</span></a></li>
             <li data-view="types" data-section="system"><a href="#types"><i class="fa fa-sliders"></i> <span>إعدادات الأصناف</span></a></li>
             <li data-view="hrorg" data-section="hr"><a href="#hrorg"><i class="fa fa-sitemap"></i> <span>الهيكل التنظيمي</span></a></li>

@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v23';
+    var KEY = 'custody-demo-v24';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -471,26 +471,31 @@
             life_alert: (state === 'soon' || state === 'expired') && [ST_SCRAP, ST_LOST].indexOf(i.status) < 0 });
     }
 
+    // نفس items_query: كل الأصول، ومع اللي متسلّم لموظف بيانات العهدة (السند والتوقيع والموظف وإدارته)
     function itemRows(p) {
         var q = str(p.q);
-        return DB.items.slice().reverse().filter(function (i) {
-            if (q && ![i.name, i.code, i.serial_no, i.brand, i.model, JSON.stringify(i.specs || {})].some(function (v) { return has(v, q); })) return false;
-            if (TYPES[p.type] && i.type !== p.type) return false;
-            // أصول المؤسسة = اللي مش متسلّم لحد، والعهد = اللي مع موظف
-            if (p.kind === 'org' && ASSIGNED.indexOf(i.status) >= 0) return false;
-            if (p.kind === 'custody' && ASSIGNED.indexOf(i.status) < 0) return false;
-            if (p.status && i.status !== p.status) return false;
-            if (p.location && i.location !== p.location) return false;
-            if (!likeOk(p, 'code', [i.code]) || !likeOk(p, 'serial', [i.serial_no]) || !likeOk(p, 'item', [i.name, i.brand, i.model, JSON.stringify(i.specs || {})])) return false;
-            if (str(p.holder)) {
-                var hc = DB.custody.filter(function (x) { return x.item_id === i.id && !x.in_handover_id; })[0], he = hc ? byId('employees', hc.employee_id) : null;
-                if (!he || !likeOk(p, 'holder', [he.name, he.code])) return false;
-            }
-            return true;
-        }).map(function (i) {
-            var c = DB.custody.filter(function (x) { return x.item_id === i.id && !x.in_handover_id; })[0], e = c ? byId('employees', c.employee_id) : null;
-            return $.extend(decorate($.extend({}, i, { holder_id: e ? e.id : null, holder_name: e ? e.name : null, holder_department: e ? e.department : null, assigned_at: c ? c.assigned_at : null })), lifeInfo(i));
+        return DB.items.slice().reverse().map(function (i) {
+            var c = DB.custody.filter(function (x) { return x.item_id === i.id && (!x.in_handover_id || pendingReturn(x)); })[0];
+            var e = c ? byId('employees', c.employee_id) : null, ho = c ? byId('handovers', c.out_handover_id) : null, hi = c && c.in_handover_id ? byId('handovers', c.in_handover_id) : null;
+            return $.extend(decorate($.extend({}, i, { holder_id: e ? e.id : null, holder_name: e ? e.name : null, holder_code: e ? e.code : null, holder_department: e ? e.department : null,
+                assigned_at: c ? c.assigned_at : null, custody_id: c ? c.id : null, condition_out: c ? c.condition_out : null, out_handover_id: c ? c.out_handover_id : null,
+                in_handover_id: c ? c.in_handover_id || null : null, return_status: c ? c.return_status || null : null, out_doc_no: ho ? ho.doc_no : null, out_ack_at: ho ? ho.ack_at : null,
+                out_paper_on: ho ? ho.paper_signed_on : null, _out_paper: ho ? ho.paper_scan_id : null, in_doc_no: hi ? hi.doc_no : null, pending_return: c && c.in_handover_id ? 1 : 0 })), lifeInfo(i));
         }).filter(function (r) {
+            if (q && ![r.name, r.code, r.serial_no, r.brand, r.model, JSON.stringify(r.specs || {})].some(function (v) { return has(v, q); })) return false;
+            if (TYPES[p.type] && r.type !== p.type) return false;
+            // ملكية المؤسسة = اللي مش متسلّم لحد، والعهد = اللي مع موظف
+            if (p.kind === 'org' && ASSIGNED.indexOf(r.status) >= 0) return false;
+            if (p.kind === 'custody' && ASSIGNED.indexOf(r.status) < 0) return false;
+            if (p.status && r.status !== p.status) return false;
+            if (p.location && r.location !== p.location) return false;
+            if (p.department && r.holder_department !== p.department) return false;
+            if (p.ack && (!r.custody_id || !ackOk(r.out_ack_at, r._out_paper, p.ack))) return false;
+            if (p.from && (!r.assigned_at || r.assigned_at < p.from)) return false;
+            if (p.to && (!r.assigned_at || r.assigned_at > p.to)) return false;
+            if (!likeOk(p, 'code', [r.code]) || !likeOk(p, 'serial', [r.serial_no]) || !likeOk(p, 'item', [r.name, r.brand, r.model, JSON.stringify(r.specs || {})])) return false;
+            if (str(p.holder) && (!r.holder_id || !likeOk(p, 'holder', [r.holder_name, r.holder_code]))) return false;
+            if (str(p.doc) && (!r.custody_id || !likeOk(p, 'doc', [r.out_doc_no, r.in_doc_no]))) return false;
             var l = str(p.life);
             return !l || (l === 'alert' ? r.life_alert : l === 'none' ? r.life_state === 'none' : r.life_state === l && r.life_alert);
         });
@@ -880,8 +885,8 @@
             csv('custody-' + today() + '.csv', ['رقم سند التسليم', 'كود الموظف', 'الموظف', 'القسم', 'كود الأصل', 'الصنف'].concat(specHeads, ['القيمة', 'تاريخ التسليم', 'الحالة عند التسليم', 'توقيع الموظف', 'تاريخ المرتجع', 'الحالة عند المرتجع', 'رقم سند المرتجع', 'حالة العهدة الحالية']),
                 specFilter(custodyRows(p), p).map(function (r) { return [r.out_doc_no, r.employee_code, r.employee_name, r.department, r.code, r.item_name].concat(specCells(r), [r.value, r.assigned_at, r.condition_out, ackText(r.out_ack_at, r.out_paper_on), r.returned_at, r.condition_in, r.in_doc_no, r.item_status]); }));
         } else if (p.what === 'items') {
-            csv('items-' + today() + '.csv', ['كود الأصل', 'الصنف'].concat(specHeads, ['تاريخ الشراء', 'القيمة', 'العمر الافتراضي (شهور)', 'نهاية العمر الافتراضي', 'حالة الإهلاك', 'القيمة الدفترية الحالية', 'الحالة الفنية', 'حالة العهدة', 'في عهدة', 'المكان', 'ملاحظات']),
-                specFilter(itemRows(p), p).map(function (r) { return [r.code, r.name].concat(specCells(r), [r.purchase_date, r.value, r.life_months, r.life_end, { ok: 'سليم', soon: 'قرب يخلص', expired: 'خلص', none: '' }[r.life_state], r.book_value, r.item_condition, r.status, r.holder_name, r.location, r.notes]); }));
+            csv('items-' + today() + '.csv', ['كود الأصل', 'الصنف'].concat(specHeads, ['تاريخ الشراء', 'القيمة', 'العمر الافتراضي (شهور)', 'نهاية العمر الافتراضي', 'حالة الإهلاك', 'القيمة الدفترية الحالية', 'الحالة الفنية', 'الحالة', 'العهدة', 'تاريخ التسليم', 'سند التسليم', 'المكان', 'ملاحظات']),
+                specFilter(itemRows(p), p).map(function (r) { return [r.code, r.name].concat(specCells(r), [r.purchase_date, r.value, r.life_months, r.life_end, { ok: 'سليم', soon: 'قرب يخلص', expired: 'خلص', none: '' }[r.life_state], r.book_value, r.item_condition, r.status, r.holder_name ? r.holder_name + (r.holder_department ? ' — ' + r.holder_department : '') : 'لا يوجد (ملكية المؤسسة)', r.assigned_at, r.out_doc_no, r.location, r.notes]); }));
         } else {
             csv('employees-' + today() + '.csv', ['الكود', 'الاسم', 'الرقم القومي', 'القسم', 'الوظيفة', 'الفرع', 'الموبايل', 'البريد', 'الحالة', 'عدد أصناف العهدة', 'قيمة العهدة'],
                 employeeRows(p).map(function (r) { return [r.code, r.name, r.national_id, r.department, r.job_title, r.branch, r.phone, r.email, +r.active ? 'نشط' : 'موقوف', r.active_count, r.active_value]; }));

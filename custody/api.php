@@ -258,6 +258,23 @@ function items_query()
     like_filter($where, $params, 'item', ['i.name', 'i.brand', 'i.model', 'i.specs']);
     like_filter($where, $params, 'serial', ['i.serial_no']);
     like_filter($where, $params, 'holder', ['e.name', 'e.code']);
+    like_filter($where, $params, 'doc', ['ho.doc_no', 'hi.doc_no']);
+    if (($d = in_str('department')) !== '') {
+        $where[] = 'e.department = ?';
+        $params[] = $d;
+    }
+    // توقيع سند التسليم (للأصول اللي مع موظفين بس)
+    if ($w = ack_filter_sql(in('ack', ''), 'ho')) {
+        $where[] = 'c.id IS NOT NULL AND ' . $w;
+    }
+    if ($from = in_date('from')) {
+        $where[] = 'c.assigned_at >= ?';
+        $params[] = $from;
+    }
+    if ($to = in_date('to')) {
+        $where[] = 'c.assigned_at <= ?';
+        $params[] = $to;
+    }
     if (($loc = in_str('location')) !== '') {
         $where[] = 'i.location = ?';
         $params[] = $loc;
@@ -278,10 +295,15 @@ function items_query()
     $where = implode(' AND ', $where);
     $rows = array_map(function ($r) {
         return array_merge($r, life_info($r));
-    }, decorate_items(q_all("SELECT i.*, e.id AS holder_id, e.name AS holder_name, e.department AS holder_department, c.assigned_at
+    }, decorate_items(q_all("SELECT i.*, e.id AS holder_id, e.name AS holder_name, e.code AS holder_code, e.department AS holder_department, c.assigned_at,
+            c.id AS custody_id, c.condition_out, c.out_handover_id, c.in_handover_id, c.return_status,
+            ho.doc_no AS out_doc_no, ho.ack_at AS out_ack_at, ho.paper_signed_on AS out_paper_on, hi.doc_no AS in_doc_no,
+            CASE WHEN c.in_handover_id IS NOT NULL THEN 1 ELSE 0 END AS pending_return
         FROM items i
-        LEFT JOIN custody c ON c.item_id = i.id AND c.in_handover_id IS NULL
+        LEFT JOIN custody c ON c.item_id = i.id AND (c.in_handover_id IS NULL OR " . pending_return_sql() . ")
         LEFT JOIN employees e ON e.id = c.employee_id
+        LEFT JOIN handovers ho ON ho.id = c.out_handover_id
+        LEFT JOIN handovers hi ON hi.id = c.in_handover_id
         WHERE $where ORDER BY i.id DESC", $params)));
     $rows = spec_filter($rows);
     // فلتر الإهلاك: alert = قرب يخلص أو خلص، soon، expired، none = من غير عمر افتراضي
@@ -1620,11 +1642,12 @@ function handle($action)
                     $lifeText = ['ok' => 'سليم', 'soon' => 'قرب يخلص', 'expired' => 'خلص', 'none' => ''][$r['life_state']];
                     return array_merge([$r['code'], $r['name']], $specCells($r),
                         [$r['purchase_date'], $r['value'], $r['life_months'], $r['life_end'], $lifeText, $r['book_value'],
-                            $r['item_condition'], $r['status'], $r['holder_name'], $r['location'], $r['notes']]);
+                            $r['item_condition'], $r['status'], $r['holder_name'] ? $r['holder_name'] . ($r['holder_department'] ? ' — ' . $r['holder_department'] : '') : 'لا يوجد (ملكية المؤسسة)',
+                            $r['assigned_at'], $r['out_doc_no'], $r['location'], $r['notes']]);
                 }, items_query());
                 csv_out('items-' . today() . '.csv', array_merge(['كود الأصل', 'الصنف'], $specHeads,
                     ['تاريخ الشراء', 'القيمة', 'العمر الافتراضي (شهور)', 'نهاية العمر الافتراضي', 'حالة الإهلاك', 'القيمة الدفترية الحالية',
-                        'الحالة الفنية', 'حالة العهدة', 'في عهدة', 'المكان', 'ملاحظات']), $rows);
+                        'الحالة الفنية', 'الحالة', 'العهدة', 'تاريخ التسليم', 'سند التسليم', 'المكان', 'ملاحظات']), $rows);
             }
             if ($what === 'employees') {
                 $rows = array_map(function ($r) {

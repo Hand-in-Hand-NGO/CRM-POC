@@ -500,15 +500,5 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .hr-show { margin-right: 10px; vertical-align: middle; } .hr-show .btn { min-width: 64px; }
 .hr-show { margin-right: 10px; vertical-align: middle; } .hr-show .btn { min-width: 64px; }
 
-/* ---------- صفحة الأصول: العهد وأصول المؤسسة ---------- */
-.asset-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
-.asset-switch .as-tab { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid #e2e5ea; border-radius: 12px; background: #fff; color: var(--vs-text); text-decoration: none; transition: border-color .15s, background .15s; }
-.asset-switch .as-tab > .fa { font-size: 22px; color: var(--vs-text-faint); width: 26px; text-align: center; }
-.asset-switch .as-tab b { display: block; font-size: 15px; }
-.asset-switch .as-tab small { color: var(--vs-text-dim); }
-.asset-switch .as-tab:hover { border-color: var(--vs-accent); }
-.asset-switch .as-tab.on { border-color: var(--vs-accent); background: #f3f9fe; box-shadow: inset 0 0 0 1px var(--vs-accent); }
-.asset-switch .as-tab.on > .fa { color: var(--vs-accent); }
-@media (max-width: 600px) { .asset-switch { grid-template-columns: 1fr; } }
 .holder-cell { white-space: nowrap; }
 .holder-cell .holder-dept { display: block; color: var(--vs-text-dim); font-size: 12px; margin-top: 2px; }

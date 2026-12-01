@@ -84,12 +84,12 @@
     function isAdmin() { return S.user && S.user.role === 'admin'; }
 
     // كل صفحة تابعة لأنهي قسم وأنهي صلاحية
-    var VIEW_ACCESS = { dashboard: ['system', 'system'], custody: ['system', 'system'], items: ['system', 'system'],
+    var VIEW_ACCESS = { dashboard: ['system', 'system'], custody: ['system', 'system'], 
         data: ['system', 'excel'], users: ['users', 'users'], titles: ['users', 'users'], log: ['users', 'log'], types: ['system', 'settings'], maintenance: ['system', 'maint'], mycustody: ['portal', 'self'],
         hrorg: ['hr', 'hr_view'], hrhire: ['hr', 'hr_hire'], hrleave: ['hr', 'hr_leave'], hrsetup: ['hr', ['hr_structure', 'hr_place', 'hr_settings']], hrprofile: ['hr', 'hr_view'],
         hrrate: ['hr', ['hr_rate', 'hr_rate_all', 'hr_incentives']], hrincentives: ['hr', 'hr_incentives'] };
     var SECTION_INFO = {
-        system: { icon: 'fa-briefcase', color: '#0093e9', home: 'dashboard', desc: 'العهد مع الموظفين (تسليم ومرتجع)، وأصول المؤسسة، وسجل الأصناف، ولوحة المتابعة، وإعدادات الأصناف' },
+        system: { icon: 'fa-briefcase', color: '#0093e9', home: 'dashboard', desc: 'كل أصول المؤسسة، والعهد مع الموظفين (تسليم ومرتجع)، ولوحة المتابعة، وإعدادات الأصناف' },
         users: { icon: 'fa-user-secret', color: '#7b5ea7', home: 'users', desc: 'إضافة المستخدمين وتحديد صلاحيات كل واحد، وسجل العمليات' },
         portal: { icon: 'fa-id-badge', color: '#31c860', home: 'mycustody', desc: 'العهدة اللي معاك، والتوقيع على السندات، وطلبات الصيانة' },
         hr: { icon: 'fa-sitemap', color: '#f96a74', home: 'hrorg', desc: 'كل الموظفين: الهيكل التنظيمي والتسكين، والتعيين وإخلاء الطرف، والبروفايل والعقود' }
@@ -601,25 +601,25 @@
             if (d.maint_new && has('maint')) html += '<a class="maint-alert" href="#maintenance" data-preset=\'' + esc(JSON.stringify({ status: 'new' })) + '\'><i class="fa fa-wrench"></i> فيه <b>' + d.maint_new +
                 '</b> طلب صيانة جديد من الموظفين مستني ردك <span class="btn btn-warning btn-xs btn-action">عرض الطلبات</span></a>';
             setMaintBadge(d.maint_new);
-            if (d.life && (d.life.soon || d.life.expired)) html += '<a class="maint-alert life-alert" href="#items" data-preset=\'' + esc(JSON.stringify({ life: 'alert' })) + '\'><i class="fa fa-hourglass-end"></i> <span>' +
+            if (d.life && (d.life.soon || d.life.expired)) html += '<a class="maint-alert life-alert" href="#custody" data-preset=\'' + esc(JSON.stringify({ life: 'alert' })) + '\'><i class="fa fa-hourglass-end"></i> <span>' +
                 (d.life.expired ? '<b>' + d.life.expired + '</b> ' + nItems(d.life.expired) + ' خلص عمره الافتراضي' : '') + (d.life.expired && d.life.soon ? ' و' : '') +
                 (d.life.soon ? '<b>' + d.life.soon + '</b> ' + nItems(d.life.soon) + ' هيخلص عمره الافتراضي خلال ' + esc(lifeText(S.meta.life_warn_months)) : '') + ' — محتاجين تجديد أو إحلال</span>' +
                 '<span class="btn btn-danger btn-xs btn-action">عرض الأصناف</span></a>';
             html += '<div class="vs-kpi-grid kpi-6">' +
-                kpi(d.items_total, 'إجمالي الأصول', 'fa-cubes', '#items') +
+                kpi(d.items_total, 'إجمالي الأصول', 'fa-cubes', '#custody', {}) +
                 // في الخدمة وجاري التوقيع في بوكس واحد: الاتنين مع الموظفين، والفرق إن الإقرار الموقّع لسه مارفعش
                 (function () {
                     var sv = st[ST.service] || 0, sg = st[ST.sign] || 0, part = function (n, lbl, icon, status) {
-                        return '<a href="#custody" data-preset=\'' + esc(JSON.stringify({ item_status: status })) + '\'><i class="fa ' + icon + '"></i> <b>' + n + '</b> ' + lbl + '</a>';
+                        return '<a href="#custody" data-preset=\'' + esc(JSON.stringify({ status: status })) + '\'><i class="fa ' + icon + '"></i> <b>' + n + '</b> ' + lbl + '</a>';
                     };
                     return '<div class="vs-kpi kpi-split' + (sv + sg ? '' : ' zero') + '"><span class="num">' + (sv + sg) + '</span><span class="lbl"><i class="fa fa-user"></i> مع الموظفين</span>' +
                         '<span class="kpi-parts">' + part(sv, 'في الخدمة', 'fa-check', ST.service) + part(sg, 'جاري التوقيع', 'fa-pencil', ST.sign) + '</span></div>';
                 })() +
-                kpi(st[ST.store] || 0, 'في المخزن', 'fa-archive', '#items', { status: ST.store }) +
-                kpi(st[ST.maint] || 0, 'جاري الصيانة', 'fa-wrench', '#custody', { item_status: ST.maint }) +
-                kpi((st[ST.scrap] || 0) + (st[ST.lost] || 0), 'هالك / مفقودة', 'fa-exclamation-triangle', '#items') +
-                kpi(d.employees_with_custody, 'موظفين لديهم عهدة', 'fa-users', '#custody') +
-                kpi(money(d.active_value), 'قيمة العهد القائمة', 'fa-money', '#custody') +
+                kpi(st[ST.store] || 0, 'في المخزن', 'fa-archive', '#custody', { status: ST.store }) +
+                kpi(st[ST.maint] || 0, 'جاري الصيانة', 'fa-wrench', '#custody', { status: ST.maint }) +
+                kpi((st[ST.scrap] || 0) + (st[ST.lost] || 0), 'هالك / مفقودة', 'fa-exclamation-triangle', '#custody', {}) +
+                kpi(d.employees_with_custody, 'موظفين لديهم عهدة', 'fa-users', '#custody', { kind: 'custody' }) +
+                kpi(money(d.active_value), 'قيمة العهد القائمة', 'fa-money', '#custody', { kind: 'custody' }) +
                 '</div>';
             html += '<div class="dash-grid' + (dashTypes.length > 1 ? '' : ' single') + '">';
             if (dashTypes.length > 1) html += '<div class="vs-chart-card"><div class="vs-group-label">الأصناف حسب النوع</div>' + barTable(d.by_type.map(function (c) {
@@ -649,85 +649,83 @@
         }).join('') + '</div>';
     }
 
-    // صفحة الأصول: أي صنف بيتضاف هو أصل للمؤسسة. لو اتسلّم لموظف بيبقى في «العهد»، ولو مش متسلّم لحد بيبقى في «أصول المؤسسة»
-    function assetSwitch(kind) {
-        var b = function (k, icon, lbl, sub) { return '<a href="#custody" class="as-tab' + (k === kind ? ' on' : '') + '" data-asset-kind="' + k + '"><i class="fa ' + icon + '"></i><span><b>' + lbl + '</b><small>' + sub + '</small></span></a>'; };
-        return '<div class="asset-switch">' + b('custody', 'fa-user', 'العهد', 'الأصول اللي متسلّمة لموظفين بسند تسليم') + b('org', 'fa-building-o', 'أصول المؤسسة', 'الأصول اللي مش متسلّمة لحد (المخزن، هالك، مفقودة)') + '</div>';
-    }
-    $(document).on('click', '[data-asset-kind]', function (e) {
-        e.preventDefault();
-        S.assetKind = $(this).data('asset-kind');
-        if ($(this).data('org-status')) S.preset = { view: 'custody', values: { status: $(this).data('org-status') } };
-        if (location.hash === '#custody') route(); else location.hash = 'custody';
-    });
-
+    // صفحة الأصول: كل أصول المؤسسة في جدول واحد. اللي اتسلّم لموظف بيبان معاه سند التسليم والتوقيع واسم الموظف في عمود «العهدة»،
+    // واللي مااتسلّمش لحد بيبان «لا يوجد (ملكية المؤسسة)»
     views.custody = function () {
-        if (S.assetKind === 'org') return orgAssetsView();
         var check = canEdit() ? '<th><input type="checkbox" class="check-all"></th>' : '';
         current = listView({
-            title: 'الأصول', icon: 'fa-cubes', action: 'custody.list', tabs: true, before: assetSwitch('custody'),
-            actions: canEdit() ? '<button class="btn btn-primary btn-action" data-act="assign"><i class="fa fa-plus"></i> تسليم عهدة جديدة</button>' : '',
+            title: 'الأصول', icon: 'fa-cubes', action: 'items.list', tabs: true,
+            actions: canEdit() ? '<button class="btn btn-success btn-action" data-act="assign"><i class="fa fa-share"></i> تسليم عهدة</button> ' + activeKeys().map(function (t) {
+                return '<button class="btn btn-primary btn-action" data-act="item-edit" data-type="' + t + '"><i class="fa fa-plus"></i> إضافة ' + esc(typeDef(t).label) + '</button>';
+            }).join(' ') : '',
             filters:
-                fText('emp', 'الموظف', 'اسم الموظف أو كوده') +
-                fSelect('department', 'القسم', options(S.lookups.departments, '', 'كل الأقسام')) +
+                fToggle('kind', 'العهدة', [['', 'الكل', 'all'], ['custody', 'مع موظفين', 'on'], ['org', 'لا يوجد (ملكية المؤسسة)', 'off']], '') +
                 fText('code', 'كود الأصل', 'مثال: LT-00012', true) +
-                fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true) +
                 fText('item', 'الصنف', 'الماركة أو الموديل أو أي مواصفة') +
+                fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true) +
+                fSelect('status', 'الحالة', options(S.meta.statuses, '', 'كل الحالات')) +
+                fText('holder', 'الموظف', 'اسم الموظف أو كوده') +
+                fSelect('department', 'القسم', options(S.lookups.departments, '', 'كل الأقسام')) +
                 fText('doc', 'رقم السند', 'سند التسليم أو المرتجع', true) +
-                fToggle('item_status', 'حالة العهدة', [['', 'الكل', 'all'], [ST.sign, ST.sign, 'off'], [ST.service, ST.service, 'on'], [ST.maint, ST.maint, 'off']], '') +
-                fToggle('state', 'التسليم', [['all', 'الكل', 'all'], ['active', 'مع الموظف دلوقتي', 'on'], ['returned', 'المرتجعة', 'off']], 'active') +
                 ackToggle() +
+                fSelect('location', 'المكان / المخزن', options(S.lookups.locations, '', 'كل الأماكن')) +
+                lifeToggle() +
                 fDates('تاريخ التسليم'),
             toolbar: (canEdit() ? '<button class="btn btn-warning btn-sm btn-action" data-act="return-selected"><i class="fa fa-undo"></i> مرتجع المحدد</button> ' +
                 '<button class="btn btn-primary btn-sm btn-action" data-act="transfer-selected"><i class="fa fa-random"></i> نقل المحدد لموظف آخر</button> ' : '') +
-                '<button class="btn btn-success btn-sm btn-action" data-export="custody"><i class="fa fa-file-excel-o"></i> اكسيل</button>',
+                '<button class="btn btn-success btn-sm btn-action" data-export="items"><i class="fa fa-file-excel-o"></i> اكسيل</button>',
             head: function (t) {
                 return check + '<th>كود الأصل</th>' + (t ? '<th>الصنف</th>' + typeHeads(t) : '<th>النوع</th><th>الصنف</th><th>' + keyLabel('') + '</th><th>المواصفات والملحقات</th>') +
-                    '<th>حالة العهدة</th><th>تاريخ التسليم</th><th>سند التسليم</th><th>التوقيع</th><th>العهدة</th>';
+                    '<th>القيمة</th><th>العمر الافتراضي</th><th>الحالة الفنية</th><th>الحالة</th><th>تاريخ التسليم</th><th>سند التسليم</th><th>التوقيع</th><th>العهدة</th><th>إجراءات</th>';
             },
-            row: function (r, t) {
-                var active = !r.in_handover_id, inMaint = active && r.item_status === ST.maint;
-                return '<tr class="' + (active || +r.pending_return ? '' : 'row-returned') + (r.item_status === ST.lost ? ' row-lost' : '') + '">' +
-                    (canEdit() ? '<td>' + (active ? '<input type="checkbox" class="row-check" value="' + r.id + '" data-emp="' + r.employee_id + '"' + (inMaint ? ' disabled title="الجهاز جاري الصيانة، ومينفعش مرتجع أو نقل لحد ما الـ IT يخلّص"' : '') + '>' : '') + '</td>' : '') +
-                    '<td class="key"><a href="#" data-act="item" data-id="' + r.item_id + '">' + esc(r.code) + '</a></td>' +
-                    (t ? '<td>' + esc(r.item_name) + '</td>' + typeCells(r, t)
-                        : '<td>' + typeBadge(r) + '</td><td>' + esc(r.item_name) + '</td><td dir="ltr">' + esc(r.serial_no || '-') + '</td><td class="details-cell">' + itemDetails(r) + '</td>') +
-                    '<td>' + custodyStatusCell(r) + '</td>' +
-                    '<td>' + esc(r.assigned_at) + '</td>' +
-                    '<td><a href="#" data-act="handover" data-id="' + r.out_handover_id + '">' + esc(r.out_doc_no) + '</a></td><td>' + ackLabel(r.out_ack_at, r.out_paper_on) + '</td>' +
-                    '<td class="holder-cell">' + holderCell(r.employee_id, r.employee_name, r.department) + '</td></tr>';
+            row: function (i, t) {
+                var held = !!i.holder_id, open = held && !+i.pending_return, lost = i.status === ST.lost, inMaint = i.status === ST.maint;
+                var st = held ? custodyStatusCell($.extend({}, i, { item_status: i.status })) : statusLabel(i.status);
+                return '<tr class="' + (lost ? 'row-lost' : i.life_alert ? 'row-life-' + i.life_state : '') + '">' +
+                    (canEdit() ? '<td>' + (open ? '<input type="checkbox" class="row-check" value="' + i.custody_id + '" data-emp="' + i.holder_id + '"' + (inMaint ? ' disabled title="الجهاز جاري الصيانة، ومينفعش مرتجع أو نقل لحد ما الـ IT يخلّص"' : '') + '>' : '') + '</td>' : '') +
+                    '<td class="key"><a href="#" data-act="item" data-id="' + i.id + '">' + esc(i.code) + '</a></td>' +
+                    (t ? '<td>' + esc(i.name) + '</td>' + typeCells(i, t)
+                        : '<td>' + typeBadge(i) + '</td><td>' + esc(i.name) + '</td><td dir="ltr">' + esc(i.serial_no || '-') + '</td><td class="details-cell">' + itemDetails(i) + '</td>') +
+                    '<td>' + money(i.value) + '</td><td>' + lifeCell(i) + '</td><td>' + esc(i.item_condition) + '</td><td>' + st + '</td>' +
+                    '<td>' + (held ? esc(i.assigned_at) : '-') + '</td>' +
+                    '<td>' + (held ? '<a href="#" data-act="handover" data-id="' + i.out_handover_id + '">' + esc(i.out_doc_no) + '</a>' : '-') + '</td>' +
+                    '<td>' + (held ? ackLabel(i.out_ack_at, i.out_paper_on) : '-') + '</td>' +
+                    '<td class="holder-cell">' + holderCell(i.holder_id, i.holder_name, i.holder_department) + '</td>' +
+                    '<td class="nowrap"><button class="btn btn-default btn-xs" data-act="item" data-id="' + i.id + '"><i class="fa fa-history"></i> السجل</button> ' +
+                    // المفقودة: مفيش أي إجراء غير إن مدير النظام يرجعها للمخزن
+                    (lost ? (isAdmin() ? '<button class="btn btn-default btn-xs" data-act="item-restore" data-id="' + i.id + '" data-code="' + esc(i.code) + '"><i class="fa fa-undo"></i> إرجاع للمخزن</button>' : '') :
+                        (canEdit() ? '<button class="btn btn-primary btn-xs" data-act="item-edit" data-id="' + i.id + '"><i class="fa fa-pencil"></i> تعديل</button> ' : '') +
+                        (canEdit() && i.status === ST.store ? '<button class="btn btn-success btn-xs" data-act="assign" data-item="' + i.id + '"><i class="fa fa-share"></i> تسليم</button> ' : '') +
+                        (canDelete() && !held ? '<button class="btn btn-danger btn-xs" data-act="item-delete" data-id="' + i.id + '"><i class="fa fa-trash"></i></button>' : '')) + '</td></tr>';
             },
             init: function ($c) {
                 $c.on('change', '.check-all', function () { $c.find('.row-check:not(:disabled)').prop('checked', this.checked); });
-                // مسار حالة العهدة: عدد الأصناف في كل حالة، وبالضغط بيفلتر (المخزن والهالك والمفقود في صفحة الأصناف)
+                // مسار الحالة: عدد الأصول في كل حالة، وبالضغط بيفلتر الجدول
                 $c.find('.page-head').after('<div class="status-path"></div>');
                 var drawPath = function () {
                     api('items.status_counts', null, 'GET', true).then(function (n) {
-                        var cur = $c.find('[name=item_status]:checked').val() || '';
-                        var step = function (s, onPage) {
+                        var cur = $c.find('form.filters [name=status]').val() || '';
+                        var step = function (s) {
                             var x = STATUS_STYLE[s];
-                            return '<a class="sp-step ' + x[0] + (onPage && cur === s ? ' active' : '') + '" href="' + (onPage ? '#custody' : '#items') + '" data-sp="' + (onPage ? s : '') + '"' +
-                                (onPage ? '' : " data-preset='" + esc(JSON.stringify({ status: s })) + "'") + '><i class="fa ' + x[1] + '"></i><b>' + (n[s] || 0) + '</b><span>' + esc(s) + '</span></a>';
+                            return '<a class="sp-step ' + x[0] + (cur === s ? ' active' : '') + '" href="#" data-sp="' + esc(s) + '"><i class="fa ' + x[1] + '"></i><b>' + (n[s] || 0) + '</b><span>' + esc(s) + '</span></a>';
                         };
-                        $c.find('.status-path').html('<div class="sp-main">' + step(ST.store) + '<i class="fa fa-arrow-left sp-arrow"></i>' + step(ST.sign, true) +
-                            '<i class="fa fa-arrow-left sp-arrow"></i>' + step(ST.service, true) +
-                            '<i class="fa fa-exchange sp-arrow"></i>' + step(ST.maint, true) + '</div><div class="sp-end"><span class="info-label">بالمرتجع بيرجع المخزن، أو:</span>' + step(ST.scrap) + step(ST.lost) + '</div>');
+                        $c.find('.status-path').html('<div class="sp-main">' + step(ST.store) + '<i class="fa fa-arrow-left sp-arrow"></i>' + step(ST.sign) +
+                            '<i class="fa fa-arrow-left sp-arrow"></i>' + step(ST.service) +
+                            '<i class="fa fa-exchange sp-arrow"></i>' + step(ST.maint) + '</div><div class="sp-end"><span class="info-label">بالمرتجع بيرجع المخزن، أو:</span>' + step(ST.scrap) + step(ST.lost) + '</div>');
                     });
                 };
                 drawPath();
                 $c.on('click', '.sp-step[data-sp]', function (e) {
-                    var s = $(this).data('sp');
-                    if (!s) return;
                     e.preventDefault();
-                    var $in = $c.find('[name=item_status][value="' + (($c.find('[name=item_status]:checked').val() === s) ? '' : s) + '"]');
-                    $c.find('[name=state][value=active]').prop('checked', true).closest('.f-toggle').find('label').each(function () { $(this).toggleClass('active', $(this).find('input').prop('checked')); });
-                    $in.prop('checked', true).trigger('change');
+                    var s = $(this).data('sp'), $s = $c.find('form.filters [name=status]');
+                    $s.val($s.val() === s ? '' : s).trigger('change');
                 });
-                $c.on('change', '[name=item_status]', function () { setTimeout(drawPath); });
+                $c.on('change', 'form.filters [name=status]', function () { setTimeout(drawPath); });
             }
         });
     };
 
+    // الأصول المحددة للمرتجع أو النقل (لازم تكون مع موظف واحد)
     function selectedCustody() {
         var ids = [], emp = null, mixed = false;
         $('#content .row-check:checked').each(function () {
@@ -737,93 +735,10 @@
         });
         if (!ids.length) { toast('حدد الأصناف أولًا', 'warning'); return null; }
         if (mixed) { toast('حدد أصناف موظف واحد فقط', 'warning'); return null; }
-        var rows = current.rows().filter(function (r) { return ids.indexOf(+r.id) >= 0; });
-        return rows;
-    }
-
-    function orgAssetsView() {
-        current = listView({
-            title: 'الأصول', icon: 'fa-cubes', action: 'items.list', params: { kind: 'org' }, tabs: true, tabKey: 'org.list', before: assetSwitch('org'),
-            actions: canEdit() ? activeKeys().map(function (t) {
-                return '<button class="btn btn-primary btn-action" data-act="item-edit" data-type="' + t + '"><i class="fa fa-plus"></i> إضافة ' + esc(typeDef(t).label) + '</button>';
-            }).join(' ') : '',
-            filters:
-                fText('code', 'كود الأصل', 'مثال: LT-00012', true) +
-                fText('item', 'الأصل', 'الماركة أو الموديل أو أي مواصفة') +
-                fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true) +
-                fSelect('status', 'الحالة', options(S.meta.manual_statuses, '', 'كل الحالات')) +
-                fSelect('location', 'المكان / المخزن', options(S.lookups.locations, '', 'كل الأماكن')) +
-                lifeToggle(),
-            toolbar: '<button class="btn btn-success btn-sm btn-action" data-export="items"><i class="fa fa-file-excel-o"></i> اكسيل</button>',
-            head: function (t) {
-                return '<th>كود الأصل</th>' + (t ? '<th>الأصل</th>' + typeHeads(t) : '<th>النوع</th><th>الأصل</th><th>المواصفات</th>') +
-                    '<th>تاريخ الشراء</th><th>القيمة</th><th>العمر الافتراضي والإهلاك</th><th>الحالة الفنية</th><th>الحالة</th><th>المكان</th><th>العهدة</th><th>إجراءات</th>';
-            },
-            row: function (i, t) {
-                var lost = i.status === ST.lost;
-                return '<tr class="' + (lost ? 'row-lost' : i.life_alert ? 'row-life-' + i.life_state : '') + '"><td class="key">' + esc(i.code) + '</td>' +
-                    (t ? '<td>' + esc(i.name) + '</td>' + typeCells(i, t) : '<td>' + typeBadge(i) + '</td><td>' + esc(i.name) + '</td><td class="details-cell">' + itemDetails(i) + '</td>') +
-                    '<td>' + (i.purchase_date ? '<bdi>' + esc(i.purchase_date) + '</bdi>' : '-') + '</td><td>' + money(i.value) + '</td><td>' + lifeCell(i) + '</td><td>' + esc(i.item_condition) + '</td><td>' + statusLabel(i.status) + '</td><td>' + esc(i.location || '-') + '</td>' +
-                    '<td class="holder-cell">' + holderCell(null) + '</td><td class="nowrap"><button class="btn btn-default btn-xs" data-act="item" data-id="' + i.id + '"><i class="fa fa-history"></i> السجل</button> ' +
-                    (lost ? (isAdmin() ? '<button class="btn btn-default btn-xs" data-act="item-restore" data-id="' + i.id + '" data-code="' + esc(i.code) + '"><i class="fa fa-undo"></i> إرجاع للمخزن</button>' : '') :
-                        (canEdit() ? '<button class="btn btn-primary btn-xs" data-act="item-edit" data-id="' + i.id + '"><i class="fa fa-pencil"></i> تعديل</button> ' : '') +
-                        // التسليم لموظف بيحوّل الأصل لعهدة (وبيظهر في «العهد»)
-                        (canEdit() && i.status === ST.store ? '<button class="btn btn-success btn-xs" data-act="assign" data-item="' + i.id + '"><i class="fa fa-share"></i> تسليم</button> ' : '') +
-                        (canDelete() ? '<button class="btn btn-danger btn-xs" data-act="item-delete" data-id="' + i.id + '"><i class="fa fa-trash"></i></button>' : '')) + '</td></tr>';
-            },
-            init: function ($c) {
-                // أصول المؤسسة اللي مش متسلّمة: العدد في كل حالة، وبالضغط بيفلتر
-                $c.find('.asset-switch').after('<div class="status-path org-path"></div>');
-                api('items.status_counts', null, 'GET', true).then(function (n) {
-                    $c.find('.org-path').html(S.meta.manual_statuses.map(function (st) {
-                        var x = STATUS_STYLE[st];
-                        return '<a class="sp-step ' + x[0] + '" href="#" data-org-st="' + esc(st) + '"><i class="fa ' + x[1] + '"></i><b>' + (n[st] || 0) + '</b><span>' + esc(st) + '</span></a>';
-                    }).join(''));
-                });
-                $c.on('click', '[data-org-st]', function (e) {
-                    e.preventDefault();
-                    var v = $(this).data('org-st'), $s = $c.find('form.filters [name=status]');
-                    $s.val($s.val() === v ? '' : v).trigger('change');
-                });
-            }
+        return current.rows().filter(function (r) { return ids.indexOf(+r.custody_id) >= 0; }).map(function (r) {
+            return $.extend({}, r, { id: r.custody_id, item_id: r.id, item_name: r.name, item_status: r.status, employee_id: r.holder_id, employee_name: r.holder_name });
         });
     }
-
-    views.items = function () {
-        current = listView({
-            title: 'سجل الأصناف', icon: 'fa-list-alt', action: 'items.list', tabs: true,
-            actions: canEdit() ? activeKeys().map(function (t) {
-                return '<button class="btn btn-primary btn-action" data-act="item-edit" data-type="' + t + '"><i class="fa fa-plus"></i> إضافة ' + esc(typeDef(t).label) + '</button>';
-            }).join(' ') : '',
-            filters:
-                fText('code', 'كود الأصل', 'مثال: LT-00012', true) +
-                fText('item', 'الصنف', 'الماركة أو الموديل أو أي مواصفة') +
-                fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true) +
-                fSelect('status', 'الحالة', options(S.meta.statuses, '', 'كل الحالات')) +
-                fText('holder', 'في عهدة', 'اسم الموظف أو كوده') +
-                fSelect('location', 'المكان / المخزن', options(S.lookups.locations, '', 'كل الأماكن')) +
-                lifeToggle(),
-            toolbar: '<button class="btn btn-success btn-sm btn-action" data-export="items"><i class="fa fa-file-excel-o"></i> اكسيل</button>',
-            head: function (t) {
-                return '<th>كود الأصل</th>' + (t ? '<th>الصنف</th>' + typeHeads(t) : '<th>النوع</th><th>الصنف</th><th>' + keyLabel('') + '</th><th>المواصفات والملحقات</th>') +
-                    '<th>القيمة</th><th>العمر الافتراضي</th><th>الحالة الفنية</th><th>الحالة</th><th>العهدة</th><th>إجراءات</th>';
-            },
-            row: function (i, t) {
-                var lost = i.status === ST.lost;
-                return '<tr class="' + (lost ? 'row-lost' : i.life_alert ? 'row-life-' + i.life_state : '') + '"><td class="key">' + esc(i.code) + '</td>' +
-                    (t ? '<td>' + esc(i.name) + '</td>' + typeCells(i, t)
-                        : '<td>' + typeBadge(i) + '</td><td>' + esc(i.name) + '</td><td dir="ltr">' + esc(i.serial_no || '-') + '</td><td class="details-cell">' + itemDetails(i) + '</td>') +
-                    '<td>' + money(i.value) + '</td><td>' + lifeCell(i) + '</td><td>' + esc(i.item_condition) + '</td><td>' + statusLabel(i.status) + '</td><td class="holder-cell">' +
-                    holderCell(i.holder_id, i.holder_name, i.holder_department, i.assigned_at) +
-                    '</td><td class="nowrap"><button class="btn btn-default btn-xs" data-act="item" data-id="' + i.id + '"><i class="fa fa-history"></i> السجل</button> ' +
-                    // المفقودة: مفيش أي إجراء غير إن مدير النظام يرجعها للمخزن
-                    (lost ? (isAdmin() ? '<button class="btn btn-default btn-xs" data-act="item-restore" data-id="' + i.id + '" data-code="' + esc(i.code) + '"><i class="fa fa-undo"></i> إرجاع للمخزن</button>' : '') :
-                    (canEdit() ? '<button class="btn btn-primary btn-xs" data-act="item-edit" data-id="' + i.id + '"><i class="fa fa-pencil"></i> تعديل</button> ' : '') +
-                    (canEdit() && i.status === ST.store ? '<button class="btn btn-success btn-xs" data-act="assign" data-item="' + i.id + '"><i class="fa fa-share"></i> تسليم</button> ' : '') +
-                    (canDelete() ? '<button class="btn btn-danger btn-xs" data-act="item-delete" data-id="' + i.id + '"><i class="fa fa-trash"></i></button>' : '')) + '</td></tr>';
-            }
-        });
-    };
 
     // ------------------------------------------------------------ إعدادات الأصناف (أنواع الأصناف وحقولها)
 
@@ -2840,12 +2755,11 @@
     });
 
     // بطاقات الأنواع في لوحة المتابعة تفتح صفحة العهد على تبويب النوع
-    $(document).on('click', '[data-preset]', function () { if ($(this).attr('href') === '#custody') S.assetKind = 'custody'; S.preset = { view: ($(this).attr('href') || '').slice(1), values: $(this).data('preset') }; });
+    $(document).on('click', '[data-preset]', function () { S.preset = { view: ($(this).attr('href') || '').slice(1), values: $(this).data('preset') }; });
 
     $(document).on('click', '[data-tab-link]', function () {
         var t = String($(this).data('tab-link'));
-        S.assetKind = 'custody';
-        S.tabs['custody.list'] = t;
+        S.tabs['items.list'] = t;
     });
 
     $(document).on('click', '[data-copy]', function (e) { e.preventDefault(); copyText($(this).data('copy'), $(this)); });
@@ -2854,6 +2768,8 @@
 
     function route() {
         var secs = mySections(), name = location.hash.slice(1);
+        // «سجل الأصناف» بقى جزء من صفحة «الأصول»
+        if (name === 'items') { location.replace('#custody'); return; }
         // من غير صفحة محددة: الشاشة الرئيسية، ولو قسم واحد بس مسموح يدخله على طول
         if (!name || name === 'home') name = secs.length === 1 ? secs[0].first : 'home';
         if (!views[name] || !canView(name)) name = secs.length === 1 ? secs[0].first : 'home';
