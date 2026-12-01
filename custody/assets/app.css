@@ -394,16 +394,6 @@ form.filters .spec-filters .filter-item { max-width: none; }
 .hr-new { color: #6b4b98; border-color: #cdbfe6; background: #f4f0fa; }
 .hr-leaving { color: #b25a00; border-color: #ffc999; background: #fff4ea; }
 .hr-left { color: #6b737e; border-color: #cfd4da; background: #f1f3f5; }
-.hr-life { display: flex; overflow-x: auto; margin-bottom: 12px; }
-.hr-life-step { flex: 1 0 150px; background: #fff !important; color: inherit; border: 1px solid var(--vs-border, #e2e5ea); padding: 8px 12px; display: flex; flex-direction: column; position: relative; }
-.hr-life-step + .hr-life-step { border-right: 0; }
-.hr-life-step:first-child { border-radius: 0 10px 10px 0; }
-.hr-life-step:last-child { border-radius: 10px 0 0 10px; }
-.hr-life-step::before { content: ""; position: absolute; top: 0; right: 0; left: 0; height: 3px; }
-.hr-life-step.st-store::before { background: #0093e9; } .hr-life-step.st-sign::before { background: #7b5ea7; } .hr-life-step.st-service::before { background: #2fa84f; }
-.hr-life-step.st-maint::before { background: #ff6a00; } .hr-life-step.st-lost::before { background: #8a9099; }
-.hr-life-step small { color: #97a0ad; font-weight: 700; font-size: 11px; }
-.hr-life-step b { font-size: 13px; }
 .org-scroll { overflow-x: auto; padding: 4px 0 8px; }
 .org-tree { direction: ltr; display: flex; justify-content: center; min-width: max-content; }
 .org-tree ul { padding: 20px 0 0; margin: 0; position: relative; display: flex; justify-content: center; }

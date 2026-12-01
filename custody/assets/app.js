@@ -2267,8 +2267,6 @@
         var html = '<div class="page-head"><h3><i class="fa fa-sitemap"></i> الهيكل التنظيمي</h3><div class="page-actions">' +
             (has('hr_hire') ? '<a class="btn btn-success btn-action" href="#hrhire"><i class="fa fa-user-plus"></i> تعيين موظف</a> ' : '') +
             (has('hr_structure') || has('hr_place') ? '<a class="btn btn-default btn-action" href="#hrsetup"><i class="fa fa-sliders"></i> تعديل الهيكل والتسكين</a>' : '') + '</div></div>' +
-            '<div class="hr-life">' + [['1 · التعيين', 'الموظف بيبقى نشط على طول', 'st-store'], ['2 · استلام العهد', 'العهد جاري التوقيع لحد رفع الإقرار', 'st-sign'], ['3 · في الخدمة', 'العهد مع الموظف', 'st-service'],
-                ['4 · إنهاء الخدمة', 'مرتجع العهد بإقرار موقّع + البنود', 'st-maint'], ['5 · ترك العمل', 'شهادة إخلاء الطرف', 'st-lost']].map(function (x) { return '<div class="hr-life-step ' + x[2] + '"><small>' + x[0] + '</small><b>' + x[1] + '</b></div>'; }).join('') + '</div>' +
             '<div class="vs-kpi-grid hr-kpis">' + k(placed.length, 'الموظفين') + k(S.hr.depts.length, 'إدارة وقسم') +
             (sal ? k(hrNum(c.salary), 'إجمالي المرتبات (ج.م)') + k(hrNum(c.social + c.health), 'التأمين الاجتماعي والصحي (ج.م)') + k(hrNum(c.inc), 'حوافز الشهر (ج.م)', has('hr_incentives') ? '#hrincentives' : '') +
                 k(hrNum(c.bonus), 'البونس السنوي (ج.م)', has('hr_incentives') || has('hr_rate') ? '#hrrate' : '') + k(hrNum(c.total), 'إجمالي التكلفة الشهرية (ج.م)') + k(hrNum(c.annual), 'التكلفة السنوية (ج.م)') : '') +
