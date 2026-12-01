@@ -1462,6 +1462,18 @@ function handle($action)
             return hr_offboard_check();
         case 'hr.certify':
             return hr_certify();
+        case 'hr.rate_list':
+            return hr_rate_list();
+        case 'hr.rate_save':
+            return hr_rate_save();
+        case 'hr.incentives_list':
+            return hr_incentives_list();
+        case 'hr.incentive_add':
+            return hr_incentive_add();
+        case 'hr.incentive_delete':
+            return hr_incentive_delete();
+        case 'hr.bonus_save':
+            return hr_bonus_save();
         case 'hr.profile':
             return hr_profile();
         case 'hr.user_options':
@@ -1642,7 +1654,7 @@ try {
             fail('انتهت صلاحية الصفحة، أعد تحميلها', 419);
         }
     } elseif (!in_array($action, ['auth.me', 'auth.session', 'dashboard', 'lookups', 'employees.list', 'employees.get', 'items.list', 'items.get', 'items.status_counts',
-        'custody.list', 'handovers.list', 'handovers.get', 'users.list', 'log.list', 'export', 'items.ref_options', 'types.list', 'my.custody', 'maint.list', 'users.employee_options', 'titles.list', 'hr.org', 'hr.profile', 'hr.user_options', 'hr.file', 'handovers.scan_file', 'sync.version',
+        'custody.list', 'handovers.list', 'handovers.get', 'users.list', 'log.list', 'export', 'items.ref_options', 'types.list', 'my.custody', 'maint.list', 'users.employee_options', 'titles.list', 'hr.org', 'hr.profile', 'hr.rate_list', 'hr.incentives_list', 'hr.user_options', 'hr.file', 'handovers.scan_file', 'sync.version',
         'data.export', 'data.template', 'data.import_report'], true)) {
         fail('طريقة الطلب غير مسموحة', 405);
     }

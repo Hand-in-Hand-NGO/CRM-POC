@@ -86,6 +86,28 @@ return [
         uploaded_at VARCHAR(19) NOT NULL
     ){TBL}",
 
+    "CREATE TABLE IF NOT EXISTS employee_evaluations (
+        id {PK},
+        employee_id INT NOT NULL,
+        year INT NOT NULL,
+        pct DECIMAL(5,2) NOT NULL,
+        notes TEXT,
+        rated_by INT,
+        rated_at VARCHAR(19) NOT NULL
+    ){TBL}",
+
+    "CREATE UNIQUE INDEX idx_eval_emp_year ON employee_evaluations (employee_id, year)",
+
+    "CREATE TABLE IF NOT EXISTS employee_incentives (
+        id {PK},
+        employee_id INT NOT NULL,
+        month VARCHAR(7) NOT NULL,
+        amount DECIMAL(12,2) NOT NULL,
+        reason VARCHAR(255),
+        created_by INT,
+        created_at VARCHAR(19) NOT NULL
+    ){TBL}",
+
     "CREATE TABLE IF NOT EXISTS departments (
         id {PK},
         name VARCHAR(190) NOT NULL,

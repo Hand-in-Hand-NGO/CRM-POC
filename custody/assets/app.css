@@ -503,3 +503,4 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .perm-panel-head label { font-weight: 700; font-size: 15px; margin: 0; display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .perm-panel-body { padding: 10px 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 30px; }
 @media (max-width: 767px) { .cms-row, .perm-panel-body { grid-template-columns: 1fr; } .cms-cell { grid-template-columns: 1fr; } .cms-cell > small { grid-column: 1; } }
+.rate-in { width: 110px; } .rate-table td { vertical-align: middle !important; }

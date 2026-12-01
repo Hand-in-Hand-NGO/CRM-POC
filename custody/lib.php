@@ -37,6 +37,8 @@ const PERMS = [
     'hr_hire' => ['section' => 'hr', 'label' => 'تعيين موظفين وإجراءات التعيين'],
     'hr_leave' => ['section' => 'hr', 'label' => 'إنهاء الخدمة وإخلاء الطرف'],
     'hr_docs' => ['section' => 'hr', 'label' => 'بروفايل الموظف: العقود والأوراق (عرض ورفع)'],
+    'hr_incentives' => ['section' => 'hr', 'label' => 'الحوافز الشهرية والبونس: إضافة الحوافز، وتقييم أي موظف (محتاجة عرض المرتبات)'],
+    'hr_rate' => ['section' => 'hr', 'label' => 'تقييم فريقي: مدير الإدارة بيقيّم الموظفين اللي تحته (الحساب لازم يكون مربوط بالموظف المدير)'],
     'hr_settings' => ['section' => 'hr', 'label' => 'إعدادات التأمينات'],
 ];
 const SECTIONS = ['system' => 'نظام العهد', 'hr' => 'سيستم الـ HR', 'users' => 'المستخدمين', 'settings' => 'الإعدادات', 'portal' => 'عهدتي'];
@@ -91,7 +93,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 17;
+const SCHEMA_VERSION = 18;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -266,6 +268,26 @@ function install_schema(PDO $pdo, $driver)
             $pdo->exec('ALTER TABLE users ADD COLUMN email VARCHAR(190)');
             $pdo->exec('ALTER TABLE users ADD COLUMN titles TEXT');
             seed_job_titles($pdo);
+        }
+        if ($v < 18) {
+            // الإصدار 18: تقييم الموظفين (نسبة البونس السنوي) والحوافز الشهرية
+            $pk = $driver === 'mysql' ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+            $tbl = $driver === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+            foreach (require __DIR__ . '/schema.php' as $sql) {
+                if (preg_match('/TABLE IF NOT EXISTS employee_(evaluations|incentives)|idx_eval_emp_year/', $sql)) {
+                    $pdo->exec(str_replace(['{PK}', '{TBL}'], [$pk, $tbl], $sql));
+                }
+            }
+            // الوظائف الجاهزة: مدير الإدارة بيقيّم فريقه، ومدير الموارد البشرية بيدير الحوافز والبونس
+            foreach ([['مدير إدارة (عرض الهيكل)', 'hr_rate', 'مدير إدارة (تقييم فريقه)'], ['مدير الموارد البشرية', 'hr_incentives', null]] as [$name, $perm, $rename]) {
+                $t = $pdo->prepare('SELECT id, perms FROM job_titles WHERE name = ?');
+                $t->execute([$name]);
+                if ($row = $t->fetch(PDO::FETCH_ASSOC)) {
+                    $perms = json_decode((string)$row['perms'], true) ?: [];
+                    $perms[] = $perm;
+                    $pdo->prepare('UPDATE job_titles SET perms = ?, name = ? WHERE id = ?')->execute([json_encode(array_values(array_unique($perms))), $rename ?: $name, $row['id']]);
+                }
+            }
         }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;
@@ -570,6 +592,10 @@ function user_perms(array $u)
     if (!in_array('hr_view', $p, true)) {
         $p = array_values(array_diff($p, ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_settings']));
     }
+    // الحوافز والبونس فيها مبالغ، فمحتاجة عرض المرتبات. و"تقييم فريقي" لوحدها (المدير ممكن مايشوفش باقي الـ HR)
+    if (!in_array('hr_salary', $p, true)) {
+        $p = array_values(array_diff($p, ['hr_incentives']));
+    }
     return $p;
 }
 
@@ -674,9 +700,9 @@ function seed_job_titles(PDO $pdo)
         'مشاهدة العهد' => ['system'],
         'موظف IT (الصيانة)' => ['maint'],
         'موظف (عهدتي)' => ['self'],
-        'مدير الموارد البشرية' => ['hr_view', 'hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_settings'],
+        'مدير الموارد البشرية' => ['hr_view', 'hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_incentives', 'hr_settings'],
         'أخصائي موارد بشرية' => ['hr_view', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs'],
-        'مدير إدارة (عرض الهيكل)' => ['hr_view'],
+        'مدير إدارة (تقييم فريقه)' => ['hr_view', 'hr_rate'],
         'مسؤول المستخدمين' => ['users', 'log'],
         'مسؤول إعدادات الأصناف' => ['settings'],
     ] as $name => $perms) {

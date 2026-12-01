@@ -25,6 +25,35 @@ function hr_rates()
     return ['social' => (float)($r['social'] ?? 18.75), 'health' => (float)($r['health'] ?? 4)];
 }
 
+// البونس السنوي = المرتب × عدد الشهور دي × نسبة التقييم
+function hr_bonus_months()
+{
+    $v = json_decode((string)q_val("SELECT v FROM meta WHERE k = 'hr_bonus'"), true) ?: [];
+    return (float)($v['months'] ?? 2);
+}
+
+// حوافز الشهر الحالي ومجموع حوافز السنة، وتقييم السنة الحالية لكل موظف
+function hr_comp_maps()
+{
+    static $m = null;
+    if ($m === null) {
+        $month = substr(today(), 0, 7);
+        $year = substr(today(), 0, 4);
+        $m = ['month' => [], 'year' => [], 'eval' => []];
+        foreach (q_all('SELECT employee_id, month, SUM(amount) AS s FROM employee_incentives WHERE month LIKE ? GROUP BY employee_id, month', [$year . '-%']) as $r) {
+            $id = (int)$r['employee_id'];
+            $m['year'][$id] = ($m['year'][$id] ?? 0) + (float)$r['s'];
+            if ($r['month'] === $month) {
+                $m['month'][$id] = (float)$r['s'];
+            }
+        }
+        foreach (q_all('SELECT employee_id, pct FROM employee_evaluations WHERE year = ?', [(int)$year]) as $r) {
+            $m['eval'][(int)$r['employee_id']] = (float)$r['pct'];
+        }
+    }
+    return $m;
+}
+
 function hr_json($v)
 {
     return json_decode((string)$v, true) ?: [];
@@ -98,6 +127,7 @@ function hr_employee_row(array $e, array $custody, array $rates)
         'is_manager' => (int)$e['is_manager'], 'hire_date' => $e['hire_date'], 'hr_status' => $e['hr_status'], 'active' => (int)$e['active'],
         'phone' => $e['phone'], 'national_id' => $e['national_id'], 'onboard' => (object)hr_json($e['hr_onboard']), 'offboard' => (object)hr_json($e['hr_offboard']),
         'items' => $custody[(int)$e['id']] ?? [],
+        'eval_pct' => hr_comp_maps()['eval'][(int)$e['id']] ?? null,
     ];
     if (can('hr_salary')) {
         $salary = (float)$e['salary'];
@@ -106,6 +136,19 @@ function hr_employee_row(array $e, array $custody, array $rates)
         $row += ['salary' => $salary, 'social' => $social, 'health' => $health, 'social_custom' => $e['social_ins'] !== null, 'health_custom' => $e['health_ins'] !== null,
             'social_ins' => $e['social_ins'] !== null ? (float)$e['social_ins'] : null, 'health_ins' => $e['health_ins'] !== null ? (float)$e['health_ins'] : null,
             'total' => round($salary + $social + $health, 2)];
+        // الحوافز والبونس: البونس بنسبة التقييم، ولو لسه مااتقيّمش بيتحسب كامل (تقديري) لحد التقييم
+        $maps = hr_comp_maps();
+        $months = hr_bonus_months();
+        $inc = $maps['month'][(int)$e['id']] ?? 0;
+        $incYear = $maps['year'][(int)$e['id']] ?? 0;
+        $bonusMax = round($salary * $months, 2);
+        $pct = $row['eval_pct'];
+        $bonus = $pct === null ? $bonusMax : round($bonusMax * $pct / 100, 2);
+        $row += ['incentives_month' => $inc, 'incentives_year' => $incYear, 'bonus_max' => $bonusMax, 'bonus' => $bonus, 'bonus_estimated' => $pct === null,
+            'bonus_monthly' => round($bonus / 12, 2)];
+        $row['base_total'] = $row['total'];
+        $row['total'] = round($row['total'] + $inc + $bonus / 12, 2);
+        $row['annual_total'] = round(($salary + $social + $health) * 12 + $incYear + $bonus, 2);
     }
     return $row;
 }
@@ -128,6 +171,7 @@ function hr_org()
         'employees' => array_map($map, q_all('SELECT * FROM employees WHERE active = 1 ORDER BY is_manager DESC, name')),
         'former' => array_map($map, q_all("SELECT * FROM employees WHERE hr_status = 'ترك العمل' ORDER BY id DESC LIMIT 200")),
         'rates' => can('hr_salary') ? $rates : null,
+        'bonus_months' => hr_bonus_months(), 'month' => substr(today(), 0, 7), 'year' => (int)substr(today(), 0, 4),
         'onboard' => HR_ONBOARD, 'offboard' => HR_OFFBOARD, 'reasons' => HR_LEAVE_REASONS, 'warn_days' => (int)cfg('hr_contract_warn_days'),
     ];
 }
@@ -558,6 +602,16 @@ function hr_profile()
             return hr_file_meta($d) + ['kind' => $d['kind'], 'title' => $d['title'], 'expires_on' => $d['expires_on'], 'notes' => $d['notes']];
         }, q_all('SELECT d.*, u.name AS uploaded_by_name FROM employee_docs d LEFT JOIN users u ON u.id = d.uploaded_by WHERE d.employee_id = ? ORDER BY d.id DESC', [$e['id']]));
     }
+    $row['evaluations'] = q_all('SELECT v.year, v.pct, v.notes, v.rated_at, u.name AS rated_by_name FROM employee_evaluations v LEFT JOIN users u ON u.id = v.rated_by WHERE v.employee_id = ? ORDER BY v.year DESC', [$e['id']]);
+    if (can('hr_salary')) {
+        $months = hr_bonus_months();
+        foreach ($row['evaluations'] as &$v) {
+            $v['bonus'] = round((float)$e['salary'] * $months * (float)$v['pct'] / 100, 2);
+        }
+        unset($v);
+        $row['incentives'] = q_all('SELECT i.id, i.month, i.amount, i.reason, i.created_at, u.name AS created_by_name FROM employee_incentives i LEFT JOIN users u ON u.id = i.created_by
+            WHERE i.employee_id = ? ORDER BY i.month DESC, i.id DESC LIMIT 60', [$e['id']]);
+    }
     $row['log'] = q_all("SELECT l.created_at, l.action, l.details, u.name AS user_name FROM activity_log l LEFT JOIN users u ON u.id = l.user_id
         WHERE l.entity = 'employee' AND l.entity_id = ? ORDER BY l.id DESC LIMIT 40", [$e['id']]);
     return ['employee' => $row, 'doc_kinds' => HR_DOC_KINDS, 'required_docs' => HR_REQUIRED_DOCS, 'warn_days' => (int)cfg('hr_contract_warn_days')];
@@ -703,4 +757,181 @@ function hr_send_file()
     header('X-Content-Type-Options: nosniff');
     readfile($path);
     exit;
+}
+
+
+// ---------------------------------------------------------------- التقييم والبونس والحوافز
+// المدير المباشر لكل موظف: مدير إدارته، ولو هو نفسه المدير فمدير الإدارة اللي فوقها (نفس الشجرة)
+function hr_direct_managers()
+{
+    $depts = array_column(q_all('SELECT id, parent_id FROM departments'), 'parent_id', 'id');
+    $mgr = [];
+    foreach (q_all('SELECT id, dept_id FROM employees WHERE active = 1 AND is_manager = 1 AND dept_id IS NOT NULL') as $m) {
+        $mgr[(int)$m['dept_id']] = (int)$m['id'];
+    }
+    $out = [];
+    foreach (q_all('SELECT id, dept_id FROM employees WHERE active = 1 AND dept_id IS NOT NULL') as $e) {
+        $d = (int)$e['dept_id'];
+        $found = null;
+        while ($d) {
+            if (isset($mgr[$d]) && $mgr[$d] !== (int)$e['id']) {
+                $found = $mgr[$d];
+                break;
+            }
+            $d = (int)($depts[$d] ?? 0);
+        }
+        if ($found) {
+            $out[(int)$e['id']] = $found;
+        }
+    }
+    return $out;
+}
+
+// الموظفين اللي المستخدم الحالي يقدر يقيّمهم: الكل (حوافز وبونس)، أو فريقه المباشر (تقييم فريقي)
+function hr_rateable_ids()
+{
+    if (can('hr_incentives')) {
+        return null; // الكل
+    }
+    need('hr_rate');
+    $me = (int)(current_user()['employee_id'] ?? 0);
+    if (!$me) {
+        return [];
+    }
+    return array_keys(array_filter(hr_direct_managers(), function ($m) use ($me) { return $m === $me; }));
+}
+
+function hr_rate_list()
+{
+    if (!can('hr_incentives')) {
+        need('hr_rate');
+    }
+    $year = in_int('year') ?: (int)substr(today(), 0, 4);
+    $ids = hr_rateable_ids();
+    $evals = [];
+    foreach (q_all('SELECT v.*, u.name AS rated_by_name FROM employee_evaluations v LEFT JOIN users u ON u.id = v.rated_by WHERE v.year = ?', [$year]) as $v) {
+        $evals[(int)$v['employee_id']] = $v;
+    }
+    $mgrs = hr_direct_managers();
+    $names = array_column(q_all('SELECT id, name FROM employees'), 'name', 'id');
+    $depts = array_column(q_all('SELECT id, name FROM departments'), 'name', 'id');
+    $months = hr_bonus_months();
+    $rows = [];
+    foreach (q_all("SELECT * FROM employees WHERE active = 1 AND dept_id IS NOT NULL AND hr_status <> 'ترك العمل' ORDER BY name") as $e) {
+        if ($ids !== null && !in_array((int)$e['id'], $ids, true)) {
+            continue;
+        }
+        $v = $evals[(int)$e['id']] ?? null;
+        $row = ['id' => (int)$e['id'], 'name' => $e['name'], 'title' => $e['job_title'], 'dept' => $depts[$e['dept_id']] ?? '', 'manager' => isset($mgrs[(int)$e['id']]) ? ($names[$mgrs[(int)$e['id']]] ?? '') : '',
+            'pct' => $v ? (float)$v['pct'] : null, 'notes' => $v['notes'] ?? '', 'rated_by_name' => $v['rated_by_name'] ?? null, 'rated_at' => $v['rated_at'] ?? null];
+        if (can('hr_salary')) {
+            $row['salary'] = (float)$e['salary'];
+            $row['bonus_max'] = round((float)$e['salary'] * $months, 2);
+            $row['bonus'] = $v ? round($row['bonus_max'] * (float)$v['pct'] / 100, 2) : null;
+        }
+        $rows[] = $row;
+    }
+    $me = current_user();
+    return ['year' => $year, 'bonus_months' => $months, 'rows' => $rows, 'scope' => $ids === null ? 'all' : 'team',
+        'manager_name' => $ids !== null && $me['employee_id'] ? q_val('SELECT name FROM employees WHERE id = ?', [$me['employee_id']]) : null, 'linked' => (bool)$me['employee_id']];
+}
+
+function hr_rate_save()
+{
+    if (!can('hr_incentives')) {
+        need('hr_rate');
+    }
+    $e = hr_employee(in_int('employee_id'));
+    $ids = hr_rateable_ids();
+    if ($ids !== null && !in_array((int)$e['id'], $ids, true)) {
+        fail('الموظف ده مش من فريقك المباشر، ومينفعش تقيّمه');
+    }
+    $year = in_int('year') ?: (int)substr(today(), 0, 4);
+    if ($year < 2000 || $year > (int)substr(today(), 0, 4) + 1) {
+        fail('السنة غير صحيحة');
+    }
+    $raw = in('pct', '');
+    if ($raw === '' || $raw === null) {
+        q('DELETE FROM employee_evaluations WHERE employee_id = ? AND year = ?', [$e['id'], $year]);
+        log_activity('حذف تقييم', 'employee', $e['id'], $e['name'] . ' — ' . $year);
+        return ['ok' => true];
+    }
+    if (!is_numeric($raw) || $raw < 0 || $raw > 100) {
+        fail('التقييم نسبة من 0 لـ 100');
+    }
+    $pct = round((float)$raw, 2);
+    $row = ['pct' => $pct, 'notes' => in_str('notes', 1000), 'rated_by' => current_user()['id'], 'rated_at' => now()];
+    $old = q_one('SELECT id, pct FROM employee_evaluations WHERE employee_id = ? AND year = ?', [$e['id'], $year]);
+    if ($old) {
+        update('employee_evaluations', $old['id'], $row);
+    } else {
+        insert('employee_evaluations', $row + ['employee_id' => $e['id'], 'year' => $year]);
+    }
+    log_activity('تقييم موظف', 'employee', $e['id'], $e['name'] . ' — ' . $year . ': ' . $pct . '%' . ($old ? ' (كان ' . (float)$old['pct'] . '%)' : ''));
+    return ['ok' => true];
+}
+
+function hr_incentives_list()
+{
+    need('hr_incentives');
+    $month = preg_match('/^\d{4}-\d{2}$/', in_str('month', 7)) ? in_str('month', 7) : substr(today(), 0, 7);
+    return [
+        'month' => $month,
+        'items' => q_all('SELECT i.id, i.employee_id, i.month, i.amount, i.reason, i.created_at, e.name AS employee_name, e.job_title AS title, d.name AS dept, u.name AS created_by_name
+            FROM employee_incentives i JOIN employees e ON e.id = i.employee_id LEFT JOIN departments d ON d.id = e.dept_id LEFT JOIN users u ON u.id = i.created_by
+            WHERE i.month = ? ORDER BY i.id DESC', [$month]),
+        'employees' => q_all("SELECT e.id, e.name, e.job_title AS title, d.name AS dept FROM employees e LEFT JOIN departments d ON d.id = e.dept_id
+            WHERE e.active = 1 AND e.dept_id IS NOT NULL ORDER BY e.name"),
+    ];
+}
+
+function hr_incentive_add()
+{
+    need('hr_incentives');
+    $e = hr_employee(in_int('employee_id'));
+    if (!$e['active']) {
+        fail('الموظف ده موقوف أو ترك العمل');
+    }
+    $month = in_str('month', 7);
+    if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)) {
+        fail('اختر الشهر');
+    }
+    $amount = in('amount');
+    if (!is_numeric($amount) || $amount <= 0 || $amount > 10000000) {
+        fail('اكتب مبلغ الحافز');
+    }
+    $reason = in_str('reason');
+    if ($reason === '') {
+        fail('اكتب سبب الحافز');
+    }
+    $id = insert('employee_incentives', ['employee_id' => $e['id'], 'month' => $month, 'amount' => round((float)$amount, 2), 'reason' => $reason, 'created_by' => current_user()['id'], 'created_at' => now()]);
+    log_activity('حافز شهري', 'employee', $e['id'], $e['name'] . ' — ' . $month . ' — ' . round((float)$amount, 2) . ' ج.م — ' . $reason);
+    return ['id' => $id];
+}
+
+function hr_incentive_delete()
+{
+    need('hr_incentives');
+    $i = q_one('SELECT * FROM employee_incentives WHERE id = ?', [in_int('id')]);
+    if (!$i) {
+        fail('الحافز غير موجود', 404);
+    }
+    q('DELETE FROM employee_incentives WHERE id = ?', [$i['id']]);
+    log_activity('حذف حافز', 'employee', $i['employee_id'], q_val('SELECT name FROM employees WHERE id = ?', [$i['employee_id']]) . ' — ' . $i['month'] . ' — ' . (float)$i['amount'] . ' ج.م');
+    return ['ok' => true];
+}
+
+function hr_bonus_save()
+{
+    need('hr_settings');
+    $m = in('months');
+    if (!is_numeric($m) || $m < 0 || $m > 24) {
+        fail('عدد شهور البونس من 0 لـ 24');
+    }
+    $v = json_encode(['months' => round((float)$m, 2)]);
+    if (!q("UPDATE meta SET v = ? WHERE k = 'hr_bonus'", [$v])->rowCount() && !q_val("SELECT COUNT(*) FROM meta WHERE k = 'hr_bonus'")) {
+        q("INSERT INTO meta (k, v) VALUES ('hr_bonus', ?)", [$v]);
+    }
+    log_activity('تعديل البونس السنوي', null, null, round((float)$m, 2) . ' شهر من المرتب × نسبة التقييم');
+    return ['ok' => true];
 }
