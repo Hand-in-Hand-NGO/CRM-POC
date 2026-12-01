@@ -1332,6 +1332,23 @@ function handle($action)
             return hr_offboard_check();
         case 'hr.certify':
             return hr_certify();
+        case 'hr.profile':
+            return hr_profile();
+        case 'hr.user_options':
+            return hr_user_options();
+        case 'hr.link_user':
+            return hr_link_user();
+        case 'hr.contract_save':
+            return hr_contract_save();
+        case 'hr.contract_delete':
+            return hr_contract_delete();
+        case 'hr.doc_upload':
+            return hr_doc_upload();
+        case 'hr.doc_delete':
+            return hr_doc_delete();
+        case 'hr.file':
+            hr_send_file();
+            break;
 
         // ---------- بوابة الموظف "عهدتي" وطلبات الصيانة
         case 'my.custody':
@@ -1482,7 +1499,7 @@ try {
             fail('انتهت صلاحية الصفحة، أعد تحميلها', 419);
         }
     } elseif (!in_array($action, ['auth.me', 'auth.session', 'dashboard', 'lookups', 'employees.list', 'employees.get', 'items.list', 'items.get', 'items.status_counts',
-        'custody.list', 'handovers.list', 'handovers.get', 'users.list', 'log.list', 'export', 'items.ref_options', 'types.list', 'my.custody', 'maint.list', 'users.employee_options', 'hr.org', 'handovers.scan_file', 'sync.version',
+        'custody.list', 'handovers.list', 'handovers.get', 'users.list', 'log.list', 'export', 'items.ref_options', 'types.list', 'my.custody', 'maint.list', 'users.employee_options', 'hr.org', 'hr.profile', 'hr.user_options', 'hr.file', 'handovers.scan_file', 'sync.version',
         'data.export', 'data.template', 'data.import_report'], true)) {
         fail('طريقة الطلب غير مسموحة', 405);
     }

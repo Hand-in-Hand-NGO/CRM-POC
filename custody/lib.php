@@ -36,6 +36,7 @@ const PERMS = [
     'hr_place' => ['section' => 'hr', 'label' => 'تسكين الموظفين: الإدارة والمسمى ومدير الإدارة'],
     'hr_hire' => ['section' => 'hr', 'label' => 'تعيين موظفين وإجراءات التعيين'],
     'hr_leave' => ['section' => 'hr', 'label' => 'إنهاء الخدمة وإخلاء الطرف'],
+    'hr_docs' => ['section' => 'hr', 'label' => 'بروفايل الموظف: العقود والأوراق (عرض ورفع)'],
     'hr_settings' => ['section' => 'hr', 'label' => 'إعدادات التأمينات'],
 ];
 const SECTIONS = ['system' => 'نظام العهد', 'hr' => 'سيستم الـ HR', 'users' => 'المستخدمين', 'settings' => 'الإعدادات', 'portal' => 'عهدتي'];
@@ -90,7 +91,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 15;
+const SCHEMA_VERSION = 16;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -242,6 +243,16 @@ function install_schema(PDO $pdo, $driver)
                 $set->execute([(int)$pdo->lastInsertId(), $dn]);
             }
             $pdo->exec("UPDATE employees SET hr_status = 'ترك العمل' WHERE active = 0");
+        }
+        if ($v < 16) {
+            // الإصدار 16: بروفايل الموظف: العقود (وتجديداتها) والأوراق والمستندات
+            $pk = $driver === 'mysql' ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+            $tbl = $driver === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+            foreach (require __DIR__ . '/schema.php' as $sql) {
+                if (preg_match('/TABLE IF NOT EXISTS employee_(docs|contracts)/', $sql)) {
+                    $pdo->exec(str_replace(['{PK}', '{TBL}'], [$pk, $tbl], $sql));
+                }
+            }
         }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;
@@ -543,7 +554,7 @@ function user_perms(array $u)
     }
     // وصلاحيات الـ HR محتاجة الدخول على سيستم الـ HR
     if (!in_array('hr_view', $p, true)) {
-        $p = array_values(array_diff($p, ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_settings']));
+        $p = array_values(array_diff($p, ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_settings']));
     }
     return $p;
 }

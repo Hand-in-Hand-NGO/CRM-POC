@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v14';
+    var KEY = 'custody-demo-v15';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -28,10 +28,11 @@
         hr_place: { section: 'hr', label: 'تسكين الموظفين: الإدارة والمسمى ومدير الإدارة' },
         hr_hire: { section: 'hr', label: 'تعيين موظفين وإجراءات التعيين' },
         hr_leave: { section: 'hr', label: 'إنهاء الخدمة وإخلاء الطرف' },
+        hr_docs: { section: 'hr', label: 'بروفايل الموظف: العقود والأوراق (عرض ورفع)' },
         hr_settings: { section: 'hr', label: 'إعدادات التأمينات' }
     };
     var SECTIONS = { system: 'نظام العهد', hr: 'سيستم الـ HR', users: 'المستخدمين', settings: 'الإعدادات', portal: 'عهدتي' };
-    var HR_SUBPERMS = ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_settings'];
+    var HR_SUBPERMS = ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_settings'];
     var MAINT_STATUSES = { 'new': 'جديد', in_progress: 'جاري التنفيذ', done: 'تم الإصلاح', rejected: 'مرفوض' };
     function userPerms(u) {
         if (u.role === 'admin') return Object.keys(PERMS);
@@ -65,11 +66,14 @@
         db.users.push({ id: 1, username: 'admin', name: 'مدير النظام', role: 'admin', active: 1, must_change: 0, last_login: now(), created_at: now(), password: 'admin123' });
         db.users.push({ id: 2, username: 'store', name: 'مسؤول المخزن', role: 'user', perms: ['system', 'edit', 'excel'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'store1234' });
         db.users.push({ id: 3, username: 'viewer', name: 'مراجع الحسابات', role: 'user', perms: ['system'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'viewer1234' });
-        db.users.push({ id: 4, username: 'hrm', name: 'مسؤول الموارد البشرية', role: 'user', perms: ['users', 'log', 'hr_view', 'hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_settings'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hrm12345' });
+        db.users.push({ id: 4, username: 'hrm', name: 'مسؤول الموارد البشرية', role: 'user', perms: ['users', 'log', 'hr_view', 'hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_settings'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hrm12345' });
+        // حسابات اتعملت من "المستخدمين" ولسه مش مربوطة بموظف (علشان تتسند لموظف من الـ HR)
+        db.users.push({ id: 8, username: 'hany', name: 'هاني مجدي', role: 'user', perms: ['self'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hany1234' });
+        db.users.push({ id: 9, username: 'mostafa', name: 'مصطفى حسام الدين', role: 'user', perms: ['self'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'mostafa1' });
         db.users.push({ id: 5, username: 'it', name: 'مسؤول IT', role: 'user', perms: ['maint', 'settings'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'it123456' });
         db.users.push({ id: 6, username: 'ahmed', name: 'أحمد محمد عبد الله', role: 'user', perms: ['self'], employee_id: 1, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'ahmed123' });
         db.users.push({ id: 7, username: 'sara', name: 'سارة إبراهيم', role: 'user', perms: ['self'], employee_id: 4, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'sara1234' });
-        db.seq.users = 7;
+        db.seq.users = 9;
         db.maint = []; db.seq.maint = 0;
         db.sess = { uid: 1, imp: null, imp_started: null, ended: null };
         db.scans = []; db.seq.scans = 0;
@@ -100,7 +104,21 @@
             $.extend(e, { dept_id: d ? d.id : null, is_manager: d ? h[1] : 0, salary: h[0], social_ins: null, health_ins: null, hire_date: h[2], hr_status: 'نشط', hr_onboard: null, hr_offboard: null });
         });
         db.employees[7].social_ins = 2600;   // مثال: مبلغ تأمين متحدد للموظف بدل النسبة
-        $.extend(db.employees[2], { hr_status: 'تحت التعيين', hr_onboard: { contract: true, docs: true, insurance: false, account: false } });
+        $.extend(db.employees[2], { hr_status: 'تحت التعيين', hr_onboard: { contract: false, docs: true, insurance: false, account: false } });
+        // العقود: أول عقد وتجديداته (عقد قرب يخلص، وعقد خلص، وعقد غير محدد المدة)
+        db.emp_contracts = []; db.emp_docs = []; db.seq.emp_contracts = 0; db.seq.emp_docs = 0;
+        var C = function (emp, start, end, notes) {
+            var id = ++db.seq.emp_contracts, n = db.emp_contracts.filter(function (x) { return x.employee_id === emp; }).length;
+            db.emp_contracts.push({ id: id, employee_id: emp, kind: n ? 'تجديد' : 'عقد أول', start_date: start, end_date: end, notes: notes || '', file: 'seed', file_name: 'contract-' + id + '.pdf', mime: 'application/pdf', size: 48000, uploaded_by: 4, uploaded_at: start + ' 10:00:00' });
+        };
+        C(1, '2020-10-01', '2021-09-30'); C(1, '2021-10-01', '2023-09-30', 'تجديد سنتين'); C(1, '2023-10-01', today(19), 'تجديد بنفس الشروط');
+        C(7, '2019-09-09', '2020-09-08'); C(7, '2020-09-09', '2022-09-08'); C(7, '2022-09-09', null, 'عقد غير محدد المدة');
+        C(4, '2025-05-02', today(-16)); C(2, '2025-03-13', '2027-03-12'); C(5, '2024-08-22', today(45)); C(8, '2018-03-01', null); C(9, '2024-06-15', '2027-06-14'); C(10, '2023-11-20', '2026-11-19'); C(10, '2026-11-20', '2028-11-19', 'تجديد');
+        [[1, 'صورة البطاقة (الرقم القومي)', ''], [1, 'المؤهل الدراسي', 'بكالوريوس هندسة'], [1, 'الفيش الجنائي', ''], [1, 'شهادة الميلاد', ''], [1, 'صورة شخصية', ''],
+         [7, 'صورة البطاقة (الرقم القومي)', ''], [7, 'المؤهل الدراسي', 'بكالوريوس تجارة'], [4, 'صورة البطاقة (الرقم القومي)', ''], [3, 'صورة البطاقة (الرقم القومي)', ''], [3, 'المؤهل الدراسي', 'دبلوم تجارة']].forEach(function (d) {
+            var id = ++db.seq.emp_docs;
+            db.emp_docs.push({ id: id, employee_id: d[0], kind: d[1], title: d[2], expires_on: null, notes: '', file: 'seed', file_name: 'doc-' + id + '.pdf', mime: 'application/pdf', size: 30000, uploaded_by: 4, uploaded_at: today(-30) + ' 11:00:00' });
+        });
         db.seq.items = 0; db.seq.handovers = 0; db.seq.custody = 0; db.seq.log = 0;
         DB = db;
         rebuildTypes();
@@ -1136,8 +1154,9 @@
         hrRefreshOnboarding();
         var cust = hrCustody();
         return { depts: DB.depts.map(function (d) { return { id: d.id, name: d.name, parent_id: d.parent_id }; }),
-            employees: DB.employees.filter(function (e) { return +e.active; }).map(function (e) { return hrRow(e, cust); }).sort(function (a, b) { return b.is_manager - a.is_manager || a.name.localeCompare(b.name, 'ar'); }),
-            former: DB.employees.filter(function (e) { return e.hr_status === 'ترك العمل'; }).reverse().map(function (e) { return hrRow(e, cust); }),
+            warn_days: HR_WARN_DAYS,
+            employees: DB.employees.filter(function (e) { return +e.active; }).map(function (e) { return hrRowFull(e, cust); }).sort(function (a, b) { return b.is_manager - a.is_manager || a.name.localeCompare(b.name, 'ar'); }),
+            former: DB.employees.filter(function (e) { return e.hr_status === 'ترك العمل'; }).reverse().map(function (e) { return hrRowFull(e, cust); }),
             rates: hrCan('hr_salary') ? $.extend({}, DB.hr_rates) : null, onboard: HR_ONBOARD, offboard: HR_OFFBOARD, reasons: HR_REASONS };
     };
     A['hr.dept_save'] = function (p) {
@@ -1215,10 +1234,13 @@
         var code = str(p.code, 64); if (code && DB.employees.some(function (e) { return e.code === code; })) fail('كود الموظف مستخدم لموظف آخر');
         var items = (p.items || []).map(Number).filter(Boolean);
         if (items.length && !hrCan('edit')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
+        var uid = +p.user_id || 0, uacc = uid ? byId('users', uid) : null;
+        if (uid && (!uacc || !+uacc.active || uacc.employee_id)) fail('الحساب ده مش موجود أو مربوط بموظف تاني');
         var hired = str(p.hire_date, 10) || today(), id = nextId('employees');
         DB.employees.push({ id: id, code: code, name: name, national_id: nid, department: d.name, job_title: title, branch: '', phone: str(p.phone, 32), email: '', active: 1, notes: '', created_at: now(),
             dept_id: d.id, is_manager: 0, salary: salary, social_ins: null, health_ins: null, hire_date: hired, hr_status: 'تحت التعيين', hr_onboard: { contract: false, docs: false, insurance: false, account: false }, hr_offboard: null });
-        log('تعيين موظف', 'employee', id, name + ' — ' + title + ' — ' + d.name);
+        if (uacc) uacc.employee_id = id;
+        log('تعيين موظف', 'employee', id, name + ' — ' + title + ' — ' + d.name + (uacc ? ' — مربوط بحساب ' + uacc.username : ''));
         var hid = items.length ? assign(id, items.map(function (i) { return { item_id: i }; }), hired < today() ? hired : today(), 'عهدة بداية العمل') : null;
         return { employee_id: id, handover_id: hid };
     };
@@ -1262,6 +1284,138 @@
         return { cert_no: off.cert_no };
     };
 
+
+    // ------------------------------------------------------------ بروفايل الموظف (نفس hr.php): الحساب والعقود والأوراق
+    var HR_DOC_KINDS = ['صورة البطاقة (الرقم القومي)', 'المؤهل الدراسي', 'الفيش الجنائي', 'شهادة الميلاد', 'صورة شخصية', 'موقف التجنيد', 'شهادة خبرة', 'كشف طبي', 'أخرى'];
+    var HR_REQUIRED_DOCS = HR_DOC_KINDS.slice(0, 5), HR_WARN_DAYS = 60;
+    function hrContractSummary(list) {
+        if (!list.length) return { state: 'none', count: 0, renewals: 0, start_date: null, end_date: null, days_left: null, first_start: null };
+        list = list.slice().sort(function (a, b) { return a.start_date < b.start_date ? -1 : a.start_date > b.start_date ? 1 : a.id - b.id; });
+        var cur = list[list.length - 1], out = { count: list.length, renewals: list.length - 1, start_date: cur.start_date, end_date: cur.end_date, days_left: null, first_start: list[0].start_date, current_id: cur.id };
+        if (!cur.end_date) return $.extend(out, { state: 'open' });
+        out.days_left = Math.floor(dayNum(cur.end_date) - dayNum(today()));
+        out.state = out.days_left < 0 ? 'expired' : out.days_left <= HR_WARN_DAYS ? 'soon' : 'ok';
+        return out;
+    }
+    function hrContractsOf(id) { return (DB.emp_contracts || []).filter(function (c) { return c.employee_id === id; }); }
+    function hrRowFull(e, cust) {
+        var acc = DB.users.filter(function (u) { return u.employee_id === e.id; })[0];
+        return $.extend(hrRow(e, cust), { contract: hrContractSummary(hrContractsOf(e.id)), username: acc ? acc.username : null });
+    }
+    function hrTenure(from, to) {
+        if (!from) return null;
+        var a = from.split('-').map(Number), b = (to || today()).split('-').map(Number);
+        var m = (b[0] - a[0]) * 12 + (b[1] - a[1]) - (b[2] < a[2] ? 1 : 0);
+        return { years: Math.max(0, Math.floor(m / 12)), months: Math.max(0, m % 12), days: Math.max(0, Math.round(dayNum(to || today()) - dayNum(from))) };
+    }
+    function hrFileKey(kind, id) { return KEY + '-hrfile-' + kind + '-' + id; }
+    var HR_FILE_MEM = {};
+    function putHrFile(kind, id, dataUrl) { try { localStorage.setItem(hrFileKey(kind, id), dataUrl); } catch (e) { HR_FILE_MEM[hrFileKey(kind, id)] = dataUrl; } }
+    function getHrFile(kind, id) { var v = null; try { v = localStorage.getItem(hrFileKey(kind, id)); } catch (e) { } return v || HR_FILE_MEM[hrFileKey(kind, id)] || null; }
+    function readDataUrl(file) { var d = $.Deferred(), fr = new FileReader(); fr.onload = function () { d.resolve(fr.result); }; fr.onerror = function () { d.reject(apiError('تعذر قراءة الملف')); }; fr.readAsDataURL(file); return d.promise(); }
+    function hrCheckFile(files) {
+        var f = (files || [])[0]; if (!f) fail('اختر الملف (PDF أو صورة)');
+        if (f.size > SCAN_LIMITS.file_mb * 1048576) fail('حجم الملف لازم يكون أقل من ' + SCAN_LIMITS.file_mb + ' ميجا');
+        var n = (f.name || '').toLowerCase();
+        if (!(/^(application\/pdf|image\/jpeg|image\/png)$/.test(f.type) || /\.(pdf|jpe?g|png)$/.test(n))) fail('الملف لازم يكون PDF أو صورة JPG / PNG');
+        return f;
+    }
+    function hrMeta(r) { return { id: r.id, file_name: r.file_name, mime: r.mime, size: r.size, has_file: !!r.file, uploaded_at: r.uploaded_at, uploaded_by_name: userName(r.uploaded_by) }; }
+    A['hr.profile'] = function (p) {
+        hrRefreshOnboarding();
+        var e = byId('employees', p.id); if (!e) fail('الموظف غير موجود', 404);
+        var row = hrRowFull(e, hrCustody()), acc = DB.users.filter(function (u) { return u.employee_id === e.id; })[0];
+        row.tenure = hrTenure(e.hire_date || row.contract.first_start, e.hr_status === 'ترك العمل' && e.hr_offboard ? String(e.hr_offboard.left_at || '').slice(0, 10) : null);
+        row.account = acc ? { id: acc.id, username: acc.username, name: acc.name, active: acc.active } : null;
+        row.email = e.email;
+        if (hrCan('hr_docs')) {
+            row.contracts = hrContractsOf(e.id).slice().sort(function (a, b) { return a.start_date < b.start_date ? -1 : 1; }).map(function (c) { return $.extend(hrMeta(c), { kind: c.kind, start_date: c.start_date, end_date: c.end_date, notes: c.notes }); });
+            row.docs = (DB.emp_docs || []).filter(function (d) { return d.employee_id === e.id; }).slice().reverse().map(function (d) { return $.extend(hrMeta(d), { kind: d.kind, title: d.title, expires_on: d.expires_on, notes: d.notes }); });
+        }
+        row.log = DB.log.filter(function (l) { return l.entity === 'employee' && l.entity_id === e.id; }).slice(0, 40).map(function (l) { return { created_at: l.created_at, action: l.action, details: l.details, user_name: userName(l.user_id) }; });
+        return { employee: row, doc_kinds: HR_DOC_KINDS, required_docs: HR_REQUIRED_DOCS, warn_days: HR_WARN_DAYS };
+    };
+    A['hr.user_options'] = function () {
+        if (!hrCan('hr_place') && !hrCan('hr_hire')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
+        return DB.users.filter(function (u) { return +u.active && !u.employee_id; }).map(function (u) { return { id: u.id, username: u.username, name: u.name, role: u.role }; });
+    };
+    A['hr.link_user'] = function (p) {
+        var e = byId('employees', p.employee_id); if (!e) fail('الموظف غير موجود', 404);
+        var uid = +p.user_id || 0, old = DB.users.filter(function (u) { return u.employee_id === e.id; })[0], u = uid ? byId('users', uid) : null;
+        if (uid && !u) fail('المستخدم غير موجود');
+        if (u && u.employee_id && u.employee_id !== e.id) fail('الحساب ده مربوط بموظف تاني');
+        if (old && old.id !== uid) old.employee_id = null;
+        if (u) u.employee_id = e.id;
+        log(uid ? 'ربط حساب مستخدم بموظف' : 'فك ربط حساب الموظف', 'employee', e.id, e.name + ' — ' + (u ? u.username : (old ? old.username : '')));
+        return { ok: true };
+    };
+    A['hr.contract_save'] = function (p) {
+        var e = byId('employees', p.employee_id); if (!e) fail('الموظف غير موجود', 404);
+        var start = str(p.start_date, 10), end = str(p.end_date, 10) || null;
+        if (!start) fail('حدد تاريخ بداية العقد');
+        if (end && end < start) fail('تاريخ نهاية العقد قبل بدايته');
+        var f = hrCheckFile(p._files);
+        return readDataUrl(f).then(function (url) {
+            load();
+            var n = hrContractsOf(e.id).length, id = nextId('emp_contracts');
+            DB.emp_contracts.push({ id: id, employee_id: e.id, kind: n ? 'تجديد' : 'عقد أول', start_date: start, end_date: end, notes: str(p.notes, 1000), file: 'local', file_name: f.name, mime: f.type || 'application/pdf', size: f.size, uploaded_by: sessUser().id, uploaded_at: now() });
+            putHrFile('contract', id, url);
+            if (e.hr_status === 'تحت التعيين') { e.hr_onboard = e.hr_onboard || {}; e.hr_onboard.contract = true; }
+            if (!e.hire_date) e.hire_date = start;
+            log(n ? 'تجديد عقد' : 'رفع عقد العمل', 'employee', e.id, e.name + ' — من ' + start + (end ? ' لحد ' + end : ' (غير محدد المدة)') + (n ? ' — التجديد رقم ' + n : ''));
+            hrRefreshOnboarding();
+            return { id: id };
+        });
+    };
+    A['hr.contract_delete'] = function (p) {
+        var c = (DB.emp_contracts || []).filter(function (x) { return x.id === +p.id; })[0]; if (!c) fail('العقد غير موجود', 404);
+        var last = hrContractsOf(c.employee_id).slice().sort(function (a, b) { return a.start_date < b.start_date ? 1 : a.start_date > b.start_date ? -1 : b.id - a.id; })[0];
+        if (last.id !== c.id) fail('تقدر تحذف آخر عقد بس (لو اترفع بالغلط)');
+        DB.emp_contracts = DB.emp_contracts.filter(function (x) { return x.id !== c.id; });
+        log('حذف عقد', 'employee', c.employee_id, byId('employees', c.employee_id).name + ' — من ' + c.start_date);
+        return { ok: true };
+    };
+    A['hr.doc_upload'] = function (p) {
+        var e = byId('employees', p.employee_id); if (!e) fail('الموظف غير موجود', 404);
+        if (HR_DOC_KINDS.indexOf(p.kind) < 0) fail('اختر نوع المستند');
+        var f = hrCheckFile(p._files);
+        return readDataUrl(f).then(function (url) {
+            load();
+            var id = nextId('emp_docs');
+            DB.emp_docs.push({ id: id, employee_id: e.id, kind: p.kind, title: str(p.title), expires_on: str(p.expires_on, 10) || null, notes: '', file: 'local', file_name: f.name, mime: f.type || 'application/pdf', size: f.size, uploaded_by: sessUser().id, uploaded_at: now() });
+            putHrFile('doc', id, url);
+            log('رفع مستند للموظف', 'employee', e.id, e.name + ' — ' + p.kind + (str(p.title) ? ': ' + str(p.title) : ''));
+            return { id: id };
+        });
+    };
+    A['hr.doc_delete'] = function (p) {
+        var d = (DB.emp_docs || []).filter(function (x) { return x.id === +p.id; })[0]; if (!d) fail('المستند غير موجود', 404);
+        DB.emp_docs = DB.emp_docs.filter(function (x) { return x.id !== d.id; });
+        log('حذف مستند للموظف', 'employee', d.employee_id, byId('employees', d.employee_id).name + ' — ' + d.kind);
+        return { ok: true };
+    };
+    // ملف تجريبي للعقود والأوراق اللي في البيانات التجريبية
+    function demoPdf(title) {
+        var t = String(title).replace(/[^\x20-\x7e]/g, '?').replace(/[()\\]/g, '');
+        var content = 'BT /F1 22 Tf 70 760 Td (' + t + ') Tj 0 -36 Td /F1 13 Tf (Sample file - Hand in Hand custody demo) Tj ET';
+        var objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+            '<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+        var pdf = '%PDF-1.4\n', offs = [];
+        objs.forEach(function (o, i) { offs.push(pdf.length); pdf += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
+        var x = pdf.length;
+        pdf += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n' + offs.map(function (o) { return ('0000000000' + o).slice(-10) + ' 00000 n \n'; }).join('') + 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + x + '\n%%EOF';
+        return 'data:application/pdf;base64,' + btoa(pdf);
+    }
+    var HR_URLS = {};
+    function hrFileBlobUrl(kind, id) {
+        var k = kind + id; if (HR_URLS[k]) return HR_URLS[k];
+        load();
+        var list = kind === 'contract' ? DB.emp_contracts : DB.emp_docs, r = (list || []).filter(function (x) { return x.id === +id; })[0];
+        var d = getHrFile(kind, id) || (r && r.file === 'seed' ? demoPdf((kind === 'contract' ? 'Employment contract #' : 'Employee document #') + id + ' (' + (r.start_date || r.uploaded_at.slice(0, 10)) + ')') : null);
+        var blob = d ? new Blob([dataUrlToBytes(d)], { type: d.slice(5, d.indexOf(';')) }) : new Blob(['<!doctype html><meta charset="utf-8"><body dir="rtl" style="font-family:Tahoma;padding:30px">الملف ده مش محفوظ في المتصفح ده.</body>'], { type: 'text/html' });
+        return (HR_URLS[k] = URL.createObjectURL(blob));
+    }
+
     // صلاحيات نفس need() في api.php
     var PUBLIC = { 'auth.me': 1, 'auth.session': 1, 'auth.login': 1, 'auth.logout': 1, 'auth.stop_impersonation': 1 };
     // الصلاحية المطلوبة لكل إجراء (اللي مش موجود هنا = الدخول على نظام العهد)
@@ -1271,7 +1425,8 @@
         'employees.delete': 'delete', 'items.delete': 'delete', 'data.import_preview': 'excel', 'data.import_commit': 'excel',
         'employees.save': 'edit', 'items.save': 'edit', 'custody.assign': 'edit', 'custody.return': 'edit', 'custody.transfer': 'edit',
         'hr.org': 'hr_view', 'hr.dept_save': 'hr_structure', 'hr.dept_delete': 'hr_structure', 'hr.place': 'hr_place', 'hr.rates_save': 'hr_settings', 'hr.hire': 'hr_hire', 'hr.onboard': 'hr_hire',
-        'hr.leave_start': 'hr_leave', 'hr.leave_cancel': 'hr_leave', 'hr.offboard_check': 'hr_leave', 'hr.certify': 'hr_leave', 'handovers.paper_upload': 'edit' };
+        'hr.leave_start': 'hr_leave', 'hr.leave_cancel': 'hr_leave', 'hr.offboard_check': 'hr_leave', 'hr.certify': 'hr_leave',
+        'hr.profile': 'hr_view', 'hr.user_options': 'hr_view', 'hr.link_user': 'hr_place', 'hr.contract_save': 'hr_docs', 'hr.contract_delete': 'hr_docs', 'hr.doc_upload': 'hr_docs', 'hr.doc_delete': 'hr_docs', 'handovers.paper_upload': 'edit' };
     function need(action) {
         if (PUBLIC[action]) return;
         var u = sessUser();
@@ -1336,6 +1491,7 @@
     }
 
     window.DEMO = {
+        hrFileUrl: function (kind, id) { return hrFileBlobUrl(kind, id); },
         exportCsv: function (url) { var p = params(url); call('export', p); },
         // بديل رابط handovers.scan_file: ملف الـ PDF المحفوظ في المتصفح
         scanUrl: function (sc) {

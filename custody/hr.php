@@ -116,8 +116,10 @@ function hr_org()
     hr_refresh_onboarding();
     $custody = hr_custody_by_employee();
     $rates = hr_rates();
-    $map = function ($e) use ($custody, $rates) {
-        return hr_employee_row($e, $custody, $rates);
+    $contracts = hr_contracts_by_employee();
+    $accounts = array_column(q_all('SELECT employee_id, username FROM users WHERE employee_id IS NOT NULL'), 'username', 'employee_id');
+    $map = function ($e) use ($custody, $rates, $contracts, $accounts) {
+        return hr_employee_row($e, $custody, $rates) + ['contract' => hr_contract_summary($contracts[(int)$e['id']] ?? []), 'username' => $accounts[$e['id']] ?? null];
     };
     return [
         'depts' => array_map(function ($d) {
@@ -126,7 +128,7 @@ function hr_org()
         'employees' => array_map($map, q_all('SELECT * FROM employees WHERE active = 1 ORDER BY is_manager DESC, name')),
         'former' => array_map($map, q_all("SELECT * FROM employees WHERE hr_status = 'ترك العمل' ORDER BY id DESC LIMIT 200")),
         'rates' => can('hr_salary') ? $rates : null,
-        'onboard' => HR_ONBOARD, 'offboard' => HR_OFFBOARD, 'reasons' => HR_LEAVE_REASONS,
+        'onboard' => HR_ONBOARD, 'offboard' => HR_OFFBOARD, 'reasons' => HR_LEAVE_REASONS, 'warn_days' => (int)cfg('hr_contract_warn_days'),
     ];
 }
 
@@ -318,6 +320,13 @@ function hr_hire()
         $salary = round((float)in('salary'), 2);
     }
     $hired = in_date('hire_date', today());
+    $uid = in_int('user_id');
+    if ($uid) {
+        $u = q_one('SELECT id, employee_id FROM users WHERE id = ? AND active = 1', [$uid]);
+        if (!$u || $u['employee_id']) {
+            fail('الحساب ده مش موجود أو مربوط بموظف تاني');
+        }
+    }
     $items = array_values(array_unique(array_filter(array_map('intval', (array)in('items', [])))));
     if ($items) {
         need('edit'); // تسليم العهد نفسه صلاحية من نظام العهد
@@ -331,7 +340,10 @@ function hr_hire()
         'dept_id' => (int)$dept['id'], 'department' => $dept['name'], 'job_title' => $title, 'salary' => $salary, 'hire_date' => $hired,
         'hr_status' => 'تحت التعيين', 'hr_onboard' => json_encode(array_fill_keys(array_keys(HR_ONBOARD), false)), 'active' => 1, 'created_at' => now(),
     ]);
-    log_activity('تعيين موظف', 'employee', $id, $name . ' — ' . $title . ' — ' . $dept['name']);
+    if ($uid) {
+        q('UPDATE users SET employee_id = ? WHERE id = ?', [$id, $uid]);
+    }
+    log_activity('تعيين موظف', 'employee', $id, $name . ' — ' . $title . ' — ' . $dept['name'] . ($uid ? ' — مربوط بحساب ' . q_val('SELECT username FROM users WHERE id = ?', [$uid]) : ''));
     $hid = null;
     if ($items) {
         // سند تسليم بالعهد، والأصناف بتبقى "جاري التوقيع" لحد ما إقرار الاستلام يترفع
@@ -439,4 +451,256 @@ function hr_certify()
     log_activity('شهادة إخلاء طرف', 'employee', $e['id'], $e['name'] . ' — ' . $off['cert_no']);
     db()->commit();
     return ['cert_no' => $off['cert_no']];
+}
+
+// ---------------------------------------------------------------- بروفايل الموظف: الحساب، العقود، الأوراق
+const HR_DOC_KINDS = ['صورة البطاقة (الرقم القومي)', 'المؤهل الدراسي', 'الفيش الجنائي', 'شهادة الميلاد', 'صورة شخصية', 'موقف التجنيد', 'شهادة خبرة', 'كشف طبي', 'أخرى'];
+const HR_REQUIRED_DOCS = ['صورة البطاقة (الرقم القومي)', 'المؤهل الدراسي', 'الفيش الجنائي', 'شهادة الميلاد', 'صورة شخصية'];
+
+// مدة الخدمة من تاريخ التعيين
+function hr_tenure($from, $to = null)
+{
+    if (!$from) {
+        return null;
+    }
+    $a = new DateTime($from);
+    $b = new DateTime($to ?: today());
+    if ($b < $a) {
+        return ['years' => 0, 'months' => 0, 'days' => 0];
+    }
+    $d = $a->diff($b);
+    return ['years' => $d->y, 'months' => $d->m, 'days' => $d->days];
+}
+
+// حالة العقد الحالي: none (مفيش عقد) / open (غير محدد المدة) / ok / soon (قرب يخلص) / expired
+function hr_contract_summary(array $contracts)
+{
+    if (!$contracts) {
+        return ['state' => 'none', 'count' => 0, 'renewals' => 0, 'start_date' => null, 'end_date' => null, 'days_left' => null, 'first_start' => null];
+    }
+    usort($contracts, function ($x, $y) { return strcmp($x['start_date'], $y['start_date']) ?: $x['id'] - $y['id']; });
+    $cur = end($contracts);
+    $out = ['count' => count($contracts), 'renewals' => count($contracts) - 1, 'start_date' => $cur['start_date'], 'end_date' => $cur['end_date'], 'days_left' => null,
+        'first_start' => $contracts[0]['start_date'], 'current_id' => (int)$cur['id']];
+    if (!$cur['end_date']) {
+        return $out + ['state' => 'open'];
+    }
+    $left = (int)floor((strtotime($cur['end_date']) - strtotime(today())) / 86400);
+    $out['days_left'] = $left;
+    $out['state'] = $left < 0 ? 'expired' : ($left <= (int)cfg('hr_contract_warn_days') ? 'soon' : 'ok');
+    return $out;
+}
+
+function hr_contracts_by_employee()
+{
+    $out = [];
+    foreach (q_all('SELECT id, employee_id, start_date, end_date FROM employee_contracts') as $c) {
+        $out[(int)$c['employee_id']][] = $c;
+    }
+    return $out;
+}
+
+// حفظ ملف مرفوع (عقد أو مستند): PDF أو صورة، في فولدر المرفقات خارج مسار الموقع
+function hr_store_file($empId)
+{
+    $f = $_FILES['file'] ?? null;
+    if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+        fail('اختر الملف (PDF أو صورة)');
+    }
+    if ($f['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name'])) {
+        fail('الملف ماترفعش كامل، جرّب تاني');
+    }
+    $max = (int)cfg('scan_max_file_mb') * 1048576;
+    if ($f['size'] <= 0 || $f['size'] > $max) {
+        fail('حجم الملف لازم يكون أقل من ' . cfg('scan_max_file_mb') . ' ميجا');
+    }
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']);
+    $ext = ['application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png'][$mime] ?? null;
+    if (!$ext) {
+        fail('الملف لازم يكون PDF أو صورة JPG / PNG');
+    }
+    $rel = 'hr/' . (int)$empId;
+    $dir = attachments_dir() . '/' . $rel;
+    if (!is_dir($dir) && !@mkdir($dir, 0750, true)) {
+        fail('تعذر إنشاء فولدر ملفات الموظفين على السيرفر', 500);
+    }
+    $name = bin2hex(random_bytes(12)) . '.' . $ext;
+    if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) {
+        fail('تعذر حفظ الملف على السيرفر', 500);
+    }
+    $orig = trim(mb_substr(basename((string)$f['name']), 0, 150)) ?: ('file.' . $ext);
+    return ['file' => "$rel/$name", 'file_name' => $orig, 'mime' => $mime, 'size' => (int)$f['size']];
+}
+
+function hr_file_meta(array $r)
+{
+    return ['id' => (int)$r['id'], 'file_name' => $r['file_name'], 'mime' => $r['mime'], 'size' => (int)$r['size'], 'has_file' => (bool)$r['file'],
+        'uploaded_at' => $r['uploaded_at'], 'uploaded_by_name' => $r['uploaded_by_name'] ?? null];
+}
+
+function hr_profile()
+{
+    need('hr_view');
+    hr_refresh_onboarding();
+    $e = hr_employee(in_int('id'));
+    $row = hr_employee_row($e, hr_custody_by_employee(), hr_rates());
+    $contracts = q_all('SELECT c.*, u.name AS uploaded_by_name FROM employee_contracts c LEFT JOIN users u ON u.id = c.uploaded_by WHERE c.employee_id = ? ORDER BY c.start_date, c.id', [$e['id']]);
+    $row['contract'] = hr_contract_summary($contracts);
+    $row['tenure'] = hr_tenure($e['hire_date'] ?: ($row['contract']['first_start'] ?? null), $e['hr_status'] === 'ترك العمل' ? substr((string)(hr_json($e['hr_offboard'])['left_at'] ?? ''), 0, 10) : null);
+    $acc = q_one('SELECT id, username, name, active FROM users WHERE employee_id = ?', [$e['id']]);
+    $row['account'] = $acc ? ['id' => (int)$acc['id'], 'username' => $acc['username'], 'name' => $acc['name'], 'active' => (int)$acc['active']] : null;
+    $row['email'] = $e['email'];
+    if (can('hr_docs')) {
+        $row['contracts'] = array_map(function ($c) {
+            return hr_file_meta($c) + ['kind' => $c['kind'], 'start_date' => $c['start_date'], 'end_date' => $c['end_date'], 'notes' => $c['notes']];
+        }, $contracts);
+        $row['docs'] = array_map(function ($d) {
+            return hr_file_meta($d) + ['kind' => $d['kind'], 'title' => $d['title'], 'expires_on' => $d['expires_on'], 'notes' => $d['notes']];
+        }, q_all('SELECT d.*, u.name AS uploaded_by_name FROM employee_docs d LEFT JOIN users u ON u.id = d.uploaded_by WHERE d.employee_id = ? ORDER BY d.id DESC', [$e['id']]));
+    }
+    $row['log'] = q_all("SELECT l.created_at, l.action, l.details, u.name AS user_name FROM activity_log l LEFT JOIN users u ON u.id = l.user_id
+        WHERE l.entity = 'employee' AND l.entity_id = ? ORDER BY l.id DESC LIMIT 40", [$e['id']]);
+    return ['employee' => $row, 'doc_kinds' => HR_DOC_KINDS, 'required_docs' => HR_REQUIRED_DOCS, 'warn_days' => (int)cfg('hr_contract_warn_days')];
+}
+
+// المستخدمين اللي لسه مش مربوطين بموظف (علشان تسند بيانات الموظف لحسابه)
+function hr_user_options()
+{
+    if (!can('hr_place') && !can('hr_hire')) {
+        need('hr_place');
+    }
+    return q_all('SELECT id, username, name, role FROM users WHERE active = 1 AND employee_id IS NULL ORDER BY name');
+}
+
+function hr_link_user()
+{
+    need('hr_place');
+    $e = hr_employee(in_int('employee_id'));
+    $uid = in_int('user_id');
+    $old = q_one('SELECT id, username FROM users WHERE employee_id = ?', [$e['id']]);
+    if ($uid) {
+        $u = q_one('SELECT id, username, employee_id FROM users WHERE id = ?', [$uid]);
+        if (!$u) {
+            fail('المستخدم غير موجود');
+        }
+        if ($u['employee_id'] && (int)$u['employee_id'] !== (int)$e['id']) {
+            fail('الحساب ده مربوط بموظف تاني');
+        }
+    }
+    if ($old && (int)$old['id'] !== $uid) {
+        q('UPDATE users SET employee_id = NULL WHERE id = ?', [$old['id']]);
+    }
+    if ($uid) {
+        q('UPDATE users SET employee_id = ? WHERE id = ?', [$e['id'], $uid]);
+    }
+    log_activity($uid ? 'ربط حساب مستخدم بموظف' : 'فك ربط حساب الموظف', 'employee', $e['id'], $e['name'] . ' — ' . ($uid ? q_val('SELECT username FROM users WHERE id = ?', [$uid]) : ($old['username'] ?? '')));
+    return ['ok' => true];
+}
+
+function hr_contract_save()
+{
+    need('hr_docs');
+    $e = hr_employee(in_int('employee_id'));
+    $start = in_date('start_date');
+    if (!$start) {
+        fail('حدد تاريخ بداية العقد');
+    }
+    $end = in_date('end_date');
+    if ($end && $end < $start) {
+        fail('تاريخ نهاية العقد قبل بدايته');
+    }
+    $count = (int)q_val('SELECT COUNT(*) FROM employee_contracts WHERE employee_id = ?', [$e['id']]);
+    $file = hr_store_file($e['id']);
+    $id = insert('employee_contracts', $file + [
+        'employee_id' => $e['id'], 'kind' => $count ? 'تجديد' : 'عقد أول', 'start_date' => $start, 'end_date' => $end ?: null, 'notes' => in_str('notes', 1000),
+        'uploaded_by' => current_user()['id'], 'uploaded_at' => now(),
+    ]);
+    // العقد الموقّع بيقفل بند "توقيع عقد العمل" في إجراءات التعيين، وأول عقد بيحدد تاريخ التعيين لو مش متسجل
+    $set = [];
+    if ($e['hr_status'] === 'تحت التعيين') {
+        $on = hr_json($e['hr_onboard']);
+        $on['contract'] = true;
+        $set['hr_onboard'] = json_encode($on);
+    }
+    if (!$e['hire_date']) {
+        $set['hire_date'] = $start;
+    }
+    if ($set) {
+        update('employees', $e['id'], $set);
+    }
+    log_activity($count ? 'تجديد عقد' : 'رفع عقد العمل', 'employee', $e['id'], $e['name'] . ' — من ' . $start . ($end ? ' لحد ' . $end : ' (غير محدد المدة)') . ($count ? ' — التجديد رقم ' . $count : ''));
+    hr_refresh_onboarding();
+    return ['id' => $id];
+}
+
+function hr_contract_delete()
+{
+    need('hr_docs');
+    $c = q_one('SELECT * FROM employee_contracts WHERE id = ?', [in_int('id')]);
+    if (!$c) {
+        fail('العقد غير موجود', 404);
+    }
+    if ((int)q_val('SELECT id FROM employee_contracts WHERE employee_id = ? ORDER BY start_date DESC, id DESC LIMIT 1', [$c['employee_id']]) !== (int)$c['id']) {
+        fail('تقدر تحذف آخر عقد بس (لو اترفع بالغلط)');
+    }
+    q('DELETE FROM employee_contracts WHERE id = ?', [$c['id']]);
+    if ($c['file']) {
+        @unlink(attachments_dir() . '/' . $c['file']);
+    }
+    log_activity('حذف عقد', 'employee', $c['employee_id'], q_val('SELECT name FROM employees WHERE id = ?', [$c['employee_id']]) . ' — من ' . $c['start_date']);
+    return ['ok' => true];
+}
+
+function hr_doc_upload()
+{
+    need('hr_docs');
+    $e = hr_employee(in_int('employee_id'));
+    $kind = in_str('kind', 64);
+    if (!in_array($kind, HR_DOC_KINDS, true)) {
+        fail('اختر نوع المستند');
+    }
+    $exp = in_date('expires_on');
+    $file = hr_store_file($e['id']);
+    $id = insert('employee_docs', $file + [
+        'employee_id' => $e['id'], 'kind' => $kind, 'title' => in_str('title'), 'expires_on' => $exp ?: null, 'notes' => in_str('notes', 1000),
+        'uploaded_by' => current_user()['id'], 'uploaded_at' => now(),
+    ]);
+    log_activity('رفع مستند للموظف', 'employee', $e['id'], $e['name'] . ' — ' . $kind . (in_str('title') !== '' ? ': ' . in_str('title') : ''));
+    return ['id' => $id];
+}
+
+function hr_doc_delete()
+{
+    need('hr_docs');
+    $d = q_one('SELECT * FROM employee_docs WHERE id = ?', [in_int('id')]);
+    if (!$d) {
+        fail('المستند غير موجود', 404);
+    }
+    q('DELETE FROM employee_docs WHERE id = ?', [$d['id']]);
+    if ($d['file']) {
+        @unlink(attachments_dir() . '/' . $d['file']);
+    }
+    log_activity('حذف مستند للموظف', 'employee', $d['employee_id'], q_val('SELECT name FROM employees WHERE id = ?', [$d['employee_id']]) . ' — ' . $d['kind']);
+    return ['ok' => true];
+}
+
+// عرض أو تنزيل ملف عقد أو مستند (للي معاه صلاحية العقود والأوراق بس)
+function hr_send_file()
+{
+    need('hr_docs');
+    $table = in_str('kind', 16) === 'contract' ? 'employee_contracts' : 'employee_docs';
+    $r = q_one("SELECT * FROM $table WHERE id = ?", [in_int('id')]);
+    $path = $r && $r['file'] ? attachments_dir() . '/' . $r['file'] : null;
+    if (!$path || !is_file($path)) {
+        fail('الملف غير موجود على السيرفر', 404);
+    }
+    session_write_close();
+    $name = $r['file_name'] ?: basename($path);
+    header('Content-Type: ' . $r['mime']);
+    header('Content-Length: ' . filesize($path));
+    header('Content-Disposition: ' . (in('download') ? 'attachment' : 'inline') . '; filename="' . preg_replace('/[^A-Za-z0-9._-]+/', '-', $name) . '"; filename*=UTF-8\'\'' . rawurlencode($name));
+    header('Cache-Control: private, no-store');
+    header('X-Content-Type-Options: nosniff');
+    readfile($path);
+    exit;
 }

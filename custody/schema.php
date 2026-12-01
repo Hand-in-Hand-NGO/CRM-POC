@@ -46,6 +46,36 @@ return [
         hr_offboard TEXT
     ){TBL}",
 
+    "CREATE TABLE IF NOT EXISTS employee_contracts (
+        id {PK},
+        employee_id INT NOT NULL,
+        kind VARCHAR(32) NOT NULL,
+        start_date VARCHAR(10) NOT NULL,
+        end_date VARCHAR(10),
+        notes TEXT,
+        file VARCHAR(255),
+        file_name VARCHAR(190),
+        mime VARCHAR(64),
+        size INT,
+        uploaded_by INT,
+        uploaded_at VARCHAR(19) NOT NULL
+    ){TBL}",
+
+    "CREATE TABLE IF NOT EXISTS employee_docs (
+        id {PK},
+        employee_id INT NOT NULL,
+        kind VARCHAR(64) NOT NULL,
+        title VARCHAR(190),
+        expires_on VARCHAR(10),
+        notes TEXT,
+        file VARCHAR(255),
+        file_name VARCHAR(190),
+        mime VARCHAR(64),
+        size INT,
+        uploaded_by INT,
+        uploaded_at VARCHAR(19) NOT NULL
+    ){TBL}",
+
     "CREATE TABLE IF NOT EXISTS departments (
         id {PK},
         name VARCHAR(190) NOT NULL,
