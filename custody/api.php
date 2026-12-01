@@ -120,7 +120,7 @@ function employee_filters(&$params)
     return implode(' AND ', $where);
 }
 
-// المرتب والتأمينات وإجراءات الـ HR مابتطلعش في شاشات العهد (بتتشاف من سيستم الـ HR بصلاحيتها)
+// المرتب والتأمينات وإجراءات الـ HR مابتطلعش في شاشات العهد (بتتشاف من نظام الـ HR بصلاحيتها)
 function employee_public(array $e)
 {
     unset($e['salary'], $e['social_ins'], $e['health_ins'], $e['hr_onboard'], $e['hr_offboard']);
@@ -137,13 +137,13 @@ function employees_query()
         FROM employees e WHERE $where ORDER BY e.name", $params));
 }
 
-// بيانات الموظفين بقت مسؤولية سيستم الـ HR (التعيين والتسكين)
+// بيانات الموظفين بقت مسؤولية نظام الـ HR (التعيين والتسكين)
 function save_employee()
 {
     need('hr_place');
     $id = in_int('id');
     if (!$id || !q_val('SELECT id FROM employees WHERE id = ?', [$id])) {
-        fail('الموظف الجديد بيتعيّن من «تعيين موظف» في سيستم الـ HR');
+        fail('يُعيَّن الموظف الجديد من «تعيين موظف» في نظام الـ HR');
     }
     $row = [
         'code' => in_str('code', 64),
@@ -162,7 +162,7 @@ function save_employee()
     if ($row['name'] === '') {
         fail('اسم الموظف مطلوب');
     }
-    // القسم من شجرة الإدارات في سيستم الـ HR
+    // القسم من شجرة الإدارات في نظام الـ HR
     if (in('dept_id', '__keep') !== '__keep') {
         $dept = in_int('dept_id') ? q_one('SELECT id, name FROM departments WHERE id = ?', [in_int('dept_id')]) : null;
         if (in_int('dept_id') && !$dept) {
@@ -179,7 +179,7 @@ function save_employee()
         fail('كود الموظف مستخدم لموظف آخر');
     }
     if ($id && isset($row['active']) && !$row['active'] && q_val('SELECT COUNT(*) FROM custody WHERE employee_id = ? AND in_handover_id IS NULL', [$id])) {
-        fail('لا يمكن إيقاف موظف لديه عهدة قائمة، اعمل مرتجع للعهدة الأول');
+        fail('لا يمكن إيقاف موظف لديه عهدة قائمة، نفّذ مرتجعًا للعهدة أولًا');
     }
     update('employees', $id, $row);
     log_activity('تعديل موظف', 'employee', $id, $row['name']);
@@ -375,7 +375,7 @@ function save_item()
         fail('اختر نوع الصنف');
     }
     if (!$old && !isset(active_types()[$type])) {
-        fail('نوع «' . type_label($type) . '» متوقف حاليًا، ومينفعش تضيف أصناف جديدة منه');
+        fail('نوع «' . type_label($type) . '» متوقف حاليًا، ولا يمكن إضافة أصناف جديدة منه');
     }
     [$cols, $specs, $name] = read_type_fields($type);
     $value = in('value');
@@ -392,7 +392,7 @@ function save_item()
             // العمر الافتراضي: فاضي = العمر المعتاد للنوع
             $m = in_int('useful_life_months');
             if ($m !== null && ($m < 1 || $m > 600)) {
-                fail('العمر الافتراضي من شهر لـ 50 سنة');
+                fail('العمر الافتراضي من شهر إلى 50 سنة');
             }
             return $m ?: null;
         })(),
@@ -404,7 +404,7 @@ function save_item()
     // حالة العهدة: "في الخدمة" و"جاري الصيانة" بيتغيروا من التسليم والمرتجع والصيانة بس.
     // المفقودة مالهاش أي إجراء غير إن مدير النظام يرجعها للمخزن (items.restore)
     if ($old && $old['status'] === ST_LOST) {
-        fail('الصنف ده مفقود، ومينفعش يتعدل. مدير النظام بس يقدر يرجعه للمخزن الأول');
+        fail('هذا الصنف مفقود، ولا يمكن تعديله. يجب أن يعيده مدير النظام إلى المخزن أولًا');
     }
     $status = in_str('status', 32);
     if ($old && in_array($old['status'], ASSIGNED_STATUSES, true)) {
@@ -547,10 +547,10 @@ function do_assign($employeeId, array $lines, $date, $notes)
         fail('هذا الموظف موقوف');
     }
     if (($emp['hr_status'] ?? '') === 'إخلاء طرف') {
-        fail('الموظف ده في إخلاء طرف، ومينفعش يستلم عهدة جديدة');
+        fail('هذا الموظف في إخلاء طرف، ولا يمكنه استلام عهدة جديدة');
     }
     if (empty($emp['dept_id']) || ($emp['hr_status'] ?? '') !== 'نشط') {
-        fail('الموظف ده لسه ماتعيّنش من سيستم الـ HR، ومينفعش يستلم عهدة قبل التعيين');
+        fail('هذا الموظف لم يُعيَّن بعد من نظام الـ HR، ولا يمكنه استلام عهدة قبل التعيين');
     }
     if (!$lines) {
         fail('اختر صنفًا واحدًا على الأقل');
@@ -568,7 +568,7 @@ function do_assign($employeeId, array $lines, $date, $notes)
             fail('صنف غير موجود');
         }
         if ($item['status'] !== ST_STORE) {
-            fail("الصنف {$item['code']} - {$item['name']} حالته ({$item['status']}) ولا يمكن تسليمه. اللي في المخزن بس هو اللي بيتسلّم");
+            fail("الصنف {$item['code']} - {$item['name']} حالته ({$item['status']}) ولا يمكن تسليمه. يُسلَّم ما في المخزن فقط");
         }
         $cond = (string)($line['condition'] ?? $item['item_condition']);
         if (!in_array($cond, ITEM_CONDITIONS, true)) {
@@ -610,7 +610,7 @@ function do_return(array $lines, $date, $notes, $transfer = false)
         }
         $it = q_one('SELECT code, name, status FROM items WHERE id = ?', [$c['item_id']]);
         if ($it['status'] === ST_MAINT) {
-            fail("الجهاز {$it['code']} - {$it['name']} جاري الصيانة دلوقتي. استنى لحد ما الـ IT يدوس «تم إنهاء الصيانة»");
+            fail("الجهاز {$it['code']} - {$it['name']} قيد الصيانة حاليًا. انتظر حتى يضغط قسم الـ IT «تم إنهاء الصيانة»");
         }
         $employeeId = (int)$c['employee_id'];
         $rows[] = [$c, $line, $it];
@@ -638,7 +638,7 @@ function do_return(array $lines, $date, $notes, $transfer = false)
         update('items', $c['item_id'], ['status' => $transfer ? ST_STORE : ($pending ? ST_SIGN : $status), 'item_condition' => $cond]);
         // طلبات الصيانة اللي لسه ماتبدأتش على الجهاز ده بتتقفل، لأنه رجع من الموظف
         q("UPDATE maintenance_requests SET status = 'rejected', response = ?, closed_at = ?, updated_at = ? WHERE custody_id = ? AND status = 'new'",
-            ['الجهاز اترجع من الموظف قبل ما الصيانة تبدأ', now(), now(), $c['id']]);
+            ['أُرجع الجهاز من الموظف قبل بدء الصيانة', now(), now(), $c['id']]);
     }
     $emp = q_val('SELECT name FROM employees WHERE id = ?', [$employeeId]);
     log_activity('مرتجع عهدة', 'handover', $hid, $emp . ' - ' . count($rows) . ' صنف');
@@ -701,7 +701,7 @@ function handover_view($id)
 function dx_need_lib()
 {
     if (!xlsx_available()) {
-        fail('إضافات PHP المطلوبة لملفات Excel (zip و xml) مش متثبتة على السيرفر', 500);
+        fail('إضافات PHP المطلوبة لملفات Excel (zip و xml) غير مثبتة على الخادم', 500);
     }
 }
 
@@ -741,7 +741,7 @@ function dx_meta_load($token)
     $base = dx_base($token);
     $meta = is_file($base . '.json') ? json_decode((string)file_get_contents($base . '.json'), true) : null;
     if (!$meta || ((int)$meta['user_id'] !== (int)current_user()['id'] && !can('admin'))) {
-        fail('ملف الاستيراد غير موجود أو انتهت صلاحيته. ارفع الملف تاني', 404);
+        fail('ملف الاستيراد غير موجود أو انتهت صلاحيته. ارفع الملف مرة أخرى', 404);
     }
     return $meta;
 }
@@ -770,7 +770,7 @@ function dx_counts_text(array $summary)
             $parts[] = $s['name'] . ': ' . $s['new'] . ' جديد' . ($s['update'] ? '، ' . $s['update'] . ' تعديل' : '');
         }
     }
-    return $parts ? implode(' — ', $parts) : 'مفيش جديد';
+    return $parts ? implode(' — ', $parts) : 'لا جديد';
 }
 
 function dx_import_preview()
@@ -791,17 +791,17 @@ function dx_import_preview()
         fail('حجم الملف أكبر من ' . DX_MAX_FILE_MB . ' م.ب');
     }
     if ($f['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name'])) {
-        fail('تعذر رفع الملف، حاول تاني');
+        fail('تعذر رفع الملف، حاول مرة أخرى');
     }
     $name = mb_substr(basename(str_replace('\\', '/', (string)$f['name'])), 0, 150);
     if (!preg_match('/\.xlsx$/i', $name)) {
-        fail('الملف لازم يكون Excel بصيغة xlsx. لو معاك xls أو csv، افتحه في Excel واحفظه بصيغة xlsx');
+        fail('يجب أن يكون الملف Excel بصيغة xlsx. إذا كان لديك ملف xls أو csv، فافتحه في Excel واحفظه بصيغة xlsx');
     }
     dx_cleanup();
     $token = bin2hex(random_bytes(16));
     $base = dx_base($token);
     if (!move_uploaded_file($f['tmp_name'], $base . '.xlsx')) {
-        fail('تعذر حفظ الملف على السيرفر', 500);
+        fail('تعذر حفظ الملف على الخادم', 500);
     }
     @chmod($base . '.xlsx', 0600);
     try {
@@ -836,14 +836,14 @@ function dx_import_commit()
     // علشان الضغط مرتين أو من تابين مايستوردش الملف مرتين
     $lock = fopen($base . '.lock', 'c');
     if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
-        fail('الاستيراد ده شغال بالفعل', 409);
+        fail('هذا الاستيراد قيد التنفيذ بالفعل', 409);
     }
     $meta = dx_meta_load($meta['token']);
     if ($meta['status'] === 'done') {
-        fail('الملف ده اتستورد بالفعل', 409);
+        fail('استُورد هذا الملف بالفعل', 409);
     }
     if (!is_file($base . '.xlsx') || hash_file('sha256', $base . '.xlsx') !== $meta['sha256']) {
-        fail('ملف الاستيراد مش موجود على السيرفر. ارفعه تاني', 409);
+        fail('ملف الاستيراد غير موجود على الخادم. ارفعه مرة أخرى', 409);
     }
     db()->beginTransaction();
     // قفل الكتابة قبل إعادة التحقق: استيرادين في نفس اللحظة مايعدّوش نفس الفحص
@@ -854,13 +854,13 @@ function dx_import_commit()
         fail($e->getMessage(), 409);
     }
     if ($P->errors) {
-        fail('ظهرت أخطاء في الملف مع البيانات الحالية في النظام. اعمل معاينة تاني', 409);
+        fail('ظهرت أخطاء في الملف مع البيانات الحالية في النظام. أعد المعاينة', 409);
     }
     if (dx_fingerprint($P) !== $meta['fingerprint']) {
-        fail('البيانات في النظام اتغيرت من وقت المعاينة. اعمل معاينة تاني قبل التأكيد', 409);
+        fail('تغيّرت البيانات في النظام منذ المعاينة. أعد المعاينة قبل التأكيد', 409);
     }
     if (!$summary['can_commit']) {
-        fail('مفيش سجلات جديدة أو تعديلات للاستيراد', 409);
+        fail('لا توجد سجلات جديدة أو تعديلات للاستيراد', 409);
     }
     try {
         $result = dx_apply($P, $meta['file_name']);
@@ -871,7 +871,7 @@ function dx_import_commit()
         if (db()->inTransaction()) {
             db()->rollBack();
         }
-        $msg = $e instanceof ApiError ? $e->getMessage() : 'حدث خطأ غير متوقع في السيرفر';
+        $msg = $e instanceof ApiError ? $e->getMessage() : 'حدث خطأ غير متوقع في الخادم';
         if (!$e instanceof ApiError) {
             error_log('[custody] import ' . $e);
         }
@@ -1062,7 +1062,7 @@ function handle($action)
                 'departments' => array_column(q_all("SELECT DISTINCT department FROM employees WHERE department IS NOT NULL AND department <> '' ORDER BY department"), 'department'),
                 'branches' => array_column(q_all("SELECT DISTINCT branch FROM employees WHERE branch IS NOT NULL AND branch <> '' ORDER BY branch"), 'branch'),
                 'locations' => array_column(q_all("SELECT DISTINCT location FROM items WHERE location IS NOT NULL AND location <> '' ORDER BY location"), 'location'),
-                // شجرة الإدارات من سيستم الـ HR (لاختيار قسم الموظف)
+                // شجرة الإدارات من نظام الـ HR (لاختيار قسم الموظف)
                 'dept_tree' => array_map(function ($d) {
                     return ['id' => (int)$d['id'], 'name' => $d['name'], 'parent_id' => $d['parent_id'] !== null ? (int)$d['parent_id'] : null];
                 }, q_all('SELECT id, name, parent_id FROM departments ORDER BY sort, id')),
@@ -1157,7 +1157,7 @@ function handle($action)
             $id = in_int('id');
             $it = q_one('SELECT code, name, status FROM items WHERE id = ?', [$id]);
             if (!$it || $it['status'] !== ST_LOST) {
-                fail('الصنف ده مش مفقود، حدّث الصفحة');
+                fail('هذا الصنف ليس مفقودًا، حدّث الصفحة');
             }
             update('items', $id, ['status' => ST_STORE]);
             log_activity('إرجاع صنف مفقود للمخزن', 'item', $id, $it['code'] . ' ' . $it['name'] . (in_str('notes', 500) !== '' ? ' — ' . in_str('notes', 500) : ''));
@@ -1170,7 +1170,7 @@ function handle($action)
                 fail('لا يمكن حذف صنف له سجل تسليم، يمكنك تغيير حالته إلى هالك');
             }
             if (q_val('SELECT status FROM items WHERE id = ?', [$id]) === ST_LOST) {
-                fail('الصنف ده مفقود، ومينفعش معاه أي إجراء غير إن مدير النظام يرجعه للمخزن');
+                fail('هذا الصنف مفقود، ولا يُتاح عليه أي إجراء سوى أن يعيده مدير النظام إلى المخزن');
             }
             if ($dev = q_val('SELECT code FROM items WHERE linked_sim_id = ?', [$id])) {
                 fail('هذه الشريحة مرتبطة بالجهاز ' . $dev . '، ألغِ الربط من بيانات الجهاز أولًا');
@@ -1279,15 +1279,15 @@ function handle($action)
                 fail('اكتب اسم الوظيفة');
             }
             if (q_val('SELECT id FROM job_titles WHERE name = ? AND id <> ?', [$name, $id ?: 0])) {
-                fail('فيه وظيفة بنفس الاسم');
+                fail('توجد وظيفة بالاسم نفسه');
             }
             $perms = array_values(array_intersect(array_keys(perms_available()), array_map('strval', (array)in('perms', []))));
             if (!$perms) {
-                fail('اختار صلاحية واحدة على الأقل للوظيفة');
+                fail('اختر صلاحية واحدة على الأقل للوظيفة');
             }
             $me = current_user();
             if ($me['role'] !== 'admin' && ($extra = array_diff($perms, $me['perms'], ['self']))) {
-                fail('مينفعش تدّي الوظيفة صلاحية مش معاك: ' . implode('، ', array_map(function ($p) { return PERMS[$p]['label']; }, $extra)));
+                fail('لا يمكنك منح الوظيفة صلاحية ليست لديك: ' . implode('، ', array_map(function ($p) { return PERMS[$p]['label']; }, $extra)));
             }
             if ($id) {
                 if (!q_val('SELECT id FROM job_titles WHERE id = ?', [$id])) {
@@ -1323,7 +1323,7 @@ function handle($action)
                     }
                 }
             }
-            log_activity('حفظ وظيفة', 'title', $id, $name . ' — ' . count($perms) . ' صلاحية' . ($applied ? ' — اتطبقت على ' . $applied . ' مستخدم' : ''));
+            log_activity('حفظ وظيفة', 'title', $id, $name . ' — ' . count($perms) . ' صلاحية' . ($applied ? ' — طُبّقت على ' . $applied . ' مستخدم' : ''));
             return ['id' => $id, 'applied' => $applied];
 
         case 'titles.delete':
@@ -1339,7 +1339,7 @@ function handle($action)
                 }
             }
             q('DELETE FROM job_titles WHERE id = ?', [$t['id']]);
-            log_activity('حذف وظيفة', 'title', $t['id'], $t['name'] . ' (صلاحيات المستخدمين زي ما هي)');
+            log_activity('حذف وظيفة', 'title', $t['id'], $t['name'] . ' (صلاحيات المستخدمين كما هي)');
             return ['ok' => true];
 
         // تفعيل / إيقاف سريع من جدول المستخدمين
@@ -1353,7 +1353,7 @@ function handle($action)
                 fail('لا يمكنك إيقاف حسابك');
             }
             if ($u['role'] === 'admin' && current_user()['role'] !== 'admin') {
-                fail('حسابات مدير النظام يعدّلها مدير النظام بس');
+                fail('حسابات مدير النظام لا يعدّلها إلا مدير النظام');
             }
             update('users', $u['id'], ['active' => in('active') ? 1 : 0]);
             log_activity(in('active') ? 'تفعيل مستخدم' : 'إيقاف مستخدم', 'user', $u['id'], $u['username']);
@@ -1370,10 +1370,10 @@ function handle($action)
                 fail('لا يمكنك حذف حسابك');
             }
             if ($u['role'] === 'admin' && current_user()['role'] !== 'admin') {
-                fail('حسابات مدير النظام يعدّلها مدير النظام بس');
+                fail('حسابات مدير النظام لا يعدّلها إلا مدير النظام');
             }
             if ($u['last_login'] || q_val('SELECT COUNT(*) FROM activity_log WHERE user_id = ? OR impersonator_id = ?', [$u['id'], $u['id']])) {
-                fail('الحساب ده اشتغل على السيستم وليه سجل عمليات، فمينفعش يتمسح. اوقفه بدل الحذف');
+                fail('استُخدم هذا الحساب على النظام وله سجل عمليات، لذا لا يمكن حذفه. أوقفه بدلًا من الحذف');
             }
             q('DELETE FROM users WHERE id = ?', [$u['id']]);
             log_activity('حذف مستخدم', 'user', $u['id'], $u['username'] . ' — ' . $u['name']);
@@ -1396,7 +1396,7 @@ function handle($action)
                 'email' => in_str('email'),
             ];
             if ($row['email'] !== '' && !filter_var($row['email'], FILTER_VALIDATE_EMAIL)) {
-                fail('الإيميل غير صحيح');
+                fail('البريد الإلكتروني غير صحيح');
             }
             // الوظائف اللي اتعلّمت على المستخدم (للعرض في "الصلاحيات الشائعة")
             $validTitles = array_map('intval', array_column(q_all('SELECT id FROM job_titles'), 'id'));
@@ -1428,18 +1428,18 @@ function handle($action)
             if ($me['role'] !== 'admin') {
                 // اللي معاه "إدارة المستخدمين" بس: مايلمسش حسابات مدير النظام، ومايدّيش صلاحية مش معاه
                 if (($old && $old['role'] === 'admin') || $row['role'] === 'admin') {
-                    fail('حسابات مدير النظام يعدّلها مدير النظام بس');
+                    fail('حسابات مدير النظام لا يعدّلها إلا مدير النظام');
                 }
                 // "عهدتي" صلاحية بسيطة: أي حد بيدير المستخدمين يقدر يدّيها لحسابات الموظفين
                 if ($extra = array_diff($perms, $me['perms'], ['self'])) {
-                    fail('مينفعش تدّي صلاحية مش معاك: ' . implode('، ', array_map(function ($p) {
+                    fail('لا يمكنك منح صلاحية ليست لديك: ' . implode('، ', array_map(function ($p) {
                         return PERMS[$p]['label'];
                     }, $extra)));
                 }
             }
             $row['perms'] = $row['role'] === 'admin' ? null : json_encode($perms);
             if ($row['role'] !== 'admin' && !$perms) {
-                fail('اختار صلاحية واحدة على الأقل للمستخدم');
+                fail('اختر صلاحية واحدة على الأقل للمستخدم');
             }
             // ربط الحساب ببيانات موظف (لازم لصلاحية "عهدتي")، والموظف الواحد له حساب واحد بس
             $empId = in_int('employee_id') ?: null;
@@ -1453,7 +1453,7 @@ function handle($action)
                 }
             }
             if (in_array('self', $perms, true) && !$empId) {
-                fail('صلاحية "عهدتي" محتاجة تربط الحساب بموظف');
+                fail('صلاحية "عهدتي" تتطلب ربط الحساب بموظف');
             }
             $row['employee_id'] = $empId;
             $pw = (string)in('password', '');
@@ -1475,7 +1475,7 @@ function handle($action)
             log_activity('حفظ مستخدم', 'user', $id, $row['username']);
             return ['id' => $id];
 
-        // ---------- سيستم الـ HR
+        // ---------- نظام الـ HR
         case 'hr.org':
             return hr_org();
         case 'hr.dept_save':
@@ -1605,7 +1605,7 @@ function handle($action)
                         $u['role'] === 'admin' ? 'كل الصلاحيات' : implode('، ', array_map(function ($k) { return PERMS[$k]['label']; }, $p)),
                         $u['employee_name'], $u['active'] ? 'نشط' : 'موقوف', $u['last_login']];
                 }, q_all('SELECT u.*, e.name AS employee_name FROM users u LEFT JOIN employees e ON e.id = u.employee_id ORDER BY u.id'));
-                csv_out('users-' . today() . '.csv', ['اسم المستخدم', 'الاسم بالكامل', 'الإيميل', 'النوع', 'الوظائف', 'الصلاحيات', 'الموظف المرتبط', 'الحالة', 'آخر دخول'], $rows);
+                csv_out('users-' . today() . '.csv', ['اسم المستخدم', 'الاسم بالكامل', 'البريد الإلكتروني', 'النوع', 'الوظائف', 'الصلاحيات', 'الموظف المرتبط', 'الحالة', 'آخر دخول'], $rows);
             }
             need('view');
             // عند تحديد نوع (لاب توب / موبايل / شريحة) تُصدَّر كل حقوله في أعمدة منفصلة
@@ -1639,7 +1639,7 @@ function handle($action)
             }
             if ($what === 'items') {
                 $rows = array_map(function ($r) use ($specCells) {
-                    $lifeText = ['ok' => 'سليم', 'soon' => 'قرب يخلص', 'expired' => 'خلص', 'none' => ''][$r['life_state']];
+                    $lifeText = ['ok' => 'سليم', 'soon' => 'قارب على الانتهاء', 'expired' => 'انتهى', 'none' => ''][$r['life_state']];
                     return array_merge([$r['code'], $r['name']], $specCells($r),
                         [$r['purchase_date'], $r['value'], $r['life_months'], $r['life_end'], $lifeText, $r['book_value'],
                             $r['item_condition'], $r['status'], $r['holder_name'] ? $r['holder_name'] . ($r['holder_department'] ? ' — ' . $r['holder_department'] : '') : 'لا يوجد (ملكية المؤسسة)',
@@ -1679,7 +1679,7 @@ try {
             // رفع ملفات (الإقرار الموقّع). لو الطلب أكبر من post_max_size بيوصل فاضي
             $INPUT = array_merge($_GET, $_POST);
             if (!$_POST && !$_FILES && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
-                fail('إجمالي حجم الملفات أكبر من المسموح على السيرفر (' . cfg('scan_max_total_mb') . ' م.ب)', 413);
+                fail('إجمالي حجم الملفات أكبر من المسموح على الخادم (' . cfg('scan_max_total_mb') . ' م.ب)', 413);
             }
         } else {
             $body = json_decode(file_get_contents('php://input') ?: '[]', true);
@@ -1713,5 +1713,5 @@ try {
     error_log('[custody] ' . $e);
     http_response_code(500);
     header('Content-Type: application/json; charset=utf-8');
-    echo json_encode(['ok' => false, 'error' => 'حدث خطأ غير متوقع في السيرفر'], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['ok' => false, 'error' => 'حدث خطأ غير متوقع في الخادم'], JSON_UNESCAPED_UNICODE);
 }

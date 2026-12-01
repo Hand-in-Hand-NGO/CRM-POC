@@ -249,13 +249,13 @@ function xlsx_read($path, $maxRows = 5000, $maxBytes = 104857600)
 {
     $zip = new ZipArchive();
     if ($zip->open($path, ZipArchive::RDONLY) !== true) {
-        throw new XlsxError('الملف مش ملف Excel بصيغة xlsx، أو تالف');
+        throw new XlsxError('الملف ليس ملف Excel بصيغة xlsx، أو أنه تالف');
     }
     try {
         // حماية من الملفات المضغوطة المفخخة: إجمالي الحجم بعد فك الضغط
         $total = 0;
         if ($zip->numFiles > 2000) {
-            throw new XlsxError('الملف فيه عدد كبير جدًا من المكونات');
+            throw new XlsxError('يحتوي الملف على عدد كبير جدًا من المكونات');
         }
         for ($i = 0; $i < $zip->numFiles; $i++) {
             $total += (int)$zip->statIndex($i)['size'];
@@ -265,7 +265,7 @@ function xlsx_read($path, $maxRows = 5000, $maxBytes = 104857600)
         }
         $wb = xlsx_dom($zip, 'xl/workbook.xml');
         if (!$wb) {
-            throw new XlsxError('الملف مش ملف Excel بصيغة xlsx، أو تالف');
+            throw new XlsxError('الملف ليس ملف Excel بصيغة xlsx، أو أنه تالف');
         }
         $date1904 = false;
         foreach ($wb->getElementsByTagNameNS('*', 'workbookPr') as $p) {
@@ -413,7 +413,7 @@ function xlsx_sheet_rows(ZipArchive $zip, $name, array $shared, $maxRows, $sheet
         if ($cells) {
             if (count($rows) >= $maxRows) {
                 $r->close();
-                throw new XlsxError('الورقة «' . $sheetName . '» فيها أكتر من ' . $maxRows . ' صف. قسّم الملف لأكتر من ملف');
+                throw new XlsxError('الورقة «' . $sheetName . '» فيها أكثر من ' . $maxRows . ' صف. قسّم الملف إلى أكثر من ملف');
             }
             $rows[$rowNum] = $cells;
         }

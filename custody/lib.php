@@ -23,24 +23,24 @@ const ROLES = ['admin' => 'مدير النظام', 'user' => 'مستخدم'];
 const PERMS = [
     'system' => ['section' => 'system', 'label' => 'الدخول على نظام الأصول (لوحة المتابعة، الأصول، الأصناف) — مشاهدة'],
     'edit' => ['section' => 'system', 'label' => 'تسليم ومرتجع ونقل، وإضافة وتعديل الأصناف والأصول، ورفع الإقرارات'],
-    'delete' => ['section' => 'system', 'label' => 'حذف الأصناف (اللي مالهاش سجل عهد)'],
+    'delete' => ['section' => 'system', 'label' => 'حذف الأصناف (التي ليس لها سجل عهد)'],
     'excel' => ['section' => 'system', 'label' => 'استيراد وتصدير Excel'],
     'users' => ['section' => 'users', 'label' => 'إدارة المستخدمين وصلاحياتهم'],
     'log' => ['section' => 'users', 'label' => 'سجل العمليات'],
-    'settings' => ['section' => 'system', 'label' => 'إعدادات الأصناف وحقولها (جوه نظام الأصول)'],
+    'settings' => ['section' => 'system', 'label' => 'إعدادات الأصناف وحقولها (ضمن نظام الأصول)'],
     'maint' => ['section' => 'system', 'label' => 'طلبات الصيانة (IT): تحديد العطل ومدة الصيانة وإنهاء الطلب'],
-    'self' => ['section' => 'portal', 'label' => 'عهدتي: يشوف العهدة اللي معاه ويطلب صيانة (لازم الحساب يكون مربوط بموظف)'],
-    'hr_view' => ['section' => 'hr', 'label' => 'الدخول على سيستم الـ HR: الهيكل التنظيمي والموظفين وعهدهم — مشاهدة'],
+    'self' => ['section' => 'portal', 'label' => 'عهدتي: يطّلع على العهدة التي معه ويطلب الصيانة (يجب أن يكون الحساب مرتبطًا بموظف)'],
+    'hr_view' => ['section' => 'hr', 'label' => 'الدخول على نظام الـ HR: الهيكل التنظيمي والموظفين وعهدهم — مشاهدة'],
     'hr_salary' => ['section' => 'hr', 'label' => 'عرض المرتبات والتأمينات وتعديلها'],
     'hr_structure' => ['section' => 'hr', 'label' => 'تعديل الهيكل: إضافة وتعديل ونقل الإدارات ومديريها'],
     'hr_place' => ['section' => 'hr', 'label' => 'تسكين الموظفين: الإدارة والمسمى ومدير الإدارة'],
     'hr_hire' => ['section' => 'hr', 'label' => 'تعيين موظفين وإجراءات التعيين'],
     'hr_leave' => ['section' => 'hr', 'label' => 'إنهاء الخدمة وإخلاء الطرف'],
-    'hr_docs' => ['section' => 'hr', 'label' => 'بروفايل الموظف: العقود والأوراق (عرض ورفع)'],
-    'hr_incentives' => ['section' => 'hr', 'label' => 'الحوافز الشهرية والبونس: إضافة الحوافز، وتقييم أي موظف (محتاجة عرض المرتبات)'],
+    'hr_docs' => ['section' => 'hr', 'label' => 'ملف الموظف: العقود والأوراق (عرض ورفع)'],
+    'hr_incentives' => ['section' => 'hr', 'label' => 'الحوافز الشهرية والبونس: إضافة الحوافز، وتقييم أي موظف (تتطلب عرض المرتبات)'],
     'hr_export' => ['section' => 'hr', 'label' => 'تصدير بيانات الموظفين Excel (من الهيكل التنظيمي)'],
     'hr_rate_all' => ['section' => 'hr', 'label' => 'تقييم أي موظف (الـ HR): نسبة التقييم السنوي لكل الموظفين'],
-    'hr_rate' => ['section' => 'hr', 'label' => 'تقييم فريقي: مدير الإدارة بيقيّم الموظفين اللي تحته (الحساب لازم يكون مربوط بالموظف المدير)'],
+    'hr_rate' => ['section' => 'hr', 'label' => 'تقييم فريقي: يقيّم مدير الإدارة الموظفين التابعين له (يجب أن يكون الحساب مرتبطًا بالموظف المدير)'],
     'hr_settings' => ['section' => 'hr', 'label' => 'إعدادات التأمينات'],
 ];
 // صلاحيات الفلوس في الـ HR: بتختفي خالص لو 'hr_money' مقفول
@@ -57,7 +57,7 @@ function perms_available()
     return hr_money() ? PERMS : array_diff_key(PERMS, array_flip(HR_MONEY_PERMS));
 }
 
-const SECTIONS = ['system' => 'نظام الأصول', 'hr' => 'سيستم الـ HR', 'users' => 'المستخدمين', 'portal' => 'عهدتي'];
+const SECTIONS = ['system' => 'نظام الأصول', 'hr' => 'نظام الـ HR', 'users' => 'المستخدمين', 'portal' => 'عهدتي'];
 // حالات طلب الصيانة
 const MAINT_STATUSES = ['new' => 'جديد', 'in_progress' => 'جاري التنفيذ', 'done' => 'تم الإصلاح', 'rejected' => 'مرفوض'];
 
@@ -233,7 +233,7 @@ function install_schema(PDO $pdo, $driver)
             $pdo->exec('ALTER TABLE custody ADD COLUMN return_status VARCHAR(32)');
         }
         if ($v < 15) {
-            // الإصدار 15: سيستم الـ HR: الإدارات (شجرة) وتسكين الموظفين والمرتبات والتأمينات والتعيين وإخلاء الطرف
+            // الإصدار 15: نظام الـ HR: الإدارات (شجرة) وتسكين الموظفين والمرتبات والتأمينات والتعيين وإخلاء الطرف
             $pk = $driver === 'mysql' ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
             $tbl = $driver === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
             foreach (require __DIR__ . '/schema.php' as $sql) {
@@ -366,7 +366,7 @@ function install_schema(PDO $pdo, $driver)
     }
     seed_item_types($pdo);
     seed_job_titles($pdo);
-    // سيستم الـ HR: الشجرة بتبدأ بالإدارة العليا
+    // نظام الـ HR: الشجرة بتبدأ بالإدارة العليا
     if (!(int)$pdo->query('SELECT COUNT(*) FROM departments')->fetchColumn()) {
         $pdo->prepare('INSERT INTO departments (name, parent_id, sort, created_at) VALUES (?, NULL, 0, ?)')->execute(['الإدارة العليا', now()]);
     }
@@ -444,7 +444,7 @@ function start_session()
         ini_set('session.gc_probability', '1');
         ini_set('session.gc_divisor', '100');
     } else {
-        error_log('[custody] تعذر إنشاء فولدر الجلسات، يتم استخدام فولدر PHP الافتراضي');
+        error_log('[custody] تعذر إنشاء مجلد الجلسات، يتم استخدام مجلد PHP الافتراضي');
     }
     // ملف الجلسة يبقى أطول من مهلة الخمول، والتحقق الفعلي من المهلة يتم هنا وليس بالحذف
     ini_set('session.gc_maxlifetime', (string)($idle + 3600));
@@ -621,7 +621,7 @@ function current_user($reset = false)
             $user['perms'] = user_perms($user);
         }
         if (!$user) {
-            // الحساب اتوقف أو اتحذف: الجلسات القائمة تنتهي فورًا
+            // أُوقف الحساب أو اتحذف: الجلسات القائمة تنتهي فورًا
             if (!empty($_SESSION['imp_admin'])) {
                 log_impersonation_end((int)$_SESSION['imp_admin'], (int)$_SESSION['uid'], $_SESSION['imp_started'] ?? '', 'إيقاف حساب المستخدم');
             }
@@ -643,7 +643,7 @@ function user_perms(array $u)
     if (!in_array('system', $p, true)) {
         $p = array_values(array_diff($p, ['edit', 'delete', 'excel']));
     }
-    // وصلاحيات الـ HR محتاجة الدخول على سيستم الـ HR
+    // وصلاحيات الـ HR محتاجة الدخول على نظام الـ HR
     if (!in_array('hr_view', $p, true)) {
         $p = array_values(array_diff($p, ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export', 'hr_settings']));
     }

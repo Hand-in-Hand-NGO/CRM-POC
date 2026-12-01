@@ -47,7 +47,7 @@
             if (!background && S.user && !SESS.expired) sessionTouched();
             return r.data;
         }, function (xhr) {
-            var msg = (xhr.responseJSON && xhr.responseJSON.error) || 'تعذر الاتصال بالسيرفر';
+            var msg = (xhr.responseJSON && xhr.responseJSON.error) || 'تعذر الاتصال بالخادم';
             // رمز الحماية اتغير (دخول من نافذة تانية مثلًا): نجيب الرمز الحالي ونعيد الطلب مرة واحدة لنفس المستخدم بس
             if (xhr.status === 419 && !retried) {
                 return refreshCsrf().then(function (same) {
@@ -90,9 +90,9 @@
         hrrate: ['hr', ['hr_rate', 'hr_rate_all', 'hr_incentives']], hrincentives: ['hr', 'hr_incentives'] };
     var SECTION_INFO = {
         system: { icon: 'fa-briefcase', color: '#0093e9', home: 'dashboard', desc: 'كل أصول المؤسسة، والعهد مع الموظفين (تسليم ومرتجع)، ولوحة المتابعة، وإعدادات الأصناف' },
-        users: { icon: 'fa-user-secret', color: '#7b5ea7', home: 'users', desc: 'إضافة المستخدمين وتحديد صلاحيات كل واحد، وسجل العمليات' },
-        portal: { icon: 'fa-id-badge', color: '#31c860', home: 'mycustody', desc: 'العهدة اللي معاك، والتوقيع على السندات، وطلبات الصيانة' },
-        hr: { icon: 'fa-sitemap', color: '#f96a74', home: 'hrorg', desc: 'كل الموظفين: الهيكل التنظيمي والتسكين، والتعيين وإخلاء الطرف، والبروفايل والعقود' }
+        users: { icon: 'fa-user-secret', color: '#7b5ea7', home: 'users', desc: 'إضافة المستخدمين وتحديد صلاحيات كل مستخدم، وسجل العمليات' },
+        portal: { icon: 'fa-id-badge', color: '#31c860', home: 'mycustody', desc: 'العهدة التي معك، والتوقيع على السندات، وطلبات الصيانة' },
+        hr: { icon: 'fa-sitemap', color: '#f96a74', home: 'hrorg', desc: 'كل الموظفين: الهيكل التنظيمي والتسكين، والتعيين وإخلاء الطرف، وملف الموظف والعقود' }
     };
     // "عهدتي" محتاجة الحساب يكون مربوط بموظف
     function canView(v) {
@@ -180,9 +180,9 @@
     // خلية حالة العهدة في صفحة العهد وكارت الموظف: الحالة + تفاصيل المرحلة (تسليم أو مرتجع مستني التوقيع، أو اترجع إمتى)
     function custodyStatusCell(r) {
         var html = statusLabel(r.item_status), sub = '';
-        if (+r.pending_return) sub = 'مرتجع بسند <a href="#" data-act="handover" data-id="' + r.in_handover_id + '">' + esc(r.in_doc_no) + '</a> — هيبقى «' + esc(r.return_status) + '» بعد رفع الإقرار الموقّع';
-        else if (r.in_handover_id) { html = '<span class="label label-default">اترجع</span>'; sub = dt(r.returned_at) + ' بسند <a href="#" data-act="handover" data-id="' + r.in_handover_id + '">' + esc(r.in_doc_no) + '</a> · دلوقتي: ' + esc(r.item_status); }
-        else if (r.item_status === ST.sign) sub = 'مستني توقيع إقرار الاستلام';
+        if (+r.pending_return) sub = 'مرتجع بسند <a href="#" data-act="handover" data-id="' + r.in_handover_id + '">' + esc(r.in_doc_no) + '</a> — سيصبح «' + esc(r.return_status) + '» بعد رفع الإقرار الموقّع';
+        else if (r.in_handover_id) { html = '<span class="label label-default">أُرجع</span>'; sub = dt(r.returned_at) + ' بسند <a href="#" data-act="handover" data-id="' + r.in_handover_id + '">' + esc(r.in_doc_no) + '</a> · حاليًا: ' + esc(r.item_status); }
+        else if (r.item_status === ST.sign) sub = 'بانتظار توقيع إقرار الاستلام';
         return html + (sub ? '<small class="st-sub">' + sub + '</small>' : '');
     }
     // خلية «العهدة»: الموظف اللي معاه الأصل وإدارته، أو «لا يوجد (ملكية المؤسسة)»
@@ -339,7 +339,7 @@
         if (!fields.length) return '';
         var clear = '<div class="btn-group"><button type="button" class="btn btn-danger sf-clear" title="مسح"><i class="fa fa-times"></i> مسح</button></div>';
         return '<div class="spec-filters"><div class="spec-filters-head"><i class="fa ' + typeDef(t).icon + '" style="color:' + typeColor(t) + '"></i> فلاتر ' + esc(typeDef(t).plural) +
-            ' <small class="info-label">(بتتحدد من إعدادات الأصناف)</small></div>' + fields.map(function (f) {
+            ' <small class="info-label">(تُحدَّد من إعدادات الأصناف)</small></div>' + fields.map(function (f) {
                 var k = f.key, kind = fieldKindOf(f), n = 'sf_' + k, v = function (name) { return esc(keep[name] || ''); }, body;
                 if (kind === 'number' || kind === 'date') {
                     var type = kind === 'date' ? 'date' : 'number';
@@ -348,13 +348,13 @@
                 } else if (kind === 'list' || kind === 'checks') {
                     var opts = (f.options || []).slice();
                     rows.forEach(function (r) { if (r.type !== t) return; [].concat(r.specs && r.specs[k] || []).forEach(function (x) { if (x && opts.indexOf(x) < 0) opts.push(x); }); });
-                    body = '<div class="filter-field"><select class="form-control sf" name="' + n + '">' + options(opts, keep[n] || '', kind === 'checks' ? 'الكل (أي حاجة)' : 'الكل') + '</select></div>';
+                    body = '<div class="filter-field"><select class="form-control sf" name="' + n + '">' + options(opts, keep[n] || '', kind === 'checks' ? 'الكل (أي شيء)' : 'الكل') + '</select></div>';
                 } else {
                     var sug = (f.suggest || []).slice();
                     rows.forEach(function (r) { var x = r.type === t && r.specs && r.specs[k]; if (x && typeof x === 'string' && sug.indexOf(x) < 0) sug.push(x); });
                     body = '<div class="filter-field"><input class="form-control sf" name="' + n + '" list="sfl-' + k + '" value="' + v(n) + '" placeholder="اكتب كله أو جزء منه"' + (f.ltr ? ' dir="ltr"' : '') + ' autocomplete="off">' + datalist('sfl-' + k, sug.slice(0, 200)) + '</div>';
                 }
-                return fItem(esc(f.label) + (kind === 'checks' ? ' <small class="info-label">(اللي فيه)</small>' : ''), '<div class="filter-inline">' + body + clear + '</div>', kind === 'number' || kind === 'date' ? 'fw-dates' : 'fw-select');
+                return fItem(esc(f.label) + (kind === 'checks' ? ' <small class="info-label">(الذي يحتوي على)</small>' : ''), '<div class="filter-inline">' + body + clear + '</div>', kind === 'number' || kind === 'date' ? 'fw-dates' : 'fw-select');
             }).join('') + '</div>';
     }
     // نفس spec_filter في api.php
@@ -580,7 +580,7 @@
         });
         $c.on('click', '.f-copy', function () {
             var v = $(this).closest('.filter-inline').find('input').val();
-            if (v) copyText(v, $(this)); else toast('الخانة فاضية', 'warning');
+            if (v) copyText(v, $(this)); else toast('الخانة فارغة', 'warning');
         });
         $c.on('click', '.f-paste', function () {
             var $in = $(this).closest('.filter-inline').find('input');
@@ -618,12 +618,12 @@
                 return '<a class="type-kpi type-' + t + '" style="border-right-color:' + typeColor(t) + '" href="#custody" data-tab-link="' + t + '"><i class="fa ' + typeDef(t).icon + '" style="color:' + typeColor(t) + '"></i><div><b>' + esc(typeDef(t).plural) + '</b>' +
                     '<span>' + r.assigned + ' في الخدمة · ' + r.available + ' في المخزن · ' + r.total + ' إجمالي</span></div></a>';
             }).join('') + '</div>';
-            if (d.maint_new && has('maint')) html += '<a class="maint-alert" href="#maintenance" data-preset=\'' + esc(JSON.stringify({ status: 'new' })) + '\'><i class="fa fa-wrench"></i> فيه <b>' + d.maint_new +
-                '</b> طلب صيانة جديد من الموظفين مستني ردك <span class="btn btn-warning btn-xs btn-action">عرض الطلبات</span></a>';
+            if (d.maint_new && has('maint')) html += '<a class="maint-alert" href="#maintenance" data-preset=\'' + esc(JSON.stringify({ status: 'new' })) + '\'><i class="fa fa-wrench"></i> يوجد <b>' + d.maint_new +
+                '</b> طلب صيانة جديد من الموظفين بانتظار ردك <span class="btn btn-warning btn-xs btn-action">عرض الطلبات</span></a>';
             setMaintBadge(d.maint_new);
             if (d.life && (d.life.soon || d.life.expired)) html += '<a class="maint-alert life-alert" href="#custody" data-preset=\'' + esc(JSON.stringify({ life: 'alert' })) + '\'><i class="fa fa-hourglass-end"></i> <span>' +
-                (d.life.expired ? '<b>' + d.life.expired + '</b> ' + nItems(d.life.expired) + ' خلص عمره الافتراضي' : '') + (d.life.expired && d.life.soon ? ' و' : '') +
-                (d.life.soon ? '<b>' + d.life.soon + '</b> ' + nItems(d.life.soon) + ' هيخلص عمره الافتراضي خلال ' + esc(lifeText(S.meta.life_warn_months)) : '') + ' — محتاجين تجديد أو إحلال</span>' +
+                (d.life.expired ? '<b>' + d.life.expired + '</b> ' + nItems(d.life.expired) + ' انتهى عمره الافتراضي' : '') + (d.life.expired && d.life.soon ? ' و' : '') +
+                (d.life.soon ? '<b>' + d.life.soon + '</b> ' + nItems(d.life.soon) + ' سينتهي عمره الافتراضي خلال ' + esc(lifeText(S.meta.life_warn_months)) : '') + ' — تحتاج إلى تجديد أو إحلال</span>' +
                 '<span class="btn btn-danger btn-xs btn-action">عرض الأصناف</span></a>';
             html += '<div class="vs-kpi-grid kpi-6">' +
                 kpi(d.items_total, 'إجمالي الأصول', 'fa-cubes', '#custody', {}) +
@@ -694,7 +694,7 @@
                 fDates('تاريخ التسليم'),
             toolbar: (canEdit() ? '<button class="btn btn-warning btn-sm btn-action" data-act="return-selected"><i class="fa fa-undo"></i> مرتجع المحدد</button> ' +
                 '<button class="btn btn-primary btn-sm btn-action" data-act="transfer-selected"><i class="fa fa-random"></i> نقل المحدد لموظف آخر</button> ' : '') +
-                '<button class="btn btn-success btn-sm btn-action" data-export="items"><i class="fa fa-file-excel-o"></i> اكسيل</button>',
+                '<button class="btn btn-success btn-sm btn-action" data-export="items"><i class="fa fa-file-excel-o"></i> Excel</button>',
             head: function (t) {
                 return check + '<th>كود الأصل</th>' + (t ? '<th>الصنف</th>' + typeHeads(t) : '<th>النوع</th><th>الصنف</th><th>' + keyLabel('') + '</th><th>المواصفات والملحقات</th>') +
                     '<th>القيمة</th><th>العمر الافتراضي</th><th>الحالة الفنية</th><th>الحالة</th><th>تاريخ التسليم</th><th>سند التسليم</th><th>التوقيع</th><th>العهدة</th><th>إجراءات</th>';
@@ -703,7 +703,7 @@
                 var held = !!i.holder_id, open = held && !+i.pending_return, lost = i.status === ST.lost, inMaint = i.status === ST.maint;
                 var st = held ? custodyStatusCell($.extend({}, i, { item_status: i.status })) : statusLabel(i.status);
                 return '<tr class="' + (lost ? 'row-lost' : i.life_alert ? 'row-life-' + i.life_state : '') + '">' +
-                    (canEdit() ? '<td>' + (open ? '<input type="checkbox" class="row-check" value="' + i.custody_id + '" data-emp="' + i.holder_id + '"' + (inMaint ? ' disabled title="الجهاز جاري الصيانة، ومينفعش مرتجع أو نقل لحد ما الـ IT يخلّص"' : '') + '>' : '') + '</td>' : '') +
+                    (canEdit() ? '<td>' + (open ? '<input type="checkbox" class="row-check" value="' + i.custody_id + '" data-emp="' + i.holder_id + '"' + (inMaint ? ' disabled title="الجهاز قيد الصيانة، ولا يمكن إرجاعه أو نقله حتى ينتهي قسم الـ IT"' : '') + '>' : '') + '</td>' : '') +
                     '<td class="key"><a href="#" data-act="item" data-id="' + i.id + '">' + esc(i.code) + '</a></td>' +
                     (t ? '<td>' + esc(i.name) + '</td>' + typeCells(i, t)
                         : '<td>' + typeBadge(i) + '</td><td>' + esc(i.name) + '</td><td dir="ltr">' + esc(i.serial_no || '-') + '</td><td class="details-cell">' + itemDetails(i) + '</td>') +
@@ -732,7 +732,7 @@
                         };
                         $c.find('.status-path').html('<div class="sp-main">' + step(ST.store) + '<i class="fa fa-arrow-left sp-arrow"></i>' + step(ST.sign) +
                             '<i class="fa fa-arrow-left sp-arrow"></i>' + step(ST.service) +
-                            '<i class="fa fa-exchange sp-arrow"></i>' + step(ST.maint) + '</div><div class="sp-end"><span class="info-label">بالمرتجع بيرجع المخزن، أو:</span>' + step(ST.scrap) + step(ST.lost) + '</div>');
+                            '<i class="fa fa-exchange sp-arrow"></i>' + step(ST.maint) + '</div><div class="sp-end"><span class="info-label">بالمرتجع يعود إلى المخزن، أو:</span>' + step(ST.scrap) + step(ST.lost) + '</div>');
                     });
                 };
                 drawPath();
@@ -774,9 +774,9 @@
             var types = d.types;
             var html = '<div class="page-head"><h3><i class="fa fa-sliders"></i> إعدادات الأصناف</h3><div class="page-actions">' +
                 '<button class="btn btn-primary btn-action" data-act="type-edit"><i class="fa fa-plus"></i> إضافة صنف جديد</button></div></div>' +
-                '<p class="info-label">هنا بتحدد أنواع الأصول (أجهزة، أثاث، أي حاجة)، ولكل نوع البيانات اللي بتتسجل له. أي صنف بيتضاف هو أصل للمؤسسة، ولو اتسلّم لموظف بيبقى عهدة معاه لحد ما يرجع. الصنف المتوقف مابيظهرش في الإضافة ولا التسليم، والأصناف القديمة منه بتفضل محفوظة.</p>' +
+                '<p class="info-label">هنا تُحدَّد أنواع الأصول (أجهزة، أثاث، أي شيء)، ولكل نوع البيانات التي تُسجَّل له. كل صنف يُضاف هو أصل للمؤسسة، وإذا سُلّم لموظف يصبح عهدة معه حتى يُرجَع. الصنف المتوقف لا يظهر في الإضافة ولا التسليم، وتبقى أصنافه القديمة محفوظة.</p>' +
                 '<div class="box box-table"><div class="table-scroll"><table class="table table-bordered data-table types-table"><thead><tr>' +
-                '<th>الترتيب</th><th>الصنف</th><th>المجموعة</th><th>بادئة الكود</th><th>الحقول</th><th>العمر الافتراضي</th><th>المتسجل منه</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>' +
+                '<th>الترتيب</th><th>الصنف</th><th>المجموعة</th><th>بادئة الكود</th><th>الحقول</th><th>العمر الافتراضي</th><th>المسجل منه</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>' +
                 types.map(function (t, i) {
                     return '<tr class="' + (t.active ? '' : 'row-returned') + '"><td class="nowrap">' +
                         '<button class="btn btn-default btn-xs" data-act="type-move" data-key="' + t.key + '" data-dir="-1"' + (i ? '' : ' disabled') + '><i class="fa fa-arrow-up"></i></button> ' +
@@ -798,7 +798,7 @@
                 e.stopImmediatePropagation();
                 var t = byKey($(this).data('key'));
                 api('types.save', { key: t.key, def: $.extend({}, t, { active: t.active ? 0 : 1 }) }).then(function () {
-                    toast(t.active ? 'اتوقف «' + t.label + '»' : 'اتفعّل «' + t.label + '»');
+                    toast(t.active ? 'أُوقف «' + t.label + '»' : 'فُعّل «' + t.label + '»');
                     refreshMeta().then(views.types);
                 });
             });
@@ -830,8 +830,8 @@
             '<td><input class="form-control input-sm f-label" value="' + esc(f.label || '') + '" placeholder="مثال: نوع الطباعة"></td>' +
             '<td><select class="form-control input-sm f-kind"' + (locked ? ' disabled' : '') + '>' + options(Object.keys(kinds).map(function (k) { return { value: k, text: kinds[k] }; }), f.kind) + '</select>' +
             '<textarea class="form-control input-sm f-options" rows="3" placeholder="كل اختيار في سطر"' + (withOpts ? '' : ' style="display:none"') + '>' + esc((f.options || []).join('\n')) + '</textarea>' +
-            (f.system ? '<small class="info-label">حقل أساسي: بيه بيتعرّف الصنف ومايتكررش</small>' : '') + (f.has_rule ? '<small class="info-label">عليه شرط تحقق جاهز</small>' : '') + '</td>' +
-            cb('f-required', f.required) + cb('f-in_name', f.in_name, f.kind === 'checks', 'الاختيار المتعدد مايدخلش في الاسم') + cb('f-in_summary', f.in_summary) + cb('f-in_columns', f.in_columns) + cb('f-in_filters', f.in_filters) + cb('f-ltr', f.ltr) +
+            (f.system ? '<small class="info-label">حقل أساسي: به يُعرَّف الصنف ولا يتكرر</small>' : '') + (f.has_rule ? '<small class="info-label">له شرط تحقق جاهز</small>' : '') + '</td>' +
+            cb('f-required', f.required) + cb('f-in_name', f.in_name, f.kind === 'checks', 'الاختيار المتعدد لا يدخل في الاسم') + cb('f-in_summary', f.in_summary) + cb('f-in_columns', f.in_columns) + cb('f-in_filters', f.in_filters) + cb('f-ltr', f.ltr) +
             '<td>' + (f.system ? '<span class="label label-default">أساسي</span>' : '<button type="button" class="btn btn-danger btn-xs f-del" title="حذف الحقل"><i class="fa fa-times"></i></button>') + '</td></tr>';
     }
 
@@ -852,14 +852,14 @@
                 return '<button type="button" class="' + (c === t.color ? 'active' : '') + '" data-color="' + c + '" style="background:' + c + '"></button>';
             }).join('') + '</div>') +
             fg(4, 'الحالة', '<div class="checkbox"><label><input type="checkbox" name="active"' + (t.active ? ' checked' : '') + '> مفعّل (يظهر في الإضافة والتسليم)</label></div>') +
-            fg(4, 'العمر الافتراضي المعتاد', lifeInput(t.life_months) + '<small class="info-label">للإهلاك والتنبيه قبل ما يخلص. أي صنف تقدر تغيّر عمره من فورم الصنف</small>') +
-            '<div class="col-xs-12"><div class="vs-group-label"><i class="fa fa-list"></i> الحقول (البيانات اللي بتتسجل لكل صنف من النوع ده)</div>' +
-            (t.items_count ? '<div class="alert alert-warning small">عليه ' + t.items_count + ' صنف متسجل. تغيير اسم الحقل أو ترتيبه آمن. حذف حقل أو تغيير نوعه بيخفي بياناته القديمة من الشاشات، لكن مابيمسحهاش.</div>' : '') +
+            fg(4, 'العمر الافتراضي المعتاد', lifeInput(t.life_months) + '<small class="info-label">للإهلاك والتنبيه قبل انتهائه. يمكن تغيير عمر أي صنف من نموذج الصنف</small>') +
+            '<div class="col-xs-12"><div class="vs-group-label"><i class="fa fa-list"></i> الحقول (البيانات التي تُسجَّل لكل صنف من هذا النوع)</div>' +
+            (t.items_count ? '<div class="alert alert-warning small">عليه ' + t.items_count + ' صنف مسجل. تغيير اسم الحقل أو ترتيبه آمن. حذف حقل أو تغيير نوعه يُخفي بياناته القديمة من الشاشات، لكنه لا يحذفها.</div>' : '') +
             '<div class="table-scroll"><table class="table table-bordered table-condensed type-fields"><thead><tr><th></th><th>اسم الحقل</th><th>النوع والاختيارات</th>' +
             '<th>مطلوب</th><th>في اسم الصنف</th><th>في المواصفات</th><th>عمود في الجدول</th><th>فلتر</th><th>إنجليزي / أرقام</th><th></th></tr></thead><tbody>' +
             t.fields.map(function (f) { return typeFieldRow(f, d); }).join('') + '</tbody></table></div>' +
             '<button type="button" class="btn btn-success btn-sm btn-action" id="tpAddField"><i class="fa fa-plus"></i> إضافة حقل</button>' +
-            '<p class="info-label small" style="margin-top:8px">«في اسم الصنف»: الحقول اللي بيتكوّن منها الاسم (مثلًا الماركة + الموديل). «في المواصفات»: بتظهر في عمود المواصفات وفي السند المطبوع. «عمود في الجدول»: عمود لوحده لما تختار تبويب الصنف. «فلتر»: بيظهر له فلتر في صفحة العهد والأصناف لما تختار تبويب الصنف.</p></div></form>';
+            '<p class="info-label small" style="margin-top:8px">«في اسم الصنف»: الحقول التي يتكوّن منها الاسم (مثل الماركة + الموديل). «في المواصفات»: تظهر في عمود المواصفات وفي السند المطبوع. «عمود في الجدول»: عمود مستقل عند اختيار تبويب الصنف. «فلتر»: يظهر له فلتر في صفحة الأصول عند اختيار تبويب الصنف.</p></div></form>';
         var $m = modal('<i class="fa fa-sliders"></i> ' + (isNew ? 'إضافة صنف جديد' : 'إعدادات «' + esc(t.label) + '»'), body,
             '<button class="btn btn-success btn-action" id="btnSave"><i class="fa fa-check"></i> حفظ</button><button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>', 'modal-lg type-modal');
         var icon = t.icon, color = t.color;
@@ -880,7 +880,7 @@
         $tb.on('click', '.f-down', function () { var $r = $(this).closest('tr'); $r.next().after($r); });
         $tb.on('click', '.f-del', function () {
             var $r = $(this).closest('tr');
-            if ($r.data('key') && t.items_count && !window.confirm('الحقل ده عليه بيانات في أصناف متسجلة. لو حذفته، البيانات دي هتختفي من الشاشات (مش هتتمسح). متأكد؟')) return;
+            if ($r.data('key') && t.items_count && !window.confirm('يوجد على هذا الحقل بيانات في أصناف مسجلة. إذا حذفته، ستختفي هذه البيانات من الشاشات (ولن تُحذف). هل أنت متأكد؟')) return;
             $r.remove();
         });
         $m.find('#btnSave').on('click', function () {
@@ -928,19 +928,19 @@
         var admin = isAdmin();
         var html = '<div class="page-head"><h3><i class="fa fa-file-excel-o"></i> استيراد وتصدير Excel</h3></div><div class="dx-cards">' +
             '<div class="dx-card"><h4><i class="fa fa-download"></i> تصدير البيانات Excel</h4>' +
-            '<p>ملف واحد فيه كل بيانات النظام في أوراق منفصلة: الموظفين، والأصناف بأنواعها (' + esc(typeKeys().map(function (t) { return typeDef(t).label; }).join('، ')) +
+            '<p>ملف واحد يحتوي على كل بيانات النظام في أوراق منفصلة: الموظفين، والأصناف بأنواعها (' + esc(typeKeys().map(function (t) { return typeDef(t).label; }).join('، ')) +
             ')، والعهد، والسندات وحالة توقيعها للمراجعة.</p>' +
             '<a class="btn btn-success btn-action" href="api.php?action=data.export"><i class="fa fa-file-excel-o"></i> تصدير البيانات Excel</a></div>' +
             '<div class="dx-card"><h4><i class="fa fa-table"></i> تحميل قالب الاستيراد</h4>' +
-            '<p>نفس أوراق وأعمدة التصدير بالظبط من غير بيانات، ومعاه ورقة «تعليمات» فيها الحقول المطلوبة وصيغ التواريخ والقيم المسموحة. ممكن كمان تضيف على ملف التصدير نفسه وترفعه.</p>' +
+            '<p>أوراق التصدير وأعمدته نفسها تمامًا بدون بيانات، ومعه ورقة «تعليمات» بها الحقول المطلوبة وصيغ التواريخ والقيم المسموحة. ويمكنك أيضًا الإضافة على ملف التصدير نفسه ورفعه.</p>' +
             '<a class="btn btn-primary btn-action" href="api.php?action=data.template"><i class="fa fa-download"></i> تحميل قالب الاستيراد</a></div>' +
             '<div class="dx-card"><h4><i class="fa fa-upload"></i> استيراد بيانات Excel</h4><form id="dxForm">' +
             '<div class="form-group"><input type="file" class="form-control" id="dxFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></div>' +
-            '<div class="radio"><label><input type="radio" name="mode" value="add" checked> <b>إضافة سجلات جديدة فقط</b> — الموجود مابيتغيرش</label></div>' +
+            '<div class="radio"><label><input type="radio" name="mode" value="add" checked> <b>إضافة سجلات جديدة فقط</b> — لا يتغير الموجود</label></div>' +
             '<div class="radio' + (admin ? '' : ' disabled') + '"><label><input type="radio" name="mode" value="update"' + (admin ? '' : ' disabled') + '> إضافة وتحديث السجلات الموجودة' +
             (admin ? '' : ' <small class="text-muted">(لمدير النظام)</small>') + '</label></div>' +
             '<button type="submit" class="btn btn-warning btn-action" id="dxPreviewBtn"><i class="fa fa-search"></i> معاينة الملف</button>' +
-            '<small class="info-label dx-note">مفيش أي حاجة بتتحفظ قبل ما تراجع المعاينة وتضغط «تأكيد الاستيراد».</small></form></div></div>' +
+            '<small class="info-label dx-note">لا يُحفظ أي شيء قبل مراجعة المعاينة والضغط على «تأكيد الاستيراد».</small></form></div></div>' +
             '<div class="progress" id="dxProgress" style="display:none"><div class="progress-bar progress-bar-success progress-bar-striped active" style="width:0%"></div></div>' +
             '<div id="dxResult"></div>';
         var $c = $('#content').html(html), $res = $c.find('#dxResult');
@@ -950,8 +950,8 @@
         $c.on('submit', '#dxForm', function (e) {
             e.preventDefault();
             var f = $c.find('#dxFile')[0].files[0];
-            if (!f) return toast('اختر ملف Excel الأول', 'danger');
-            if (!/\.xlsx$/i.test(f.name)) return toast('الملف لازم يكون Excel بصيغة xlsx', 'danger');
+            if (!f) return toast('اختر ملف Excel أولًا', 'danger');
+            if (!/\.xlsx$/i.test(f.name)) return toast('يجب أن يكون الملف Excel بصيغة xlsx', 'danger');
             if (f.size > 10 * 1048576) return toast('حجم الملف أكبر من 10 م.ب', 'danger');
             var fd = new FormData();
             fd.append('file', f, f.name);
@@ -963,7 +963,7 @@
             var req = api('data.import_preview', fd);
             api.onProgress = null;
             req.then(function (d) { dxRender($res, d, false); }, function (msg) {
-                $res.html('<div class="alert alert-danger"><i class="fa fa-times-circle"></i> ' + esc(msg) + '<br>مفيش أي حاجة اتحفظت.</div>');
+                $res.html('<div class="alert alert-danger"><i class="fa fa-times-circle"></i> ' + esc(msg) + '<br>لم يُحفظ أي شيء.</div>');
             }).always(function () { $c.find('#dxProgress').hide(); $btn.prop('disabled', false); });
         });
     };
@@ -978,7 +978,7 @@
         list.forEach(function (e) {
             e.changes.forEach(function (c) {
                 rows.push('<tr><td>' + esc(e.sheet) + '</td><td class="num">' + esc(e.row) + '</td><td dir="auto">' + esc(e.key) + '</td><td>' + esc(c.col) +
-                    '</td><td dir="auto"><span class="dx-old">' + esc(c.old || '(فاضي)') + '</span></td><td dir="auto"><span class="dx-new">' + esc(c['new']) + '</span></td></tr>');
+                    '</td><td dir="auto"><span class="dx-old">' + esc(c.old || '(فارغ)') + '</span></td><td dir="auto"><span class="dx-new">' + esc(c['new']) + '</span></td></tr>');
             });
         });
         return rows;
@@ -988,22 +988,22 @@
         var s = d.summary, t = s.totals, upd = s.mode === 'update';
         var status;
         if (done) {
-            status = '<div class="alert alert-success"><i class="fa fa-check-circle"></i> <b>تم الاستيراد بنجاح.</b> اتضاف ' + t['new'] + ' سجل جديد' + (t.update ? ' واتعدّل ' + t.update + ' سجل' : '') + '.' +
+            status = '<div class="alert alert-success"><i class="fa fa-check-circle"></i> <b>تم الاستيراد بنجاح.</b> أُضيف ' + t['new'] + ' سجل جديد' + (t.update ? ' وعُدّل ' + t.update + ' سجل' : '') + '.' +
                 (d.result && d.result.handovers.length ? '<br>سندات التسليم الجديدة (بانتظار التوقيع): <b dir="ltr">' + esc(d.result.handovers.join('، ')) + '</b>' : '') + '</div>';
         } else if (t.errors) {
-            status = '<div class="alert alert-danger"><i class="fa fa-times-circle"></i> <b>الملف فيه ' + t.errors + ' خطأ.</b> صلّح الأخطاء دي في الملف وارفعه تاني. مفيش أي حاجة اتحفظت.</div>';
+            status = '<div class="alert alert-danger"><i class="fa fa-times-circle"></i> <b>يحتوي الملف على ' + t.errors + ' خطأ.</b> صحّح هذه الأخطاء في الملف وارفعه مرة أخرى. لم يُحفظ أي شيء.</div>';
         } else if (!s.can_commit) {
-            status = '<div class="alert alert-info"><i class="fa fa-info-circle"></i> مفيش سجلات جديدة' + (upd ? ' ولا تعديلات' : '') + ' في الملف. كل البيانات موجودة بالفعل في النظام.' +
-                (t.ignored ? ' فيه ' + t.ignored + ' سجل موجود بقيم مختلفة، وده مابيتغيرش في وضع «إضافة سجلات جديدة فقط».' : '') + '</div>';
+            status = '<div class="alert alert-info"><i class="fa fa-info-circle"></i> لا توجد سجلات جديدة' + (upd ? ' ولا تعديلات' : '') + ' في الملف. كل البيانات موجودة بالفعل في النظام.' +
+                (t.ignored ? ' يوجد ' + t.ignored + ' سجل موجود بقيم مختلفة، ولا يتغير ذلك في وضع «إضافة سجلات جديدة فقط».' : '') + '</div>';
         } else {
-            status = '<div class="alert alert-warning"><i class="fa fa-eye"></i> <b>معاينة بس، لسه مفيش حاجة اتحفظت.</b> راجع الجديد' + (upd ? ' والتعديلات' : '') + ' وبعدين اضغط «تأكيد الاستيراد».</div>';
+            status = '<div class="alert alert-warning"><i class="fa fa-eye"></i> <b>معاينة فقط، لم يُحفظ أي شيء بعد.</b> راجع الجديد' + (upd ? ' والتعديلات' : '') + ' ثم اضغط «تأكيد الاستيراد».</div>';
         }
         var html = '<div class="dx-box"><div class="info-label"><i class="fa fa-file-excel-o"></i> ' + esc(d.file_name) + ' — ' + (upd ? 'إضافة وتحديث السجلات الموجودة' : 'إضافة سجلات جديدة فقط') + '</div>' + status;
         var cell = function (n, bad) { return '<td class="num' + (bad && n ? ' num-bad' : '') + '">' + n + '</td>'; };
-        html += dxTable(['الورقة', 'جديد', 'موجود بدون تغيير', upd ? 'تعديلات' : 'تعديلات هتتجاهل', 'أخطاء'], s.sheets.map(function (x) {
+        html += dxTable(['الورقة', 'جديد', 'موجود بدون تغيير', upd ? 'تعديلات' : 'تعديلات سيتم تجاهلها', 'أخطاء'], s.sheets.map(function (x) {
             return '<tr><td>' + esc(x.name) + '</td>' + cell(x['new']) + cell(x.same) + cell(upd ? x.update : x.ignored) + cell(x.errors, true) + '</tr>';
         }));
-        if (s.handovers && !done) html += '<p><i class="fa fa-file-text-o"></i> هيتعمل <b>' + s.handovers + '</b> سند تسليم جديد «بانتظار التوقيع» (سند لكل موظف وتاريخ).</p>';
+        if (s.handovers && !done) html += '<p><i class="fa fa-file-text-o"></i> سيُنشأ <b>' + s.handovers + '</b> سند تسليم جديد «بانتظار التوقيع» (سند لكل موظف وتاريخ).</p>';
         if (s.errors.length) {
             html += '<h4 class="text-danger"><i class="fa fa-exclamation-triangle"></i> الأخطاء</h4>' + dxTable(['الورقة', 'الصف', 'العمود', 'السبب'], s.errors.map(function (e) {
                 return '<tr><td>' + esc(e.sheet) + '</td><td class="num">' + esc(e.row) + '</td><td>' + esc(e.col) + '</td><td>' + esc(e.msg) + '</td></tr>';
@@ -1022,23 +1022,23 @@
             })) + '</details>';
         }
         if (s.ignored.length) {
-            html += '<details><summary>سجلات موجودة بقيم مختلفة ومش هتتغير (' + t.ignored + ')</summary><p class="info-label">' +
-                (upd ? 'سطور العهد المحفوظة جزء من سندات، فمابتتعدلش من الملف.' : 'في وضع «إضافة سجلات جديدة فقط» السجلات الموجودة مابتتغيرش. لو عايز تحدّثها، مدير النظام يختار «إضافة وتحديث السجلات الموجودة».') +
+            html += '<details><summary>سجلات موجودة بقيم مختلفة ولن تتغير (' + t.ignored + ')</summary><p class="info-label">' +
+                (upd ? 'سطور العهد المحفوظة جزء من سندات، لذا لا تُعدَّل من الملف.' : 'في وضع «إضافة سجلات جديدة فقط» لا تتغير السجلات الموجودة. لتحديثها، يختار مدير النظام «إضافة وتحديث السجلات الموجودة».') +
                 '</p>' + dxTable(['الورقة', 'الصف', 'الكود', 'العمود', 'القيمة في النظام', 'القيمة في الملف'], dxDiffRows(s.ignored)) + '</details>';
         }
-        if (s.truncated) html += '<p class="info-label">القوايم هنا معروضة لحد 300 سجل. التفاصيل كاملة في ملف التقرير.</p>';
+        if (s.truncated) html += '<p class="info-label">تُعرض القوائم هنا حتى 300 سجل. التفاصيل كاملة في ملف التقرير.</p>';
         html += '<div class="dx-actions">';
         if (!done && s.can_commit) {
-            if (upd) html += '<div class="checkbox dx-agree"><label><input type="checkbox" id="dxAgree"> راجعت التعديلات اللي فوق، وموافق إن القيم الحالية تتغير للقيم الجديدة.</label></div>';
+            if (upd) html += '<div class="checkbox dx-agree"><label><input type="checkbox" id="dxAgree"> راجعت التعديلات أعلاه، وأوافق على تغيير القيم الحالية إلى القيم الجديدة.</label></div>';
             html += '<button class="btn btn-success btn-action" id="dxCommit"><i class="fa fa-check"></i> تأكيد الاستيراد</button>';
         }
         html += '<a class="btn btn-default btn-action" href="api.php?action=data.import_report&token=' + encodeURIComponent(d.token) + '"><i class="fa fa-download"></i> ' +
             (done ? 'تنزيل تقرير النتيجة' : 'تنزيل تقرير المعاينة') + '</a></div></div>';
         $box.html(html);
         $box.find('#dxCommit').on('click', function () {
-            if (upd && !$box.find('#dxAgree').prop('checked')) return toast('علّم إنك راجعت التعديلات الأول', 'danger');
+            if (upd && !$box.find('#dxAgree').prop('checked')) return toast('أكّد أنك راجعت التعديلات أولًا', 'danger');
             var what = t['new'] + ' سجل جديد' + (t.update ? ' و' + t.update + ' تعديل' : '') + (s.handovers ? ' و' + s.handovers + ' سند تسليم' : '');
-            confirmBox('هيتم حفظ ' + what + ' في النظام. متابعة؟').then(function () {
+            confirmBox('سيتم حفظ ' + what + ' في النظام. متابعة؟').then(function () {
                 $('#modal').modal('hide');
                 var $b = $box.find('#dxCommit').prop('disabled', true);
                 api('data.import_commit', { token: d.token }).then(function (r) {
@@ -1068,13 +1068,13 @@
             (h.notes ? '<p><span class="info-label">ملاحظات:</span> ' + esc(h.notes) + '</p>' : '');
         var cur = currentScan(h);
         if (h.ack_at && !cur) {
-            body += '<div class="alert alert-success"><i class="fa fa-check-circle"></i> السند ده اتوقّع قبل إلغاء التوقيع الإلكتروني (' + esc(h.ack_name || '') + ' — ' + dt(h.ack_at) + ')</div>';
+            body += '<div class="alert alert-success"><i class="fa fa-check-circle"></i> وُقّع هذا السند قبل إلغاء التوقيع الإلكتروني (' + esc(h.ack_name || '') + ' — ' + dt(h.ack_at) + ')</div>';
         }
         // مسار التسليم: اطبع الإقرار ← الموظف يوقّع ← ارفع الـ Scan ← الأصناف تبقى "في الخدمة"
         if (!cur && !h.ack_at && h.items.some(function (it) { return it.item_status === ST.sign; })) {
-            body += '<div class="sign-steps"><b><i class="fa fa-pencil"></i> الأصناف دي «جاري التوقيع»</b>' +
-                '<ol><li>اطبع نموذج الإقرار (الزرار تحت) ببيانات الموظف.</li><li>الموظف يوقّع على الإقرار.</li><li>اعمل Scan أو صوّره، وارفعه من «رفع الإقرار الموقّع».</li></ol>' +
-                (out ? 'أول ما الإقرار يترفع، حالة العهدة بتتحول أوتوماتيك لـ «في الخدمة».' : 'أول ما الإقرار يترفع، كل صنف بياخد الحالة اللي اخترتها في المرتجع (المخزن / هالك / مفقودة).') + '</div>';
+            body += '<div class="sign-steps"><b><i class="fa fa-pencil"></i> هذه الأصناف «جاري التوقيع»</b>' +
+                '<ol><li>اطبع نموذج الإقرار (الزر بالأسفل) ببيانات الموظف.</li><li>يوقّع الموظف على الإقرار.</li><li>امسحه ضوئيًا أو صوّره، وارفعه من «رفع الإقرار الموقّع».</li></ol>' +
+                (out ? 'بمجرد رفع الإقرار، تتحول حالة العهدة تلقائيًا إلى «في الخدمة».' : 'بمجرد رفع الإقرار، يأخذ كل صنف الحالة التي اخترتها في المرتجع (المخزن / هالك / مفقودة).') + '</div>';
         }
         body += paperBox(h, cur);
         var footer = '<button class="btn btn-default btn-action" data-act="print-h" data-id="' + h.id + '" title="النموذج الأصلي للطباعة والتوقيع، وليس النسخة الموقّعة"><i class="fa fa-print"></i> طباعة نموذج الإقرار</button>' +
@@ -1115,9 +1115,9 @@
                 (cur.notes ? '<div class="paper-meta">ملاحظات: ' + esc(cur.notes) + '</div>' : '') + '</div>' +
                 '<div class="paper-actions">' + scanButtons(cur, false) +
                 (canEdit() ? '<button type="button" class="btn btn-warning btn-action" data-act="scan-upload" data-id="' + h.id + '" data-replace="1"><i class="fa fa-pencil-square-o"></i> تصحيح / استبدال المرفق</button>' : '') +
-                '</div><small class="info-label">توقيع ورقي موثّق بواسطة المستخدم اللي رفع الملف، وليس توقيعًا إلكترونيًا أو تحققًا آليًا من صحة التوقيع.</small>';
+                '</div><small class="info-label">توقيع ورقي موثّق بواسطة المستخدم الذي رفع الملف، وليس توقيعًا إلكترونيًا أو تحققًا آليًا من صحة التوقيع.</small>';
         } else {
-            html += '<p class="info-label">لو الموظف وقّع على الإقرار المطبوع، اعمل له Scan أو صوّره وارفعه هنا على السند نفسه.</p>' +
+            html += '<p class="info-label">إذا وقّع الموظف على الإقرار المطبوع، فامسحه ضوئيًا أو صوّره وارفعه هنا على السند نفسه.</p>' +
                 (canEdit() ? '<button type="button" class="btn btn-success btn-action" data-act="scan-upload" data-id="' + h.id + '"><i class="fa fa-upload"></i> رفع الإقرار الموقّع</button>'
                     : '<small class="info-label">رفع الإقرار متاح لمدير النظام ومسؤول العهد.</small>');
         }
@@ -1163,7 +1163,7 @@
         var body = '<form id="scanForm" novalidate>' +
             '<div class="scan-target"><i class="fa fa-file-text-o"></i> ' + esc(h.type === 'out' ? 'سند تسليم' : 'سند مرتجع') + ' <b>' + esc(h.doc_no) + '</b> — الموظف: <b>' + esc(h.employee_name) + '</b>' +
             (h.employee_code ? ' (' + esc(h.employee_code) + ')' : '') + ' — تاريخ السند ' + dt(h.doc_date) + '</div>' +
-            (replace && cur ? '<div class="alert alert-warning"><i class="fa fa-history"></i> الإصدار الحالي (' + cur.version + ') هيفضل محفوظ في سجل الإصدارات، والملف الجديد هيبقى هو الإقرار المعتمد.</div>' : '') +
+            (replace && cur ? '<div class="alert alert-warning"><i class="fa fa-history"></i> الإصدار الحالي (' + cur.version + ') سيبقى محفوظًا في سجل الإصدارات، وسيصبح الملف الجديد هو الإقرار المعتمد.</div>' : '') +
             '<div class="scan-pick">' +
             '<button type="button" class="btn btn-primary btn-action" id="scanPick"><i class="fa fa-folder-open"></i> اختيار ملفات من الجهاز</button>' +
             '<button type="button" class="btn btn-default btn-action" id="scanCam"><i class="fa fa-camera"></i> تصوير بالكاميرا</button>' +
@@ -1171,13 +1171,13 @@
             '<input type="file" id="scanCamInput" accept="image/*" capture="environment" style="display:none">' +
             '</div>' +
             '<div class="scan-limits"><i class="fa fa-info-circle"></i> المسموح: <b>ملف PDF واحد</b> فيه كل الصفحات (حتى ' + L.file_mb + ' م.ب)، أو <b>صور JPG / PNG</b> حتى ' + L.files + ' صورة (حتى ' + L.file_mb + ' م.ب للصورة و' + L.total_mb + ' م.ب إجمالًا). ' +
-            'الصور بتتحول بنفس الترتيب لملف PDF واحد. لو بتستخدم سكانر، احفظ الناتج PDF أو صور وارفعه. التصوير بالكاميرا متاح على الموبايل والأجهزة اللي بتدعمه.</div>' +
+            'تتحول الصور بالترتيب نفسه إلى ملف PDF واحد. إذا كنت تستخدم ماسحًا ضوئيًا، فاحفظ الناتج PDF أو صورًا وارفعه. التصوير بالكاميرا متاح على الهاتف المحمول والأجهزة التي تدعمه.</div>' +
             '<div id="scanList" class="scan-list"></div>' +
             '<div class="row"><div class="col-sm-6 form-group"><label>تاريخ التوقيع الورقي *</label><input class="form-control" type="date" name="signed_on" required min="' + esc(h.doc_date) + '" max="' + esc(S.meta.today) + '" value="' + esc(S.meta.today) + '">' +
-            '<small class="info-label">اليوم اللي الموظف وقّع فيه على الورقة، مش وقت الرفع.</small></div></div>' +
-            (replace ? '<div class="form-group"><label>سبب التصحيح أو الاستبدال *</label><textarea class="form-control" name="reason" rows="2" maxlength="500" required placeholder="مثال: الملف الأول ناقص صفحة / الصورة مش واضحة"></textarea></div>' : '') +
+            '<small class="info-label">اليوم الذي وقّع فيه الموظف على الورقة، وليس وقت الرفع.</small></div></div>' +
+            (replace ? '<div class="form-group"><label>سبب التصحيح أو الاستبدال *</label><textarea class="form-control" name="reason" rows="2" maxlength="500" required placeholder="مثال: الملف الأول ينقصه صفحة / الصورة غير واضحة"></textarea></div>' : '') +
             '<div class="form-group"><label>ملاحظات</label><textarea class="form-control" name="notes" rows="2" maxlength="1000"></textarea></div>' +
-            '<div class="checkbox scan-confirm"><label><input type="checkbox" name="confirm" value="1" required> أؤكد إن الملف ده يخص ' + esc(who) + '، وفيه توقيع الموظف الفعلي على الإقرار.</label></div>' +
+            '<div class="checkbox scan-confirm"><label><input type="checkbox" name="confirm" value="1" required> أؤكد أن هذا الملف يخص ' + esc(who) + '، ويحتوي على توقيع الموظف الفعلي على الإقرار.</label></div>' +
             '<div class="progress" id="scanProgress" style="display:none"><div class="progress-bar progress-bar-success progress-bar-striped active" style="width:0%"></div></div>' +
             '<div class="alert alert-danger" id="scanError" style="display:none"></div></form>';
         var footer = '<button type="button" class="btn btn-success btn-action" id="scanSave"><i class="fa fa-save"></i> ' + (replace ? 'حفظ الإصدار الجديد' : 'حفظ الإقرار الموقّع') + '</button>' +
@@ -1207,10 +1207,10 @@
                 var k = kind(file), total = files.reduce(function (a, f) { return a + f.file.size; }, 0);
                 if (!k) return errs.push('"' + file.name + '" ليس PDF أو صورة JPG/PNG');
                 if (file.size > L.file_mb * 1048576) return errs.push('"' + file.name + '" أكبر من ' + L.file_mb + ' م.ب');
-                if (k === 'pdf' && files.length) return errs.push('ملف الـ PDF لازم يترفع لوحده. شيل الملفات التانية الأول');
-                if (k !== 'pdf' && files.length && files[0].kind === 'pdf') return errs.push('مينفعش تضيف صور مع ملف PDF');
+                if (k === 'pdf' && files.length) return errs.push('يجب رفع ملف الـ PDF منفردًا. أزل الملفات الأخرى أولًا');
+                if (k !== 'pdf' && files.length && files[0].kind === 'pdf') return errs.push('لا يمكن إضافة صور مع ملف PDF');
                 if (files.length >= L.files) return errs.push('أقصى عدد ' + L.files + ' صورة');
-                if (total + file.size > L.total_mb * 1048576) return errs.push('إجمالي الحجم هيعدّي ' + L.total_mb + ' م.ب');
+                if (total + file.size > L.total_mb * 1048576) return errs.push('إجمالي الحجم سيتجاوز ' + L.total_mb + ' م.ب');
                 files.push({ id: ++seq, file: file, kind: k, url: URL.createObjectURL(file) });
             });
             if (errs.length) showErr(errs.join(' — '));
@@ -1235,11 +1235,11 @@
         $m.find('#scanSave').on('click', function () {
             var $f = $m.find('#scanForm'), v = formData($f);
             showErr('');
-            if (!files.length) return showErr('اختر ملف الإقرار الموقّع أو صوّره الأول');
+            if (!files.length) return showErr('اختر ملف الإقرار الموقّع أو صوّره أولًا');
             if (!v.signed_on) return showErr('حدد تاريخ التوقيع الورقي');
-            if (v.signed_on < h.doc_date || v.signed_on > S.meta.today) return showErr('تاريخ التوقيع لازم يكون من تاريخ السند لحد النهارده');
+            if (v.signed_on < h.doc_date || v.signed_on > S.meta.today) return showErr('يجب أن يكون تاريخ التوقيع بين تاريخ السند واليوم');
             if (replace && !$.trim(v.reason || '')) return showErr('اكتب سبب التصحيح أو الاستبدال');
-            if (!+v.confirm) return showErr('أكّد إن الملف يخص هذا السند وفيه توقيع الموظف');
+            if (!+v.confirm) return showErr('أكّد أن الملف يخص هذا السند ويحتوي على توقيع الموظف');
             var fd = new FormData();
             fd.append('handover_id', h.id);
             fd.append('signed_on', v.signed_on);
@@ -1254,7 +1254,7 @@
             api.onProgress = null;
             req.then(function (nh) {
                 cleanup();
-                toast(replace ? 'تم حفظ الإصدار الجديد من الإقرار الموقّع' : 'تم حفظ الإقرار الموقّع، والسند بقى موقّع ورقيًا');
+                toast(replace ? 'تم حفظ الإصدار الجديد من الإقرار الموقّع' : 'تم حفظ الإقرار الموقّع، وأصبح السند موقّعًا ورقيًا');
                 handoverDialog(nh);
                 refresh();
             }, function (msg) {
@@ -1347,8 +1347,8 @@
 
     function returnDialog(rows, transfer) {
         var body = '<form id="retForm"><p><span class="info-label">الموظف:</span> <b>' + esc(rows[0].employee_name) + '</b></p>' +
-            '<div class="sign-steps small">' + (transfer ? 'السيستم هيعمل سند مرتجع من الموظف الحالي، وسند تسليم للموظف الجديد، والأصناف هتبقى «جاري التوقيع» لحد ما ترفع إقرار التسليم الموقّع من الموظف الجديد.'
-                : 'بعد الحفظ، الأصناف هتبقى «جاري التوقيع» لحد ما الموظف يوقّع على إقرار المرتجع وترفعه، وبعدها كل صنف بياخد الحالة اللي هتختارها هنا. (الصنف اللي الموظف لسه ماوقّعش على استلامه بيرجع على طول، لأن التسليم كده بيتلغي.)') + '</div>' +
+            '<div class="sign-steps small">' + (transfer ? 'سيُنشئ النظام سند مرتجع من الموظف الحالي، وسند تسليم للموظف الجديد، وستبقى الأصناف «جاري التوقيع» حتى ترفع إقرار التسليم الموقّع من الموظف الجديد.'
+                : 'بعد الحفظ، ستبقى الأصناف «جاري التوقيع» حتى يوقّع الموظف على إقرار المرتجع وترفعه، وبعدها يأخذ كل صنف الحالة التي ستختارها هنا. (الصنف الذي لم يوقّع الموظف على استلامه بعد يعود فورًا، لأن التسليم يُلغى بذلك.)') + '</div>' +
             '<div class="row">' + (transfer ? '<div class="col-sm-6 form-group"><label>نقل إلى الموظف</label><select class="form-control" id="toEmp"></select></div>' : '') +
             '<div class="col-sm-3 form-group"><label>' + (transfer ? 'تاريخ النقل' : 'تاريخ المرتجع') + '</label><input class="form-control" type="date" name="date" value="' + S.meta.today + '" required></div></div>' +
             '<div class="table-scroll"><table class="table table-bordered table-condensed" id="retLines"><thead><tr>' + typeTh() + '<th>كود الأصل</th><th>الصنف</th><th>' + keyLabel('') + '</th><th>الحالة عند الاستلام</th>' +
@@ -1409,18 +1409,18 @@
                 }).join('') : '<tr><td colspan="12" class="empty">لا يوجد سجل عهد لهذا الموظف</td></tr>') + '</tbody></table></div>';
             var acc = d.account;
             body = '<div class="emp-account">' + (acc ? '<i class="fa fa-id-badge"></i> حساب دخول "عهدتي": <b dir="ltr">' + esc(acc.username) + '</b>' + (+acc.active ? '' : ' <span class="label label-default">موقوف</span>')
-                : '<i class="fa fa-id-badge"></i> الموظف ملوش حساب دخول لسه' + (has('users') && +e.active ? ' <button class="btn btn-success btn-xs btn-action" id="empAccount"><i class="fa fa-user-plus"></i> إنشاء حساب دخول "عهدتي"</button>' : '')) +
+                : '<i class="fa fa-id-badge"></i> ليس للموظف حساب دخول بعد' + (has('users') && +e.active ? ' <button class="btn btn-success btn-xs btn-action" id="empAccount"><i class="fa fa-user-plus"></i> إنشاء حساب دخول "عهدتي"</button>' : '')) +
                 (d.open_requests ? ' · ' + (has('maint') ? '<a href="#maintenance" data-preset=\'' + esc(JSON.stringify({ emp: e.code || e.name, status: 'open' })) + '\'><i class="fa fa-wrench"></i> ' + d.open_requests + ' طلب صيانة مفتوح</a>'
                     : '<span class="text-warning"><i class="fa fa-wrench"></i> ' + d.open_requests + ' طلب صيانة مفتوح عند الـ IT</span>') : '') + '</div>' + body;
-            // يستلم عهدة بس الموظف المتعيّن من سيستم الـ HR (له إدارة وحالته نشط)
+            // يستلم عهدة بس الموظف المتعيّن من نظام الـ HR (له إدارة وحالته نشط)
             var hired = +e.active && e.dept_id && e.hr_status === 'نشط';
-            if (!hired) body = '<div class="alert alert-warning"><i class="fa fa-info-circle"></i> ' + (e.hr_status === 'إخلاء طرف' ? 'الموظف في إخلاء طرف: مايستلمش عهدة جديدة، ولازم يرجّع اللي معاه قبل شهادة إخلاء الطرف.' : 'الموظف مش متعيّن حاليًا في سيستم الـ HR، فمايقدرش يستلم عهدة.') + '</div>' + body;
+            if (!hired) body = '<div class="alert alert-warning"><i class="fa fa-info-circle"></i> ' + (e.hr_status === 'إخلاء طرف' ? 'الموظف في إخلاء طرف: لا يستلم عهدة جديدة، ويجب أن يُرجع ما معه قبل شهادة إخلاء الطرف.' : 'الموظف غير معيَّن حاليًا في نظام الـ HR، لذا لا يمكنه استلام عهدة.') + '</div>' + body;
             var footer = (canEdit() && hired ? '<button class="btn btn-success btn-action" data-act="assign" data-emp="' + e.id + '" data-emp-name="' + esc(e.name) + '"><i class="fa fa-share"></i> تسليم عهدة</button>' : '') +
                 (canEdit() && active.length ? '<button class="btn btn-warning btn-action" id="empReturn"><i class="fa fa-undo"></i> مرتجع المحدد</button><button class="btn btn-primary btn-action" id="empTransfer"><i class="fa fa-random"></i> نقل المحدد</button>' : '') +
                 '<button class="btn btn-default btn-action" data-act="print-emp" data-id="' + e.id + '"><i class="fa fa-print"></i> ' + (active.length ? 'طباعة بيان العهدة' : 'طباعة إخلاء طرف') + '</button>' +
-                (has('hr_view') ? '<button class="btn btn-default btn-action" data-act="hr-profile" data-id="' + e.id + '"><i class="fa fa-id-card-o"></i> بروفايل الـ HR</button>' : '') +
+                (has('hr_view') ? '<button class="btn btn-default btn-action" data-act="hr-profile" data-id="' + e.id + '"><i class="fa fa-id-card-o"></i> ملف الموظف في الـ HR</button>' : '') +
                 '<button class="btn btn-default btn-action" data-dismiss="modal">إغلاق</button>';
-            var $m = modal('<i class="fa fa-id-card-o"></i> كارت عهدة: ' + esc(e.name), body, footer, 'modal-lg');
+            var $m = modal('<i class="fa fa-id-card-o"></i> بطاقة عهدة: ' + esc(e.name), body, footer, 'modal-lg');
             var picked = function () {
                 var ids = $m.find('.emp-check:checked').map(function () { return +this.value; }).get();
                 if (!ids.length) { toast('حدد الأصناف أولًا', 'warning'); return null; }
@@ -1444,7 +1444,7 @@
     function lifeLeftText(days) {
         var d = Math.abs(+days);
         var t = d >= 60 ? lifeText(Math.round(d / 30.44)) : d === 1 ? 'يوم' : d === 2 ? 'يومين' : d + (d <= 10 ? ' أيام' : ' يوم');
-        return +days > 0 ? 'باقي ' + t : 'خلص من ' + t;
+        return +days > 0 ? 'باقي ' + t : 'انتهى منذ ' + t;
     }
     // خلية الإهلاك في الجداول: شريط المستهلك من العمر + الباقي + القيمة الدفترية
     function lifeCell(i) {
@@ -1458,7 +1458,7 @@
     }
     function nItems(n) { return n >= 3 && n <= 10 ? 'أصناف' : 'صنف'; }
     function lifeToggle() {
-        return fToggle('life', 'العمر الافتراضي', [['', 'الكل', 'all'], ['alert', 'محتاج تجديد', 'off'], ['soon', 'قرب يخلص', 'on'], ['expired', 'خلص', 'off'], ['none', 'من غير عمر محدد', 'all']], '');
+        return fToggle('life', 'العمر الافتراضي', [['', 'الكل', 'all'], ['alert', 'يحتاج إلى تجديد', 'off'], ['soon', 'قارب على الانتهاء', 'on'], ['expired', 'انتهى', 'off'], ['none', 'بدون عمر محدد', 'all']], '');
     }
 
     function itemCard(id) {
@@ -1559,9 +1559,9 @@
                 fg(4, 'المكان / المخزن', '<input class="form-control" name="location" list="dlLoc" value="' + esc(i.location || '') + '">' + datalist('dlLoc', S.lookups.locations)) +
                 fg(4, 'الحالة الفنية', '<select class="form-control" name="item_condition">' + options(S.meta.conditions, i.item_condition) + '</select>') +
                 fg(4, 'العمر الافتراضي', lifeInput(i.useful_life_months, type)) +
-                fg(4, 'الحالة', assigned ? '<p class="form-control-static">' + statusLabel(i.status) + ' <small class="info-label">' + (i.status === ST.maint ? 'بترجع «في الخدمة» لما الـ IT يخلّص الصيانة' : i.status === ST.sign ? 'بتبقى «في الخدمة» أول ما الإقرار الموقّع يترفع على سند التسليم' : 'بتتغير بالمرتجع') + '</small></p>'
+                fg(4, 'الحالة', assigned ? '<p class="form-control-static">' + statusLabel(i.status) + ' <small class="info-label">' + (i.status === ST.maint ? 'تعود «في الخدمة» عندما ينتهي قسم الـ IT من الصيانة' : i.status === ST.sign ? 'تصبح «في الخدمة» بمجرد رفع الإقرار الموقّع على سند التسليم' : 'تتغير بالمرتجع') + '</small></p>'
                     : '<select class="form-control" name="status">' + options(manual.concat(!i.status || manual.indexOf(i.status) >= 0 ? [] : [i.status]), i.status || ST.store) + '</select>' +
-                    '<small class="info-label">«مفقودة» بتقفل الصنف، ومدير النظام بس اللي يرجعه للمخزن</small>') +
+                    '<small class="info-label">«مفقودة» تُغلق الصنف، ولا يعيده للمخزن إلا مدير النظام</small>') +
                 fg(12, 'ملاحظات', '<textarea class="form-control" name="notes" rows="2">' + esc(i.notes || '') + '</textarea>') + '</form>';
             var title = function () { return '<i class="fa ' + typeDef(type).icon + '"></i> ' + (id ? 'تعديل ' : 'إضافة ') + esc(typeDef(type).label); };
             var $m = modal(title(), body, saveFooter(), 'modal-lg');
@@ -1599,7 +1599,7 @@
     }
     function lifeHint(type) {
         var m = typeDef(type).life_months;
-        return m ? 'فاضي = المعتاد لنوع «' + esc(typeDef(type).label) + '» (' + esc(lifeText(m)) + ')' : 'فاضي = من غير عمر افتراضي';
+        return m ? 'فارغ = المعتاد لنوع «' + esc(typeDef(type).label) + '» (' + esc(lifeText(m)) + ')' : 'فارغ = بدون عمر افتراضي';
     }
     function lifeValue($scope) {
         var n = +$scope.find('[name=life_n]').val();
@@ -1630,10 +1630,10 @@
     function employeeAccountDialog(e) {
         var suggested = String(e.code || '').toLowerCase().replace(/[^a-z0-9._-]/g, '');
         var body = '<form id="accForm" class="row">' +
-            '<div class="col-xs-12"><p>هيتعمل للموظف <b>' + esc(e.name) + '</b> حساب يدخل بيه على صفحة <b>"عهدتي"</b> بس: يشوف العهدة اللي معاه، ويوقّع على السندات، ويطلب صيانة.</p></div>' +
+            '<div class="col-xs-12"><p>سيُنشأ للموظف <b>' + esc(e.name) + '</b> حساب يدخل به إلى صفحة <b>"عهدتي"</b> فقط: يطّلع على العهدة التي معه، ويوقّع على السندات، ويطلب الصيانة.</p></div>' +
             fg(6, 'اسم المستخدم (إنجليزي)', '<input class="form-control" name="username" dir="ltr" required pattern="[A-Za-z0-9._\\-]{3,64}" value="' + esc(suggested.length >= 3 ? suggested : '') + '" placeholder="مثال: ahmed.m">') +
-            fg(6, 'كلمة المرور (8 حروف على الأقل)', '<input class="form-control" type="password" name="password" dir="ltr" required minlength="8" autocomplete="new-password">') +
-            '<div class="col-xs-12"><small class="info-label">أول ما يدخل، السيستم هيطلب منه يغيّر كلمة المرور.</small></div></form>';
+            fg(6, 'كلمة المرور (8 أحرف على الأقل)', '<input class="form-control" type="password" name="password" dir="ltr" required minlength="8" autocomplete="new-password">') +
+            '<div class="col-xs-12"><small class="info-label">عند أول دخول، سيطلب منه النظام تغيير كلمة المرور.</small></div></form>';
         var $m = modal('<i class="fa fa-user-plus"></i> حساب دخول "عهدتي"', body,
             '<button class="btn btn-success btn-action" id="btnSave"><i class="fa fa-check"></i> إنشاء الحساب</button><button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>');
         $m.find('#btnSave').on('click', function () {
@@ -1641,7 +1641,7 @@
             if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
             var v = formData($f), $b = $(this).prop('disabled', true);
             api('users.save', { username: v.username, password: v.password, name: e.name, role: 'user', perms: ['self'], employee_id: e.id, active: 1 }).then(function () {
-                toast('اتعمل حساب الدخول للموظف ' + e.name);
+                toast('أُنشئ حساب الدخول للموظف ' + e.name);
                 employeeCard(e.id);
             }).always(function () { $b.prop('disabled', false); });
         });
@@ -1649,9 +1649,9 @@
 
     // ------------------------------------------------------------ المستخدمين والصلاحيات (نفس شكل صفحة المستخدمين في الـ CMS)
     // الصلاحيات الرئيسية (فتح كل قسم) وبعدين صلاحيات كل قسم في صندوق لوحده، و"عهدتي" اختيار نعم / لا
-    var MAIN_PERMS = { system: 'فتح نظام الأصول', hr_view: 'فتح سيستم الـ HR', settings: 'إعدادات الأصناف (جوه نظام الأصول)', users: 'فتح المستخدمين والصلاحيات' };
+    var MAIN_PERMS = { system: 'فتح نظام الأصول', hr_view: 'فتح نظام الـ HR', settings: 'إعدادات الأصناف (ضمن نظام الأصول)', users: 'فتح المستخدمين والصلاحيات' };
     var PERM_PANELS = [['main', 'الرئيسية', ['system', 'hr_view', 'users']], ['system', 'نظام الأصول', ['edit', 'delete', 'excel', 'maint', 'settings']],
-        ['hr', 'سيستم الـ HR', ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export', 'hr_incentives', 'hr_rate_all', 'hr_rate', 'hr_settings']], ['users', 'المستخدمين', ['log']]];
+        ['hr', 'نظام الـ HR', ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export', 'hr_incentives', 'hr_rate_all', 'hr_rate', 'hr_settings']], ['users', 'المستخدمين', ['log']]];
     var PERM_DEP = { edit: 'system', 'delete': 'system', excel: 'system', hr_salary: 'hr_view', hr_structure: 'hr_view', hr_place: 'hr_view', hr_hire: 'hr_view', hr_leave: 'hr_view', hr_docs: 'hr_view', hr_settings: 'hr_view', hr_incentives: 'hr_salary', hr_rate_all: 'hr_view', hr_export: 'hr_view' };
     function permLabel(k) { return MAIN_PERMS[k] || (S.meta.perms[k] ? S.meta.perms[k].label : k); }
     // صناديق الصلاحيات: disabled(k) بترجع true للصلاحية اللي مينفعش تتغير (مثلًا مش معاك)
@@ -1690,7 +1690,7 @@
     function yesNo(on) { return on ? '<i class="fa fa-check text-success"></i>' : '<i class="fa fa-times text-danger"></i>'; }
     function printTable(title, tableHtml) {
         var w = window.open('', '_blank');
-        if (!w) { toast('اسمح بالنوافذ المنبثقة علشان تطبع', 'warning'); return; }
+        if (!w) { toast('اسمح بالنوافذ المنبثقة لتتمكن من الطباعة', 'warning'); return; }
         w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>body{font-family:"Noto Kufi Arabic",Tahoma,sans-serif;font-size:12px;padding:16px}' +
             'h2{font-size:16px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:5px 7px;text-align:right}th{background:#e9eef3}</style></head><body><h2>' + esc(title) + ' — ' + esc(S.meta.today) + '</h2>' + tableHtml + '<script>window.onload=function(){window.print()}<\/script></body></html>');
         w.document.close();
@@ -1729,8 +1729,8 @@
                     '<td class="ico"><button type="button" class="btn btn-link btn-ico" data-uact="active" data-id="' + u.id + '" title="' + (+u.active ? 'نشط — اضغط للإيقاف' : 'موقوف — اضغط للتفعيل') + '"' + (locked || me ? ' disabled' : '') + '>' + yesNo(+u.active) + '</button></td>' +
                     icon('delete', 'text-danger', 'fa-trash', 'حذف', locked || me) + icon('copy', 'text-primary', 'fa-files-o', 'نسخ المستخدم (مستخدم جديد بنفس الصلاحيات)', locked) +
                     icon('edit', 'text-primary', 'fa-pencil-square-o', 'تعديل', locked) +
-                    icon('switch', 'text-primary', 'fa-toggle-on', 'الدخول باسم المستخدم ده', !adm || me || !+u.active || !!S.impersonator) +
-                    icon('copyperms', 'text-primary', 'fa-clipboard', 'نسخ صلاحيات مستخدم تاني للمستخدم ده', locked || me) +
+                    icon('switch', 'text-primary', 'fa-toggle-on', 'الدخول باسم هذا المستخدم', !adm || me || !+u.active || !!S.impersonator) +
+                    icon('copyperms', 'text-primary', 'fa-clipboard', 'نسخ صلاحيات مستخدم آخر إلى هذا المستخدم', locked || me) +
                     '<td>' + mainSections(u) + '</td><td class="ico">' + yesNo(u.role !== 'admin' && (u.perms || []).indexOf('self') >= 0 && u.employee_id) + '</td></tr>';
             };
             var pager = '';
@@ -1746,15 +1746,15 @@
                 '<div class="cms-panel cms-add" data-uact="add"><i class="fa fa-user-plus"></i> إضافة مستخدم</div>' +
                 '<div class="cms-panel cms-search" data-uact="search"><i class="fa fa-search"></i> البحث</div>' +
                 '<div class="cms-search-body"' + (S.usersSearchOpen ? '' : ' style="display:none"') + '><div class="row">' +
-                fg(3, 'اسم المستخدم أو الإيميل', '<input class="form-control" id="uq" dir="ltr" value="' + esc(U.f.q) + '">') + fg(3, 'الاسم بالكامل', '<input class="form-control" id="uname" value="' + esc(U.f.name) + '">') +
+                fg(3, 'اسم المستخدم أو البريد الإلكتروني', '<input class="form-control" id="uq" dir="ltr" value="' + esc(U.f.q) + '">') + fg(3, 'الاسم بالكامل', '<input class="form-control" id="uname" value="' + esc(U.f.name) + '">') +
                 fg(2, 'الوظيفة', '<select class="form-control" id="utitle">' + options(titleOpts, U.f.title, 'كل الوظائف') + '</select>') +
                 fg(2, 'الصلاحية', '<select class="form-control" id="uperm">' + options(permOpts, U.f.perm, 'كل الصلاحيات') + '</select>') +
                 fg(2, 'الحالة', '<select class="form-control" id="uactive">' + options([{ value: '1', text: 'نشط' }, { value: '0', text: 'موقوف' }], U.f.active, 'الكل') + '</select>') + '</div></div>' +
                 '<div class="cms-toolbar"><label>عرض <select class="form-control input-sm" id="usize">' + [10, 25, 50, 100].map(function (n) { return '<option' + (n === U.size ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label>' +
-                '<span class="cms-tools"><button type="button" class="btn btn-default btn-sm" data-uact="print"><i class="fa fa-print"></i> طباعة</button><button type="button" class="btn btn-default btn-sm" data-uact="excel"><i class="fa fa-file-excel-o"></i> إكسيل</button></span></div>' +
+                '<span class="cms-tools"><button type="button" class="btn btn-default btn-sm" data-uact="print"><i class="fa fa-print"></i> طباعة</button><button type="button" class="btn btn-default btn-sm" data-uact="excel"><i class="fa fa-file-excel-o"></i> Excel</button></span></div>' +
                 '<div class="table-scroll"><table class="table table-bordered table-striped cms-users" id="usersTable"><thead><tr><th>اسم المستخدم</th><th>الاسم بالكامل</th><th>الصلاحيات</th><th>الصلاحيات الشائعة (الوظائف)</th>' +
                 '<th>نشط</th><th>حذف</th><th>نسخ</th><th>تعديل</th><th>Switch</th><th>نسخ الصلاحيات</th><th>الصلاحيات الرئيسية</th><th>الدخول على «عهدتي»</th></tr></thead><tbody>' +
-                (slice.length ? slice.map(row).join('') : '<tr><td colspan="12" class="empty">مفيش مستخدمين مطابقين</td></tr>') + '</tbody></table></div>' +
+                (slice.length ? slice.map(row).join('') : '<tr><td colspan="12" class="empty">لا يوجد مستخدمون مطابقون</td></tr>') + '</tbody></table></div>' +
                 '<div class="cms-foot"><span>عرض ' + (list.length ? U.page * U.size + 1 : 0) + ' إلى ' + Math.min(list.length, (U.page + 1) * U.size) + ' من ' + list.length + ' سجل</span>' + pager + '</div></div></div>');
         }
         $c.on('click', '[data-uact]', function (e) {
@@ -1773,8 +1773,8 @@
             if (act === 'copy') return userForm(null, u);
             if (act === 'copyperms') return copyPermsDialog(u, U.rows);
             if (act === 'switch') return confirmBox('ستدخل النظام باسم "' + u.name + '" وبصلاحياته فقط. متابعة؟').then(function () { api('auth.impersonate', { id: u.id }).then(function () { location.hash = 'home'; location.reload(); }); });
-            if (act === 'active') return confirmBox((+u.active ? 'إيقاف' : 'تفعيل') + ' حساب «' + u.name + '»؟').then(function () { api('users.set_active', { id: u.id, active: +u.active ? 0 : 1 }).then(function () { toast(+u.active ? 'الحساب اتوقف' : 'الحساب اتفعّل'); load(); }); });
-            if (act === 'delete') return confirmBox('حذف حساب «' + u.name + '» نهائيًا؟ (لو الحساب اشتغل على السيستم مش هيتمسح، وتقدر توقفه)').then(function () { api('users.delete', { id: u.id }).then(function () { toast('الحساب اتحذف'); load(); }); });
+            if (act === 'active') return confirmBox((+u.active ? 'إيقاف' : 'تفعيل') + ' حساب «' + u.name + '»؟').then(function () { api('users.set_active', { id: u.id, active: +u.active ? 0 : 1 }).then(function () { toast(+u.active ? 'أُوقف الحساب' : 'فُعّل الحساب'); load(); }); });
+            if (act === 'delete') return confirmBox('حذف حساب «' + u.name + '» نهائيًا؟ (إذا استُخدم الحساب على النظام فلن يُحذف، ويمكنك إيقافه)').then(function () { api('users.delete', { id: u.id }).then(function () { toast('حُذف الحساب'); load(); }); });
         }).on('click', '[data-upage]', function (e) { e.preventDefault(); if ($(this).parent().hasClass('disabled')) return; U.page = +$(this).data('upage'); draw(); })
             .on('change', '#usize', function () { U.size = S.usersPageSize = +this.value; U.page = 0; draw(); })
             .on('input change', '#uq, #uname, #utitle, #uperm, #uactive', function () {
@@ -1791,13 +1791,13 @@
         var src = rows.filter(function (x) { return x.id !== u.id && x.role !== 'admin'; });
         var $m = modal('<i class="fa fa-clipboard"></i> نسخ الصلاحيات إلى «' + esc(u.name) + '»', '<div class="form-group"><label>انسخ صلاحيات ووظائف المستخدم</label><select class="form-control" id="cpSrc">' +
             src.map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + ' (' + esc(x.username) + ') — ' + esc(titleNames(x).join('، ') || permCount((x.perms || []).length)) + '</option>'; }).join('') + '</select></div>' +
-            '<p class="info-label small">صلاحيات «' + esc(u.name) + '» الحالية هتتبدل بصلاحيات المستخدم اللي هتختاره.</p>',
+            '<p class="info-label small">صلاحيات «' + esc(u.name) + '» الحالية ستُستبدل بصلاحيات المستخدم الذي ستختاره.</p>',
             '<button class="btn btn-primary btn-action" id="cpGo"><i class="fa fa-clipboard"></i> نسخ وحفظ</button><button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>');
         $m.find('#cpGo').on('click', function () {
             var s = src.filter(function (x) { return x.id === +$m.find('#cpSrc').val(); })[0]; if (!s) return;
             var perms = s.perms.slice(); if (!u.employee_id) perms = perms.filter(function (p) { return p !== 'self'; });
             api('users.save', { id: u.id, username: u.username, name: u.name, email: u.email || '', role: 'user', active: u.active, employee_id: u.employee_id || '', perms: perms, titles: s.titles || [] })
-                .then(function () { $m.modal('hide'); toast('اتنسخت صلاحيات «' + s.name + '» لـ «' + u.name + '»'); refresh(); });
+                .then(function () { $m.modal('hide'); toast('نُسخت صلاحيات «' + s.name + '» لـ «' + u.name + '»'); refresh(); });
         });
     }
 
@@ -1815,19 +1815,19 @@
         var body = '<form id="userForm" autocomplete="off"><input type="hidden" name="id" value="' + esc(u.id || '') + '">' +
             pair(lbl('اسم المستخدم', !id), id ? '<p class="form-control-static" dir="ltr">' + esc(u.username) + '</p><input type="hidden" name="username" value="' + esc(u.username) + '">' : '<input class="form-control" name="username" dir="ltr" required pattern="[A-Za-z0-9._\\-]{3,64}" placeholder="بالإنجليزي، مثال: ahmed.m">',
                 lbl('الاسم بالكامل', true), '<input class="form-control" name="name" required value="' + esc(u.name || '') + '">') +
-            pair(lbl('الموظف المرتبط (من الـ HR)'), '<select class="form-control" name="employee_id"' + (self ? ' disabled' : '') + '><option value="">— مش مربوط بموظف —</option>' +
+            pair(lbl('الموظف المرتبط (من الـ HR)'), '<select class="form-control" name="employee_id"' + (self ? ' disabled' : '') + '><option value="">— غير مرتبط بموظف —</option>' +
                 (u.employee_id ? '<option value="' + u.employee_id + '" selected>' + esc(u.employee_name || '') + '</option>' : '') + '</select>', lbl('Email'), '<input class="form-control" type="email" name="email" dir="ltr" value="' + esc(u.email || '') + '" placeholder="Email">') +
-            pair(lbl(id ? 'كلمة المرور (فاضية = من غير تغيير)' : 'كلمة المرور', !id), '<input class="form-control" type="password" name="password" dir="ltr" autocomplete="new-password" placeholder="كلمة المرور">',
+            pair(lbl(id ? 'كلمة المرور (فارغة = بدون تغيير)' : 'كلمة المرور', !id), '<input class="form-control" type="password" name="password" dir="ltr" autocomplete="new-password" placeholder="كلمة المرور">',
                 lbl('تأكيد كلمة المرور', !id), '<input class="form-control" type="password" name="password2" dir="ltr" autocomplete="new-password" placeholder="تأكيد كلمة المرور">') +
-            pair(lbl('يمكنه الدخول على «عهدتي»'), yn('self', (u.perms || []).indexOf('self') >= 0, self) + '<small class="info-label yn-note">محتاج الحساب يكون مربوط بموظف</small>',
+            pair(lbl('يمكنه الدخول على «عهدتي»'), yn('self', (u.perms || []).indexOf('self') >= 0, self) + '<small class="info-label yn-note">يتطلب ربط الحساب بموظف</small>',
                 lbl('الحالة'), yn('active', +u.active, self) + ' <small class="info-label">نعم = نشط</small>') +
             (isAdmin() ? pair(lbl('مدير النظام (كل الصلاحيات)'), yn('admin', u.role === 'admin', self), '', '') : '') +
             '<div id="permsWrap"' + (u.role === 'admin' ? ' style="display:none"' : '') + '>' +
             '<div class="cms-titles"><div class="cms-titles-list">' + (titles.length ? titles.map(function (t) {
                 return '<label class="perm-item"><input type="checkbox" class="utitle" value="' + t.id + '"' + ((u.titles || []).indexOf(t.id) >= 0 ? ' checked' : '') + (self ? ' disabled' : '') + '> ' + esc(t.name) + '</label>';
-            }).join('') : '<span class="info-label">لسه مفيش وظائف. اعملها من «الوظائف والصلاحيات».</span>') + '</div>' + lbl('الوظائف', true) +
-            '<small class="info-label">لما تعلّم على وظيفة، صلاحياتها بتتعلّم تحت لوحدها، وتقدر تزوّد أو تشيل بعدها. ' + (has('users') ? '<a href="#titles">إدارة الوظائف</a>' : '') + '</small></div>' +
-            permPanelsHtml(u.perms || [], off) + (self ? '<small class="info-label">مينفعش تغيّر صلاحيات حسابك أنت.</small>' : '') + '</div></form>';
+            }).join('') : '<span class="info-label">لا توجد وظائف بعد. أنشئها من «الوظائف والصلاحيات».</span>') + '</div>' + lbl('الوظائف', true) +
+            '<small class="info-label">عند تحديد وظيفة، تُحدَّد صلاحياتها في الأسفل تلقائيًا، ويمكنك إضافة صلاحيات أو إزالتها بعد ذلك. ' + (has('users') ? '<a href="#titles">إدارة الوظائف</a>' : '') + '</small></div>' +
+            permPanelsHtml(u.perms || [], off) + (self ? '<small class="info-label">لا يمكنك تغيير صلاحيات حسابك.</small>' : '') + '</div></form>';
         var $m = modal(id ? 'تعديل' : (from ? 'نسخ المستخدم «' + esc(from.name) + '»' : 'إضافة مستخدم'), body,
             '<button class="btn btn-primary btn-action" id="btnSave">حفظ</button><button class="btn btn-default btn-action" data-dismiss="modal">إغلاق</button>', 'modal-lg cms-user-modal');
         bindPermPanels($m);
@@ -1857,7 +1857,7 @@
             var $f = $m.find('#userForm');
             if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
             var data = formData($f);
-            if (data.password !== data.password2) { toast('كلمة المرور وتأكيدها مش زي بعض', 'warning'); return; }
+            if (data.password !== data.password2) { toast('كلمة المرور وتأكيدها غير متطابقتين', 'warning'); return; }
             delete data.password2;
             var yv = function (n) { var $a = $m.find('[data-yn=' + n + '] .active'); return $a.length ? +$a.data('v') : 0; };
             data.active = self ? 1 : yv('active');
@@ -1880,7 +1880,7 @@
         function draw(list) {
             $c.html('<div class="cms-box"><div class="cms-box-head"><i class="fa fa-id-card-o"></i> الوظائف والصلاحيات</div><div class="cms-box-body">' +
                 '<div class="cms-panel cms-add" data-tact="add"><i class="fa fa-plus"></i> إضافة وظيفة</div>' +
-                '<p class="info-label">كل وظيفة (تايتل) ليها صلاحياتها. لما تيجي تضيف أو تعدّل مستخدم وتعلّم على الوظيفة في «الوظائف»، صلاحياتها بتتعلّم لوحدها وتدوس حفظ.</p>' +
+                '<p class="info-label">لكل وظيفة صلاحياتها. عند إضافة مستخدم أو تعديله وتحديد الوظيفة في «الوظائف»، تُحدَّد صلاحياتها تلقائيًا ثم تضغط حفظ.</p>' +
                 '<div class="table-scroll"><table class="table table-bordered table-striped cms-users"><thead><tr><th>الوظيفة</th><th>الصلاحيات</th><th>عدد المستخدمين</th><th>تعديل</th><th>حذف</th></tr></thead><tbody>' +
                 (list.length ? list.map(function (t) {
                     return '<tr><td><b>' + esc(t.name) + '</b></td><td class="details-cell">' + PERM_PANELS.map(function (p) {
@@ -1889,13 +1889,13 @@
                     }).join('') + (t.perms.indexOf('self') >= 0 ? '<div><span class="info-label">عهدتي:</span> نعم</div>' : '') + '</td>' +
                         '<td>' + t.users_count + '</td><td class="ico"><button class="btn btn-link btn-ico text-primary" data-tact="edit" data-id="' + t.id + '"><i class="fa fa-pencil-square-o"></i></button></td>' +
                         '<td class="ico"><button class="btn btn-link btn-ico text-danger" data-tact="delete" data-id="' + t.id + '"><i class="fa fa-trash"></i></button></td></tr>';
-                }).join('') : '<tr><td colspan="5" class="empty">لسه مفيش وظائف</td></tr>') + '</tbody></table></div></div></div>');
+                }).join('') : '<tr><td colspan="5" class="empty">لا توجد وظائف بعد</td></tr>') + '</tbody></table></div></div></div>');
         }
         $c.on('click', '[data-tact]', function () {
             var act = $(this).data('tact'), t = (S.titles || []).filter(function (x) { return x.id === +$(this).data('id'); }, this)[0];
             if (act === 'add') return titleForm();
             if (act === 'edit' && t) return titleForm(t);
-            if (act === 'delete' && t) return confirmBox('حذف وظيفة «' + t.name + '»؟ المستخدمين اللي واخدينها هيفضلوا بصلاحياتهم زي ما هي.').then(function () { api('titles.delete', { id: t.id }).then(function () { toast('الوظيفة اتحذفت'); load(); }); });
+            if (act === 'delete' && t) return confirmBox('حذف وظيفة «' + t.name + '»؟ سيحتفظ المستخدمون الذين يشغلونها بصلاحياتهم كما هي.').then(function () { api('titles.delete', { id: t.id }).then(function () { toast('حُذفت الوظيفة'); load(); }); });
         });
         load();
     };
@@ -1903,9 +1903,9 @@
         t = t || { name: '', perms: [], users_count: 0 };
         var off = function (k) { return !isAdmin() && !has(k) && k !== 'self'; };
         var body = '<form id="titleForm"><div class="cms-row"><div class="cms-cell"><label class="cms-lbl">اسم الوظيفة <span class="text-danger">*</span></label><input class="form-control" name="name" required value="' + esc(t.name) + '" placeholder="مثال: Call Centre Agent"></div>' +
-            '<div class="cms-cell"><label class="cms-lbl">«عهدتي» (للموظفين)</label><div class="checkbox"><label><input type="checkbox" class="perm" value="self"' + (t.perms.indexOf('self') >= 0 ? ' checked' : '') + '> الوظيفة دي بتدّي «عهدتي»</label></div></div></div>' +
+            '<div class="cms-cell"><label class="cms-lbl">«عهدتي» (للموظفين)</label><div class="checkbox"><label><input type="checkbox" class="perm" value="self"' + (t.perms.indexOf('self') >= 0 ? ' checked' : '') + '> هذه الوظيفة تمنح «عهدتي»</label></div></div></div>' +
             permPanelsHtml(t.perms, off) +
-            (t.id && t.users_count ? '<div class="checkbox"><label><input type="checkbox" id="tApply"> طبّق الصلاحيات دي على الـ ' + t.users_count + ' مستخدم اللي واخدين الوظيفة دي دلوقتي <small class="info-label">(صلاحياتهم هتبقى مجموع صلاحيات وظائفهم)</small></label></div>' : '') + '</form>';
+            (t.id && t.users_count ? '<div class="checkbox"><label><input type="checkbox" id="tApply"> طبّق هذه الصلاحيات على الـ ' + t.users_count + ' مستخدم يشغلون هذه الوظيفة حاليًا <small class="info-label">(ستصبح صلاحياتهم مجموع صلاحيات وظائفهم)</small></label></div>' : '') + '</form>';
         var $m = modal(t.id ? 'تعديل وظيفة «' + esc(t.name) + '»' : 'إضافة وظيفة', body, '<button class="btn btn-primary btn-action" id="btnSave">حفظ</button><button class="btn btn-default btn-action" data-dismiss="modal">إغلاق</button>', 'modal-lg cms-user-modal');
         bindPermPanels($m);
         $m.find('#btnSave').on('click', function () {
@@ -1913,7 +1913,7 @@
             if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
             var $b = $(this).prop('disabled', true);
             api('titles.save', { id: t.id || '', name: $f.find('[name=name]').val(), perms: $m.find('.perm:checked').map(function () { return this.value; }).get(), apply: $m.find('#tApply').prop('checked') ? 1 : 0 })
-                .then(function (r) { $m.modal('hide'); toast('الوظيفة اتحفظت' + (r.applied ? ' واتطبقت على ' + r.applied + ' مستخدم' : '')); refresh(); }).always(function () { $b.prop('disabled', false); });
+                .then(function (r) { $m.modal('hide'); toast('حُفظت الوظيفة' + (r.applied ? ' وطُبّقت على ' + r.applied + ' مستخدم' : '')); refresh(); }).always(function () { $b.prop('disabled', false); });
         });
     }
 
@@ -1927,11 +1927,11 @@
     // عدد أيام الصيانة: من يوم الطلب لحد رجوع الجهاز للموظف، ولو مفتوح لحد النهارده
     function daysText(n) { return +n === 0 ? 'نفس اليوم' : +n === 1 ? 'يوم واحد' : +n === 2 ? 'يومين' : n + (n <= 10 ? ' أيام' : ' يوم'); }
     function maintDaysCell(r) {
-        return (r.is_open ? '<b>' + daysText(r.days) + '</b><br><small class="info-label">لسه شغال</small>' : '<b>' + daysText(r.days) + '</b><br><small class="info-label">' + (r.status === 'done' ? 'اتسلّم ' + dt((r.closed_at || '').slice(0, 10)) : 'اتقفل') + '</small>') +
+        return (r.is_open ? '<b>' + daysText(r.days) + '</b><br><small class="info-label">ما زال يعمل</small>' : '<b>' + daysText(r.days) + '</b><br><small class="info-label">' + (r.status === 'done' ? 'سُلّم ' + dt((r.closed_at || '').slice(0, 10)) : 'أُغلق') + '</small>') +
             (r.late ? ' <span class="label label-danger">متأخر</span>' : '');
     }
     function maintPlanCell(r) {
-        return r.expected_days ? daysText(r.expected_days) + '<br><small class="info-label">لحد ' + dt(r.expected_end) + '</small>' : '<span class="info-label">لسه</span>';
+        return r.expected_days ? daysText(r.expected_days) + '<br><small class="info-label">حتى ' + dt(r.expected_end) + '</small>' : '<span class="info-label">لم يُقيَّم</span>';
     }
 
     function setMaintBadge(n) { $('.maint-badge').text(n || '').toggle(!!n); }
@@ -1952,28 +1952,28 @@
                 }).join('') : '';
                 return '<div class="my-item"><div class="my-item-head">' + typeBadge(it) + ' <b>' + esc(it.item_name) + '</b> ' + statusLabel(it.item_status) + '<span class="my-code" dir="ltr">' + esc(it.code) + '</span></div>' +
                     '<div class="my-item-body"><div><span class="info-label">' + esc(keyLabel(it.type)) + ':</span> <span dir="ltr">' + esc(it.serial_no || '-') + '</span></div>' + spec +
-                    (it.accessories_text ? '<div><span class="info-label">الملحقات اللي استلمتها:</span> ' + esc(it.accessories_text) + '</div>' : '') +
+                    (it.accessories_text ? '<div><span class="info-label">الملحقات التي استلمتها:</span> ' + esc(it.accessories_text) + '</div>' : '') +
                     '<div><span class="info-label">تاريخ الاستلام:</span> ' + dt(it.assigned_at) + ' · <span class="info-label">السند:</span> <span dir="ltr">' + esc(it.out_doc_no) + '</span></div>' +
                     '<div class="my-ack">' + ackLabel(it.out_ack_at, it.out_paper_on) + '</div></div>' +
-                    '<div class="my-item-foot">' + (it.item_status === ST.sign ? '<span class="info-label"><i class="fa fa-pencil"></i> وقّع على إقرار الاستلام الورقي عند مسؤول العهد، وبعدها تقدر تطلب صيانة</span>'
-                        : +it.open_requests ? '<span class="label label-warning"><i class="fa fa-wrench"></i> فيه طلب صيانة مفتوح</span>'
+                    '<div class="my-item-foot">' + (it.item_status === ST.sign ? '<span class="info-label"><i class="fa fa-pencil"></i> وقّع على إقرار الاستلام الورقي لدى مسؤول العهد، وبعدها يمكنك طلب الصيانة</span>'
+                        : +it.open_requests ? '<span class="label label-warning"><i class="fa fa-wrench"></i> يوجد طلب صيانة مفتوح</span>'
                         : '<button class="btn btn-danger btn-sm btn-action" data-maint="' + it.id + '"><i class="fa fa-wrench"></i> طلب صيانة</button>') + '</div></div>';
-            }).join('') + '</div>' : '<div class="box-table empty">مفيش أصناف في عهدتك دلوقتي</div>';
-            html += '<div class="vs-chart-card my-requests"><div class="vs-group-label"><i class="fa fa-wrench"></i> طلبات الصيانة بتاعتي</div>' +
+            }).join('') + '</div>' : '<div class="box-table empty">لا توجد أصناف في عهدتك حاليًا</div>';
+            html += '<div class="vs-chart-card my-requests"><div class="vs-group-label"><i class="fa fa-wrench"></i> طلبات الصيانة الخاصة بي</div>' +
                 (d.requests.length ? '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>التاريخ</th><th>الصنف</th><th>المشكلة</th><th>الأولوية</th><th>العطل</th><th>مدة الصيانة المتوقعة</th><th>عدد أيام الصيانة</th><th>الحالة</th><th>رد الصيانة</th></tr></thead><tbody>' +
                     d.requests.map(function (r) {
                         return '<tr><td class="nowrap">' + dt(r.created_at.slice(0, 10)) + '</td><td>' + esc(r.item_name) + '<br><small class="info-label" dir="ltr">' + esc(r.code) + '</small></td><td class="details-cell">' + esc(r.problem) +
-                            '</td><td>' + (r.priority === 'عاجل' ? '<span class="label label-danger">عاجل</span>' : 'عادي') + '</td><td class="details-cell">' + (r.fault ? esc(r.fault) : '<span class="info-label">لسه</span>') +
+                            '</td><td>' + (r.priority === 'عاجل' ? '<span class="label label-danger">عاجل</span>' : 'عادي') + '</td><td class="details-cell">' + (r.fault ? esc(r.fault) : '<span class="info-label">لم يُقيَّم</span>') +
                             '</td><td class="nowrap">' + maintPlanCell(r) + '</td><td class="nowrap">' + maintDaysCell(r) + '</td><td>' + maintLabel(r.status, r.status_label) + '</td><td class="details-cell">' +
-                            (r.response ? esc(r.response) + '<br><small class="info-label">' + esc(r.handled_by_name || '') + (r.updated_at ? ' — ' + dt(r.updated_at.slice(0, 10)) : '') + '</small>' : '<span class="info-label">لسه</span>') + '</td></tr>';
-                    }).join('') + '</tbody></table></div>' : '<div class="info-label">مفيش طلبات صيانة.</div>') + '</div>';
+                            (r.response ? esc(r.response) + '<br><small class="info-label">' + esc(r.handled_by_name || '') + (r.updated_at ? ' — ' + dt(r.updated_at.slice(0, 10)) : '') + '</small>' : '<span class="info-label">لم يُقيَّم</span>') + '</td></tr>';
+                    }).join('') + '</tbody></table></div>' : '<div class="info-label">لا توجد طلبات صيانة.</div>') + '</div>';
             var $c = $('#content').off().html(html);
             $c.on('click', '[data-maint]', function () {
                 var it = d.items.filter(function (x) { return +x.id === +$(this).data('maint'); }.bind(this))[0];
                 var body = '<form id="maintForm"><p>الجهاز: <b>' + esc(it.item_name) + '</b> <span dir="ltr" class="info-label">' + esc(it.code) + (it.serial_no ? ' — ' + esc(it.serial_no) : '') + '</span></p>' +
-                    '<div class="form-group"><label>المشكلة *</label><textarea class="form-control" name="problem" rows="4" required minlength="5" maxlength="1000" placeholder="اكتب المشكلة بالتفصيل: إيه اللي بيحصل، ومن إمتى"></textarea></div>' +
+                    '<div class="form-group"><label>المشكلة *</label><textarea class="form-control" name="problem" rows="4" required minlength="5" maxlength="1000" placeholder="اكتب المشكلة بالتفصيل: ماذا يحدث، ومنذ متى"></textarea></div>' +
                     '<div class="form-group"><label>الأولوية</label><div class="btn-group btn-group-justified f-toggle maint-priority">' +
-                    '<label class="btn btn-default btn-all active"><input type="radio" name="priority" value="عادي" checked> عادي</label><label class="btn btn-default btn-off"><input type="radio" name="priority" value="عاجل"> عاجل (الجهاز واقف)</label></div></div></form>';
+                    '<label class="btn btn-default btn-all active"><input type="radio" name="priority" value="عادي" checked> عادي</label><label class="btn btn-default btn-off"><input type="radio" name="priority" value="عاجل"> عاجل (الجهاز متوقف عن العمل)</label></div></div></form>';
                 var $m = modal('<i class="fa fa-wrench"></i> طلب صيانة', body, '<button class="btn btn-danger btn-action" id="btnSave"><i class="fa fa-paper-plane"></i> إرسال لمسؤول العهد</button><button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>');
                 $m.find('.maint-priority').on('change', 'input', function () { $(this).closest('.f-toggle').find('label').removeClass('active'); $(this).closest('label').addClass('active'); });
                 $m.find('#btnSave').on('click', function () {
@@ -1981,7 +1981,7 @@
                     if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
                     var v = formData($f), $b = $(this).prop('disabled', true);
                     api('my.maintenance_add', { custody_id: it.id, problem: v.problem, priority: v.priority }).then(function () {
-                        $m.modal('hide'); toast('اتبعت طلب الصيانة لمسؤول العهد'); views.mycustody();
+                        $m.modal('hide'); toast('أُرسل طلب الصيانة إلى مسؤول العهد'); views.mycustody();
                     }).always(function () { $b.prop('disabled', false); });
                 });
             });
@@ -1994,8 +1994,8 @@
             title: 'طلبات الصيانة', icon: 'fa-wrench', action: 'maint.list',
             filters:
                 fToggle('status', 'حالة الطلب', [['open', 'المفتوحة', 'on'], ['new', 'جديد', 'off'], ['in_progress', 'جاري التنفيذ', 'on'], ['done', 'تم الإصلاح', 'on'], ['rejected', 'مرفوض', 'off'], ['', 'الكل', 'all']], 'open') +
-                fToggle('priority', 'الأولوية', [['', 'الكل', 'all'], ['عاجل', 'العاجل بس', 'off']], '') +
-                fToggle('late', 'المتأخر عن المدة المتوقعة', [['', 'الكل', 'all'], ['1', 'المتأخر بس', 'off']], '') +
+                fToggle('priority', 'الأولوية', [['', 'الكل', 'all'], ['عاجل', 'العاجل فقط', 'off']], '') +
+                fToggle('late', 'المتأخر عن المدة المتوقعة', [['', 'الكل', 'all'], ['1', 'المتأخر فقط', 'off']], '') +
                 fText('emp', 'الموظف', 'اسم الموظف أو كوده') +
                 fText('code', 'كود الأصل', 'مثال: LT-00012', true) +
                 fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true),
@@ -2008,7 +2008,7 @@
                     '<td>' + esc(r.employee_name) + '<br><small class="info-label">' + esc(r.department || '') + '</small></td>' +
                     '<td>' + esc(r.code) + '<br><small>' + esc(r.item_name) + '</small><br><small class="info-label" dir="ltr">' + esc(r.serial_no || '') + '</small></td>' +
                     '<td class="details-cell">' + esc(r.problem) + '</td><td>' + (r.priority === 'عاجل' ? '<span class="label label-danger">عاجل</span>' : 'عادي') + '</td>' +
-                    '<td class="details-cell">' + (r.fault ? esc(r.fault) : '<span class="info-label">لسه</span>') + (r.response ? '<br><small class="info-label">للموظف: ' + esc(r.response) + '</small>' : '') + '</td>' +
+                    '<td class="details-cell">' + (r.fault ? esc(r.fault) : '<span class="info-label">لم يُقيَّم</span>') + (r.response ? '<br><small class="info-label">للموظف: ' + esc(r.response) + '</small>' : '') + '</td>' +
                     '<td class="nowrap">' + maintPlanCell(r) + '</td><td class="nowrap">' + maintDaysCell(r) + '</td>' +
                     '<td>' + maintLabel(r.status, r.status_label) + (r.handled_by_name ? '<br><small class="info-label">' + esc(r.handled_by_name) + '</small>' : '') + '</td>' +
                     '<td class="nowrap">' + acts + '</td></tr>';
@@ -2025,19 +2025,19 @@
             if (op === 'diagnose') {
                 title = '<i class="fa fa-stethoscope"></i> تحديد العطل ومدة الصيانة';
                 btn = '<button class="btn btn-primary btn-action" id="btnSave"><i class="fa fa-check"></i> حفظ</button>';
-                body = head + '<form id="mForm"><div class="form-group"><label>العطل *</label><textarea class="form-control" name="fault" rows="3" required minlength="3" maxlength="1000" placeholder="مثال: الهارد ديسك فيه باد سيكتور ومحتاج يتغير">' + esc(r.fault || '') + '</textarea></div>' +
+                body = head + '<form id="mForm"><div class="form-group"><label>العطل *</label><textarea class="form-control" name="fault" rows="3" required minlength="3" maxlength="1000" placeholder="مثال: القرص الصلب به قطاعات تالفة ويحتاج إلى تغيير">' + esc(r.fault || '') + '</textarea></div>' +
                     '<div class="form-group"><label>مدة الصيانة المتوقعة *</label><div class="filter-inline"><input class="form-control" type="number" name="expected_days" min="1" max="365" required value="' + esc(r.expected_days || '') + '" style="max-width:120px"> <span>يوم</span></div></div>' +
-                    '<div class="form-group"><label>رسالة للموظف (اختياري)</label><textarea class="form-control" name="response" rows="2" maxlength="1000" placeholder="مثال: هنستلم الجهاز النهارده ونرجّعهولك خلال يومين">' + esc(r.response || '') + '</textarea></div></form>';
+                    '<div class="form-group"><label>رسالة للموظف (اختياري)</label><textarea class="form-control" name="response" rows="2" maxlength="1000" placeholder="مثال: سنستلم الجهاز اليوم ونعيده إليك خلال يومين">' + esc(r.response || '') + '</textarea></div></form>';
             } else if (op === 'finish') {
                 title = '<i class="fa fa-check-circle"></i> تم إنهاء الصيانة';
                 btn = '<button class="btn btn-success btn-action" id="btnSave"><i class="fa fa-check"></i> إنهاء الصيانة وقفل الطلب</button>';
-                body = head + '<div class="alert alert-info small"><b>العطل:</b> ' + esc(r.fault || '') + ' · <b>المدة المتوقعة:</b> ' + daysText(r.expected_days) + ' · <b>أيام الصيانة لحد النهارده:</b> ' + daysText(r.days) + '</div>' +
-                    '<form id="mForm"><div class="form-group"><label>اللي اتعمل / رسالة للموظف (اختياري)</label><textarea class="form-control" name="response" rows="3" maxlength="1000" placeholder="مثال: اتغير الهارد بـ SSD والجهاز اتسلّم للموظف"></textarea></div>' +
-                    '<small class="info-label">بإنهاء الصيانة الطلب بيتقفل، وبيتحسب إن الجهاز رجع للموظف النهارده.</small></form>';
+                body = head + '<div class="alert alert-info small"><b>العطل:</b> ' + esc(r.fault || '') + ' · <b>المدة المتوقعة:</b> ' + daysText(r.expected_days) + ' · <b>أيام الصيانة حتى اليوم:</b> ' + daysText(r.days) + '</div>' +
+                    '<form id="mForm"><div class="form-group"><label>ما تم إنجازه / رسالة للموظف (اختياري)</label><textarea class="form-control" name="response" rows="3" maxlength="1000" placeholder="مثال: تم تغيير القرص الصلب بـ SSD وسُلّم الجهاز للموظف"></textarea></div>' +
+                    '<small class="info-label">بإنهاء الصيانة يُغلق الطلب، ويُعتبر أن الجهاز عاد للموظف اليوم.</small></form>';
             } else {
                 title = '<i class="fa fa-ban"></i> رفض طلب الصيانة';
                 btn = '<button class="btn btn-danger btn-action" id="btnSave"><i class="fa fa-ban"></i> رفض الطلب</button>';
-                body = head + '<form id="mForm"><div class="form-group"><label>سبب الرفض *</label><textarea class="form-control" name="response" rows="3" required maxlength="1000" placeholder="السبب ده هيوصل للموظف"></textarea></div></form>';
+                body = head + '<form id="mForm"><div class="form-group"><label>سبب الرفض *</label><textarea class="form-control" name="response" rows="3" required maxlength="1000" placeholder="سيصل هذا السبب إلى الموظف"></textarea></div></form>';
             }
             var $m = modal(title, body, btn + '<button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>');
             $m.find('#btnSave').on('click', function () {
@@ -2046,7 +2046,7 @@
                 var v = formData($f), $b = $(this).prop('disabled', true);
                 api('maint.update', $.extend({ id: r.id, op: op }, v)).then(function () {
                     $m.modal('hide');
-                    toast(op === 'finish' ? 'اتقفل الطلب، والصيانة خدت ' + daysText(r.days) : op === 'reject' ? 'اترفض الطلب' : 'اتحفظ العطل ومدة الصيانة');
+                    toast(op === 'finish' ? 'أُغلق الطلب، واستغرقت الصيانة ' + daysText(r.days) : op === 'reject' ? 'رُفض الطلب' : 'حُفظ العطل ومدة الصيانة');
                     view.reload(); newCount();
                 }).always(function () { $b.prop('disabled', false); });
             });
@@ -2062,7 +2062,7 @@
                 var info = SECTION_INFO[s.key];
                 return '<a class="home-tile" href="#' + s.first + '" style="--tile:' + info.color + '"><span class="home-icon"><i class="fa ' + info.icon + '"></i></span>' +
                     '<b>' + esc(S.meta.sections[s.key]) + '</b><small>' + esc(info.desc) + '</small></a>';
-            }).join('') + '</div>' + (secs.length ? '' : '<div class="alert alert-warning">مفيش صلاحيات على حسابك لسه. تواصل مع مدير النظام.</div>') + '</div>';
+            }).join('') + '</div>' + (secs.length ? '' : '<div class="alert alert-warning">لا توجد صلاحيات على حسابك بعد. تواصل مع مدير النظام.</div>') + '</div>';
         $('#content').html(html);
     };
 
@@ -2110,7 +2110,7 @@
         else if (location.hash === '#dashboard' || !location.hash) views.dashboard();
     }
 
-    // ------------------------------------------------------------ سيستم الـ HR
+    // ------------------------------------------------------------ نظام الـ HR
     // الهيكل التنظيمي والتسكين والمرتبات والتأمينات، والتعيين وإخلاء الطرف — نفس الموظفين ونفس العهد
     var HR_PILL = { 'نشط': 'hr-active', 'موقوف': 'hr-left', 'إخلاء طرف': 'hr-leaving', 'ترك العمل': 'hr-left' };
     function hrPill(s) { return '<span class="hr-pill ' + (HR_PILL[s] || 'hr-left') + '">' + esc(s) + '</span>'; }
@@ -2168,7 +2168,7 @@
         var ids = hrSub(d.id), people = S.hr.employees.filter(function (e) { return ids.indexOf(e.dept_id) >= 0; });
         var items = [].concat.apply([], people.map(function (e) { return e.items; })), pend = items.filter(function (i) { return i.status === ST.sign; }).length, m = hrMgr(d.id);
         return '<button type="button" class="org-node' + (d.parent_id ? '' : ' root') + (S.hrSel === d.id ? ' sel' : '') + '" data-hr-dept="' + d.id + '">' +
-            '<span class="dn"><i class="fa fa-building-o"></i> ' + esc(d.name) + '</span><span class="mg">' + (m ? esc(m.name) + ' — ' + esc(m.title) : 'لسه مالهاش مدير') + '</span>' +
+            '<span class="dn"><i class="fa fa-building-o"></i> ' + esc(d.name) + '</span><span class="mg">' + (m ? esc(m.name) + ' — ' + esc(m.title) : 'ليس لها مدير بعد') + '</span>' +
             '<span class="stats"><span class="stat">' + people.length + ' موظف</span>' + (has('hr_salary') ? '<span class="stat" title="المرتبات + التأمين الاجتماعي والصحي">' + hrNum(hrCost(people).total) + ' ج.م</span>' : '') +
             '<span class="stat">' + items.length + ' عهدة</span>' + (pend ? '<span class="stat warn">' + pend + ' جاري التوقيع</span>' : '') + '</span></button>';
     }
@@ -2186,8 +2186,8 @@
             '<div class="vs-kpi-grid hr-kpis">' + k(placed.length, 'الموظفين') + k(S.hr.depts.length, 'إدارة وقسم') +
             (sal ? k(hrNum(c.salary), 'إجمالي المرتبات (ج.م)') + k(hrNum(c.social + c.health), 'التأمين الاجتماعي والصحي (ج.م)') + k(hrNum(c.inc), 'حوافز الشهر (ج.م)', has('hr_incentives') ? '#hrincentives' : '') +
                 k(hrNum(c.bonus), 'البونس السنوي (ج.م)', has('hr_incentives') || has('hr_rate') ? '#hrrate' : '') + k(hrNum(c.total), 'إجمالي التكلفة الشهرية (ج.م)') + k(hrNum(c.annual), 'التكلفة السنوية (ج.م)') : '') +
-            k(placed.filter(function (e) { return e.items.length; }).length, 'موظف معاه عهدة') +
-            k(S.hr.employees.filter(function (e) { return !e.dept_id; }).length, 'موظف لسه ماتسكنش', has('hr_place') ? '#hrsetup' : '') +
+            k(placed.filter(function (e) { return e.items.length; }).length, 'موظف لديه عهدة') +
+            k(S.hr.employees.filter(function (e) { return !e.dept_id; }).length, 'موظف لم يُسكَّن بعد', has('hr_place') ? '#hrsetup' : '') +
             k(S.hr.employees.filter(function (e) { return e.hr_status === 'إخلاء طرف'; }).length, 'في إخلاء طرف', has('hr_leave') ? '#hrleave' : '') + '</div>' +
             '<div class="box"><div class="org-scroll"><div class="org-tree"><ul>' + hrBranch(hrRoot()) + '</ul></div></div></div>';
         // موظفين الإدارة المختارة (وكل الأقسام اللي تحتها)
@@ -2203,24 +2203,24 @@
                     (sal ? '<td>' + money(e.salary) + '</td><td><b>' + hrNum(e.social + e.health) + '</b><br><small class="info-label">اجتماعي ' + hrNum(e.social) + (e.social_custom ? '*' : '') + ' · صحي ' + hrNum(e.health) + (e.health_custom ? '*' : '') + '</small></td>' +
                         '<td>' + (e.incentives_month ? hrNum(e.incentives_month) : '<span class="info-label">-</span>') + '</td><td class="nowrap">' + bonusCell(e) + '</td><td><b>' + hrNum(e.total) + '</b> ج.م</td>' : '') +
                     '<td>' + dt(e.hire_date || '') + '</td><td>' + contractPill(e.contract) + '</td><td>' + hrPill(+e.active ? e.hr_status : (e.hr_status === 'ترك العمل' ? 'ترك العمل' : 'موقوف')) +
-                    ((e.offboard || {}).cert_no ? '<br><small class="info-label">' + esc(e.offboard.reason || '') + ' — <span dir="ltr">' + esc(e.offboard.cert_no) + '</span></small>' : '') + '</td><td><div class="items-chips">' + (e.items.length ? e.items.map(hrChip).join('') : '<span class="info-label">مفيش عهدة</span>') + '</div></td></tr>';
+                    ((e.offboard || {}).cert_no ? '<br><small class="info-label">' + esc(e.offboard.reason || '') + ' — <span dir="ltr">' + esc(e.offboard.cert_no) + '</span></small>' : '') + '</td><td><div class="items-chips">' + (e.items.length ? e.items.map(hrChip).join('') : '<span class="info-label">لا توجد عهدة</span>') + '</div></td></tr>';
             }).join('');
         }).join('');
         // الموظفين اللي لسه ماتسكنوش بيظهروا تحت أعلى الشجرة
         var unplaced = d.parent_id === null && show !== 'inactive' ? S.hr.employees.filter(function (e) { return !e.dept_id; }) : [];
-        if (unplaced.length) rows += '<tr class="hr-sub"><td colspan="' + cols + '">لسه ماتسكنوش في إدارة' + (has('hr_place') ? ' — <a href="#hrsetup" data-hr-setup-tab="place">سكّنهم</a>' : '') + '</td></tr>' +
-            unplaced.map(function (e) { return '<tr class="warning"><td><a href="#" data-hr-emp="' + e.id + '"><b>' + esc(e.name) + '</b></a></td><td colspan="' + (cols - 1) + '" class="info-label">' + (e.username ? 'حساب: <span dir="ltr">' + esc(e.username) + '</span> — ' : '') + 'مش متسكّن</td></tr>'; }).join('');
+        if (unplaced.length) rows += '<tr class="hr-sub"><td colspan="' + cols + '">لم يُسكَّنوا في إدارة بعد' + (has('hr_place') ? ' — <a href="#hrsetup" data-hr-setup-tab="place">سكّنهم</a>' : '') + '</td></tr>' +
+            unplaced.map(function (e) { return '<tr class="warning"><td><a href="#" data-hr-emp="' + e.id + '"><b>' + esc(e.name) + '</b></a></td><td colspan="' + (cols - 1) + '" class="info-label">' + (e.username ? 'حساب: <span dir="ltr">' + esc(e.username) + '</span> — ' : '') + 'غير مسكَّن</td></tr>'; }).join('');
         var people = src.filter(function (e) { return ids.indexOf(e.dept_id) >= 0; }), t = hrCost(people);
         var showBtn = function (v, txt, cls) { return '<button type="button" class="btn btn-sm btn-' + (show === v ? cls : 'default') + '" data-hr-show="' + v + '">' + txt + '</button>'; };
         html += '<div class="box box-table"><div class="table-toolbar"><span class="records"><b>' + esc(d.name) + '</b> — ' + people.length + ' موظف ' +
             '<span class="btn-group hr-show">' + showBtn('active', 'نشط', 'success') + showBtn('inactive', 'غير نشط', 'danger') + showBtn('all', 'الكل', 'primary') + '</span></span><span class="toolbar-extra">' +
-            (has('hr_export') ? '<button type="button" class="btn btn-success btn-sm btn-action" data-hr-export="1"><i class="fa fa-file-excel-o"></i> إكسيل</button> ' : '') +
-            (has('hr_hire') ? '<a class="btn btn-success btn-sm btn-action" href="#hrhire" data-hr-hire-dept="' + d.id + '"><i class="fa fa-user-plus"></i> تعيين في الإدارة دي</a>' : '') + '</span></div>' +
+            (has('hr_export') ? '<button type="button" class="btn btn-success btn-sm btn-action" data-hr-export="1"><i class="fa fa-file-excel-o"></i> Excel</button> ' : '') +
+            (has('hr_hire') ? '<a class="btn btn-success btn-sm btn-action" href="#hrhire" data-hr-hire-dept="' + d.id + '"><i class="fa fa-user-plus"></i> تعيين في هذه الإدارة</a>' : '') + '</span></div>' +
             '<div class="table-scroll"><table class="table table-bordered data-table"><thead><tr><th>الموظف</th><th>المسمى الوظيفي</th><th>المدير المباشر</th>' + (sal ? '<th>المرتب</th><th>التأمينات</th><th>حوافز الشهر</th><th>البونس السنوي</th><th>التكلفة الشهرية</th>' : '') +
-            '<th>تاريخ التعيين</th><th>العقد</th><th>الحالة</th><th>العهدة (لون = حالة العهدة)</th></tr></thead><tbody>' + (rows || '<tr><td colspan="' + cols + '" class="empty">' + (show === 'inactive' ? 'مفيش موظفين غير نشطين في الإدارة دي' : 'مفيش موظفين في الإدارة دي لسه') + '</td></tr>') + '</tbody>' +
+            '<th>تاريخ التعيين</th><th>العقد</th><th>الحالة</th><th>العهدة (لون = حالة العهدة)</th></tr></thead><tbody>' + (rows || '<tr><td colspan="' + cols + '" class="empty">' + (show === 'inactive' ? 'لا يوجد موظفون غير نشطين في هذه الإدارة' : 'لا يوجد موظفون في هذه الإدارة بعد') + '</td></tr>') + '</tbody>' +
             (sal && people.length && show === 'active' ? '<tfoot><tr><th colspan="3">الإجمالي</th><th>' + hrNum(t.salary) + '</th><th>' + hrNum(t.social + t.health) + '</th><th>' + hrNum(t.inc) + '</th><th>' + hrNum(t.bonus) + '</th><th>' + hrNum(t.total) + ' ج.م</th><th colspan="4"></th></tr></tfoot>' : '') + '</table></div>' +
             '<div class="hr-legend">' + Object.keys(STATUS_STYLE).map(function (s) { return '<span class="item-chip"><i class="st-dot ' + STATUS_STYLE[s][0] + '"></i>' + s + '</span>'; }).join('') +
-            (sal ? '<span class="info-label">التأمين بنسبة ' + S.hr.rates.social + '% اجتماعي و' + S.hr.rates.health + '% صحي من المرتب (* = مبلغ متحدد للموظف). البونس السنوي = المرتب × ' + monthsText(S.hr.bonus_months) + ' × نسبة التقييم، و«تقديري» = لسه مااتقيّمش. التكلفة الشهرية = المرتب + التأمينات + حوافز الشهر + نصيب الشهر من البونس.</span>' : '') + '</div></div>';
+            (sal ? '<span class="info-label">التأمين بنسبة ' + S.hr.rates.social + '% اجتماعي و' + S.hr.rates.health + '% صحي من المرتب (* = مبلغ متحدد للموظف). البونس السنوي = المرتب × ' + monthsText(S.hr.bonus_months) + ' × نسبة التقييم، و«تقديري» = لم يُقيَّم بعد. التكلفة الشهرية = المرتب + التأمينات + حوافز الشهر + نصيب الشهر من البونس.</span>' : '') + '</div></div>';
         $('#content').html(html);
         if (S.hrOpenAfter) { var id = S.hrOpenAfter; S.hrOpenAfter = null; if (hrEmp(id)) hrEmpCard(id); }
     }
@@ -2230,20 +2230,20 @@
     // ---------- كارت الموظف في الـ HR
     function hrItemLine(i) {
         var link = function (hid, txt) { return has('system') && hid ? ' <a href="#" data-act="handover" data-id="' + hid + '">' + txt + '</a>' : ''; };
-        var note = +i.pending_return ? 'مرتجع، هيبقى «' + esc(i.return_status) + '» بعد رفع إقرار المرتجع' + link(i.in_handover_id, 'فتح سند المرتجع')
-            : i.status === ST.sign ? 'مستني رفع إقرار الاستلام الموقّع' + link(i.out_handover_id, 'فتح سند التسليم')
+        var note = +i.pending_return ? 'مرتجع، سيصبح «' + esc(i.return_status) + '» بعد رفع إقرار المرتجع' + link(i.in_handover_id, 'فتح سند المرتجع')
+            : i.status === ST.sign ? 'بانتظار رفع إقرار الاستلام الموقّع' + link(i.out_handover_id, 'فتح سند التسليم')
             : i.status === ST.maint ? 'مع الـ IT في الصيانة' : link(i.out_handover_id, 'سند التسليم');
         return '<div class="hr-item"><div>' + typeBadge(i) + ' <b>' + esc(i.name) + '</b> <code dir="ltr">' + esc(i.code) + '</code></div><div>' + statusLabel(i.status) + ' <small class="info-label">' + note + '</small></div></div>';
     }
     // ---------- التقييم والبونس والحوافز
     function pctBadge(p) {
-        if (p === null || p === undefined) return '<span class="label label-default">لسه</span>';
+        if (p === null || p === undefined) return '<span class="label label-default">لم يُقيَّم</span>';
         var cls = p >= 90 ? 'success' : p >= 70 ? 'info' : p >= 50 ? 'warning' : 'danger';
         return '<span class="label label-' + cls + '">' + (+p) + '%</span>';
     }
     function monthsText(m) { m = Math.round(m * 100) / 100; return m === 1 ? 'شهر' : m === 2 ? 'شهرين' : m + ' شهر'; }
     function bonusCell(e) {
-        return hrNum(e.bonus) + ' <small>' + (e.bonus_estimated ? '<span class="info-label" title="لسه مااتقيّمش، محسوب كامل لحد التقييم">تقديري</span>' : pctBadge(e.eval_pct)) + '</small>';
+        return hrNum(e.bonus) + ' <small>' + (e.bonus_estimated ? '<span class="info-label" title="لم يُقيَّم بعد، ويُحتسب كاملًا حتى التقييم">تقديري</span>' : pctBadge(e.eval_pct)) + '</small>';
     }
 
     views.hrrate = function () {
@@ -2256,12 +2256,12 @@
             var done = d.rows.filter(function (r) { return r.pct !== null; }).length;
             var html = '<div class="page-head"><h3><i class="fa fa-star-half-o"></i> ' + (d.scope === 'team' ? 'تقييم فريقي' : 'تقييم الموظفين') + '</h3><div class="page-actions">' +
                 '<label class="info-label">السنة <select class="form-control input-sm" id="rateYear" style="display:inline-block;width:auto">' + [y, y - 1, y - 2].map(function (v) { return '<option' + (v === d.year ? ' selected' : '') + '>' + v + '</option>'; }).join('') + '</select></label></div></div>' +
-                '<div class="alert alert-info">' + (S.meta.hr_money ? '<b>البونس السنوي = المرتب × ' + monthsText(d.bonus_months) + ' × نسبة التقييم.</b> يعني 100% بياخد ' + monthsText(d.bonus_months) + ' كاملين، و80% بياخد ' + monthsText(d.bonus_months * 0.8) + '. '
-                    : '<b>نسبة التقييم السنوي لكل موظف من 0 لـ 100%.</b> ') +
-                (d.scope === 'team' ? (d.manager_name ? 'دول الموظفين اللي إنت مديرهم المباشر يا <b>' + esc(d.manager_name) + '</b>.' : '') : 'إنت بتشوف كل الموظفين.') + ' التقييم بيتحفظ أول ما تكتبه.</div>';
-            if (d.scope === 'team' && !d.linked) html += '<div class="alert alert-warning">حسابك مش مربوط ببيانات موظف، فالسيستم مش عارف فريقك. اطلب من الـ HR يسند حسابك لبيانات الموظف بتاعتك.</div>';
-            else if (!d.rows.length) html += '<div class="alert alert-warning">' + (d.scope === 'team' ? 'مفيش موظفين تحتك مباشرة في الهيكل التنظيمي. لو ده مش صح، الـ HR يحدد مدير كل إدارة من إعدادات الهيكل.' : 'مفيش موظفين متسكّنين.') + '</div>';
-            else html += '<div class="box box-table"><div class="table-toolbar"><span class="records">اتقيّم ' + done + ' من ' + d.rows.length + ' موظف</span></div><div class="table-scroll"><table class="table table-bordered data-table rate-table"><thead><tr>' +
+                '<div class="alert alert-info">' + (S.meta.hr_money ? '<b>البونس السنوي = المرتب × ' + monthsText(d.bonus_months) + ' × نسبة التقييم.</b> أي أن تقييم 100% يحصل على ' + monthsText(d.bonus_months) + ' كاملين، وتقييم 80% يحصل على ' + monthsText(d.bonus_months * 0.8) + '. '
+                    : '<b>نسبة التقييم السنوي لكل موظف من 0 إلى 100%.</b> ') +
+                (d.scope === 'team' ? (d.manager_name ? 'هؤلاء هم الموظفون الذين أنت مديرهم المباشر يا <b>' + esc(d.manager_name) + '</b>.' : '') : 'أنت تشاهد كل الموظفين.') + ' يُحفظ التقييم فور كتابته.</div>';
+            if (d.scope === 'team' && !d.linked) html += '<div class="alert alert-warning">حسابك غير مرتبط ببيانات موظف، لذا لا يستطيع النظام تحديد فريقك. اطلب من الـ HR ربط حسابك ببيانات الموظف الخاصة بك.</div>';
+            else if (!d.rows.length) html += '<div class="alert alert-warning">' + (d.scope === 'team' ? 'لا يوجد موظفون تابعون لك مباشرة في الهيكل التنظيمي. إذا لم يكن ذلك صحيحًا، يحدد الـ HR مدير كل إدارة من إعدادات الهيكل.' : 'لا يوجد موظفون مسكَّنون.') + '</div>';
+            else html += '<div class="box box-table"><div class="table-toolbar"><span class="records">قُيِّم ' + done + ' من ' + d.rows.length + ' موظف</span></div><div class="table-scroll"><table class="table table-bordered data-table rate-table"><thead><tr>' +
                 '<th>الموظف</th><th>الإدارة</th><th>المدير المباشر</th><th>التقييم %</th>' + (S.meta.hr_money ? '<th>يعادل</th>' : '') + (sal ? '<th>المرتب</th><th>البونس السنوي</th>' : '') + '<th>ملاحظات</th><th>آخر تعديل</th></tr></thead><tbody>' +
                 d.rows.map(function (r) {
                     return '<tr data-emp="' + r.id + '"><td><b>' + esc(r.name) + '</b><br><small class="info-label">' + esc(r.title || '') + '</small></td><td>' + esc(r.dept) + '</td><td>' + esc(r.manager || '-') + '</td>' +
@@ -2276,9 +2276,9 @@
         $c.on('change', '#rateYear', function () { S.rateYear = +this.value; load(); })
             .on('change', '.r-pct, .r-notes', function () {
                 var $tr = $(this).closest('tr'), focus = this.id, v = $tr.find('.r-pct').val();
-                if (v !== '' && (+v < 0 || +v > 100)) { toast('التقييم نسبة من 0 لـ 100', 'warning'); return; }
+                if (v !== '' && (+v < 0 || +v > 100)) { toast('التقييم نسبة من 0 إلى 100', 'warning'); return; }
                 api('hr.rate_save', { employee_id: $tr.data('emp'), year: S.rateYear, pct: v, notes: $tr.find('.r-notes').val() })
-                    .then(function () { toast('التقييم اتحفظ'); return load(); }, function () { load(); }).then(function () { var el = document.getElementById(focus); if (el) el.focus(); });
+                    .then(function () { toast('حُفظ التقييم'); return load(); }, function () { load(); }).then(function () { var el = document.getElementById(focus); if (el) el.focus(); });
             });
         load();
     };
@@ -2292,28 +2292,28 @@
             var d = S.inc, total = d.items.reduce(function (s, i) { return s + (+i.amount); }, 0), people = {};
             d.items.forEach(function (i) { people[i.employee_id] = 1; });
             $c.html('<div class="page-head"><h3><i class="fa fa-gift"></i> الحوافز الشهرية</h3><div class="page-actions"><label class="info-label">الشهر <input class="form-control input-sm" type="month" id="incMonth" value="' + esc(d.month) + '" style="display:inline-block;width:auto"></label></div></div>' +
-                '<div class="vs-kpi-grid hr-kpis"><div class="vs-kpi"><span class="num">' + hrNum(total) + '</span><span class="lbl">إجمالي حوافز الشهر (ج.م)</span></div><div class="vs-kpi"><span class="num">' + Object.keys(people).length + '</span><span class="lbl">موظف خد حافز</span></div><div class="vs-kpi"><span class="num">' + d.items.length + '</span><span class="lbl">حافز متسجل</span></div></div>' +
+                '<div class="vs-kpi-grid hr-kpis"><div class="vs-kpi"><span class="num">' + hrNum(total) + '</span><span class="lbl">إجمالي حوافز الشهر (ج.م)</span></div><div class="vs-kpi"><span class="num">' + Object.keys(people).length + '</span><span class="lbl">موظف حصل على حافز</span></div><div class="vs-kpi"><span class="num">' + d.items.length + '</span><span class="lbl">حافز متسجل</span></div></div>' +
                 '<div class="box"><div class="vs-group-label">إضافة حافز لشهر ' + esc(d.month) + '</div><div class="row hr-add">' +
                 fg(4, 'الموظف', '<select class="form-control" id="incEmp">' + d.employees.map(function (e) { return '<option value="' + e.id + '">' + esc(e.name) + ' — ' + esc(e.dept || '') + '</option>'; }).join('') + '</select>') +
                 fg(2, 'المبلغ (ج.م)', '<input class="form-control" type="number" min="1" step="50" dir="ltr" id="incAmount">') +
-                fg(5, 'السبب', '<input class="form-control" id="incReason" placeholder="مثال: تحقيق التارجت / شغل إضافي">') +
+                fg(5, 'السبب', '<input class="form-control" id="incReason" placeholder="مثال: تحقيق المستهدف / عمل إضافي">') +
                 '<div class="col-sm-1 form-group"><label>&nbsp;</label><button class="btn btn-success btn-block btn-action" id="incAdd" title="إضافة"><i class="fa fa-plus"></i></button></div></div>' +
-                '<p class="info-label small">الحوافز بتدخل في تكلفة الموظف في الشهر بتاعها، وبتظهر في الهيكل التنظيمي وفي بروفايل الموظف.</p></div>' +
+                '<p class="info-label small">تدخل الحوافز في تكلفة الموظف في شهرها، وتظهر في الهيكل التنظيمي وفي ملف الموظف.</p></div>' +
                 '<div class="box box-table"><div class="table-scroll"><table class="table table-bordered data-table"><thead><tr><th>الموظف</th><th>الإدارة</th><th>المبلغ</th><th>السبب</th><th>أضافه</th><th></th></tr></thead><tbody>' +
                 (d.items.length ? d.items.map(function (i) {
                     return '<tr><td><a href="#" data-hr-emp="' + i.employee_id + '">' + esc(i.employee_name) + '</a></td><td>' + esc(i.dept || '-') + '</td><td><b>' + hrNum(i.amount) + '</b> ج.م</td><td>' + esc(i.reason || '') + '</td>' +
                         '<td><small>' + esc(i.created_by_name || '') + '<br>' + dt(i.created_at) + '</small></td><td><button class="btn btn-danger btn-xs" data-inc-del="' + i.id + '"><i class="fa fa-trash"></i></button></td></tr>';
-                }).join('') : '<tr><td colspan="6" class="empty">مفيش حوافز في الشهر ده</td></tr>') + '</tbody>' +
+                }).join('') : '<tr><td colspan="6" class="empty">لا توجد حوافز في هذا الشهر</td></tr>') + '</tbody>' +
                 (d.items.length ? '<tfoot><tr><th colspan="2">الإجمالي</th><th>' + hrNum(total) + ' ج.م</th><th colspan="3"></th></tr></tfoot>' : '') + '</table></div></div>');
         }
         $c.on('change', '#incMonth', function () { if (this.value) { S.incMonth = this.value; load(); } })
             .on('click', '#incAdd', function () {
                 var $b = $(this).prop('disabled', true);
                 api('hr.incentive_add', { employee_id: $('#incEmp').val(), month: S.incMonth, amount: $('#incAmount').val(), reason: $('#incReason').val() })
-                    .then(function () { toast('الحافز اتضاف'); load(); }).always(function () { $b.prop('disabled', false); });
+                    .then(function () { toast('أُضيف الحافز'); load(); }).always(function () { $b.prop('disabled', false); });
             }).on('click', '[data-inc-del]', function () {
                 var id = $(this).data('inc-del');
-                confirmBox('حذف الحافز ده؟').then(function () { api('hr.incentive_delete', { id: id }).then(function () { toast('الحافز اتحذف'); load(); }); });
+                confirmBox('حذف الحافز ده؟').then(function () { api('hr.incentive_delete', { id: id }).then(function () { toast('حُذف الحافز'); load(); }); });
             }).on('click', '[data-hr-emp]', function (e) { e.preventDefault(); hrEmpCard(+$(this).data('hr-emp')); });
         load();
     };
@@ -2321,14 +2321,14 @@
     // ---------- بروفايل الموظف: البيانات، العقود، الأوراق، العهدة، السجل
     function hrFileUrl(kind, id) { return 'api.php?action=hr.file&kind=' + kind + '&id=' + id; }
     function contractPill(c) {
-        if (!c || c.state === 'none') return '<span class="label label-default">مفيش عقد</span>';
+        if (!c || c.state === 'none') return '<span class="label label-default">لا يوجد عقد</span>';
         if (c.state === 'open') return '<span class="label label-info">غير محدد المدة</span>';
         var d = Math.abs(+c.days_left), days = d === 1 ? 'يوم' : d === 2 ? 'يومين' : d + (d <= 10 ? ' أيام' : ' يوم');
-        if (c.state === 'expired') return '<span class="label label-danger"><i class="fa fa-exclamation-circle"></i> خلص من ' + days + '</span>';
+        if (c.state === 'expired') return '<span class="label label-danger"><i class="fa fa-exclamation-circle"></i> انتهى منذ ' + days + '</span>';
         if (c.state === 'soon') return '<span class="label label-warning"><i class="fa fa-clock-o"></i> باقي ' + days + '</span>';
-        return '<span class="label label-success">لحد <bdi>' + esc(c.end_date) + '</bdi></span>';
+        return '<span class="label label-success">حتى <bdi>' + esc(c.end_date) + '</bdi></span>';
     }
-    function tenureText(t) { if (!t) return '-'; var m = t.years * 12 + t.months; return m ? lifeText(m) : (t.days ? t.days + ' يوم' : 'من النهارده'); }
+    function tenureText(t) { if (!t) return '-'; var m = t.years * 12 + t.months; return m ? lifeText(m) : (t.days ? t.days + ' يوم' : 'من اليوم'); }
     function monthsBetween(a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 864e5 / 30.44); }
     function addDays(ds, n) { var d = new Date(Date.parse(ds) + n * 864e5); return d.toISOString().slice(0, 10); }
     function addYears(ds, n) { var a = ds.split('-'), d = new Date(Date.UTC(+a[0] + n, +a[1] - 1, +a[2] - 1)); return d.toISOString().slice(0, 10); }
@@ -2351,10 +2351,10 @@
         load();
         $c.on('click', '[data-ptab]', function () { S.hrProfileTab = $(this).data('ptab'); drawProfile(); })
             .on('click', '#linkUser', function () {
-                api('hr.link_user', { employee_id: S.hrProfileId, user_id: $('#linkUserSel').val() }).then(function () { toast('الحساب اتربط بالموظف'); current.reload(); });
+                api('hr.link_user', { employee_id: S.hrProfileId, user_id: $('#linkUserSel').val() }).then(function () { toast('رُبط الحساب بالموظف'); current.reload(); });
             }).on('click', '#unlinkUser', function () {
-                confirmBox('فك ربط حساب الدخول من الموظف ده؟ «عهدتي» مش هتشتغل للحساب لحد ما يتربط تاني.').then(function () {
-                    api('hr.link_user', { employee_id: S.hrProfileId, user_id: 0 }).then(function () { toast('اتفك الربط'); current.reload(); });
+                confirmBox('فك ربط حساب الدخول من هذا الموظف؟ لن تعمل «عهدتي» للحساب حتى يُربط مرة أخرى.').then(function () {
+                    api('hr.link_user', { employee_id: S.hrProfileId, user_id: 0 }).then(function () { toast('أُلغي الربط'); current.reload(); });
                 });
             }).on('click', '[data-dur]', function () {
                 var y = $(this).data('dur'), s = $('#ctStart').val();
@@ -2367,23 +2367,23 @@
                 fd.append('employee_id', S.hrProfileId); fd.append('start_date', $('#ctStart').val()); fd.append('end_date', $('#ctOpen').prop('checked') ? '' : $('#ctEnd').val());
                 fd.append('notes', $('#ctNotes').val()); fd.append('file', f);
                 $b.prop('disabled', true);
-                api('hr.contract_save', fd).then(function () { toast('العقد اتحفظ'); current.reload(); }).always(function () { $b.prop('disabled', false); });
+                api('hr.contract_save', fd).then(function () { toast('حُفظ العقد'); current.reload(); }).always(function () { $b.prop('disabled', false); });
             }).on('click', '[data-ct-del]', function () {
                 var id = $(this).data('ct-del');
-                confirmBox('حذف آخر عقد؟ (لو اترفع بالغلط)').then(function () { api('hr.contract_delete', { id: id }).then(function () { toast('العقد اتحذف'); current.reload(); }); });
+                confirmBox('حذف آخر عقد؟ (إذا رُفع بالخطأ)').then(function () { api('hr.contract_delete', { id: id }).then(function () { toast('حُذف العقد'); current.reload(); }); });
             }).on('click', '#docSave', function () {
                 var fd = new FormData(), f = $('#docFile')[0].files[0], $b = $(this);
                 if (!f) { toast('اختر ملف المستند', 'warning'); return; }
                 fd.append('employee_id', S.hrProfileId); fd.append('kind', $('#docKind').val()); fd.append('title', $('#docTitle').val()); fd.append('expires_on', $('#docExp').val()); fd.append('file', f);
                 $b.prop('disabled', true);
-                api('hr.doc_upload', fd).then(function () { toast('المستند اتحفظ'); current.reload(); }).always(function () { $b.prop('disabled', false); });
+                api('hr.doc_upload', fd).then(function () { toast('حُفظ المستند'); current.reload(); }).always(function () { $b.prop('disabled', false); });
             }).on('click', '[data-doc-del]', function () {
                 var id = $(this).data('doc-del');
-                confirmBox('حذف المستند ده؟').then(function () { api('hr.doc_delete', { id: id }).then(function () { toast('المستند اتحذف'); current.reload(); }); });
+                confirmBox('حذف المستند ده؟').then(function () { api('hr.doc_delete', { id: id }).then(function () { toast('حُذف المستند'); current.reload(); }); });
             }).on('click', '#pIncAdd', function () {
                 var $b = $(this).prop('disabled', true);
                 api('hr.incentive_add', { employee_id: S.hrProfileId, month: $('#pIncMonth').val(), amount: $('#pIncAmount').val(), reason: $('#pIncReason').val() })
-                    .then(function () { toast('الحافز اتضاف'); current.reload(); }).always(function () { $b.prop('disabled', false); });
+                    .then(function () { toast('أُضيف الحافز'); current.reload(); }).always(function () { $b.prop('disabled', false); });
             }).on('click', '[data-doc-kind]', function () { S.hrProfileTab = 'docs'; S.hrDocKind = $(this).data('doc-kind'); drawProfile(); $('#docFile').focus(); });
     };
 
@@ -2391,41 +2391,41 @@
         var P = S.hrProfile, e = P.employee, c = e.contract, docs = e.docs || [], tab = S.hrProfileTab || 'info', dm = e.dept_id && S.hr && hrDirect(e);
         var haveKinds = docs.map(function (d) { return d.kind; }), missing = P.required_docs.filter(function (k) { return haveKinds.indexOf(k) < 0; });
         var tile = function (num, lbl, extra) { return '<div class="vs-kpi"><span class="num">' + num + '</span><span class="lbl">' + lbl + '</span>' + (extra || '') + '</div>'; };
-        var html = '<div class="page-head"><h3><i class="fa fa-id-card-o"></i> بروفايل الموظف</h3><div class="page-actions"><a class="btn btn-default btn-action" href="#hrorg"><i class="fa fa-arrow-right"></i> الهيكل التنظيمي</a> ' +
+        var html = '<div class="page-head"><h3><i class="fa fa-id-card-o"></i> ملف الموظف</h3><div class="page-actions"><a class="btn btn-default btn-action" href="#hrorg"><i class="fa fa-arrow-right"></i> الهيكل التنظيمي</a> ' +
             (has('hr_place') ? '<button class="btn btn-primary btn-action" data-act="employee-edit" data-id="' + e.id + '"><i class="fa fa-pencil"></i> تعديل البيانات</button> ' : '') +
             (has('hr_leave') && e.dept_id && e.hr_status === 'نشط' ? '<a class="btn btn-warning btn-action" href="#hrleave" data-hr-leave-emp="' + e.id + '"><i class="fa fa-user-times"></i> إنهاء الخدمة</a> ' : '') +
-            (has('hr_place') && !(e.custody_history || []).length ? '<button class="btn btn-danger btn-action" data-act="employee-delete" data-id="' + e.id + '" title="حذف موظف اتضاف بالغلط"><i class="fa fa-trash"></i></button>' : '') + '</div></div>' +
+            (has('hr_place') && !(e.custody_history || []).length ? '<button class="btn btn-danger btn-action" data-act="employee-delete" data-id="' + e.id + '" title="حذف موظف أُضيف بالخطأ"><i class="fa fa-trash"></i></button>' : '') + '</div></div>' +
             '<div class="box profile-head"><div class="ph-main"><div class="ph-avatar">' + esc(e.name.trim().charAt(0)) + '</div><div><h2>' + esc(e.name) + ' ' + hrPill(e.hr_status) + '</h2>' +
-            '<div class="info-label">' + esc(e.title || 'من غير مسمى') + ' — ' + esc(hrDeptName(e.dept_id)) + (e.code ? ' — <span dir="ltr">' + esc(e.code) + '</span>' : '') + '</div>' +
-            '<div class="ph-acc">' + (e.account ? '<i class="fa fa-user-circle"></i> حساب الدخول: <b dir="ltr">' + esc(e.account.username) + '</b>' + (+e.account.active ? '' : ' <span class="label label-default">موقوف</span>') : '<i class="fa fa-user-o"></i> <span class="info-label">مش مربوط بحساب مستخدم</span>') + '</div></div></div>' +
+            '<div class="info-label">' + esc(e.title || 'بدون مسمى') + ' — ' + esc(hrDeptName(e.dept_id)) + (e.code ? ' — <span dir="ltr">' + esc(e.code) + '</span>' : '') + '</div>' +
+            '<div class="ph-acc">' + (e.account ? '<i class="fa fa-user-circle"></i> حساب الدخول: <b dir="ltr">' + esc(e.account.username) + '</b>' + (+e.account.active ? '' : ' <span class="label label-default">موقوف</span>') : '<i class="fa fa-user-o"></i> <span class="info-label">غير مرتبط بحساب مستخدم</span>') + '</div></div></div>' +
             '<div class="vs-kpi-grid ph-tiles">' + tile(esc(tenureText(e.tenure)), 'مدة الخدمة' + (e.hire_date ? ' (من <bdi>' + esc(e.hire_date) + '</bdi>)' : '')) +
             tile(contractPill(c), 'العقد الحالي' + (c.start_date ? ' (من <bdi>' + esc(c.start_date) + '</bdi>)' : '')) +
-            tile(c.count ? c.renewals : '-', c.count ? 'مرات تجديد العقد (' + c.count + ' عقد)' : 'مفيش عقود لسه') +
-            tile(e.items.length, 'عهدة معاه') + (e.docs ? tile((P.required_docs.length - missing.length) + ' / ' + P.required_docs.length, 'الأوراق الأساسية') : '') + '</div></div>';
+            tile(c.count ? c.renewals : '-', c.count ? 'مرات تجديد العقد (' + c.count + ' عقد)' : 'لا توجد عقود بعد') +
+            tile(e.items.length, 'عهدة معه') + (e.docs ? tile((P.required_docs.length - missing.length) + ' / ' + P.required_docs.length, 'الأوراق الأساسية') : '') + '</div></div>';
         var tabs = [['info', 'البيانات', 'fa-user'], ['contracts', 'العقود', 'fa-file-text-o'], ['docs', 'الأوراق والمستندات', 'fa-folder-open-o'], ['comp', S.meta.hr_money ? 'التقييم والحوافز' : 'التقييم', 'fa-star-half-o'], ['custody', 'العهدة', 'fa-briefcase'], ['log', 'السجل', 'fa-history']];
         html += '<div class="box"><div class="hr-tabs">' + tabs.map(function (t) {
             var badge = t[0] === 'contracts' && (c.state === 'soon' || c.state === 'expired') ? ' <span class="badge">!</span>' : t[0] === 'docs' && e.docs && missing.length ? ' <span class="badge">' + missing.length + '</span>' : '';
             return '<button type="button" class="btn btn-' + (t[0] === tab ? 'primary' : 'default') + ' btn-action" data-ptab="' + t[0] + '"><i class="fa ' + t[2] + '"></i> ' + t[1] + badge + '</button>';
         }).join(' ') + '</div>';
-        var noDocs = '<div class="alert alert-warning">العقود والأوراق محتاجة صلاحية «بروفايل الموظف: العقود والأوراق».</div>';
+        var noDocs = '<div class="alert alert-warning">تتطلب العقود والأوراق صلاحية «ملف الموظف: العقود والأوراق».</div>';
         if (tab === 'info') {
             html += '<div class="emp-info">' + [['الكود', e.code], ['الرقم القومي', e.national_id], ['الموبايل', e.phone], ['البريد', e.email], ['الإدارة', hrDeptName(e.dept_id)], ['المسمى الوظيفي', e.title],
                 ['المدير المباشر', dm ? dm.name : '-'], ['تاريخ التعيين', e.hire_date]].map(function (x) { return '<span><span class="info-label">' + x[0] + ':</span> ' + esc(x[1] || '-') + '</span>'; }).join('') + '</div>';
             if (has('hr_salary') && e.dept_id) html += '<div class="vs-group-label">المرتب والتكلفة</div><div class="vs-kpi-grid hr-kpis">' + [['المرتب', e.salary], ['تأمين اجتماعي', e.social], ['تأمين صحي', e.health], ['حوافز الشهر', e.incentives_month],
                 ['البونس السنوي' + (e.bonus_estimated ? ' (تقديري)' : ' (' + e.eval_pct + '%)'), e.bonus], ['التكلفة الشهرية', e.total], ['التكلفة السنوية', e.annual_total]].map(function (x) { return tile(hrNum(x[1]), x[0] + ' (ج.م)'); }).join('') + '</div>';
-            html += '<div class="vs-group-label"><i class="fa fa-user-circle"></i> حساب الدخول على السيستم</div>';
-            if (e.account) html += '<p>الموظف مربوط بالحساب <b dir="ltr">' + esc(e.account.username) + '</b> (' + esc(e.account.name) + '). من الحساب ده بيدخل «عهدتي» يشوف عهدته ويطلب صيانة.' +
+            html += '<div class="vs-group-label"><i class="fa fa-user-circle"></i> حساب الدخول على النظام</div>';
+            if (e.account) html += '<p>الموظف مرتبط بالحساب <b dir="ltr">' + esc(e.account.username) + '</b> (' + esc(e.account.name) + '). من خلال هذا الحساب يدخل إلى «عهدتي» ليطّلع على عهدته ويطلب الصيانة.' +
                 (has('hr_place') ? ' <button class="btn btn-default btn-xs btn-action" id="unlinkUser"><i class="fa fa-chain-broken"></i> فك الربط</button>' : '') + '</p>';
-            else if (has('hr_place')) html += '<div class="form-inline hr-link"><select class="form-control" id="linkUserSel">' + ((S.hrUsers || []).length ? S.hrUsers.map(function (u) { return '<option value="' + u.id + '">' + esc(u.name) + ' (' + esc(u.username) + ')</option>'; }).join('') : '<option value="">مفيش حسابات مش مربوطة</option>') + '</select> ' +
-                '<button class="btn btn-primary btn-action" id="linkUser"' + ((S.hrUsers || []).length ? '' : ' disabled') + '><i class="fa fa-link"></i> اسند الموظف للحساب ده</button>' +
-                '<p class="info-label small">الحسابات بتتعمل من «المستخدمين والصلاحيات»، وهنا بتربط بيانات الموظف بحسابه.</p></div>';
-            else html += '<p class="info-label">مش مربوط بحساب.</p>';
+            else if (has('hr_place')) html += '<div class="form-inline hr-link"><select class="form-control" id="linkUserSel">' + ((S.hrUsers || []).length ? S.hrUsers.map(function (u) { return '<option value="' + u.id + '">' + esc(u.name) + ' (' + esc(u.username) + ')</option>'; }).join('') : '<option value="">لا توجد حسابات غير مرتبطة</option>') + '</select> ' +
+                '<button class="btn btn-primary btn-action" id="linkUser"' + ((S.hrUsers || []).length ? '' : ' disabled') + '><i class="fa fa-link"></i> اربط الموظف بهذا الحساب</button>' +
+                '<p class="info-label small">تُنشأ الحسابات من «المستخدمين والصلاحيات»، وهنا تُربط بيانات الموظف بحسابه.</p></div>';
+            else html += '<p class="info-label">غير مرتبط بحساب.</p>';
         }
         if (tab === 'contracts') {
             if (!e.contracts) html += noDocs;
             else {
                 var last = e.contracts[e.contracts.length - 1], nextStart = last && last.end_date ? addDays(last.end_date, 1) : (e.hire_date || S.meta.today);
-                html += (c.state === 'soon' || c.state === 'expired' ? '<div class="alert alert-' + (c.state === 'expired' ? 'danger' : 'warning') + '"><i class="fa fa-bell"></i> العقد الحالي ' + (c.state === 'expired' ? 'خلص في' : 'هيخلص في') + ' <b><bdi>' + esc(c.end_date) + '</bdi></b>. لما يتجدد، ارفع عقد التجديد الموقّع من تحت.</div>' : '') +
+                html += (c.state === 'soon' || c.state === 'expired' ? '<div class="alert alert-' + (c.state === 'expired' ? 'danger' : 'warning') + '"><i class="fa fa-bell"></i> العقد الحالي ' + (c.state === 'expired' ? 'انتهى في' : 'سينتهي في') + ' <b><bdi>' + esc(c.end_date) + '</bdi></b>. عند التجديد، ارفع عقد التجديد الموقّع من الأسفل.</div>' : '') +
                     '<div class="row"><div class="col-md-5"><div class="vs-group-label">' + (e.contracts.length ? 'تجديد العقد (عقد جديد موقّع)' : 'رفع عقد العمل الموقّع') + '</div><div class="row">' +
                     fg(6, 'بداية العقد', '<input class="form-control" type="date" id="ctStart" value="' + esc(nextStart) + '">') + fg(6, 'نهاية العقد', '<input class="form-control" type="date" id="ctEnd" value="' + esc(addYears(nextStart, 1)) + '">') + '</div>' +
                     '<div class="ct-dur"><span class="info-label">المدة:</span> <button type="button" class="btn btn-default btn-xs" data-dur="1">سنة</button> <button type="button" class="btn btn-default btn-xs" data-dur="2">سنتين</button> <button type="button" class="btn btn-default btn-xs" data-dur="3">3 سنين</button> ' +
@@ -2440,8 +2440,8 @@
                             return '<tr class="' + (cur ? 'success' : '') + '"><td>' + (e.contracts.length - i) + '</td><td>' + esc(x.kind) + (cur ? ' <span class="label label-primary">الحالي</span>' : '') + '</td><td><bdi>' + esc(x.start_date) + '</bdi></td><td>' + (x.end_date ? '<bdi>' + esc(x.end_date) + '</bdi>' : 'غير محدد') + '</td>' +
                                 '<td>' + (x.end_date ? esc(lifeText(monthsBetween(x.start_date, addDays(x.end_date, 1))) || 'أقل من شهر') : '-') + '</td>' +
                                 '<td>' + (x.has_file ? '<a href="' + hrFileUrl('contract', x.id) + '" target="_blank"><i class="fa fa-file-pdf-o"></i> عرض</a>' : '-') + '</td><td><small>' + esc(x.uploaded_by_name || '') + '<br>' + dt(x.uploaded_at) + '</small></td>' +
-                                '<td>' + (i === 0 && has('hr_docs') ? '<button class="btn btn-danger btn-xs" data-ct-del="' + x.id + '" title="حذف (لو اترفع بالغلط)"><i class="fa fa-trash"></i></button>' : '') + '</td></tr>';
-                        }).join('') + '</tbody></table></div>' : '<p class="info-label">لسه مفيش عقد مرفوع للموظف ده.</p>') + '</div></div>';
+                                '<td>' + (i === 0 && has('hr_docs') ? '<button class="btn btn-danger btn-xs" data-ct-del="' + x.id + '" title="حذف (إذا رُفع بالخطأ)"><i class="fa fa-trash"></i></button>' : '') + '</td></tr>';
+                        }).join('') + '</tbody></table></div>' : '<p class="info-label">لا يوجد عقد مرفوع لهذا الموظف بعد.</p>') + '</div></div>';
             }
         }
         if (tab === 'docs') {
@@ -2452,7 +2452,7 @@
                     return ok ? '<span class="label label-success"><i class="fa fa-check"></i> ' + esc(k) + '</span>' : '<button type="button" class="btn btn-default btn-xs" data-doc-kind="' + esc(k) + '"><i class="fa fa-plus"></i> ' + esc(k) + ' (ناقصة)</button>';
                 }).join(' ') + '</div>' +
                     '<div class="row hr-add">' + fg(3, 'نوع المستند', '<select class="form-control" id="docKind">' + options(P.doc_kinds, S.hrDocKind || P.doc_kinds[0]) + '</select>') +
-                    fg(3, 'الوصف', '<input class="form-control" id="docTitle" placeholder="مثال: بكالوريوس تجارة">') + fg(2, 'تاريخ الانتهاء (لو ليه)', '<input class="form-control" type="date" id="docExp">') +
+                    fg(3, 'الوصف', '<input class="form-control" id="docTitle" placeholder="مثال: بكالوريوس تجارة">') + fg(2, 'تاريخ الانتهاء (إن وُجد)', '<input class="form-control" type="date" id="docExp">') +
                     fg(3, 'الملف (PDF أو صورة)', '<input class="form-control" type="file" id="docFile" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png">') +
                     '<div class="col-sm-1 form-group"><label>&nbsp;</label><button class="btn btn-success btn-block btn-action" id="docSave" title="رفع"><i class="fa fa-upload"></i></button></div></div>' +
                     (docs.length ? '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>النوع</th><th>الوصف</th><th>تاريخ الانتهاء</th><th>الملف</th><th>رفعه</th><th></th></tr></thead><tbody>' + docs.map(function (d) {
@@ -2460,28 +2460,28 @@
                         return '<tr><td>' + esc(d.kind) + '</td><td>' + esc(d.title || '-') + '</td><td>' + (d.expires_on ? '<bdi>' + esc(d.expires_on) + '</bdi>' + (exp ? ' <span class="label label-danger">منتهي</span>' : '') : '-') + '</td>' +
                             '<td>' + (d.has_file ? '<a href="' + hrFileUrl('doc', d.id) + '" target="_blank"><i class="fa fa-file-o"></i> ' + esc(d.file_name || 'عرض') + '</a>' : '-') + '</td><td><small>' + esc(d.uploaded_by_name || '') + '<br>' + dt(d.uploaded_at) + '</small></td>' +
                             '<td><button class="btn btn-danger btn-xs" data-doc-del="' + d.id + '"><i class="fa fa-trash"></i></button></td></tr>';
-                    }).join('') + '</tbody></table></div>' : '<p class="info-label">لسه مفيش مستندات مرفوعة.</p>');
+                    }).join('') + '</tbody></table></div>' : '<p class="info-label">لا توجد مستندات مرفوعة بعد.</p>');
                 S.hrDocKind = null;
             }
         }
         if (tab === 'comp') {
             var ev = e.evaluations || [], inc = e.incentives;
             html += '<div class="row"><div class="col-md-5"><div class="vs-group-label"><i class="fa fa-star-half-o"></i> التقييم السنوي' + (S.meta.hr_money ? ' ونسبة البونس' : '') + '</div>' +
-                (ev.length ? '<table class="table table-bordered table-condensed"><thead><tr><th>السنة</th><th>التقييم</th>' + (has('hr_salary') ? '<th>البونس</th>' : '') + '<th>قيّمه</th></tr></thead><tbody>' + ev.map(function (v) {
+                (ev.length ? '<table class="table table-bordered table-condensed"><thead><tr><th>السنة</th><th>التقييم</th>' + (has('hr_salary') ? '<th>البونس</th>' : '') + '<th>المقيِّم</th></tr></thead><tbody>' + ev.map(function (v) {
                     return '<tr><td>' + v.year + '</td><td>' + pctBadge(+v.pct) + (v.notes ? '<br><small class="info-label">' + esc(v.notes) + '</small>' : '') + '</td>' + (has('hr_salary') ? '<td>' + hrNum(v.bonus) + ' ج.م</td>' : '') + '<td><small>' + esc(v.rated_by_name || '') + '<br>' + dt(v.rated_at) + '</small></td></tr>';
-                }).join('') + '</tbody></table>' : '<p class="info-label">لسه مااتقيّمش.</p>') +
+                }).join('') + '</tbody></table>' : '<p class="info-label">لم يُقيَّم بعد.</p>') +
                 (has('hr_incentives') || has('hr_rate') || has('hr_rate_all') ? '<a class="btn btn-default btn-sm btn-action" href="#hrrate"><i class="fa fa-star-half-o"></i> صفحة التقييم</a>' : '') + '</div>' +
                 (!S.meta.hr_money ? '' : '<div class="col-md-7"><div class="vs-group-label"><i class="fa fa-gift"></i> الحوافز الشهرية</div>' +
-                (inc === undefined ? '<p class="info-label">الحوافز محتاجة صلاحية عرض المرتبات.</p>' :
+                (inc === undefined ? '<p class="info-label">تتطلب الحوافز صلاحية عرض المرتبات.</p>' :
                     (has('hr_incentives') ? '<div class="row hr-add">' + fg(3, 'الشهر', '<input class="form-control" type="month" id="pIncMonth" value="' + S.meta.today.slice(0, 7) + '">') + fg(3, 'المبلغ', '<input class="form-control" type="number" min="1" dir="ltr" id="pIncAmount">') +
                         fg(5, 'السبب', '<input class="form-control" id="pIncReason">') + '<div class="col-sm-1 form-group"><label>&nbsp;</label><button class="btn btn-success btn-block btn-action" id="pIncAdd"><i class="fa fa-plus"></i></button></div></div>' : '') +
                     (inc.length ? '<table class="table table-bordered table-condensed"><thead><tr><th>الشهر</th><th>المبلغ</th><th>السبب</th><th>أضافه</th></tr></thead><tbody>' + inc.map(function (i) {
                         return '<tr><td dir="ltr" class="text-right">' + esc(i.month) + '</td><td>' + hrNum(i.amount) + ' ج.م</td><td>' + esc(i.reason || '') + '</td><td><small>' + esc(i.created_by_name || '') + '</small></td></tr>';
-                    }).join('') + '</tbody></table>' : '<p class="info-label">مفيش حوافز متسجلة.</p>')) + '</div>') + '</div>';
+                    }).join('') + '</tbody></table>' : '<p class="info-label">لا توجد حوافز مسجلة.</p>')) + '</div>') + '</div>';
         }
         if (tab === 'custody') html += profileCustody(e);
         if (tab === 'log') html += e.log.length ? '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>الوقت</th><th>العملية</th><th>التفاصيل</th><th>بواسطة</th></tr></thead><tbody>' +
-            e.log.map(function (l) { return '<tr><td class="nowrap">' + esc(l.created_at) + '</td><td>' + esc(l.action) + '</td><td>' + esc(l.details || '') + '</td><td>' + esc(l.user_name || '') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="info-label">مفيش عمليات مسجلة.</p>';
+            e.log.map(function (l) { return '<tr><td class="nowrap">' + esc(l.created_at) + '</td><td>' + esc(l.action) + '</td><td>' + esc(l.details || '') + '</td><td>' + esc(l.user_name || '') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="info-label">لا توجد عمليات مسجلة.</p>';
         $('#content').html(html + '</div>');
     }
 
@@ -2490,15 +2490,15 @@
         var hist = e.custody_history || [], open = e.items.length;
         var doc = function (hid, no) { return hid ? (has('system') ? '<a href="#" data-act="handover" data-id="' + hid + '">' + esc(no) + '</a>' : esc(no)) : '-'; };
         var html = '<div class="alert alert-' + (open ? 'warning' : 'success') + '"><i class="fa fa-' + (open ? 'briefcase' : 'check-circle') + '"></i> ' +
-            (open ? 'معاه <b>' + open + '</b> صنف لسه ماترجعش. إخلاء الطرف مابيكملش غير لما كل العهدة ترجع بسند مرتجع ويترفع إقراره الموقّع.' : (hist.length ? 'سلّم كل العهدة اللي استلمها.' : 'لسه مااستلمش أي عهدة.')) +
-            (e.dept_id && e.hr_status === 'نشط' ? ' <span class="info-label">تسليم العهدة بيتم من سيستم الأصول.</span>' : '') + '</div>';
-        if (open) html += '<div class="vs-group-label">معاه دلوقتي</div>' + e.items.map(hrItemLine).join('');
+            (open ? 'في عهدته <b>' + open + '</b> صنف لم يُرجَع بعد. لا يكتمل إخلاء الطرف إلا بعد إرجاع كل العهدة بسند مرتجع ورفع إقراره الموقّع.' : (hist.length ? 'سلّم كل العهدة التي استلمها.' : 'لم يستلم أي عهدة بعد.')) +
+            (e.dept_id && e.hr_status === 'نشط' ? ' <span class="info-label">يتم تسليم العهدة من نظام الأصول.</span>' : '') + '</div>';
+        if (open) html += '<div class="vs-group-label">في عهدته حاليًا</div>' + e.items.map(hrItemLine).join('');
         html += '<div class="vs-group-label"><i class="fa fa-history"></i> سجل العهدة (' + hist.length + ')</div>';
-        if (!hist.length) return html + '<p class="info-label">مفيش سجل عهدة.</p>';
-        return html + '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>الصنف</th><th>كود الأصل</th><th>استلمه في</th><th>سند التسليم</th><th>رجّعه في</th><th>سند المرتجع</th><th>الحالة</th></tr></thead><tbody>' +
+        if (!hist.length) return html + '<p class="info-label">لا يوجد سجل عهدة.</p>';
+        return html + '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>الصنف</th><th>كود الأصل</th><th>تاريخ الاستلام</th><th>سند التسليم</th><th>تاريخ الإرجاع</th><th>سند المرتجع</th><th>الحالة</th></tr></thead><tbody>' +
             hist.map(function (h) {
-                var st = +h.pending_return ? '<span class="label label-warning">مرتجع جاري التوقيع</span>' : h.in_handover_id ? '<span class="label label-default">اترجع</span>'
-                    : h.status === ST.sign ? '<span class="label label-info">جاري توقيع الاستلام</span>' : '<span class="label label-success">معاه</span>' + (h.status === ST.maint ? ' <small class="info-label">(في الصيانة)</small>' : '');
+                var st = +h.pending_return ? '<span class="label label-warning">مرتجع جاري التوقيع</span>' : h.in_handover_id ? '<span class="label label-default">أُرجع</span>'
+                    : h.status === ST.sign ? '<span class="label label-info">جاري توقيع الاستلام</span>' : '<span class="label label-success">في عهدته</span>' + (h.status === ST.maint ? ' <small class="info-label">(في الصيانة)</small>' : '');
                 return '<tr class="' + (h.in_handover_id && !+h.pending_return ? 'row-returned' : '') + '"><td>' + typeBadge(h) + ' ' + esc(h.name) + '</td><td dir="ltr">' + esc(h.code) + '</td><td><bdi>' + esc(h.assigned_at) + '</bdi></td><td>' + doc(h.out_handover_id, h.out_doc_no) + '</td>' +
                     '<td>' + (h.returned_at ? '<bdi>' + esc(h.returned_at) + '</bdi>' : '-') + '</td><td>' + doc(h.in_handover_id, h.in_doc_no) + '</td><td>' + st + '</td></tr>';
             }).join('') + '</tbody></table></div>';
@@ -2520,7 +2520,7 @@
             if (H.step < HIRE_STEPS.length - 1) { H.step++; drawHire(); return; }
             var $b = $(this).prop('disabled', true), d = H.d;
             api('hr.hire', { user_id: d.user_id || '', name: d.name, national_id: d.national_id, phone: d.phone, code: d.code, dept_id: d.dept_id, title: d.title, salary: has('hr_salary') ? d.salary : '', hire_date: d.hire_date }).then(function (r) {
-                toast('تم تعيين ' + d.name + ' في ' + hrDeptName(+d.dept_id) + '، ويقدر يستلم عهدته من سيستم الأصول');
+                toast('تم تعيين ' + d.name + ' في ' + hrDeptName(+d.dept_id) + '، ويمكنه استلام عهدته من نظام الأصول');
                 S.hireDraft = null; S.hrSel = +d.dept_id; S.hrOpenAfter = r.employee_id;
                 location.hash = 'hrorg';
             }).always(function () { $b.prop('disabled', false); });
@@ -2544,14 +2544,14 @@
     }
     function hireInsText(sal) {
         var r = S.hr.rates;
-        return sal ? 'التأمين الاجتماعي ' + hrNum(sal * r.social / 100) + ' والصحي ' + hrNum(sal * r.health / 100) + '، وإجمالي التكلفة <b>' + hrNum(sal * (1 + (r.social + r.health) / 100)) + ' ج.م</b>.' : 'التأمينات بتتحسب لوحدها من المرتب.';
+        return sal ? 'التأمين الاجتماعي ' + hrNum(sal * r.social / 100) + ' والصحي ' + hrNum(sal * r.health / 100) + '، وإجمالي التكلفة <b>' + hrNum(sal * (1 + (r.social + r.health) / 100)) + ' ج.م</b>.' : 'تُحتسب التأمينات تلقائيًا من المرتب.';
     }
     function drawHire() {
         var H = S.hireDraft, d = H.d, b = '';
         if (H.step === 0 && !H.users) { H.users = []; api('hr.user_options', null, 'GET').then(function (u) { H.users = u; if (S.hireDraft === H && H.step === 0) { readHireSafe(); drawHire(); } }); }
-        if (H.step === 0) b = '<div class="alert alert-info hire-user"><b><i class="fa fa-user-circle"></i> اسند الموظف لحساب مستخدم (اختياري):</b> <select class="form-control input-sm" id="hUser"><option value="">— من غير حساب —</option>' +
+        if (H.step === 0) b = '<div class="alert alert-info hire-user"><b><i class="fa fa-user-circle"></i> اربط الموظف بحساب مستخدم (اختياري):</b> <select class="form-control input-sm" id="hUser"><option value="">— بدون حساب —</option>' +
             (H.users || []).map(function (u) { return '<option value="' + u.id + '"' + (+d.user_id === u.id ? ' selected' : '') + '>' + esc(u.name) + ' (' + esc(u.username) + ')</option>'; }).join('') + '</select>' +
-            ' <small>الحسابات اللي اتعملت من «المستخدمين» ولسه مش مربوطة بموظف. الموظف هيقدر يدخل «عهدتي» بيه.</small></div>' + '<div class="row">' + fg(6, 'الاسم بالكامل *', '<input class="form-control" id="hName" value="' + esc(d.name) + '" placeholder="مثال: مصطفى حسام الدين">') +
+            ' <small>الحسابات التي أُنشئت من «المستخدمين» ولم تُربط بموظف بعد. سيتمكن الموظف من الدخول إلى «عهدتي» بها.</small></div>' + '<div class="row">' + fg(6, 'الاسم بالكامل *', '<input class="form-control" id="hName" value="' + esc(d.name) + '" placeholder="مثال: مصطفى حسام الدين">') +
             fg(3, 'الرقم القومي', '<input class="form-control" id="hNid" dir="ltr" maxlength="14" value="' + esc(d.national_id) + '">') + fg(3, 'كود الموظف', '<input class="form-control" id="hCode" value="' + esc(d.code) + '">') +
             fg(4, 'الموبايل', '<input class="form-control" id="hPhone" dir="ltr" value="' + esc(d.phone) + '" placeholder="01xxxxxxxxx">') + '</div>';
         if (H.step === 1) {
@@ -2560,15 +2560,15 @@
                 fg(4, 'المسمى الوظيفي *', '<input class="form-control" id="hTitle" value="' + esc(d.title) + '" placeholder="مثال: محاسب">') +
                 (has('hr_salary') ? fg(2, 'المرتب الشهري *', '<input class="form-control" id="hSalary" type="number" min="0" step="100" dir="ltr" value="' + esc(d.salary) + '">') : '') +
                 fg(2, 'تاريخ التعيين', '<input class="form-control" id="hHired" type="date" value="' + esc(d.hire_date) + '">') + '</div>' +
-                '<div class="alert alert-info">المدير المباشر هيبقى: <b>' + (m ? esc(m.name) + ' (' + esc(m.title) + ')' : (d.dept_id ? 'مدير الإدارة الأعلى' : 'حسب الإدارة')) + '</b> تلقائي من الشجرة.' +
+                '<div class="alert alert-info">سيكون المدير المباشر: <b>' + (m ? esc(m.name) + ' (' + esc(m.title) + ')' : (d.dept_id ? 'مدير الإدارة الأعلى' : 'حسب الإدارة')) + '</b> تلقائي من الشجرة.' +
                 (has('hr_salary') ? ' <span id="hireIns">' + hireInsText(sal) + '</span>' : '') +
-                (has('hr_salary') || !S.meta.hr_money ? '' : '<br>المرتب بيحدده اللي معاه صلاحية «عرض المرتبات» من تسكين الموظفين.') + '</div>';
+                (has('hr_salary') || !S.meta.hr_money ? '' : '<br>يحدد المرتبَ من لديه صلاحية «عرض المرتبات» من تسكين الموظفين.') + '</div>';
         }
         if (H.step === 2) {
             var acc = d.user_id && (H.users || []).filter(function (u) { return String(u.id) === String(d.user_id); })[0];
-            b = '<div class="emp-info">' + [['الاسم', d.name], ['حساب الدخول', acc ? acc.username : 'من غير حساب'], ['الإدارة', hrDeptName(+d.dept_id)], ['المسمى', d.title], ['تاريخ التعيين', d.hire_date], ['الموبايل', d.phone || '-']].map(function (x) { return '<span><span class="info-label">' + x[0] + ':</span> ' + esc(x[1]) + '</span>'; }).join('') +
+            b = '<div class="emp-info">' + [['الاسم', d.name], ['حساب الدخول', acc ? acc.username : 'بدون حساب'], ['الإدارة', hrDeptName(+d.dept_id)], ['المسمى', d.title], ['تاريخ التعيين', d.hire_date], ['الموبايل', d.phone || '-']].map(function (x) { return '<span><span class="info-label">' + x[0] + ':</span> ' + esc(x[1]) + '</span>'; }).join('') +
                 (has('hr_salary') ? '<span><span class="info-label">المرتب:</span> ' + money(d.salary) + '</span>' : '') + '</div>' +
-                '<div class="alert alert-info">بعد الحفظ: الموظف <b>بيتعيّن على طول ويبقى «نشط»</b> في الشجرة، ويظهر في سيستم الأصول علشان مسؤول العهد يسلّمه عهدته (اللابتوب وغيره). اللي بيستلمه بيتسجل في بروفايله هنا. وارفع عقد العمل الموقّع وأوراقه من بروفايله وقت ما تحب.</div>';
+                '<div class="alert alert-info">بعد الحفظ: <b>يُعيَّن الموظف فورًا ويصبح «نشطًا»</b> في الشجرة، ويظهر في نظام الأصول ليسلّمه مسؤول العهد عهدته (الحاسوب المحمول وغيره). ويُسجَّل ما يستلمه في ملفه هنا. ويمكنك رفع عقد العمل الموقّع وأوراقه من ملفه في أي وقت.</div>';
         }
         $('#content').html('<div class="page-head"><h3><i class="fa fa-user-plus"></i> تعيين موظف جديد</h3></div><div class="box"><div class="hire-steps">' +
             HIRE_STEPS.map(function (s, n) { return '<span class="hire-step' + (n === H.step ? ' on' : n < H.step ? ' ok' : '') + '"><span class="n">' + (n + 1) + '</span> ' + s + '</span>'; }).join('') + '</div>' + b +
@@ -2589,18 +2589,18 @@
                 api('hr.offboard_check', { employee_id: S.hrLeaveSel, key: $(this).data('hr-off'), done: this.checked ? 1 : 0 }).then(function () { current.reload(); });
             }).on('click', '#hrCertify', function () {
                 var e = hrEmp(S.hrLeaveSel);
-                confirmBox('إصدار شهادة إخلاء الطرف لـ «' + e.name + '»؟ الموظف هيتشال من الشجرة، وحساب «عهدتي» بتاعه هيتقفل.').then(function () {
-                    api('hr.certify', { employee_id: e.id }).then(function (r) { toast('اتصدرت شهادة إخلاء الطرف ' + r.cert_no + ' لـ ' + e.name); S.hrLeaveSel = null; current.reload(); });
+                confirmBox('إصدار شهادة إخلاء الطرف لـ «' + e.name + '»؟ سيُزال الموظف من الشجرة، وسيُغلق حساب «عهدتي» الخاص به.').then(function () {
+                    api('hr.certify', { employee_id: e.id }).then(function (r) { toast('صدرت شهادة إخلاء الطرف ' + r.cert_no + ' لـ ' + e.name); S.hrLeaveSel = null; current.reload(); });
                 });
             }).on('click', '#hrLeaveCancel', function () {
                 var e = hrEmp(S.hrLeaveSel);
-                confirmBox('إلغاء إخلاء طرف «' + e.name + '» ورجوعه «نشط»؟').then(function () { api('hr.leave_cancel', { employee_id: e.id }).then(function () { toast('اتلغى إخلاء الطرف'); current.reload(); }); });
+                confirmBox('إلغاء إخلاء طرف «' + e.name + '» ورجوعه «نشط»؟').then(function () { api('hr.leave_cancel', { employee_id: e.id }).then(function () { toast('أُلغي إخلاء الطرف'); current.reload(); }); });
             }).on('click', '[data-hr-return]', function () {
                 // المرتجع بنفس شاشة نظام الأصول (سند مرتجع + جاري التوقيع لحد رفع الإقرار)
                 var only = $(this).data('hr-return'), e = hrEmp(S.hrLeaveSel);
                 api('custody.list', { employee_id: e.id, state: 'active' }, 'GET').then(function (rows) {
                     rows = rows.filter(function (r) { return !r.in_handover_id && r.item_status !== ST.maint && (only === 'all' || +r.id === +only); });
-                    if (!rows.length) { toast('مفيش عهدة ينفع ترجع دلوقتي', 'warning'); return; }
+                    if (!rows.length) { toast('لا توجد عهدة يمكن إرجاعها حاليًا', 'warning'); return; }
                     returnDialog(rows, false);
                 });
             });
@@ -2616,35 +2616,35 @@
             fg(6, 'السبب', '<select class="form-control" id="leaveReason">' + options(S.hr.reasons) + '</select>') + fg(6, 'آخر يوم عمل', '<input class="form-control" type="date" id="leaveDate" value="' + S.meta.today + '">') +
             fg(12, 'ملاحظات', '<input class="form-control" id="leaveNotes">') + '</div>' +
             '<button class="btn btn-warning btn-action" id="leaveStart"' + (act.length ? '' : ' disabled') + '><i class="fa fa-sign-out"></i> بدء إخلاء الطرف</button>' +
-            '<p class="info-label small" style="margin-top:8px">أول ما تبدأ، الموظف بيبقى «إخلاء طرف» ومايقدرش يستلم عهد جديدة. وشهادة إخلاء الطرف مابتطلعش غير لما كل عهده ترجع بإقرار موقّع وكل البنود تتقفل.</p></div></div>' +
+            '<p class="info-label small" style="margin-top:8px">بمجرد البدء، يصبح الموظف في «إخلاء طرف» ولا يمكنه استلام عهد جديدة. ولا تصدر شهادة إخلاء الطرف إلا بعد إرجاع كل عهده بإقرار موقّع وإغلاق كل البنود.</p></div></div>' +
             '<div class="col-md-6"><div class="box"><div class="vs-group-label">موظفين في إخلاء طرف (' + leaving.length + ')</div>' +
             (leaving.length ? leaving.map(function (e) {
                 return '<div class="hr-item' + (e.id === S.hrLeaveSel ? ' sel' : '') + '"><div><b>' + esc(e.name) + '</b> <small class="info-label">' + esc((e.offboard || {}).reason || '') + ' — آخر يوم ' + dt((e.offboard || {}).last_day || '') + '</small></div><div>' +
-                    (e.items.length ? '<span class="label label-warning">' + e.items.length + ' عهدة لسه معاه</span>' : '<span class="label label-success">العهد رجعت كلها</span>') +
+                    (e.items.length ? '<span class="label label-warning">' + e.items.length + ' عهدة ما زالت معه</span>' : '<span class="label label-success">أُعيدت كل العهد</span>') +
                     ' <button class="btn btn-primary btn-xs" data-leave-open="' + e.id + '">فتح</button></div></div>';
-            }).join('') : '<p class="info-label">مفيش حد في إخلاء طرف دلوقتي.</p>') + '</div></div></div>';
+            }).join('') : '<p class="info-label">لا يوجد أحد في إخلاء طرف حاليًا.</p>') + '</div></div></div>';
         S.hrPre = null;
         var e = S.hrLeaveSel && hrEmp(S.hrLeaveSel);
         if (e) {
             var off = e.offboard || {}, checks = off.checks || {}, done = Object.keys(S.hr.offboard).every(function (k) { return checks[k]; });
             var returnable = e.items.filter(function (i) { return i.status !== ST.maint && !+i.pending_return && i.status !== ST.sign; }).length;
             var unsignedOut = e.items.filter(function (i) { return i.status === ST.sign && !+i.pending_return; }).length;
-            var why = []; if (e.items.length) why.push('لسه معاه ' + e.items.length + ' عهدة'); if (!done) why.push('فيه بنود لسه ماتقفلتش');
+            var why = []; if (e.items.length) why.push('ما زال معه ' + e.items.length + ' عهدة'); if (!done) why.push('توجد بنود لم تُغلق بعد');
             html += '<div class="box"><div class="vs-group-label">إخلاء طرف: ' + esc(e.name) + ' ' + hrPill(e.hr_status) + ' <small class="info-label">' + esc(e.title || '') + ' — ' + esc(hrDeptName(e.dept_id)) + ' — آخر يوم ' + dt(off.last_day || '') + '</small></div><div class="row"><div class="col-md-7">' +
                 '<div class="vs-group-label">1. مرتجع العهد (بنفس مسار نظام الأصول)</div>' +
                 (e.items.length ? e.items.map(function (i) {
                     var act2 = has('edit') && i.status !== ST.maint && !+i.pending_return ? '<button class="btn btn-warning btn-xs btn-action" data-hr-return="' + i.custody_id + '"><i class="fa fa-undo"></i> ' + (i.status === ST.sign ? 'إلغاء التسليم' : 'عمل مرتجع') + '</button>' : '';
                     return hrItemLine(i).replace(/<\/div>$/, (act2 ? ' ' + act2 : '') + '</div>');
-                }).join('') : '<div class="alert alert-success">كل العهد رجعت.</div>') +
+                }).join('') : '<div class="alert alert-success">أُعيدت كل العهد.</div>') +
                 (has('edit') && returnable + unsignedOut > 1 ? '<button class="btn btn-warning btn-sm btn-action" data-hr-return="all"><i class="fa fa-undo"></i> مرتجع كل العهد مرة واحدة</button>' : '') +
-                (!has('edit') && e.items.length ? '<p class="info-label small">المرتجع بيعمله مسؤول العهد من نظام الأصول (صلاحية «تسليم ومرتجع ونقل»).</p>' : '') +
-                '<p class="info-label small">«عمل مرتجع» بيعمل سند مرتجع والعهدة بتبقى «جاري التوقيع». ولما إقرار المرتجع الموقّع يترفع على السند، بتبقى المخزن أو هالك أو مفقودة.</p></div>' +
+                (!has('edit') && e.items.length ? '<p class="info-label small">يُنفّذ مسؤول العهد المرتجع من نظام الأصول (صلاحية «تسليم ومرتجع ونقل»).</p>' : '') +
+                '<p class="info-label small">«عمل مرتجع» يُنشئ سند مرتجع وتصبح العهدة «جاري التوقيع». وعند رفع إقرار المرتجع الموقّع على السند، تصبح في المخزن أو هالكة أو مفقودة.</p></div>' +
                 '<div class="col-md-5"><div class="vs-group-label">2. بنود إخلاء الطرف</div><div class="hr-checks">' + Object.keys(S.hr.offboard).map(function (k) {
                     return '<label class="hr-check' + (checks[k] ? ' done' : '') + '"><input type="checkbox" data-hr-off="' + k + '"' + (checks[k] ? ' checked' : '') + '> ' + esc(S.hr.offboard[k]) + '</label>';
                 }).join('') + '</div><div class="vs-group-label">3. شهادة إخلاء الطرف</div>' +
                 '<button class="btn btn-success btn-action" id="hrCertify"' + (!e.items.length && done ? '' : ' disabled') + '><i class="fa fa-certificate"></i> إصدار شهادة إخلاء الطرف</button> ' +
                 '<button class="btn btn-default btn-action" id="hrLeaveCancel">إلغاء إخلاء الطرف</button>' +
-                (!e.items.length && done ? '' : '<p class="text-danger small" style="margin-top:6px">مينفعش لسه: ' + why.join('، ') + '</p>') + '</div></div></div>';
+                (!e.items.length && done ? '' : '<p class="text-danger small" style="margin-top:6px">غير ممكن بعد: ' + why.join('، ') + '</p>') + '</div></div></div>';
         }
         $('#content').html(html);
     }
@@ -2657,22 +2657,22 @@
         $('#content').on('click', '[data-hr-emp]', function (e) { e.preventDefault(); hrEmpCard(+$(this).data('hr-emp')); })
             .on('click', '[data-hr-tab]', function () { S.hrTab = $(this).data('hr-tab'); drawSetup(); })
             .on('click', '#addDept', function () {
-                api('hr.dept_save', { name: $('#newDeptName').val(), parent_id: $('#newDeptParent').val() }).then(function () { toast('الإدارة اتضافت للشجرة'); current.reload(); });
+                api('hr.dept_save', { name: $('#newDeptName').val(), parent_id: $('#newDeptParent').val() }).then(function () { toast('أُضيفت الإدارة إلى الشجرة'); current.reload(); });
             }).on('change', '[data-dept-row] input, [data-dept-row] select', function () {
                 var $r = $(this).closest('[data-dept-row]'), id = $r.data('dept-row'), focus = this.id;
                 api('hr.dept_save', { id: id, name: $r.find('.d-name').val(), parent_id: $r.find('.d-parent').val() || '', manager_id: $r.find('.d-mgr').val() || 0 })
                     .then(function () { loadLookups(); return current.reload(); }, function () { current.reload(); }).then(keepFocus(focus));
             }).on('click', '[data-dept-del]', function () {
                 var id = $(this).data('dept-del');
-                confirmBox('حذف الإدارة دي من الشجرة؟').then(function () { api('hr.dept_delete', { id: id }).then(function () { toast('اتحذفت'); loadLookups(); current.reload(); }); });
+                confirmBox('حذف هذه الإدارة من الشجرة؟').then(function () { api('hr.dept_delete', { id: id }).then(function () { toast('حُذفت'); loadLookups(); current.reload(); }); });
             }).on('change', '[data-place]', function () {
                 var f = $(this).data('place'), data = { employee_id: $(this).closest('tr').data('emp') }, focus = this.id;
                 data[f] = this.type === 'checkbox' ? (this.checked ? 1 : 0) : $(this).val();
                 api('hr.place', data).then(function () { loadLookups(); return current.reload(); }, function () { current.reload(); }).then(keepFocus(focus));
             }).on('click', '#saveBonus', function () {
-                api('hr.bonus_save', { months: $('#bonusMonths').val() }).then(function () { toast('اتحفظ البونس السنوي'); current.reload(); });
+                api('hr.bonus_save', { months: $('#bonusMonths').val() }).then(function () { toast('حُفظ البونس السنوي'); current.reload(); });
             }).on('click', '#saveRates', function () {
-                api('hr.rates_save', { social: $('#rateSocial').val(), health: $('#rateHealth').val() }).then(function () { toast('اتحفظت نسب التأمينات'); current.reload(); });
+                api('hr.rates_save', { social: $('#rateSocial').val(), health: $('#rateHealth').val() }).then(function () { toast('حُفظت نسب التأمينات'); current.reload(); });
             });
     };
     function drawSetup() {
@@ -2689,22 +2689,22 @@
                     '<td><input class="form-control input-sm d-name" id="dn' + d.id + '" value="' + esc(d.name) + '"></td>' +
                     '<td>' + (d.parent_id ? '<select class="form-control input-sm d-parent" id="dp' + d.id + '">' + hrDeptOptions(d.parent_id, undefined, sub) + '</select>' : '<span class="info-label">أعلى الشجرة</span>') + '</td>' +
                     '<td><select class="form-control input-sm d-mgr" id="dm' + d.id + '"><option value="0">— بدون مدير —</option>' + members.map(function (e) { return '<option value="' + e.id + '"' + (m && m.id === e.id ? ' selected' : '') + '>' + esc(e.name) + '</option>'; }).join('') + '</select></td>' +
-                    '<td>' + members.length + '</td><td>' + (d.parent_id ? '<button class="btn btn-danger btn-xs" data-dept-del="' + d.id + '"' + (members.length || hrKids(d.id).length ? ' disabled title="فيها موظفين أو أقسام تحتها، انقلهم الأول"' : '') + '><i class="fa fa-trash"></i></button>' : '') + '</td></tr>';
+                    '<td>' + members.length + '</td><td>' + (d.parent_id ? '<button class="btn btn-danger btn-xs" data-dept-del="' + d.id + '"' + (members.length || hrKids(d.id).length ? ' disabled title="تحتها موظفون أو أقسام، انقلهم أولًا"' : '') + '><i class="fa fa-trash"></i></button>' : '') + '</td></tr>';
                 hrKids(d.id).forEach(function (k) { walk(k, depth + 1); });
             })(hrRoot(), 0);
             html += '<div class="row hr-add">' + fg(5, 'اسم الإدارة أو القسم الجديد', '<input class="form-control" id="newDeptName" placeholder="مثال: التسويق">') +
                 fg(5, 'تابعة لـ', '<select class="form-control" id="newDeptParent">' + hrDeptOptions(hrRoot().id) + '</select>') +
                 '<div class="col-sm-2 form-group"><label>&nbsp;</label><button class="btn btn-success btn-block btn-action" id="addDept"><i class="fa fa-plus"></i> إضافة للشجرة</button></div></div>' +
                 '<div class="table-scroll"><table class="table table-bordered table-condensed hr-edit"><thead><tr><th>المستوى</th><th>اسم الإدارة</th><th>تابعة لـ</th><th>مدير الإدارة</th><th>الموظفين</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-                '<p class="info-label small">أي تغيير بيتحفظ ويظهر في الشجرة على طول. نقل إدارة لتحت إدارة تانية بيشيل معاها أقسامها وموظفيها. المدير بيتختار من موظفين الإدارة نفسها، ومنه بيتحدد «المدير المباشر» لباقي موظفيها. واسم الإدارة هو نفسه «القسم» في نظام الأصول.</p>';
+                '<p class="info-label small">يُحفظ أي تغيير ويظهر في الشجرة فورًا. نقل إدارة تحت إدارة أخرى ينقل معها أقسامها وموظفيها. يُختار المدير من موظفي الإدارة نفسها، ومنه يُحدَّد «المدير المباشر» لباقي موظفيها. واسم الإدارة هو نفسه «القسم» في نظام الأصول.</p>';
         }
         if (S.hrTab === 'place') {
             var sal = has('hr_salary'), list = S.hr.employees.slice().sort(function (a, b) { return (!!a.dept_id - !!b.dept_id) || a.name.localeCompare(b.name, 'ar'); });
-            html += '<div class="alert alert-info">سكّن كل موظف في مكانه في الشجرة' + (sal ? '، وحدد مرتبه. خانة التأمين لو فاضية بتتحسب بالنسبة من المرتب (' + S.hr.rates.social + '% اجتماعي و' + S.hr.rates.health + '% صحي)، ولو كتبت مبلغ بيتحسب المبلغ ده للموظف.' : (S.meta.hr_money ? '. المرتبات مش ظاهرة لأن حسابك مالوش صلاحية «عرض المرتبات والتأمينات».' : '.')) +
-                ' الموظفين الجداد بيتضافوا من «تعيين موظف»، والموظف اللي مش متسكّن مايقدرش يستلم عهدة.</div>' +
+            html += '<div class="alert alert-info">سكّن كل موظف في مكانه في الشجرة' + (sal ? '، وحدد مرتبه. خانة التأمين إذا كانت فارغة تُحتسب بالنسبة من المرتب (' + S.hr.rates.social + '% اجتماعي و' + S.hr.rates.health + '% صحي)، وإذا كتبت مبلغًا يُحتسب هذا المبلغ للموظف.' : (S.meta.hr_money ? '. المرتبات غير ظاهرة لأن حسابك ليس لديه صلاحية «عرض المرتبات والتأمينات».' : '.')) +
+                ' يُضاف الموظفون الجدد من «تعيين موظف»، والموظف غير المسكَّن لا يمكنه استلام عهدة.</div>' +
                 '<div class="table-scroll"><table class="table table-bordered table-condensed hr-edit"><thead><tr><th>الموظف</th><th>الإدارة</th><th>المسمى الوظيفي</th><th>مدير الإدارة</th>' + (sal ? '<th>المرتب</th><th>تأمين اجتماعي</th><th>تأمين صحي</th><th>إجمالي التكلفة</th>' : '') + '</tr></thead><tbody>' +
                 list.map(function (e) {
-                    return '<tr data-emp="' + e.id + '" class="' + (e.dept_id ? '' : 'warning') + '"><td><a href="#" data-hr-emp="' + e.id + '">' + esc(e.name) + '</a>' + (e.dept_id ? '' : '<br><small class="text-warning">لسه ماتسكنش</small>') + '</td>' +
+                    return '<tr data-emp="' + e.id + '" class="' + (e.dept_id ? '' : 'warning') + '"><td><a href="#" data-hr-emp="' + e.id + '">' + esc(e.name) + '</a>' + (e.dept_id ? '' : '<br><small class="text-warning">لم يُسكَّن بعد</small>') + '</td>' +
                         '<td><select class="form-control input-sm" id="pd' + e.id + '" data-place="dept_id">' + hrDeptOptions(e.dept_id, '— غير مسكّن —') + '</select></td>' +
                         '<td><input class="form-control input-sm" id="pt' + e.id + '" data-place="title" value="' + esc(e.title) + '"></td>' +
                         '<td class="text-center"><input type="checkbox" id="pm' + e.id + '" data-place="is_manager"' + (+e.is_manager ? ' checked' : '') + (e.dept_id ? '' : ' disabled') + '></td>' +
@@ -2719,7 +2719,7 @@
             html += '<div class="row" style="max-width:720px">' + fg(4, 'البونس السنوي (عدد شهور من المرتب)', '<input class="form-control" type="number" min="0" max="24" step="0.5" dir="ltr" id="bonusMonths" value="' + bm + '">') +
                 '<div class="col-sm-4 form-group"><label>&nbsp;</label><button class="btn btn-success btn-block btn-action" id="saveBonus"><i class="fa fa-check"></i> حفظ</button></div></div>' +
                 '<div class="alert alert-info" style="max-width:720px">البونس = المرتب × ' + monthsText(bm) + ' × نسبة التقييم. مثال على مرتب 10,000 ج.م: تقييم 100% = <b>' + hrNum(10000 * bm) + '</b>، وتقييم 75% = <b>' + hrNum(10000 * bm * 0.75) + '</b>.<br>' +
-                'التقييم بيحطه مدير الإدارة لفريقه من «تقييم فريقي» (صلاحية «تقييم فريقي»)، أو الـ HR لأي موظف (صلاحية «الحوافز الشهرية والبونس»).</div>';
+                'يضع مدير الإدارة التقييم لفريقه من «تقييم فريقي» (صلاحية «تقييم فريقي»)، أو يضعه الـ HR لأي موظف (صلاحية «الحوافز الشهرية والبونس»).</div>';
         }
         if (S.hrTab === 'insurance') {
             var r = S.hr.rates || { social: 0, health: 0 }, ex = 10000;
@@ -2727,7 +2727,7 @@
                 fg(4, 'التأمين الصحي (% من المرتب)', '<input class="form-control" type="number" min="0" max="100" step="0.25" dir="ltr" id="rateHealth" value="' + r.health + '">') +
                 '<div class="col-sm-4 form-group"><label>&nbsp;</label><button class="btn btn-success btn-block btn-action" id="saveRates"><i class="fa fa-check"></i> حفظ</button></div></div>' +
                 '<div class="alert alert-info" style="max-width:720px">مثال على مرتب ' + hrNum(ex) + ' ج.م: تأمين اجتماعي <b>' + hrNum(ex * r.social / 100) + '</b> + تأمين صحي <b>' + hrNum(ex * r.health / 100) + '</b> = إجمالي تكلفة <b>' + hrNum(ex * (1 + (r.social + r.health) / 100)) + ' ج.م</b>.<br>' +
-                'أي موظف ليه مبلغ مختلف (زي الحد الأقصى للأجر التأميني) بيتكتب له من «تسكين الموظفين».</div>';
+                'أي موظف له مبلغ مختلف (مثل الحد الأقصى للأجر التأميني) يُكتب له من «تسكين الموظفين».</div>';
         }
         $('#content').html(html + '</div>');
     }
@@ -2757,15 +2757,15 @@
                 });
                 break;
             case 'item-restore':
-                confirmBox('إرجاع الصنف ' + $t.data('code') + ' من «مفقودة» للمخزن؟ العملية هتتسجل في سجل العمليات باسمك.').then(function () {
-                    api('items.restore', { id: id }).then(function () { $('#modal').modal('hide'); toast('الصنف رجع للمخزن'); refresh(); });
+                confirmBox('إرجاع الصنف ' + $t.data('code') + ' من «مفقودة» إلى المخزن؟ ستُسجَّل العملية في سجل العمليات باسمك.').then(function () {
+                    api('items.restore', { id: id }).then(function () { $('#modal').modal('hide'); toast('أُعيد الصنف إلى المخزن'); refresh(); });
                 });
                 break;
             case 'item-delete':
                 confirmBox('حذف الصنف نهائيًا؟').then(function () { api('items.delete', { id: id }).then(function () { $('#modal').modal('hide'); toast('تم الحذف'); refresh(); }); });
                 break;
             case 'employee-delete':
-                confirmBox('حذف الموظف نهائيًا؟ (للموظف اللي اتضاف بالغلط ومالوش أي سند عهدة)').then(function () {
+                confirmBox('حذف الموظف نهائيًا؟ (للموظف الذي أُضيف بالخطأ وليس له أي سند عهدة)').then(function () {
                     api('employees.delete', { id: id }).then(function () { toast('تم الحذف'); S.hrProfileId = null; location.hash = 'hrorg'; });
                 });
                 break;
@@ -2920,7 +2920,7 @@
                 sessionSync(d.session);
                 SESS.lastPing = Date.now();
                 $('#loginView, #loginNotice').hide();
-                toast('تم تسجيل الدخول. البيانات اللي كنت بتكتبها لسه موجودة، ولو كنت ضغطت حفظ قبل كده اضغطه تاني', 'success');
+                toast('تم تسجيل الدخول. البيانات التي كنت تكتبها ما زالت موجودة، وإذا كنت قد ضغطت حفظ من قبل فاضغطه مرة أخرى', 'success');
                 return;
             }
             $('#modal').modal('hide');

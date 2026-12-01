@@ -9,10 +9,10 @@ function portal_employee()
     $u = current_user();
     $e = $u['employee_id'] ? q_one('SELECT * FROM employees WHERE id = ?', [$u['employee_id']]) : null;
     if (!$e) {
-        fail('حسابك مش مربوط ببيانات موظف. تواصل مع مسؤول العهد', 403);
+        fail('حسابك غير مرتبط ببيانات موظف. تواصل مع مسؤول العهد', 403);
     }
     if (!(int)$e['active']) {
-        fail('بيانات الموظف بتاعتك موقوفة. تواصل مع مسؤول العهد', 403);
+        fail('بيانات الموظف الخاصة بك موقوفة. تواصل مع مسؤول العهد', 403);
     }
     return $e;
 }
@@ -63,18 +63,18 @@ function my_maintenance_add()
     $e = portal_employee();
     $c = q_one('SELECT * FROM custody WHERE id = ?', [in_int('custody_id')]);
     if (!$c || (int)$c['employee_id'] !== (int)$e['id'] || $c['in_handover_id']) {
-        fail('الجهاز ده مش في عهدتك دلوقتي، حدّث الصفحة');
+        fail('هذا الجهاز ليس في عهدتك حاليًا، حدّث الصفحة');
     }
     $problem = trim(mb_substr((string)in('problem', ''), 0, 1000));
     if (mb_strlen($problem) < 5) {
-        fail('اكتب المشكلة بالتفصيل (5 حروف على الأقل)');
+        fail('اكتب المشكلة بالتفصيل (5 أحرف على الأقل)');
     }
     if (q_val('SELECT status FROM items WHERE id = ?', [$c['item_id']]) === ST_SIGN) {
-        fail('الجهاز ده لسه مستني توقيعك على إقرار الاستلام الورقي. بعد ما مسؤول العهد يرفع الإقرار الموقّع تقدر تطلب صيانة');
+        fail('هذا الجهاز ما زال بانتظار توقيعك على إقرار الاستلام الورقي. بعد أن يرفع مسؤول العهد الإقرار الموقّع يمكنك طلب الصيانة');
     }
     $priority = in_str('priority', 16) === 'عاجل' ? 'عاجل' : 'عادي';
     if (q_val("SELECT COUNT(*) FROM maintenance_requests WHERE custody_id = ? AND status IN ('new', 'in_progress')", [$c['id']])) {
-        fail('فيه طلب صيانة مفتوح للجهاز ده بالفعل، استنى رد مسؤول العهد');
+        fail('يوجد طلب صيانة مفتوح لهذا الجهاز بالفعل، انتظر رد مسؤول العهد');
     }
     $id = insert('maintenance_requests', [
         'item_id' => $c['item_id'], 'employee_id' => $e['id'], 'custody_id' => $c['id'], 'requested_by' => current_user()['id'],
@@ -121,7 +121,7 @@ function maint_update()
         fail('الطلب غير موجود', 404);
     }
     if (!in_array($m['status'], ['new', 'in_progress'], true)) {
-        fail('الطلب ده اتقفل بالفعل');
+        fail('أُغلق هذا الطلب بالفعل');
     }
     $op = in_str('op', 16);
     $response = trim(mb_substr((string)in('response', ''), 0, 1000));
@@ -142,10 +142,10 @@ function maint_update()
             fail('اكتب العطل');
         }
         if (!$days || $days < 1 || $days > 365) {
-            fail('مدة الصيانة المتوقعة من 1 لـ 365 يوم');
+            fail('مدة الصيانة المتوقعة من 1 إلى 365 يومًا');
         }
         if (!$active) {
-            fail('الجهاز ده اترجع من الموظف، ومينفعش تبدأ صيانته من الطلب ده. ارفض الطلب');
+            fail('أُرجع هذا الجهاز من الموظف، ولا يمكن بدء صيانته من هذا الطلب. ارفض الطلب');
         }
         $row += ['fault' => $fault, 'expected_days' => $days, 'status' => 'in_progress', 'started_at' => $m['started_at'] ?: now()];
         update('maintenance_requests', $m['id'], $row);
@@ -155,7 +155,7 @@ function maint_update()
         log_activity('تحديد عطل الصيانة', 'maintenance', $m['id'], $code . ' — ' . $fault . ' — ' . $days . ' يوم');
     } elseif ($op === 'finish') {
         if (!$m['fault'] && trim((string)in('fault', '')) === '') {
-            fail('حدد العطل الأول قبل إنهاء الصيانة');
+            fail('حدد العطل أولًا قبل إنهاء الصيانة');
         }
         if (trim((string)in('fault', '')) !== '') {
             $row['fault'] = trim(mb_substr((string)in('fault', ''), 0, 1000));
@@ -166,7 +166,7 @@ function maint_update()
         log_activity('إنهاء الصيانة', 'maintenance', $m['id'], $code . ' — ' . maint_days($m['created_at'], now()) . ' يوم');
     } elseif ($op === 'reject') {
         if ($response === '') {
-            fail('اكتب سبب رفض الطلب علشان يوصل للموظف');
+            fail('اكتب سبب رفض الطلب ليصل إلى الموظف');
         }
         $row += ['status' => 'rejected', 'closed_at' => now()];
         update('maintenance_requests', $m['id'], $row);

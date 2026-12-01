@@ -27,22 +27,22 @@ function dx_spec()
     $spec = [];
     $spec['employees'] = ['name' => 'الموظفين', 'cols' => [
         ['key' => 'code', 'title' => 'كود الموظف *', 'head' => 'req', 'width' => 14, 'ltr' => true, 'max' => 64,
-            'help' => 'ثابت ومايتكررش. بيه بيترَبط الموظف بالعهد. مطلوب للموظف الجديد'],
+            'help' => 'ثابت ولا يتكرر. به يُربط الموظف بالعهد. مطلوب للموظف الجديد'],
         ['key' => 'name', 'title' => 'الاسم *', 'head' => 'req', 'width' => 28, 'help' => 'مطلوب للموظف الجديد'],
         ['key' => 'national_id', 'title' => 'الرقم القومي', 'width' => 18, 'ltr' => true, 'max' => 32, 'help' => 'نص (14 رقم)'],
-        ['key' => 'department', 'title' => 'القسم', 'width' => 18, 'help' => 'اسم إدارة موجودة في شجرة الـ HR. الموظف من غير قسم مايقدرش يستلم عهدة'],
+        ['key' => 'department', 'title' => 'القسم', 'width' => 18, 'help' => 'اسم إدارة موجودة في شجرة الـ HR. الموظف بدون قسم لا يمكنه استلام عهدة'],
         ['key' => 'job_title', 'title' => 'الوظيفة', 'width' => 18],
         ['key' => 'branch', 'title' => 'الفرع', 'width' => 16],
-        ['key' => 'phone', 'title' => 'الموبايل', 'width' => 15, 'ltr' => true, 'max' => 32, 'help' => 'نص، علشان الصفر اللي في الأول'],
+        ['key' => 'phone', 'title' => 'الموبايل', 'width' => 15, 'ltr' => true, 'max' => 32, 'help' => 'نص، حتى لا يضيع الصفر في البداية'],
         ['key' => 'email', 'title' => 'البريد الإلكتروني', 'width' => 24, 'ltr' => true],
-        ['key' => 'active', 'title' => 'الحالة', 'kind' => 'list', 'list' => ['نشط', 'موقوف'], 'width' => 10, 'help' => 'فاضي = نشط للموظف الجديد'],
+        ['key' => 'active', 'title' => 'الحالة', 'kind' => 'list', 'list' => ['نشط', 'موقوف'], 'width' => 10, 'help' => 'فارغ = نشط للموظف الجديد'],
         ['key' => 'notes', 'title' => 'ملاحظات', 'width' => 24, 'max' => 2000],
         $ro('active_count', 'أصناف في عهدته', 14, 'number'),
         $ro('created_at', 'تاريخ الإضافة', 18),
     ]];
     foreach (used_types() as $t => $def) {
         $cols = [['key' => 'code', 'title' => 'كود الأصل', 'width' => 14, 'ltr' => true, 'max' => 64,
-            'help' => 'فاضي = بيتولد تلقائيًا (' . $def['prefix'] . '-00001). لو كتبته لازم مايتكررش. الصنف الموجود بيتعرف بالكود أو بالرقم التسلسلي']];
+            'help' => 'فارغ = يُولَّد تلقائيًا (' . $def['prefix'] . '-00001). إذا كتبته يجب ألا يتكرر. يُعرَّف الصنف الموجود بالكود أو بالرقم التسلسلي']];
         foreach ($def['fields'] as $f) {
             $in = $f['input'] ?? 'text';
             $c = ['key' => $f['key'], 'field' => $f, 'width' => 16, 'ltr' => !empty($f['ltr'])];
@@ -54,9 +54,9 @@ function dx_spec()
                     }
                 }
                 $c += ['kind' => 'ref', 'title' => $f['label'] . ' (الكود أو ' . $refKey . ')', 'ltr' => true, 'width' => 22,
-                    'help' => 'كود ' . type_label($f['ref_type']) . ' (مثل ' . asset_types()[$f['ref_type']]['prefix'] . '-00003) أو ' . $refKey . '. لازم تكون موجودة في النظام أو في نفس الملف، ومش مربوطة بجهاز تاني'];
+                    'help' => 'كود ' . type_label($f['ref_type']) . ' (مثل ' . asset_types()[$f['ref_type']]['prefix'] . '-00003) أو ' . $refKey . '. يجب أن تكون موجودة في النظام أو في الملف نفسه، وغير مرتبطة بجهاز آخر'];
             } elseif ($in === 'checks') {
-                $c += ['kind' => 'checks', 'title' => $f['label'], 'width' => 24, 'help' => 'قيمة أو أكتر مفصولين بفاصلة (،)'];
+                $c += ['kind' => 'checks', 'title' => $f['label'], 'width' => 24, 'help' => 'قيمة أو أكثر مفصولة بفاصلة (،)'];
             } else {
                 $c += ['kind' => $in === 'date' ? 'date' : ($in === 'number' ? 'number' : (!empty($f['options']) ? 'list' : 'text')),
                     'title' => $f['label'] . (!empty($f['required']) ? ' *' : ''), 'head' => !empty($f['required']) ? 'req' : 'opt'];
@@ -75,10 +75,10 @@ function dx_spec()
         $cols[] = ['key' => 'purchase_date', 'title' => 'تاريخ الشراء', 'kind' => 'date', 'width' => 13];
         $cols[] = ['key' => 'value', 'title' => 'القيمة', 'kind' => 'number', 'width' => 11];
         $cols[] = ['key' => 'useful_life_months', 'title' => 'العمر الافتراضي (شهور)', 'kind' => 'number', 'width' => 12,
-            'help' => 'للإهلاك. فاضي = المعتاد للنوع' . (!empty($def['life_months']) ? ' (' . (int)$def['life_months'] . ' شهر)' : '') . '. مثال: 36 = 3 سنين'];
-        $cols[] = ['key' => 'item_condition', 'title' => 'الحالة الفنية', 'kind' => 'list', 'list' => ITEM_CONDITIONS, 'width' => 13, 'help' => 'فاضي = جيد للصنف الجديد'];
+            'help' => 'للإهلاك. فارغ = المعتاد للنوع' . (!empty($def['life_months']) ? ' (' . (int)$def['life_months'] . ' شهر)' : '') . '. مثال: 36 = 3 سنوات'];
+        $cols[] = ['key' => 'item_condition', 'title' => 'الحالة الفنية', 'kind' => 'list', 'list' => ITEM_CONDITIONS, 'width' => 13, 'help' => 'فارغ = جيد للصنف الجديد'];
         $cols[] = ['key' => 'status', 'title' => 'حالة العهدة', 'kind' => 'list', 'list' => ITEM_STATUSES, 'width' => 13,
-            'help' => 'فاضي = المخزن للصنف الجديد. «في الخدمة» بتتحدد لوحدها من ورقة العهد، و«جاري الصيانة» من طلبات الصيانة، ومتتكتبش بإيدك'];
+            'help' => 'فارغ = المخزن للصنف الجديد. «في الخدمة» تُحدَّد تلقائيًا من ورقة العهد، و«جاري الصيانة» من طلبات الصيانة، ولا تُكتب يدويًا'];
         $cols[] = ['key' => 'location', 'title' => 'المكان', 'width' => 16];
         $cols[] = ['key' => 'notes', 'title' => 'ملاحظات', 'width' => 24, 'max' => 2000];
         $cols[] = $ro('name', 'اسم الصنف', 24);
@@ -88,14 +88,14 @@ function dx_spec()
     }
     $spec['custody'] = ['name' => 'العهد', 'cols' => [
         ['key' => 'out_doc', 'title' => 'رقم سند التسليم (تلقائي)', 'head' => 'ro', 'width' => 17, 'ltr' => true,
-            'help' => 'سيبه فاضي للعهدة الجديدة. النظام بيعمل سند تسليم لكل موظف وتاريخ'],
+            'help' => 'اتركه فارغًا للعهدة الجديدة. يُنشئ النظام سند تسليم لكل موظف وتاريخ'],
         ['key' => 'employee_code', 'title' => 'كود الموظف *', 'head' => 'req', 'width' => 14, 'ltr' => true, 'max' => 64,
             'help' => 'موظف موجود في النظام أو في ورقة الموظفين'],
         ['key' => 'item', 'title' => 'كود الأصل أو الرقم التسلسلي *', 'head' => 'req', 'width' => 20, 'ltr' => true, 'max' => 190,
-            'help' => 'صنف موجود في النظام أو في أوراق الأصناف، وحالته «المخزن» ومش في عهدة حد'],
+            'help' => 'صنف موجود في النظام أو في أوراق الأصناف، وحالته «المخزن» وليس في عهدة أحد'],
         ['key' => 'assigned_at', 'title' => 'تاريخ التسليم *', 'head' => 'req', 'kind' => 'date', 'width' => 13],
         ['key' => 'condition_out', 'title' => 'الحالة عند التسليم', 'kind' => 'list', 'list' => ITEM_CONDITIONS, 'width' => 17,
-            'help' => 'فاضي = الحالة الفنية الحالية للصنف'],
+            'help' => 'فارغ = الحالة الفنية الحالية للصنف'],
         ['key' => 'notes_out', 'title' => 'ملاحظات التسليم', 'width' => 24, 'max' => 500],
         $ro('employee_name', 'اسم الموظف', 24),
         $ro('item_type', 'نوع الصنف', 12),
@@ -200,7 +200,7 @@ function dx_write_workbook($path, $kind)
 
 function dx_info_sheet($kind)
 {
-    $kinds = ['export' => 'تصدير بيانات', 'template' => 'قالب استيراد فاضي', 'backup' => 'نسخة احتياطية (بيانات للقراءة)'];
+    $kinds = ['export' => 'تصدير بيانات', 'template' => 'قالب استيراد فارغ', 'backup' => 'نسخة احتياطية (بيانات للقراءة)'];
     $rows = [];
     $styles = [];
     $merges = [];
@@ -218,18 +218,18 @@ function dx_info_sheet($kind)
     $add([]);
     $add(['طريقة تجهيز الملف'], XS_TITLE);
     foreach ([
-        '1. نفس شكل تصدير النظام بالظبط: نفس أسماء الأوراق والأعمدة وترتيبها. ماتغيّرش أسماء الأوراق ولا عناوين الأعمدة ولا ترتيبها، وماتمسحش ورقة «تعليمات».',
-        '2. ضيف السجلات الجديدة في صفوف جديدة تحت البيانات. الصفوف الموجودة سيبها زي ما هي أو امسحها من الملف، مش هتتمسح من النظام.',
-        '3. العناوين الخضرا عليها * مطلوبة للسجل الجديد، والزرقا اختيارية، والرمادية (للقراءة فقط / تلقائي) بيملاها النظام وأي تعديل فيها بيتجاهل.',
-        '4. التواريخ بالشكل 2026-10-29 (سنة-شهر-يوم). مقبول كمان 29/10/2026 أو تاريخ Excel عادي.',
-        '5. الأكواد والأرقام التسلسلية وIMEI وTID وMID وأرقام الموبايل والرقم القومي بتتكتب كنص علشان الأصفار اللي في أولها ماتضيعش. الأعمدة متنسقة نص جاهز، ولو بتلصق من ملف تاني استخدم «لصق القيم فقط».',
-        '6. الربط بين الأوراق بالأكواد مش بأرقام الصفوف: العهدة بتشاور على «كود الموظف» و«كود الأصل» أو الرقم التسلسلي، وماكينة POS بتشاور على كود الشريحة أو رقم الخط.',
-        '7. عهدة جديدة: في ورقة «العهد» سيب «رقم سند التسليم» فاضي. صفوف نفس الموظف بنفس التاريخ بتتجمع في سند تسليم واحد «بانتظار التوقيع». الصنف لازم يكون «المخزن» ومش في عهدة حد.',
-        '8. الخلية الفاضية معناها «من غير تغيير» ومابتمسحش قيمة موجودة. وغياب أي سجل من الملف مابيمسحوش من النظام.',
-        '9. التوقيعات وحالة التوقيع والإقرارات الموقّعة وكلمات المرور والصلاحيات مابتتستوردش من الملف. ورقة «السندات» للمراجعة بس. مرتجع العهد بيتعمل من النظام.',
-        '10. قبل الحفظ النظام بيعرض معاينة: الجديد والموجود والتعديلات والأخطاء برقم الصف والعمود. ولو فيه خطأ واحد مفيش أي حاجة بتتحفظ.',
-        '11. الوضع الافتراضي «إضافة سجلات جديدة فقط». تحديث السجلات الموجودة اختيار منفصل لمدير النظام، وبيظهر فيه كل تعديل قبل التأكيد.',
-        '12. رفع نفس الملف تاني مابيكررش البيانات: الموظف بيتعرف بكوده، والصنف بكوده أو برقمه التسلسلي، والعهدة بالموظف والصنف.',
+        '1. الشكل مطابق تمامًا لتصدير النظام: أسماء الأوراق والأعمدة وترتيبها نفسها. لا تغيّر أسماء الأوراق ولا عناوين الأعمدة ولا ترتيبها، ولا تحذف ورقة «تعليمات».',
+        '2. أضف السجلات الجديدة في صفوف جديدة أسفل البيانات. اترك الصفوف الموجودة كما هي أو احذفها من الملف، ولن تُحذف من النظام.',
+        '3. العناوين الخضراء المعلَّمة بـ * مطلوبة للسجل الجديد، والزرقاء اختيارية، والرمادية (للقراءة فقط / تلقائي) يملؤها النظام ويُتجاهل أي تعديل فيها.',
+        '4. التواريخ بالشكل 2026-10-29 (سنة-شهر-يوم). ويُقبل أيضًا 29/10/2026 أو تاريخ Excel عادي.',
+        '5. الأكواد والأرقام التسلسلية وIMEI وTID وMID وأرقام الهاتف والرقم القومي تُكتب كنص حتى لا تضيع الأصفار في أولها. الأعمدة منسّقة كنص مسبقًا، وإذا كنت تلصق من ملف آخر فاستخدم «لصق القيم فقط».',
+        '6. الربط بين الأوراق بالأكواد وليس بأرقام الصفوف: تشير العهدة إلى «كود الموظف» و«كود الأصل» أو الرقم التسلسلي، وتشير ماكينة POS إلى كود الشريحة أو رقم الخط.',
+        '7. عهدة جديدة: في ورقة «العهد» اترك «رقم سند التسليم» فارغًا. تُجمع صفوف الموظف نفسه بالتاريخ نفسه في سند تسليم واحد «بانتظار التوقيع». يجب أن يكون الصنف في «المخزن» وليس في عهدة أحد.',
+        '8. الخلية الفارغة تعني «بدون تغيير» ولا تحذف قيمة موجودة. وغياب أي سجل من الملف لا يحذفه من النظام.',
+        '9. التوقيعات وحالة التوقيع والإقرارات الموقّعة وكلمات المرور والصلاحيات لا تُستورد من الملف. ورقة «السندات» للمراجعة فقط. يتم مرتجع العهد من النظام.',
+        '10. قبل الحفظ يعرض النظام معاينة: الجديد والموجود والتعديلات والأخطاء برقم الصف والعمود. وإذا وُجد خطأ واحد لا يُحفظ أي شيء.',
+        '11. الوضع الافتراضي «إضافة سجلات جديدة فقط». تحديث السجلات الموجودة خيار منفصل لمدير النظام، ويظهر فيه كل تعديل قبل التأكيد.',
+        '12. رفع الملف نفسه مرة أخرى لا يكرر البيانات: يُعرَّف الموظف بكوده، والصنف بكوده أو برقمه التسلسلي، والعهدة بالموظف والصنف.',
     ] as $line) {
         // السطر متدمج على عرض الورقة كلها وبيلف، علشان مايتقصّش في Excel
         $merges[] = [count($rows), 0, 5];
@@ -274,7 +274,7 @@ function dx_imports_dir()
         $dir = dirname(cfg('db')['sqlite_path'] ?? (__DIR__ . '/data/custody.sqlite')) . '/imports';
     }
     if (!is_dir($dir) && !@mkdir($dir, 0700, true)) {
-        throw new DxError('تعذر إنشاء فولدر ملفات الاستيراد على السيرفر');
+        throw new DxError('تعذر إنشاء مجلد ملفات الاستيراد على الخادم');
     }
     return $dir;
 }
@@ -298,7 +298,7 @@ function dx_read($path)
         }
     }
     if ($version === null) {
-        throw new DxError('الملف ده مش من قالب النظام (مفيش ورقة «' . DX_INFO_SHEET . '» فيها إصدار القالب). نزّل «قالب الاستيراد» أو «تصدير البيانات» من النظام واملاه.');
+        throw new DxError('هذا الملف ليس من قالب النظام (لا توجد ورقة «' . DX_INFO_SHEET . '» فيها إصدار القالب). نزّل «قالب الاستيراد» أو «تصدير البيانات» من النظام واملأه.');
     }
     if ($version !== DX_VERSION) {
         throw new DxError('إصدار القالب في الملف (' . $version . ') مختلف عن إصدار النظام (' . DX_VERSION . '). نزّل قالب جديد وانقل البيانات عليه.');
@@ -307,7 +307,7 @@ function dx_read($path)
     foreach (dx_spec() as $key => $sh) {
         $known[$sh['name']] = true;
         if (!isset($book['sheets'][$sh['name']])) {
-            $out['warnings'][] = ['sheet' => $sh['name'], 'row' => '', 'col' => '', 'msg' => 'الورقة مش موجودة في الملف، واتعدّت'];
+            $out['warnings'][] = ['sheet' => $sh['name'], 'row' => '', 'col' => '', 'msg' => 'الورقة غير موجودة في الملف، وتم تخطيها'];
             continue;
         }
         $rows = $book['sheets'][$sh['name']];
@@ -320,7 +320,7 @@ function dx_read($path)
             if ($want !== $got) {
                 $bad = true;
                 $out['errors'][] = ['sheet' => $sh['name'], 'row' => 1, 'col' => xlsx_col($i),
-                    'msg' => $want === '' ? 'عمود زيادة «' . $got . '» مش موجود في القالب' : 'عنوان العمود المفروض «' . $want . '»' . ($got === '' ? ' والخانة فاضية' : ' ولقيت «' . $got . '»')];
+                    'msg' => $want === '' ? 'عمود زائد «' . $got . '» غير موجود في القالب' : 'عنوان العمود يجب أن يكون «' . $want . '»' . ($got === '' ? ' والخانة فارغة' : ' والموجود «' . $got . '»')];
             }
         }
         if ($bad || !empty($sh['readonly'])) {
@@ -350,7 +350,7 @@ function dx_read($path)
     }
     foreach ($book['sheets'] as $name => $rows) {
         if (!isset($known[$name]) && $rows) {
-            $out['warnings'][] = ['sheet' => $name, 'row' => '', 'col' => '', 'msg' => 'ورقة مش من القالب، واتجاهلت'];
+            $out['warnings'][] = ['sheet' => $name, 'row' => '', 'col' => '', 'msg' => 'ورقة ليست من القالب، وتم تجاهلها'];
         }
     }
     return $out;
@@ -450,13 +450,13 @@ class DxPlan
         if ($kind === 'number') {
             $n = str_replace([',', '٬', ' '], '', $v);
             if (!is_numeric($n) || $n < 0) {
-                $this->err($key, $r['row'], $c['key'], 'لازم يكون رقم أكبر من أو يساوي صفر');
+                $this->err($key, $r['row'], $c['key'], 'يجب أن يكون رقمًا أكبر من أو يساوي صفرًا');
                 return null;
             }
             return (string)round((float)$n, 2);
         }
         if ($kind === 'list' && !in_array($v, $c['list'], true)) {
-            $this->err($key, $r['row'], $c['key'], 'القيمة «' . $v . '» مش من القيم المسموحة: ' . implode('، ', $c['list']));
+            $this->err($key, $r['row'], $c['key'], 'القيمة «' . $v . '» ليس من القيم المسموحة: ' . implode('، ', $c['list']));
             return null;
         }
         return $v;
@@ -549,7 +549,7 @@ function dx_plan(array $data, $mode)
         }
         $active = $v['active'] === '' ? null : ($v['active'] === 'نشط' ? 1 : 0);
         if ($v['department'] !== '' && !isset($deptByName[$v['department']])) {
-            $P->err('employees', $n, 'department', 'القسم «' . $v['department'] . '» مش موجود في شجرة الإدارات. ضيفه من سيستم الـ HR الأول');
+            $P->err('employees', $n, 'department', 'القسم «' . $v['department'] . '» غير موجود في شجرة الإدارات. أضفه من نظام الـ HR أولًا');
             continue;
         }
         $ex = null;
@@ -568,7 +568,7 @@ function dx_plan(array $data, $mode)
                 $ex = $codeless[$v['name']][0];
             }
             if (!$ex) {
-                $P->err('employees', $n, 'code', 'كود الموظف مطلوب. لو الموظف موجود في النظام من غير كود، ضيفله كود من بروفايله في سيستم الـ HR الأول');
+                $P->err('employees', $n, 'code', 'كود الموظف مطلوب. إذا كان الموظف مسجلًا في النظام بدون كود، فأضف له كودًا من ملفه في نظام الـ HR أولًا');
                 continue;
             }
         }
@@ -630,7 +630,7 @@ function dx_plan(array $data, $mode)
             continue;
         }
         if (isset($set['active']) && !$set['active'] && !empty($holding[$ex['id']])) {
-            $P->err('employees', $n, 'active', 'لا يمكن إيقاف موظف لديه عهدة قائمة، اعمل مرتجع للعهدة الأول');
+            $P->err('employees', $n, 'active', 'لا يمكن إيقاف موظف لديه عهدة قائمة، نفّذ مرتجعًا للعهدة أولًا');
             continue;
         }
         $P->ops['emp_upd'][] = ['row' => $n, 'id' => (int)$ex['id'], 'set' => $set];
@@ -700,7 +700,7 @@ function dx_plan(array $data, $mode)
                 $seenICode[$code] = dx_spec()[$key]['name'] . ' صف ' . $n;
                 $ex = $iByCode[$code] ?? null;
                 if (!$ex && $serial !== '' && isset($iBySerial[$serial])) {
-                    $P->err($key, $n, 'serial_no', $serialLabel . ' «' . $serial . '» مسجل بالفعل للصنف ' . $iBySerial[$serial]['code'] . '. اكتب كوده أو سيب الكود فاضي');
+                    $P->err($key, $n, 'serial_no', $serialLabel . ' «' . $serial . '» مسجل بالفعل للصنف ' . $iBySerial[$serial]['code'] . '. اكتب كوده أو اترك الكود فارغًا');
                     continue;
                 }
             } elseif ($serial === '') {
@@ -710,7 +710,7 @@ function dx_plan(array $data, $mode)
                 $ex = $iBySerial[$serial] ?? null;
             }
             if ($ex && $ex['type'] !== $t) {
-                $P->err($key, $n, $code !== '' ? 'code' : 'serial_no', 'الصنف ' . $ex['code'] . ' مسجل كـ «' . type_label($ex['type']) . '» مش «' . $def['label'] . '». حطه في ورقته');
+                $P->err($key, $n, $code !== '' ? 'code' : 'serial_no', 'الصنف ' . $ex['code'] . ' مسجل كـ «' . type_label($ex['type']) . '» وليس «' . $def['label'] . '». ضعه في ورقته');
                 continue;
             }
             if ($serial !== '') {
@@ -738,7 +738,7 @@ function dx_plan(array $data, $mode)
                     $parts = array_values(array_filter(array_map('trim', preg_split('/[،,;\n]+/u', $v[$k]))));
                     $badOpt = array_diff($parts, $f['options']);
                     if ($badOpt) {
-                        $P->err($key, $n, $k, '«' . implode('، ', $badOpt) . '» مش من القيم المسموحة: ' . implode('، ', $f['options']));
+                        $P->err($key, $n, $k, '«' . implode('، ', $badOpt) . '» ليس من القيم المسموحة: ' . implode('، ', $f['options']));
                         $bad = true;
                         continue;
                     }
@@ -752,7 +752,7 @@ function dx_plan(array $data, $mode)
                 [$fv, $e] = type_field_check($check, $v[$k]);
                 if ($e !== null) {
                     $cell = $r['v'][$k] ?? null;
-                    $P->err($key, $n, $k, $e . ($cell && $cell['num'] && !empty($f['pattern']) ? ' (القيمة اتسجلت في Excel كرقم؛ نسّق الخانة كنص واكتبها تاني)' : ''));
+                    $P->err($key, $n, $k, $e . ($cell && $cell['num'] && !empty($f['pattern']) ? ' (سُجّلت القيمة في Excel كرقم؛ نسّق الخانة كنص واكتبها مرة أخرى)' : ''));
                     $bad = true;
                     continue;
                 }
@@ -767,7 +767,7 @@ function dx_plan(array $data, $mode)
             }
             $lifeV = $v['useful_life_months'] ?? '';
             if ($lifeV !== '' && (!ctype_digit((string)$lifeV) || (int)$lifeV < 1 || (int)$lifeV > 600)) {
-                $P->err($key, $n, 'useful_life_months', 'العمر الافتراضي بالشهور: رقم صحيح من 1 لـ 600 (مثال: 36 = 3 سنين)');
+                $P->err($key, $n, 'useful_life_months', 'العمر الافتراضي بالشهور: رقم صحيح من 1 إلى 600 (مثال: 36 = 3 سنوات)');
                 $bad = true;
             }
             if ($bad) {
@@ -776,11 +776,11 @@ function dx_plan(array $data, $mode)
             $label = [$code !== '' ? $code : ($ex['code'] ?? $serial), item_name($t, $cols + ['brand' => $ex['brand'] ?? '', 'model' => $ex['model'] ?? ''], $specs)];
             if (!$ex) {
                 if (!isset(active_types()[$t])) {
-                    $P->err($key, $n, $code !== '' ? 'code' : 'serial_no', 'نوع «' . $def['label'] . '» متوقف حاليًا، ومينفعش تضيف أصناف جديدة منه. تقدر تعدّل الموجود بس');
+                    $P->err($key, $n, $code !== '' ? 'code' : 'serial_no', 'نوع «' . $def['label'] . '» متوقف حاليًا، ولا يمكن إضافة أصناف جديدة منه. يمكنك تعديل الموجود فقط');
                     continue;
                 }
                 if (in_array($v['status'], ASSIGNED_STATUSES, true)) {
-                    $P->err($key, $n, 'status', 'حالة «' . $v['status'] . '» بتتحدد لوحدها (من ورقة العهد أو طلبات الصيانة). اكتب «المخزن» أو سيبها فاضية');
+                    $P->err($key, $n, 'status', 'حالة «' . $v['status'] . '» تُحدَّد تلقائيًا (من ورقة العهد أو طلبات الصيانة). اكتب «المخزن» أو اتركها فارغة');
                     continue;
                 }
                 $idx = count($P->ops['item_new']);
@@ -843,11 +843,11 @@ function dx_plan(array $data, $mode)
             }
             if ($upd && $changes) {
                 if ($ex['status'] === ST_LOST) {
-                    $P->err($key, $n, $code !== '' ? 'code' : 'serial_no', 'الصنف ' . $ex['code'] . ' مفقود، ومينفعش يتعدل. مدير النظام بس يقدر يرجعه للمخزن من النظام');
+                    $P->err($key, $n, $code !== '' ? 'code' : 'serial_no', 'الصنف ' . $ex['code'] . ' مفقود، ولا يمكن تعديله. مدير النظام فقط يمكنه إعادته للمخزن من النظام');
                     continue;
                 }
                 if (isset($set['status']) && (in_array($ex['status'], ASSIGNED_STATUSES, true) || in_array($set['status'], ASSIGNED_STATUSES, true))) {
-                    $P->err($key, $n, 'status', in_array($ex['status'], ASSIGNED_STATUSES, true) ? 'الصنف في عهدة موظف، وحالته بتتغير بالمرتجع أو الصيانة من النظام بس' : 'حالة «' . $set['status'] . '» بتتحدد لوحدها من ورقة العهد أو طلبات الصيانة');
+                    $P->err($key, $n, 'status', in_array($ex['status'], ASSIGNED_STATUSES, true) ? 'الصنف في عهدة موظف، وتتغير حالته بالمرتجع أو الصيانة من النظام فقط' : 'حالة «' . $set['status'] . '» تُحدَّد تلقائيًا من ورقة العهد أو طلبات الصيانة');
                     continue;
                 }
                 if (isset($set['serial_no']) && isset($iBySerial[$set['serial_no']]) && (int)$iBySerial[$set['serial_no']]['id'] !== (int)$ex['id']) {
@@ -877,20 +877,20 @@ function dx_plan(array $data, $mode)
         $target = $itemRef['c:' . $p['value']] ?? $itemRef['s:' . $p['value']] ?? null;
         $rowKey = $p['sheet'] . ':' . $p['row'];
         if (!$target || $target['type'] !== $f['ref_type']) {
-            $P->err($p['sheet'], $p['row'], $p['field'], '«' . $p['value'] . '» مش ' . type_label($f['ref_type']) . ' موجودة في النظام أو في الملف');
+            $P->err($p['sheet'], $p['row'], $p['field'], '«' . $p['value'] . '» ليس ' . type_label($f['ref_type']) . ' موجودة في النظام أو في الملف');
             unset($P->ops['_rows'][$rowKey]);
             continue;
         }
         $simKey = $target['id'] ? 'id:' . $target['id'] : 'new:' . $target['new'];
         if (isset($seenSim[$simKey])) {
-            $P->err($p['sheet'], $p['row'], $p['field'], 'الشريحة «' . $p['value'] . '» مربوطة بجهاز تاني في الملف (' . $seenSim[$simKey] . ')');
+            $P->err($p['sheet'], $p['row'], $p['field'], 'الشريحة «' . $p['value'] . '» مرتبطة بجهاز آخر في الملف (' . $seenSim[$simKey] . ')');
             unset($P->ops['_rows'][$rowKey]);
             continue;
         }
         $seenSim[$simKey] = dx_spec()[$p['sheet']]['name'] . ' صف ' . $p['row'];
         $selfId = $p['ex'] ? (int)$p['ex']['id'] : 0;
         if ($target['id'] && isset($linkedBy[$target['id']]) && (int)$linkedBy[$target['id']]['id'] !== $selfId) {
-            $P->err($p['sheet'], $p['row'], $p['field'], 'الشريحة مربوطة بالفعل بالجهاز ' . $linkedBy[$target['id']]['code'] . '، ولا يمكن ربطها بأكتر من جهاز');
+            $P->err($p['sheet'], $p['row'], $p['field'], 'الشريحة مرتبطة بالفعل بالجهاز ' . $linkedBy[$target['id']]['code'] . '، ولا يمكن ربطها بأكثر من جهاز');
             unset($P->ops['_rows'][$rowKey]);
             continue;
         }
@@ -964,13 +964,13 @@ function dx_plan(array $data, $mode)
             // سطر عهدة محفوظ: بيتعرف برقم السند والصنف، ومابيتعدلش من الملف
             $h = $hByDoc[$v['out_doc']] ?? null;
             if (!$h) {
-                $P->err('custody', $n, 'out_doc', 'رقم سند التسليم «' . $v['out_doc'] . '» مش موجود. للعهدة الجديدة سيب الخانة فاضية');
+                $P->err('custody', $n, 'out_doc', 'رقم سند التسليم «' . $v['out_doc'] . '» غير موجود. للعهدة الجديدة اترك الخانة فارغة');
                 continue;
             }
             $line = $item && $item['id'] ? q_one('SELECT c.*, e.code AS employee_code FROM custody c JOIN employees e ON e.id = c.employee_id
                 WHERE c.out_handover_id = ? AND c.item_id = ?', [$h['id'], $item['id']]) : null;
             if (!$line) {
-                $P->err('custody', $n, 'item', 'الصنف «' . $v['item'] . '» مش في سند التسليم ' . $v['out_doc']);
+                $P->err('custody', $n, 'item', 'الصنف «' . $v['item'] . '» ليس في سند التسليم ' . $v['out_doc']);
                 continue;
             }
             $changes = [];
@@ -999,15 +999,15 @@ function dx_plan(array $data, $mode)
         }
         $emp = $empRef[$v['employee_code']] ?? null;
         if (!$emp) {
-            $P->err('custody', $n, 'employee_code', 'كود الموظف «' . $v['employee_code'] . '» مش موجود في النظام ولا في ورقة الموظفين');
+            $P->err('custody', $n, 'employee_code', 'كود الموظف «' . $v['employee_code'] . '» غير موجود في النظام ولا في ورقة الموظفين');
             continue;
         }
         if (empty($emp['hired'])) {
-            $P->err('custody', $n, 'employee_code', 'الموظف ' . $emp['name'] . ' لسه ماتعيّنش من سيستم الـ HR (مالوش إدارة أو مش نشط)، ومينفعش يستلم عهدة');
+            $P->err('custody', $n, 'employee_code', 'الموظف ' . $emp['name'] . ' لم يُعيَّن بعد من نظام الـ HR (ليس له إدارة أو غير نشط)، ولا يمكنه استلام عهدة');
             continue;
         }
         if (!$item) {
-            $P->err('custody', $n, 'item', '«' . $v['item'] . '» مش موجود في النظام ولا في أوراق الأصناف');
+            $P->err('custody', $n, 'item', '«' . $v['item'] . '» غير موجود في النظام ولا في أوراق الأصناف');
             continue;
         }
         $label = [$v['employee_code'] . ' ← ' . $v['item'], $emp['name'] . ' — ' . $item['label']];
@@ -1018,20 +1018,20 @@ function dx_plan(array $data, $mode)
                 $P->counts['custody']['same']++;
                 continue;
             }
-            $P->err('custody', $n, 'item', 'الصنف في عهدة ' . $a['name'] . ($a['code'] ? ' (' . $a['code'] . ')' : '') . ' من ' . $a['assigned_at'] . ' بالسند ' . $a['doc_no'] . '. اعمل مرتجع الأول');
+            $P->err('custody', $n, 'item', 'الصنف في عهدة ' . $a['name'] . ($a['code'] ? ' (' . $a['code'] . ')' : '') . ' من ' . $a['assigned_at'] . ' بالسند ' . $a['doc_no'] . '. نفّذ المرتجع أولًا');
             continue;
         }
         $itemKey = $item['id'] ? 'id:' . $item['id'] : 'new:' . $item['new'];
         if (isset($assignedInFile[$itemKey])) {
-            $P->err('custody', $n, 'item', 'الصنف متسلّم في صف تاني في نفس الملف (صف ' . $assignedInFile[$itemKey] . ')، ومينفعش يبقى في أكتر من عهدة');
+            $P->err('custody', $n, 'item', 'الصنف مُسلَّم في صف آخر في الملف نفسه (صف ' . $assignedInFile[$itemKey] . ')، ولا يمكن أن يكون في أكثر من عهدة');
             continue;
         }
         if (!$emp['active']) {
-            $P->err('custody', $n, 'employee_code', 'الموظف ' . $emp['name'] . ' موقوف، ومينفعش يستلم عهدة');
+            $P->err('custody', $n, 'employee_code', 'الموظف ' . $emp['name'] . ' موقوف، ولا يمكنه استلام عهدة');
             continue;
         }
         if ($item['status'] !== ST_STORE) {
-            $P->err('custody', $n, 'item', 'حالة الصنف «' . $item['status'] . '» ولا يمكن تسليمه. لازم يكون في «المخزن»');
+            $P->err('custody', $n, 'item', 'حالة الصنف «' . $item['status'] . '» ولا يمكن تسليمه. يجب أن يكون في «المخزن»');
             continue;
         }
         if ($v['assigned_at'] > today()) {
@@ -1198,10 +1198,10 @@ function dx_report_workbook(array $meta)
         $kv('وقت المعاينة', $meta['created_at']),
         $kv('الوضع', $s['mode'] === 'update' ? 'إضافة وتحديث السجلات الموجودة' : 'إضافة سجلات جديدة فقط'),
         $kv('النتيجة', ['done' => 'تم الاستيراد ' . ($meta['done_at'] ?? ''), 'failed' => 'فشل الاستيراد ولم يُحفظ أي شيء: ' . ($meta['fail_msg'] ?? '')][$meta['status']] ??
-            ($s['errors'] ? 'مرفوض: فيه ' . $s['totals']['errors'] . ' خطأ ولم يُحفظ أي شيء' : 'معاينة فقط، لم يُحفظ أي شيء')),
+            ($s['errors'] ? 'مرفوض: يوجد ' . $s['totals']['errors'] . ' خطأ ولم يُحفظ أي شيء' : 'معاينة فقط، لم يُحفظ أي شيء')),
         [],
         [['v' => 'الورقة', 's' => XS_HEAD_OPT], ['v' => 'جديد', 's' => XS_HEAD_OPT], ['v' => 'موجود بدون تغيير', 's' => XS_HEAD_OPT],
-            ['v' => 'تعديلات', 's' => XS_HEAD_OPT], ['v' => 'تعديلات اتجاهلت', 's' => XS_HEAD_OPT], ['v' => 'أخطاء', 's' => XS_HEAD_OPT]],
+            ['v' => 'تعديلات', 's' => XS_HEAD_OPT], ['v' => 'تعديلات تم تجاهلها', 's' => XS_HEAD_OPT], ['v' => 'أخطاء', 's' => XS_HEAD_OPT]],
     ];
     foreach ($s['sheets'] as $sh) {
         $rows[] = [$sh['name'], $sh['new'], $sh['same'], $sh['update'], $sh['ignored'], $sh['errors']];
@@ -1239,6 +1239,6 @@ function dx_report_workbook(array $meta)
         return $out;
     };
     $sheets[] = $table('التعديلات', ['الورقة', 'الصف', 'الكود', 'العمود', 'القيمة الحالية', 'القيمة الجديدة'], $diff($s['updates']), [20, 8, 20, 26, 26, 26]);
-    $sheets[] = $table('تعديلات اتجاهلت', ['الورقة', 'الصف', 'الكود', 'العمود', 'القيمة في النظام', 'القيمة في الملف'], $diff($s['ignored']), [20, 8, 20, 26, 26, 26]);
+    $sheets[] = $table('تعديلات تم تجاهلها', ['الورقة', 'الصف', 'الكود', 'العمود', 'القيمة في النظام', 'القيمة في الملف'], $diff($s['ignored']), [20, 8, 20, 26, 26, 26]);
     return $sheets;
 }

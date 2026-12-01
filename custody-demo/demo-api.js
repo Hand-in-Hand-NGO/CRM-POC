@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v24';
+    var KEY = 'custody-demo-v25';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -15,27 +15,27 @@
     var PERMS = {
         system: { section: 'system', label: 'الدخول على نظام الأصول (لوحة المتابعة، الأصول، الأصناف) — مشاهدة' },
         edit: { section: 'system', label: 'تسليم ومرتجع ونقل، وإضافة وتعديل الأصناف والأصول، ورفع الإقرارات' },
-        'delete': { section: 'system', label: 'حذف الأصناف (اللي مالهاش سجل عهد)' },
+        'delete': { section: 'system', label: 'حذف الأصناف (التي ليس لها سجل عهد)' },
         excel: { section: 'system', label: 'استيراد وتصدير Excel' },
         users: { section: 'users', label: 'إدارة المستخدمين وصلاحياتهم' },
         log: { section: 'users', label: 'سجل العمليات' },
-        settings: { section: 'system', label: 'إعدادات الأصناف وحقولها (جوه نظام الأصول)' },
+        settings: { section: 'system', label: 'إعدادات الأصناف وحقولها (ضمن نظام الأصول)' },
         maint: { section: 'system', label: 'طلبات الصيانة (IT): تحديد العطل ومدة الصيانة وإنهاء الطلب' },
-        self: { section: 'portal', label: 'عهدتي: يشوف العهدة اللي معاه ويطلب صيانة (لازم الحساب يكون مربوط بموظف)' },
-        hr_view: { section: 'hr', label: 'الدخول على سيستم الـ HR: الهيكل التنظيمي والموظفين وعهدهم — مشاهدة' },
+        self: { section: 'portal', label: 'عهدتي: يطّلع على العهدة التي معه ويطلب الصيانة (يجب أن يكون الحساب مرتبطًا بموظف)' },
+        hr_view: { section: 'hr', label: 'الدخول على نظام الـ HR: الهيكل التنظيمي والموظفين وعهدهم — مشاهدة' },
         hr_salary: { section: 'hr', label: 'عرض المرتبات والتأمينات وتعديلها' },
         hr_structure: { section: 'hr', label: 'تعديل الهيكل: إضافة وتعديل ونقل الإدارات ومديريها' },
         hr_place: { section: 'hr', label: 'تسكين الموظفين: الإدارة والمسمى ومدير الإدارة' },
         hr_hire: { section: 'hr', label: 'تعيين موظفين وإجراءات التعيين' },
         hr_leave: { section: 'hr', label: 'إنهاء الخدمة وإخلاء الطرف' },
-        hr_docs: { section: 'hr', label: 'بروفايل الموظف: العقود والأوراق (عرض ورفع)' },
-        hr_incentives: { section: 'hr', label: 'الحوافز الشهرية والبونس: إضافة الحوافز، وتقييم أي موظف (محتاجة عرض المرتبات)' },
+        hr_docs: { section: 'hr', label: 'ملف الموظف: العقود والأوراق (عرض ورفع)' },
+        hr_incentives: { section: 'hr', label: 'الحوافز الشهرية والبونس: إضافة الحوافز، وتقييم أي موظف (تتطلب عرض المرتبات)' },
         hr_export: { section: 'hr', label: 'تصدير بيانات الموظفين Excel (من الهيكل التنظيمي)' },
         hr_rate_all: { section: 'hr', label: 'تقييم أي موظف (الـ HR): نسبة التقييم السنوي لكل الموظفين' },
-        hr_rate: { section: 'hr', label: 'تقييم فريقي: مدير الإدارة بيقيّم الموظفين اللي تحته (الحساب لازم يكون مربوط بالموظف المدير)' },
+        hr_rate: { section: 'hr', label: 'تقييم فريقي: يقيّم مدير الإدارة الموظفين التابعين له (يجب أن يكون الحساب مرتبطًا بالموظف المدير)' },
         hr_settings: { section: 'hr', label: 'إعدادات التأمينات' }
     };
-    var SECTIONS = { system: 'نظام الأصول', hr: 'سيستم الـ HR', users: 'المستخدمين', portal: 'عهدتي' };
+    var SECTIONS = { system: 'نظام الأصول', hr: 'نظام الـ HR', users: 'المستخدمين', portal: 'عهدتي' };
     var HR_SUBPERMS = ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export', 'hr_settings'];
     var MAINT_STATUSES = { 'new': 'جديد', in_progress: 'جاري التنفيذ', done: 'تم الإصلاح', rejected: 'مرفوض' };
     // نسخة من غير فلوس في الـ HR (نفس 'hr_money' => false): صلاحيات الفلوس مش موجودة لأي حد
@@ -102,7 +102,7 @@
         db.scans = []; db.seq.scans = 0;
         [['E001', 'أحمد محمد عبد الله', 'الهندسة', 'مهندس تركيب', 'القاهرة', '01012345678'],
          ['E002', 'منى علي حسن', 'المصنع', 'فني تصنيع', 'القاهرة', '01123456789'],
-         ['E003', 'كريم حسن مصطفى', 'خدمة العملاء', 'مسؤول كول سنتر', 'القاهرة', '01234567890'],
+         ['E003', 'كريم حسن مصطفى', 'خدمة العملاء', 'مسؤول مركز الاتصال', 'القاهرة', '01234567890'],
          ['E004', 'سارة إبراهيم', 'الزيارات', 'أخصائي زيارات', 'الجيزة', '01098765432'],
          ['E005', 'محمود السيد', 'الصيانة', 'فني صيانة', 'الإسكندرية', '01512345678'],
          ['E006', 'ياسمين خالد', 'الاستقبال', 'موظف استقبال', 'القاهرة', '01011122233'],
@@ -111,7 +111,7 @@
             db.employees.push({ id: i + 1, code: e[0], name: e[1], national_id: '2' + pad(90010112345 + i * 7, 13).slice(0, 13), department: e[2], job_title: e[3], branch: e[4], phone: e[5], email: '', active: 1, notes: '', created_at: now() });
         });
         db.seq.employees = 7;
-        // سيستم الـ HR: شجرة الإدارات والتسكين والمرتبات (بيانات تجريبية)
+        // نظام الـ HR: شجرة الإدارات والتسكين والمرتبات (بيانات تجريبية)
         db.depts = [[1, 'الإدارة العليا', null], [2, 'الإدارة', 1], [3, 'العمليات', 1], [4, 'الهندسة', 3], [5, 'المصنع', 3], [6, 'الصيانة', 3], [7, 'الزيارات', 3],
             [8, 'خدمة العملاء', 1], [9, 'الاستقبال', 2], [10, 'الموارد البشرية', 1]].map(function (d) { return { id: d[0], name: d[1], parent_id: d[2] }; });
         db.seq.depts = 10;
@@ -135,10 +135,10 @@
         // التقييم السنوي (نسبة البونس) والحوافز الشهرية
         db.hr_bonus = { months: 2 };
         var Y = +today().slice(0, 4), M = today().slice(0, 7);
-        db.evals = [[1, Y, 90, 'أداء ممتاز في التركيبات'], [2, Y, 75, ''], [4, Y, 100, 'تجاوزت التارجت'], [7, Y, 85, ''], [1, Y - 1, 80, ''], [4, Y - 1, 95, '']]
+        db.evals = [[1, Y, 90, 'أداء ممتاز في التركيبات'], [2, Y, 75, ''], [4, Y, 100, 'تجاوزت المستهدف'], [7, Y, 85, ''], [1, Y - 1, 80, ''], [4, Y - 1, 95, '']]
             .map(function (v, i) { return { id: i + 1, employee_id: v[0], year: v[1], pct: v[2], notes: v[3], rated_by: v[0] === 7 ? 1 : 10, rated_at: (v[1] === Y ? today(-3) : (Y - 1) + '-12-20') + ' 12:00:00' }; });
         db.seq.evals = db.evals.length;
-        db.incentives = [[4, M, 1500, 'تحقيق تارجت الزيارات'], [1, M, 1000, 'شغل إضافي في التركيبات'], [6, M, 500, 'تغطية وردية'], [4, addMonths(M + '-01', -1).slice(0, 7), 1200, 'تحقيق التارجت']]
+        db.incentives = [[4, M, 1500, 'تحقيق مستهدف الزيارات'], [1, M, 1000, 'عمل إضافي في التركيبات'], [6, M, 500, 'تغطية وردية'], [4, addMonths(M + '-01', -1).slice(0, 7), 1200, 'تحقيق المستهدف']]
             .map(function (v, i) { return { id: i + 1, employee_id: v[0], month: v[1], amount: v[2], reason: v[3], created_by: 4, created_at: today(-2) + ' 10:00:00' }; });
         db.seq.incentives = db.incentives.length;
         // العقود: أول عقد وتجديداته (عقد قرب يخلص، وعقد خلص، وعقد غير محدد المدة)
@@ -188,7 +188,7 @@
         });
         sign(assign(1, [{ item_id: 1 }], today(-40), 'عهدة بداية العمل'), 'أحمد محمد عبد الله');
         sign(assign(5, [{ item_id: 3 }], today(-25), ''), 'محمود السيد');
-        sign(assign(4, [{ item_id: 2 }, { item_id: 6 }], today(-12), 'جهاز تاني للتدريب الميداني'), 'سارة إبراهيم');
+        sign(assign(4, [{ item_id: 2 }, { item_id: 6 }], today(-12), 'جهاز ثانٍ للتدريب الميداني'), 'سارة إبراهيم');
         sign(assign(7, [{ item_id: 4 }], today(-8), ''), 'عمرو فتحي');
         // أصل من الأثاث اتسلّم لموظف فبقى عهدة معاه
         sign(assign(7, [{ item_id: 14 }], today(-8), 'كرسي مكتب الإدارة'), 'عمرو فتحي');
@@ -196,23 +196,23 @@
         assign(3, [{ item_id: 10 }], today(-1), '');
         // سند عليه إقرار ورقي موقّع (Scan) بدل التوقيع الإلكتروني
         var h5 = assign(6, [{ item_id: 8 }], today(-6), 'جهاز الاستقبال');
-        storeScan(h5, { signed_on: today(-5), notes: 'اتعمل Scan من النسخة الورقية', source: 'images', pages: 1,
+        storeScan(h5, { signed_on: today(-5), notes: 'تم المسح الضوئي للنسخة الورقية', source: 'images', pages: 1,
             originals: [{ name: 'iqrar-page1.jpg', mime: 'image/jpeg', size: 182000 }] }, samplePdf(byId('handovers', h5)));
         var r = doReturn([{ custody_id: DB.custody.filter(function (c) { return c.item_id === 6; })[0].id, condition: 'يحتاج صيانة', status: ST_STORE, notes: 'الشاشة مكسورة' }], today(-2), '');
         sign(r, 'سارة إبراهيم');
         // طلبات صيانة تجريبية من "عهدتي"
         var c2 = DB.custody.filter(function (c) { return c.item_id === 2 && !c.in_handover_id; })[0];
-        DB.maint.push({ id: nextId('maint'), item_id: 2, employee_id: 4, custody_id: c2.id, requested_by: 7, problem: 'الكيبورد فيه زراير مش شغالة (حرف الألف والباء)', priority: 'عادي', status: 'new', response: '', fault: null, expected_days: null, started_at: null, handled_by: null, created_at: today(-1) + ' 10:15:00', updated_at: null, closed_at: null });
+        DB.maint.push({ id: nextId('maint'), item_id: 2, employee_id: 4, custody_id: c2.id, requested_by: 7, problem: 'بعض أزرار لوحة المفاتيح لا تعمل (حرفا الألف والباء)', priority: 'عادي', status: 'new', response: '', fault: null, expected_days: null, started_at: null, handled_by: null, created_at: today(-1) + ' 10:15:00', updated_at: null, closed_at: null });
         // طلب صيانة الـ IT بدأ فيه: الجهاز "جاري الصيانة"
         var c3 = DB.custody.filter(function (c) { return c.item_id === 3 && !c.in_handover_id; })[0];
-        DB.maint.push({ id: nextId('maint'), item_id: 3, employee_id: 5, custody_id: c3.id, requested_by: null, problem: 'الجهاز بيفصل لوحده بعد نص ساعة شغل', priority: 'عاجل', status: 'in_progress', response: 'الجهاز معانا في الـ IT', fault: 'المروحة مسدودة والجهاز بيسخن', expected_days: 2, started_at: today(-1) + ' 12:00:00', handled_by: 5, created_at: today(-2) + ' 09:30:00', updated_at: today(-1) + ' 12:00:00', closed_at: null });
+        DB.maint.push({ id: nextId('maint'), item_id: 3, employee_id: 5, custody_id: c3.id, requested_by: null, problem: 'الجهاز يتوقف تلقائيًا بعد نصف ساعة من التشغيل', priority: 'عاجل', status: 'in_progress', response: 'الجهاز لدى قسم الـ IT', fault: 'المروحة مسدودة وحرارة الجهاز ترتفع', expected_days: 2, started_at: today(-1) + ' 12:00:00', handled_by: 5, created_at: today(-2) + ' 09:30:00', updated_at: today(-1) + ' 12:00:00', closed_at: null });
         byId('items', 3).status = ST_MAINT;
         // أصناف هالكة ومفقودة علشان المسار يبان كامل
         byId('items', 7).status = ST_SCRAP; byId('items', 9).status = ST_LOST;
         var c1 = DB.custody.filter(function (c) { return c.item_id === 1 && !c.in_handover_id; })[0];
-        DB.maint.push({ id: nextId('maint'), item_id: 1, employee_id: 1, custody_id: c1.id, requested_by: 6, problem: 'البطارية بتخلص بسرعة جدًا', priority: 'عادي', status: 'done', response: 'اتغيرت البطارية', fault: 'البطارية ضعفت (صحتها 40%) ومحتاجة تتغير', expected_days: 3, started_at: today(-19) + ' 11:00:00', handled_by: 5, created_at: today(-20) + ' 09:00:00', updated_at: today(-16) + ' 13:00:00', closed_at: today(-16) + ' 13:00:00' });
+        DB.maint.push({ id: nextId('maint'), item_id: 1, employee_id: 1, custody_id: c1.id, requested_by: 6, problem: 'البطارية تنفد بسرعة كبيرة', priority: 'عادي', status: 'done', response: 'تم تغيير البطارية', fault: 'البطارية ضعيفة (كفاءتها 40%) وتحتاج إلى تغيير', expected_days: 3, started_at: today(-19) + ' 11:00:00', handled_by: 5, created_at: today(-20) + ' 09:00:00', updated_at: today(-16) + ' 13:00:00', closed_at: today(-16) + ' 13:00:00' });
         var c8 = DB.custody.filter(function (c) { return c.item_id === 8 && !c.in_handover_id; })[0];
-        DB.maint.push({ id: nextId('maint'), item_id: 8, employee_id: 6, custody_id: c8.id, requested_by: null, problem: 'الويندوز بيعمل ريستارت لوحده', priority: 'عاجل', status: 'in_progress', response: 'استلمنا الجهاز، وهنسلّمه بعد التسطيب', fault: 'ويندوز بايظ ومحتاج تسطيب من جديد', expected_days: 2, started_at: today(-4) + ' 12:00:00', handled_by: 5, created_at: today(-5) + ' 09:30:00', updated_at: today(-4) + ' 12:00:00', closed_at: null });
+        DB.maint.push({ id: nextId('maint'), item_id: 8, employee_id: 6, custody_id: c8.id, requested_by: null, problem: 'نظام ويندوز يعيد التشغيل تلقائيًا', priority: 'عاجل', status: 'in_progress', response: 'استلمنا الجهاز، وسنسلّمه بعد إعادة التثبيت', fault: 'نظام ويندوز تالف ويحتاج إلى إعادة تثبيت', expected_days: 2, started_at: today(-4) + ' 12:00:00', handled_by: 5, created_at: today(-5) + ' 09:30:00', updated_at: today(-4) + ' 12:00:00', closed_at: null });
         byId('items', 8).status = ST_MAINT;
         DB.log = [];
         log('إنشاء البيانات التجريبية', null, null, '');
@@ -232,7 +232,7 @@
     function fail(msg, code) { var e = new Error(msg); e.code = code || 400; throw e; }
     function str(v, max) { return String(v === undefined || v === null ? '' : v).trim().slice(0, max || 190); }
     function has(s, q) { return String(s || '').toLowerCase().indexOf(q.toLowerCase()) >= 0; }
-    // نفس like_filter في api.php: الخانة فاضية = مفيش فلتر، وإلا لازم واحدة من القيم فيها النص
+    // نفس like_filter في api.php: الخانة فارغة = مفيش فلتر، وإلا لازم واحدة من القيم فيها النص
     function likeOk(p, key, values) { var q = str(p[key]); return !q || values.some(function (v) { return has(v, q); }); }
     function copy(o) { return JSON.parse(JSON.stringify(o)); }
     // نفس decorate_item في lib.php
@@ -300,13 +300,13 @@
         var emp = byId('employees', empId);
         if (!emp) fail('اختر الموظف');
         if (!+emp.active) fail('هذا الموظف موقوف');
-        if (emp.hr_status === 'إخلاء طرف') fail('الموظف ده في إخلاء طرف، ومينفعش يستلم عهدة جديدة');
-        if (!emp.dept_id || emp.hr_status !== 'نشط') fail('الموظف ده لسه ماتعيّنش من سيستم الـ HR، ومينفعش يستلم عهدة قبل التعيين');
+        if (emp.hr_status === 'إخلاء طرف') fail('هذا الموظف في إخلاء طرف، ولا يمكنه استلام عهدة جديدة');
+        if (!emp.dept_id || emp.hr_status !== 'نشط') fail('هذا الموظف لم يُعيَّن بعد من نظام الـ HR، ولا يمكنه استلام عهدة قبل التعيين');
         if (!lines.length) fail('اختر صنفًا واحدًا على الأقل');
         lines.forEach(function (l) {
             var it = byId('items', l.item_id);
             if (!it) fail('صنف غير موجود');
-            if (it.status !== ST_STORE) fail('الصنف ' + it.code + ' - ' + it.name + ' حالته (' + it.status + ') ولا يمكن تسليمه. اللي في المخزن بس هو اللي بيتسلّم');
+            if (it.status !== ST_STORE) fail('الصنف ' + it.code + ' - ' + it.name + ' حالته (' + it.status + ') ولا يمكن تسليمه. يُسلَّم ما في المخزن فقط');
         });
         var hid = createHandover('out', emp.id, date, notes), seen = {};
         lines.forEach(function (l) {
@@ -335,7 +335,7 @@
             if (empId !== null && empId !== c.employee_id) fail('سند المرتجع يجب أن يكون لموظف واحد');
             if (date < c.assigned_at) fail('تاريخ المرتجع قبل تاريخ التسليم');
             var ci = byId('items', c.item_id);
-            if (ci.status === ST_MAINT) fail('الجهاز ' + ci.code + ' - ' + ci.name + ' جاري الصيانة دلوقتي. استنى لحد ما الـ IT يدوس «تم إنهاء الصيانة»');
+            if (ci.status === ST_MAINT) fail('الجهاز ' + ci.code + ' - ' + ci.name + ' قيد الصيانة حاليًا. انتظر حتى يضغط قسم الـ IT «تم إنهاء الصيانة»');
             empId = c.employee_id; rows.push([c, l, ci.status]);
         });
         var hid = createHandover('in', empId, date, notes);
@@ -347,7 +347,7 @@
             var pending = !transfer && r[2] !== ST_SIGN;
             c.in_handover_id = hid; c.returned_at = date; c.condition_in = cond; c.notes_in = str(l.notes, 500); c.return_status = pending ? st : null;
             var it = byId('items', c.item_id); it.status = transfer ? ST_STORE : (pending ? ST_SIGN : st); it.item_condition = cond;
-            DB.maint.forEach(function (m) { if (m.custody_id === c.id && m.status === 'new') $.extend(m, { status: 'rejected', response: 'الجهاز اترجع من الموظف قبل ما الصيانة تبدأ', closed_at: now(), updated_at: now() }); });
+            DB.maint.forEach(function (m) { if (m.custody_id === c.id && m.status === 'new') $.extend(m, { status: 'rejected', response: 'أُرجع الجهاز من الموظف قبل بدء الصيانة', closed_at: now(), updated_at: now() }); });
         });
         log('مرتجع عهدة', 'handover', hid, byId('employees', empId).name + ' - ' + rows.length + ' صنف');
         return hid;
@@ -612,15 +612,15 @@
             open_requests: DB.maint.filter(function (m) { return m.employee_id === e.id && (m.status === 'new' || m.status === 'in_progress'); }).length,
             employee: employeePublic(e), custody: rows, handovers: DB.handovers.filter(function (h) { return h.employee_id === e.id; }).reverse().map(function (h) { return { id: h.id, doc_no: h.doc_no, type: h.type, doc_date: h.doc_date, ack_at: h.ack_at, paper_signed_on: h.paper_signed_on }; }) };
     };
-    // بيانات الموظفين بقت مسؤولية سيستم الـ HR: هنا تعديل بيانات موظف موجود بس، والجديد من «تعيين موظف»
+    // بيانات الموظفين بقت مسؤولية نظام الـ HR: هنا تعديل بيانات موظف موجود بس، والجديد من «تعيين موظف»
     A['employees.save'] = function (p) {
         var id = +p.id || 0;
-        if (!id || !byId('employees', id)) fail('الموظف الجديد بيتعيّن من «تعيين موظف» في سيستم الـ HR');
+        if (!id || !byId('employees', id)) fail('يُعيَّن الموظف الجديد من «تعيين موظف» في نظام الـ HR');
         var row = { code: str(p.code, 64), name: str(p.name), national_id: str(p.national_id, 32), job_title: str(p.job_title), branch: str(p.branch),
             phone: str(p.phone, 32), email: str(p.email), notes: str(p.notes, 2000) };
         if (p.active !== undefined) row.active = +p.active ? 1 : 0;
         if (!row.name) fail('اسم الموظف مطلوب');
-        // القسم من شجرة الإدارات في سيستم الـ HR
+        // القسم من شجرة الإدارات في نظام الـ HR
         if (p.dept_id !== undefined) {
             var dd = +p.dept_id ? hrDeptRow(+p.dept_id) : null;
             if (+p.dept_id && !dd) fail('القسم غير موجود، حدّث الصفحة');
@@ -628,7 +628,7 @@
             var oldE = id && byId('employees', id); if (oldE && oldE.dept_id !== row.dept_id) row.is_manager = 0;
         }
         if (row.code && DB.employees.some(function (e) { return e.code === row.code && e.id !== id; })) fail('كود الموظف مستخدم لموظف آخر');
-        if (id && row.active === 0 && activeOf(id).length) fail('لا يمكن إيقاف موظف لديه عهدة قائمة، اعمل مرتجع للعهدة الأول');
+        if (id && row.active === 0 && activeOf(id).length) fail('لا يمكن إيقاف موظف لديه عهدة قائمة، نفّذ مرتجعًا للعهدة أولًا');
         $.extend(byId('employees', id), row); log('تعديل موظف', 'employee', id, row.name);
         return { id: id };
     };
@@ -682,14 +682,14 @@
         if (id && !old) fail('الصنف غير موجود', 404);
         var type = old ? old.type : str(p.type, 16);
         if (!TYPES[type]) fail('اختر نوع الصنف');
-        if (!old && !activeTypes()[type]) fail('نوع «' + TYPES[type].label + '» متوقف حاليًا، ومينفعش تضيف أصناف جديدة منه');
+        if (!old && !activeTypes()[type]) fail('نوع «' + TYPES[type].label + '» متوقف حاليًا، ولا يمكن إضافة أصناف جديدة منه');
         var tf = readTypeFields(type, p.specs || {});
         var row = $.extend({}, tf.cols, { code: str(p.code, 64), type: type, name: tf.name, specs: tf.specs,
             purchase_date: str(p.purchase_date, 10) || null, value: p.value === '' || p.value === undefined || p.value === null ? null : Math.round(+p.value * 100) / 100,
             item_condition: str(p.item_condition, 32) || 'جيد', location: str(p.location), notes: str(p.notes, 2000),
-            useful_life_months: (function () { var m = p.useful_life_months; if (m === '' || m === undefined || m === null || !+m) return null; m = parseInt(m, 10); if (!(m >= 1 && m <= 600)) fail('العمر الافتراضي من شهر لـ 50 سنة'); return m; })() });
+            useful_life_months: (function () { var m = p.useful_life_months; if (m === '' || m === undefined || m === null || !+m) return null; m = parseInt(m, 10); if (!(m >= 1 && m <= 600)) fail('العمر الافتراضي من شهر إلى 50 سنة'); return m; })() });
         var st = str(p.status, 32);
-        if (old && old.status === ST_LOST) fail('الصنف ده مفقود، ومينفعش يتعدل. مدير النظام بس يقدر يرجعه للمخزن الأول');
+        if (old && old.status === ST_LOST) fail('هذا الصنف مفقود، ولا يمكن تعديله. يجب أن يعيده مدير النظام إلى المخزن أولًا');
         if (old && ASSIGNED.indexOf(old.status) >= 0) st = old.status;
         else if (MANUAL.indexOf(st) < 0 && !(old && st === old.status)) st = old ? old.status : ST_STORE;
         row.status = st;
@@ -713,12 +713,12 @@
         var n = {}; STATUSES.forEach(function (s) { n[s] = 0; }); DB.items.forEach(function (i) { n[i.status] = (n[i.status] || 0) + 1; }); return n;
     };
     A['items.restore'] = function (p) {
-        var it = byId('items', p.id); if (!it || it.status !== ST_LOST) fail('الصنف ده مش مفقود، حدّث الصفحة');
+        var it = byId('items', p.id); if (!it || it.status !== ST_LOST) fail('هذا الصنف ليس مفقودًا، حدّث الصفحة');
         it.status = ST_STORE; log('إرجاع صنف مفقود للمخزن', 'item', it.id, it.code + ' ' + it.name); return { ok: true };
     };
     A['items.delete'] = function (p) {
         if (DB.custody.some(function (c) { return c.item_id === +p.id; })) fail('لا يمكن حذف صنف له سجل تسليم، يمكنك تغيير حالته إلى هالك');
-        if ((byId('items', p.id) || {}).status === ST_LOST) fail('الصنف ده مفقود، ومينفعش معاه أي إجراء غير إن مدير النظام يرجعه للمخزن');
+        if ((byId('items', p.id) || {}).status === ST_LOST) fail('هذا الصنف مفقود، ولا يُتاح عليه أي إجراء سوى أن يعيده مدير النظام إلى المخزن');
         var dev = DB.items.filter(function (x) { return x.linked_sim_id === +p.id; })[0];
         if (dev) fail('هذه الشريحة مرتبطة بالجهاز ' + dev.code + '، ألغِ الربط من بيانات الجهاز أولًا');
         DB.items = DB.items.filter(function (i) { return i.id !== +p.id; }); log('حذف صنف', 'item', +p.id); return { ok: true };
@@ -769,11 +769,11 @@
     A['titles.save'] = function (p) {
         var id = +p.id || 0, name = String(p.name || '').trim().slice(0, 100);
         if (name.length < 2) fail('اكتب اسم الوظيفة');
-        if (DB.titles.some(function (t) { return t.name === name && t.id !== id; })) fail('فيه وظيفة بنفس الاسم');
+        if (DB.titles.some(function (t) { return t.name === name && t.id !== id; })) fail('توجد وظيفة بالاسم نفسه');
         var perms = Object.keys(PERMS).filter(function (k) { return (p.perms || []).indexOf(k) >= 0; });
-        if (!perms.length) fail('اختار صلاحية واحدة على الأقل للوظيفة');
+        if (!perms.length) fail('اختر صلاحية واحدة على الأقل للوظيفة');
         var me = sessUser(), mine = userPerms(me);
-        if (me.role !== 'admin') { var extra = perms.filter(function (k) { return mine.indexOf(k) < 0 && k !== 'self'; }); if (extra.length) fail('مينفعش تدّي الوظيفة صلاحية مش معاك: ' + extra.map(function (k) { return PERMS[k].label; }).join('، ')); }
+        if (me.role !== 'admin') { var extra = perms.filter(function (k) { return mine.indexOf(k) < 0 && k !== 'self'; }); if (extra.length) fail('لا يمكنك منح الوظيفة صلاحية ليست لديك: ' + extra.map(function (k) { return PERMS[k].label; }).join('، ')); }
         if (id) { var t = DB.titles.filter(function (x) { return x.id === id; })[0]; if (!t) fail('الوظيفة غير موجودة', 404); t.name = name; t.perms = perms; }
         else { id = nextId('titles'); DB.titles.push({ id: id, name: name, perms: perms }); }
         var applied = 0;
@@ -784,26 +784,26 @@
             if (!u.employee_id) up = up.filter(function (k) { return k !== 'self'; });
             if (up.length) { u.perms = up; applied++; }
         });
-        log('حفظ وظيفة', 'title', id, name + ' — ' + perms.length + ' صلاحية' + (applied ? ' — اتطبقت على ' + applied + ' مستخدم' : ''));
+        log('حفظ وظيفة', 'title', id, name + ' — ' + perms.length + ' صلاحية' + (applied ? ' — طُبّقت على ' + applied + ' مستخدم' : ''));
         return { id: id, applied: applied };
     };
     A['titles.delete'] = function (p) {
         var t = (DB.titles || []).filter(function (x) { return x.id === +p.id; })[0]; if (!t) fail('الوظيفة غير موجودة', 404);
         DB.users.forEach(function (u) { u.titles = (u.titles || []).filter(function (x) { return x !== t.id; }); });
-        DB.titles = DB.titles.filter(function (x) { return x.id !== t.id; }); log('حذف وظيفة', 'title', t.id, t.name + ' (صلاحيات المستخدمين زي ما هي)');
+        DB.titles = DB.titles.filter(function (x) { return x.id !== t.id; }); log('حذف وظيفة', 'title', t.id, t.name + ' (صلاحيات المستخدمين كما هي)');
         return { ok: true };
     };
     A['users.set_active'] = function (p) {
         var u = byId('users', p.id), me = sessUser(); if (!u) fail('المستخدم غير موجود', 404);
         if (u.id === me.id) fail('لا يمكنك إيقاف حسابك');
-        if (u.role === 'admin' && me.role !== 'admin') fail('حسابات مدير النظام يعدّلها مدير النظام بس');
+        if (u.role === 'admin' && me.role !== 'admin') fail('حسابات مدير النظام لا يعدّلها إلا مدير النظام');
         u.active = +p.active ? 1 : 0; log(u.active ? 'تفعيل مستخدم' : 'إيقاف مستخدم', 'user', u.id, u.username); return { ok: true };
     };
     A['users.delete'] = function (p) {
         var u = byId('users', p.id), me = sessUser(); if (!u) fail('المستخدم غير موجود', 404);
         if (u.id === me.id) fail('لا يمكنك حذف حسابك');
-        if (u.role === 'admin' && me.role !== 'admin') fail('حسابات مدير النظام يعدّلها مدير النظام بس');
-        if (u.last_login || DB.log.some(function (l) { return l.user_id === u.id || l.impersonator_id === u.id; })) fail('الحساب ده اشتغل على السيستم وليه سجل عمليات، فمينفعش يتمسح. اوقفه بدل الحذف');
+        if (u.role === 'admin' && me.role !== 'admin') fail('حسابات مدير النظام لا يعدّلها إلا مدير النظام');
+        if (u.last_login || DB.log.some(function (l) { return l.user_id === u.id || l.impersonator_id === u.id; })) fail('استُخدم هذا الحساب على النظام وله سجل عمليات، لذا لا يمكن حذفه. أوقفه بدلًا من الحذف');
         DB.users = DB.users.filter(function (x) { return x.id !== u.id; }); log('حذف مستخدم', 'user', u.id, u.username + ' — ' + u.name); return { ok: true };
     };
     A['users.employee_options'] = function () {
@@ -816,7 +816,7 @@
         var id = +p.id || 0;
         var row = { username: str(p.username, 64), name: str(p.name), role: str(p.role, 16), active: +p.active ? 1 : 0, email: str(p.email),
             titles: (p.titles || []).map(Number).filter(function (t) { return (DB.titles || []).some(function (x) { return x.id === t; }); }) };
-        if (row.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(row.email)) fail('الإيميل غير صحيح');
+        if (row.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(row.email)) fail('البريد الإلكتروني غير صحيح');
         if (!row.username || !row.name) fail('اسم المستخدم والاسم مطلوبان');
         if (!/^[A-Za-z0-9._-]{3,64}$/.test(row.username)) fail('اسم المستخدم بالإنجليزية فقط (حروف وأرقام . _ -)');
         if (!ROLES[row.role]) fail('الصلاحية غير صحيحة');
@@ -826,19 +826,19 @@
         var perms = Object.keys(PERMS).filter(function (k) { return (p.perms || []).indexOf(k) >= 0; });
         if (id === me.id && (!row.active || row.role !== old.role || (old.role !== 'admin' && String(perms) !== String(userPerms(old))))) fail('لا يمكنك إيقاف حسابك أو تغيير صلاحياتك');
         if (me.role !== 'admin') {
-            if ((old && old.role === 'admin') || row.role === 'admin') fail('حسابات مدير النظام يعدّلها مدير النظام بس');
+            if ((old && old.role === 'admin') || row.role === 'admin') fail('حسابات مدير النظام لا يعدّلها إلا مدير النظام');
             var extra = perms.filter(function (k) { return mine.indexOf(k) < 0 && k !== 'self'; });
-            if (extra.length) fail('مينفعش تدّي صلاحية مش معاك: ' + extra.map(function (k) { return PERMS[k].label; }).join('، '));
+            if (extra.length) fail('لا يمكنك منح صلاحية ليست لديك: ' + extra.map(function (k) { return PERMS[k].label; }).join('، '));
         }
         row.perms = row.role === 'admin' ? null : perms;
-        if (row.role !== 'admin' && !perms.length) fail('اختار صلاحية واحدة على الأقل للمستخدم');
+        if (row.role !== 'admin' && !perms.length) fail('اختر صلاحية واحدة على الأقل للمستخدم');
         var empId = +p.employee_id || null;
         if (empId) {
             var emp = byId('employees', empId); if (!emp) fail('الموظف غير موجود');
             var other = DB.users.filter(function (x) { return x.employee_id === empId && x.id !== id; })[0];
             if (other) fail('الموظف ' + emp.name + ' له حساب دخول بالفعل (' + other.username + ')');
         }
-        if (perms.indexOf('self') >= 0 && !empId) fail('صلاحية "عهدتي" محتاجة تربط الحساب بموظف');
+        if (perms.indexOf('self') >= 0 && !empId) fail('صلاحية "عهدتي" تتطلب ربط الحساب بموظف');
         row.employee_id = empId;
         if (p.password) { if (String(p.password).length < 8) fail('كلمة المرور يجب ألا تقل عن 8 أحرف'); row.must_change = 1; }
         else if (!id) fail('كلمة المرور مطلوبة للمستخدم الجديد');
@@ -847,7 +847,7 @@
         log('حفظ مستخدم', 'user', id, row.username); return { id: id };
     };
     A['log.list'] = function () { return DB.log.slice(0, 500).map(function (l) { return $.extend({}, l, { user_name: userName(l.user_id), impersonator_name: userName(l.impersonator_id) }); }); };
-    A['data.import_preview'] = function () { fail('استيراد Excel شغال على السيرفر بس. في النسخة التجريبية تقدر تشوف شكل الصفحة والخطوات.'); };
+    A['data.import_preview'] = function () { fail('استيراد Excel يعمل على الخادم فقط. في النسخة التجريبية يمكنك الاطلاع على شكل الصفحة والخطوات.'); };
     A['data.import_commit'] = A['data.import_preview'];
 
     A.export = function (p) {
@@ -855,7 +855,7 @@
             if (!hrCan('hr_export')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
             var org = A['hr.org'](), root = org.depts.filter(function (d) { return d.parent_id === null; })[0], dept = +p.dept || root.id, ids = hrSubtree(dept);
             var list = (p.status === 'inactive' ? org.former : p.status === 'all' ? org.employees.concat(org.former) : org.employees).filter(function (e) { return ids.indexOf(e.dept_id) >= 0; });
-            var mg = hrDirectManagers(), st = { none: 'مفيش عقد', open: 'غير محدد المدة', ok: 'ساري', soon: 'قرب يخلص', expired: 'خلص' }, money = hrCan('hr_salary');
+            var mg = hrDirectManagers(), st = { none: 'لا يوجد عقد', open: 'غير محدد المدة', ok: 'ساري', soon: 'قارب على الانتهاء', expired: 'منتهٍ' }, money = hrCan('hr_salary');
             var heads = ['الكود', 'الموظف', 'الإدارة', 'المسمى الوظيفي', 'مدير الإدارة', 'المدير المباشر', 'تاريخ التعيين', 'حالة العقد', 'نهاية العقد', 'مرات التجديد', 'الحالة', 'حساب الدخول', 'تقييم السنة %', 'العهدة', 'الموبايل', 'الرقم القومي'];
             if (money) heads = heads.concat(['المرتب', 'تأمين اجتماعي', 'تأمين صحي', 'حوافز الشهر', 'البونس السنوي', 'التكلفة الشهرية']);
             log('تصدير موظفين Excel', null, null, hrDeptRow(dept).name + ' — ' + list.length + ' موظف');
@@ -868,7 +868,7 @@
         }
         if (p.what === 'users') {
             var tname = function (id) { var t = (DB.titles || []).filter(function (x) { return x.id === id; })[0]; return t ? t.name : null; };
-            return csv('users-' + today() + '.csv', ['اسم المستخدم', 'الاسم بالكامل', 'الإيميل', 'النوع', 'الوظائف', 'الصلاحيات', 'الموظف المرتبط', 'الحالة', 'آخر دخول'],
+            return csv('users-' + today() + '.csv', ['اسم المستخدم', 'الاسم بالكامل', 'البريد الإلكتروني', 'النوع', 'الوظائف', 'الصلاحيات', 'الموظف المرتبط', 'الحالة', 'آخر دخول'],
                 DB.users.map(function (u) { var e = u.employee_id ? byId('employees', u.employee_id) : null; return [u.username, u.name, u.email || '', u.role === 'admin' ? 'مدير النظام' : 'مستخدم', (u.titles || []).map(tname).filter(Boolean).join('، '),
                     u.role === 'admin' ? 'كل الصلاحيات' : userPerms(u).map(function (k) { return PERMS[k].label; }).join('، '), e ? e.name : '', +u.active ? 'نشط' : 'موقوف', u.last_login || '']; }));
         }
@@ -886,7 +886,7 @@
                 specFilter(custodyRows(p), p).map(function (r) { return [r.out_doc_no, r.employee_code, r.employee_name, r.department, r.code, r.item_name].concat(specCells(r), [r.value, r.assigned_at, r.condition_out, ackText(r.out_ack_at, r.out_paper_on), r.returned_at, r.condition_in, r.in_doc_no, r.item_status]); }));
         } else if (p.what === 'items') {
             csv('items-' + today() + '.csv', ['كود الأصل', 'الصنف'].concat(specHeads, ['تاريخ الشراء', 'القيمة', 'العمر الافتراضي (شهور)', 'نهاية العمر الافتراضي', 'حالة الإهلاك', 'القيمة الدفترية الحالية', 'الحالة الفنية', 'الحالة', 'العهدة', 'تاريخ التسليم', 'سند التسليم', 'المكان', 'ملاحظات']),
-                specFilter(itemRows(p), p).map(function (r) { return [r.code, r.name].concat(specCells(r), [r.purchase_date, r.value, r.life_months, r.life_end, { ok: 'سليم', soon: 'قرب يخلص', expired: 'خلص', none: '' }[r.life_state], r.book_value, r.item_condition, r.status, r.holder_name ? r.holder_name + (r.holder_department ? ' — ' + r.holder_department : '') : 'لا يوجد (ملكية المؤسسة)', r.assigned_at, r.out_doc_no, r.location, r.notes]); }));
+                specFilter(itemRows(p), p).map(function (r) { return [r.code, r.name].concat(specCells(r), [r.purchase_date, r.value, r.life_months, r.life_end, { ok: 'سليم', soon: 'قارب على الانتهاء', expired: 'انتهى', none: '' }[r.life_state], r.book_value, r.item_condition, r.status, r.holder_name ? r.holder_name + (r.holder_department ? ' — ' + r.holder_department : '') : 'لا يوجد (ملكية المؤسسة)', r.assigned_at, r.out_doc_no, r.location, r.notes]); }));
         } else {
             csv('employees-' + today() + '.csv', ['الكود', 'الاسم', 'الرقم القومي', 'القسم', 'الوظيفة', 'الفرع', 'الموبايل', 'البريد', 'الحالة', 'عدد أصناف العهدة', 'قيمة العهدة'],
                 employeeRows(p).map(function (r) { return [r.code, r.name, r.national_id, r.department, r.job_title, r.branch, r.phone, r.email, +r.active ? 'نشط' : 'موقوف', r.active_count, r.active_value]; }));
@@ -1012,13 +1012,13 @@
     A['handovers.paper_upload'] = function (p) {
         var h = byId('handovers', p.handover_id); if (!h) fail('السند غير موجود', 404);
         var cur = h.paper_scan_id ? byId('scans', h.paper_scan_id) : null, replace = +p.replace === 1, reason = str(p.reason, 500);
-        if (cur && !replace) fail('السند عليه إقرار موقّع بالفعل. استخدم "تصحيح / استبدال المرفق"', 409);
+        if (cur && !replace) fail('يوجد على السند إقرار موقّع بالفعل. استخدم "تصحيح / استبدال المرفق"', 409);
         if (cur && !reason) fail('اكتب سبب تصحيح أو استبدال الإقرار');
-        if (cur && +cur.id !== +p.current_scan_id) fail('الإقرار اتغير من مستخدم تاني. افتح السند من جديد', 409);
+        if (cur && +cur.id !== +p.current_scan_id) fail('غيّر مستخدم آخر الإقرار. افتح السند من جديد', 409);
         var signedOn = str(p.signed_on, 10);
         if (!signedOn) fail('حدد تاريخ التوقيع الورقي');
-        if (signedOn < h.doc_date || signedOn > today()) fail('تاريخ التوقيع لازم يكون من تاريخ السند (' + h.doc_date + ') لحد النهارده');
-        if (!p.confirm) fail('أكّد إن الملف يخص هذا السند ويحتوي على توقيع الموظف');
+        if (signedOn < h.doc_date || signedOn > today()) fail('يجب أن يكون تاريخ التوقيع من تاريخ السند (' + h.doc_date + ') حتى اليوم');
+        if (!p.confirm) fail('أكّد أن الملف يخص هذا السند ويحتوي على توقيع الموظف');
         var files = p._files || [], total = 0, MB = 1048576;
         if (!files.length) fail('اختر ملف الإقرار الموقّع (PDF أو صور)');
         var kinds = files.map(function (f) {
@@ -1032,11 +1032,11 @@
         });
         if (files.length > SCAN_LIMITS.files) fail('أقصى عدد للصور ' + SCAN_LIMITS.files + ' صورة');
         if (total > SCAN_LIMITS.total_mb * MB) fail('إجمالي حجم الملفات أكبر من ' + SCAN_LIMITS.total_mb + ' م.ب');
-        if (kinds.indexOf('pdf') >= 0 && files.length > 1) fail('ارفع ملف PDF واحد فيه كل الصفحات، أو صور فقط. مينفعش الجمع بين PDF وصور');
+        if (kinds.indexOf('pdf') >= 0 && files.length > 1) fail('ارفع ملف PDF واحدًا يحتوي على كل الصفحات، أو صورًا فقط. لا يمكن الجمع بين PDF وصور');
         var isPdf = kinds[0] === 'pdf';
         var build = isPdf ? readBytes(files[0]).then(function (b) {
             var head = String.fromCharCode.apply(null, b.subarray(0, 5));
-            if (head !== '%PDF-') return $.Deferred().reject(apiError('الملف "' + files[0].name + '" مش ملف PDF سليم')).promise();
+            if (head !== '%PDF-') return $.Deferred().reject(apiError('الملف "' + files[0].name + '" ليس ملف PDF سليمًا')).promise();
             var txt = String.fromCharCode.apply(null, b.subarray(0, Math.min(b.length, 4000000)));
             return { bytes: b, pages: (txt.match(/\/Type\s*\/Page(?!s)/g) || []).length || null };
         }) : $.when.apply($, files.map(fileToPage)).then(function () {
@@ -1084,15 +1084,15 @@
     function buildTypeDef(inp, old, key) {
         var label = ttext(inp.label); if (!label) fail('اكتب اسم الصنف');
         var plural = ttext(inp.plural) || label, group = ttext(inp.group) || 'أخرى', prefix = String(inp.prefix || '').trim().toUpperCase();
-        if (!/^[A-Z]{2,5}$/.test(prefix)) fail('بادئة الكود من 2 لـ 5 حروف إنجليزي، مثل LT أو PRN');
+        if (!/^[A-Z]{2,5}$/.test(prefix)) fail('بادئة الكود من 2 إلى 5 أحرف إنجليزية، مثل LT أو PRN');
         DB.types.forEach(function (t) {
             if (t.key === key) return;
-            if (t.def.label.toLowerCase() === label.toLowerCase()) fail('فيه صنف تاني اسمه «' + label + '»');
+            if (t.def.label.toLowerCase() === label.toLowerCase()) fail('يوجد صنف آخر اسمه «' + label + '»');
             if (t.def.prefix === prefix) fail('بادئة الكود ' + prefix + ' مستخدمة للصنف «' + t.def.label + '»');
         });
         var oldF = {}; ((old && old.fields) || []).forEach(function (f) { oldF[f.key] = f; });
         var rows = (inp.fields || []).filter(function (r) { return r && typeof r === 'object'; });
-        if (!rows.length) fail('الصنف لازم يكون فيه حقل واحد على الأقل');
+        if (!rows.length) fail('يجب أن يحتوي الصنف على حقل واحد على الأقل');
         if (rows.length > 40) fail('أقصى عدد للحقول 40 حقل');
         var fields = [], name = [], summary = [], columns = [], filters = [], labels = {}, hasSerial = false;
         rows.forEach(function (r, i) {
@@ -1121,12 +1121,12 @@
             if (+r.in_columns) columns.push(fk);
             if (+r.in_filters) filters.push(fk);
         });
-        if (!hasSerial) fail('حقل الرقم التسلسلي أساسي ومينفعش يتشال (تقدر تغيّر اسمه أو تخليه مش مطلوب)');
+        if (!hasSerial) fail('حقل الرقم التسلسلي أساسي ولا يمكن إزالته (يمكنك تغيير اسمه أو جعله غير مطلوب)');
         var def = $.extend({}, old || {}, { label: label, plural: plural, group: group, color: TYPE_COLORS.indexOf(inp.color) >= 0 ? inp.color : TYPE_COLORS[0],
             icon: TYPE_ICONS.indexOf(inp.icon) >= 0 ? inp.icon : 'fa-cube', prefix: prefix, name: name, fields: fields, summary: summary, columns: columns.length ? columns : ['serial_no'], filters: filters });
         if (+inp.active) delete def.active; else def.active = false;
         var life = parseInt(inp.life_months || 0, 10) || 0;
-        if (life < 0 || life > 600) fail('العمر الافتراضي من شهر لـ 50 سنة');
+        if (life < 0 || life > 600) fail('العمر الافتراضي من شهر إلى 50 سنة');
         if (life) def.life_months = life; else delete def.life_months;
         return def;
     }
@@ -1146,9 +1146,9 @@
     A['types.delete'] = function (p) {
         var row = DB.types.filter(function (t) { return t.key === p.key; })[0]; if (!row) fail('الصنف غير موجود', 404);
         var n = DB.items.filter(function (i) { return i.type === p.key; }).length;
-        if (n) fail('مينفعش تمسح «' + row.def.label + '» لأن عليه ' + n + ' صنف متسجل. تقدر توقفه بدل المسح');
-        DB.types.forEach(function (t) { t.def.fields.forEach(function (f) { if (f.ref_type === p.key && t.key !== p.key) fail('«' + t.def.label + '» فيه حقل مربوط بالصنف ده، ومينفعش يتمسح'); }); });
-        if (DB.types.length <= 1) fail('لازم يفضل صنف واحد على الأقل');
+        if (n) fail('لا يمكن حذف «' + row.def.label + '» لأن عليه ' + n + ' صنف مسجل. يمكنك إيقافه بدلًا من الحذف');
+        DB.types.forEach(function (t) { t.def.fields.forEach(function (f) { if (f.ref_type === p.key && t.key !== p.key) fail('«' + t.def.label + '» يحتوي على حقل مرتبط بهذا الصنف، ولا يمكن حذفه'); }); });
+        if (DB.types.length <= 1) fail('يجب أن يبقى صنف واحد على الأقل');
         DB.types = DB.types.filter(function (t) { return t.key !== p.key; }); rebuildTypes(); log('حذف صنف', 'type', null, row.def.label);
         return { ok: true };
     };
@@ -1162,8 +1162,8 @@
     // ------------------------------------------------------------ "عهدتي" وطلبات الصيانة (نفس portal.php)
     function portalEmployee() {
         var u = sessUser(), e = u.employee_id ? byId('employees', u.employee_id) : null;
-        if (!e) fail('حسابك مش مربوط ببيانات موظف. تواصل مع مسؤول العهد', 403);
-        if (!+e.active) fail('بيانات الموظف بتاعتك موقوفة. تواصل مع مسؤول العهد', 403);
+        if (!e) fail('حسابك غير مرتبط ببيانات موظف. تواصل مع مسؤول العهد', 403);
+        if (!+e.active) fail('بيانات الموظف الخاصة بك موقوفة. تواصل مع مسؤول العهد', 403);
         return e;
     }
     function maintRows(filter) {
@@ -1190,11 +1190,11 @@
     };
     A['my.maintenance_add'] = function (p) {
         var e = portalEmployee(), c = byId('custody', p.custody_id);
-        if (!c || c.employee_id !== e.id || c.in_handover_id) fail('الجهاز ده مش في عهدتك دلوقتي، حدّث الصفحة');
-        if (byId('items', c.item_id).status === ST_SIGN) fail('الجهاز ده لسه مستني توقيعك على إقرار الاستلام الورقي. بعد ما مسؤول العهد يرفع الإقرار الموقّع تقدر تطلب صيانة');
+        if (!c || c.employee_id !== e.id || c.in_handover_id) fail('هذا الجهاز ليس في عهدتك حاليًا، حدّث الصفحة');
+        if (byId('items', c.item_id).status === ST_SIGN) fail('هذا الجهاز ما زال بانتظار توقيعك على إقرار الاستلام الورقي. بعد أن يرفع مسؤول العهد الإقرار الموقّع يمكنك طلب الصيانة');
         var problem = String(p.problem || '').trim().slice(0, 1000);
-        if (problem.length < 5) fail('اكتب المشكلة بالتفصيل (5 حروف على الأقل)');
-        if (DB.maint.some(function (m) { return m.custody_id === c.id && (m.status === 'new' || m.status === 'in_progress'); })) fail('فيه طلب صيانة مفتوح للجهاز ده بالفعل، استنى رد مسؤول العهد');
+        if (problem.length < 5) fail('اكتب المشكلة بالتفصيل (5 أحرف على الأقل)');
+        if (DB.maint.some(function (m) { return m.custody_id === c.id && (m.status === 'new' || m.status === 'in_progress'); })) fail('يوجد طلب صيانة مفتوح لهذا الجهاز بالفعل، انتظر رد مسؤول العهد');
         var pr = p.priority === 'عاجل' ? 'عاجل' : 'عادي', id = nextId('maint');
         DB.maint.push({ id: id, item_id: c.item_id, employee_id: e.id, custody_id: c.id, requested_by: sessUser().id, problem: problem, priority: pr, status: 'new', response: '', fault: null, expected_days: null, started_at: null, handled_by: null, created_at: now(), updated_at: null, closed_at: null });
         log('طلب صيانة', 'maintenance', id, byId('items', c.item_id).code + ' — ' + e.name + (pr === 'عاجل' ? ' (عاجل)' : ''));
@@ -1213,7 +1213,7 @@
     // نفس maint_update في portal.php: diagnose / finish / reject
     A['maint.update'] = function (p) {
         var m = byId('maint', p.id); if (!m) fail('الطلب غير موجود', 404);
-        if (!(m.status === 'new' || m.status === 'in_progress')) fail('الطلب ده اتقفل بالفعل');
+        if (!(m.status === 'new' || m.status === 'in_progress')) fail('أُغلق هذا الطلب بالفعل');
         var resp = String(p.response || '').trim().slice(0, 1000), code = byId('items', m.item_id).code;
         var row = { handled_by: sessUser().id, updated_at: now(), response: resp || m.response };
         // حالة العهدة: "جاري الصيانة" لما الـ IT يبدأ، وترجع "في الخدمة" لما الطلب يتقفل
@@ -1222,17 +1222,17 @@
         if (p.op === 'diagnose') {
             var fault = String(p.fault || '').trim().slice(0, 1000), days = +p.expected_days;
             if (fault.length < 3) fail('اكتب العطل');
-            if (!days || days < 1 || days > 365) fail('مدة الصيانة المتوقعة من 1 لـ 365 يوم');
-            if (!active) fail('الجهاز ده اترجع من الموظف، ومينفعش تبدأ صيانته من الطلب ده. ارفض الطلب');
+            if (!days || days < 1 || days > 365) fail('مدة الصيانة المتوقعة من 1 إلى 365 يومًا');
+            if (!active) fail('أُرجع هذا الجهاز من الموظف، ولا يمكن بدء صيانته من هذا الطلب. ارفض الطلب');
             $.extend(m, row, { fault: fault, expected_days: days, status: 'in_progress', started_at: m.started_at || now() });
             if (mit.status === ST_SERVICE) mit.status = ST_MAINT;
             log('تحديد عطل الصيانة', 'maintenance', m.id, code + ' — ' + fault + ' — ' + days + ' يوم');
         } else if (p.op === 'finish') {
-            if (!m.fault) fail('حدد العطل الأول قبل إنهاء الصيانة');
+            if (!m.fault) fail('حدد العطل أولًا قبل إنهاء الصيانة');
             $.extend(m, row, { status: 'done', closed_at: now(), started_at: m.started_at || now() }); back();
             log('إنهاء الصيانة', 'maintenance', m.id, code);
         } else if (p.op === 'reject') {
-            if (!resp) fail('اكتب سبب رفض الطلب علشان يوصل للموظف');
+            if (!resp) fail('اكتب سبب رفض الطلب ليصل إلى الموظف');
             $.extend(m, row, { status: 'rejected', closed_at: now() }); back();
             log('رفض طلب صيانة', 'maintenance', m.id, code + ' — ' + resp);
         } else fail('إجراء غير معروف');
@@ -1240,8 +1240,8 @@
     };
 
 
-    // ------------------------------------------------------------ سيستم الـ HR (نفس hr.php)
-    var HR_OFFBOARD = { account: 'قفل حساب «عهدتي» وحسابات الشغل (الإيميل، السيستم)', handover: 'تسليم الشغل والملفات للمدير المباشر', settlement: 'التسوية المالية: آخر مرتب ورصيد الإجازات' };
+    // ------------------------------------------------------------ نظام الـ HR (نفس hr.php)
+    var HR_OFFBOARD = { account: 'إغلاق حساب «عهدتي» وحسابات العمل (البريد الإلكتروني، النظام)', handover: 'تسليم العمل والملفات للمدير المباشر', settlement: 'التسوية المالية: آخر مرتب ورصيد الإجازات' };
     var HR_REASONS = ['استقالة', 'انتهاء العقد', 'إنهاء تعاقد من الجمعية', 'أخرى'];
     function hrCan(p) { var u = sessUser(); if (!HR_MONEY && HR_MONEY_PERMS.indexOf(p) >= 0) return false; return u && (u.role === 'admin' || userPerms(u).indexOf(p) >= 0); }
     function hrDeptRow(id) { return DB.depts.filter(function (d) { return d.id === id; })[0]; }
@@ -1289,14 +1289,14 @@
         if (id && !old) fail('الإدارة غير موجودة، حدّث الصفحة', 404);
         if (old && old.parent_id === null) parent = null;
         else {
-            if (!parent || !hrDeptRow(parent)) fail('اختر الإدارة اللي هتبقى تابعة لها');
-            if (id && hrSubtree(id).indexOf(parent) >= 0) fail('مينفعش الإدارة تبقى تابعة لنفسها أو لقسم تحتها');
+            if (!parent || !hrDeptRow(parent)) fail('اختر الإدارة التي ستتبعها');
+            if (id && hrSubtree(id).indexOf(parent) >= 0) fail('لا يمكن أن تتبع الإدارة نفسها أو قسمًا تحتها');
         }
         if (id) {
             var was = old.name; old.name = name; old.parent_id = parent;
             if (p.manager_id !== undefined) {
                 var mgr = +p.manager_id || 0;
-                if (mgr && !DB.employees.some(function (e) { return e.id === mgr && e.dept_id === id && +e.active; })) fail('مدير الإدارة لازم يكون من موظفينها');
+                if (mgr && !DB.employees.some(function (e) { return e.id === mgr && e.dept_id === id && +e.active; })) fail('يجب أن يكون مدير الإدارة من موظفيها');
                 DB.employees.forEach(function (e) { if (e.dept_id === id) e.is_manager = e.id === mgr ? 1 : 0; });
             }
             hrSyncNames(); log('تعديل إدارة', 'department', id, name + (was !== name ? ' (كانت: ' + was + ')' : ''));
@@ -1307,16 +1307,16 @@
     };
     A['hr.dept_delete'] = function (p) {
         var d = hrDeptRow(+p.id); if (!d) fail('الإدارة غير موجودة', 404);
-        if (d.parent_id === null) fail('مينفعش تحذف أعلى الشجرة');
-        if (DB.depts.some(function (x) { return x.parent_id === d.id; })) fail('الإدارة دي تحتها أقسام. انقلها لإدارة تانية الأول');
-        if (DB.employees.some(function (e) { return e.dept_id === d.id && +e.active; })) fail('الإدارة دي فيها موظفين. سكّنهم في إدارة تانية الأول');
+        if (d.parent_id === null) fail('لا يمكن حذف أعلى الشجرة');
+        if (DB.depts.some(function (x) { return x.parent_id === d.id; })) fail('هذه الإدارة تحتها أقسام. انقلها إلى إدارة أخرى أولًا');
+        if (DB.employees.some(function (e) { return e.dept_id === d.id && +e.active; })) fail('هذه الإدارة بها موظفون. سكّنهم في إدارة أخرى أولًا');
         DB.employees.forEach(function (e) { if (e.dept_id === d.id) e.dept_id = null; });
         DB.depts = DB.depts.filter(function (x) { return x.id !== d.id; }); log('حذف إدارة', 'department', d.id, d.name);
         return { ok: true };
     };
     A['hr.place'] = function (p) {
         var e = byId('employees', p.employee_id); if (!e) fail('الموظف غير موجود', 404);
-        if (!+e.active) fail('الموظف ده موقوف أو ترك العمل');
+        if (!+e.active) fail('هذا الموظف موقوف أو ترك العمل');
         var what = [];
         if (p.dept_id !== undefined) {
             var d = +p.dept_id ? hrDeptRow(+p.dept_id) : null; if (+p.dept_id && !d) fail('الإدارة غير موجودة، حدّث الصفحة');
@@ -1326,16 +1326,16 @@
         if (p.title !== undefined) { e.job_title = str(p.title); what.push('المسمى: ' + e.job_title); }
         if (p.is_manager !== undefined) {
             var on = +p.is_manager ? 1 : 0;
-            if (on && !e.dept_id) fail('سكّن الموظف في إدارة الأول قبل ما تخليه مديرها');
+            if (on && !e.dept_id) fail('سكّن الموظف في إدارة أولًا قبل جعله مديرًا لها');
             if (on) DB.employees.forEach(function (x) { if (x.dept_id === e.dept_id && x.id !== e.id) x.is_manager = 0; });
-            e.is_manager = on; what.push(on ? 'مدير الإدارة' : 'مش مدير');
+            e.is_manager = on; what.push(on ? 'مدير الإدارة' : 'ليس مديرًا');
         }
         ['salary', 'social_ins', 'health_ins'].forEach(function (k) {
             if (p[k] === undefined) return;
             if (!hrCan('hr_salary')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
             var v = p[k];
             if (v === '' || v === null) e[k] = k === 'salary' ? 0 : null;
-            else if (isNaN(+v) || +v < 0) fail('اكتب مبلغ صحيح');
+            else if (isNaN(+v) || +v < 0) fail('اكتب مبلغًا صحيحًا');
             else e[k] = Math.round(+v * 100) / 100;
             if (what.indexOf('تعديل المرتب/التأمينات') < 0) what.push('تعديل المرتب/التأمينات');
         });
@@ -1344,7 +1344,7 @@
     };
     A['hr.rates_save'] = function (p) {
         var r = {};
-        ['social', 'health'].forEach(function (k) { var v = +p[k]; if (isNaN(v) || v < 0 || v > 100 || p[k] === '') fail('النسبة من 0 لـ 100'); r[k] = Math.round(v * 100) / 100; });
+        ['social', 'health'].forEach(function (k) { var v = +p[k]; if (isNaN(v) || v < 0 || v > 100 || p[k] === '') fail('النسبة من 0 إلى 100'); r[k] = Math.round(v * 100) / 100; });
         DB.hr_rates = r; log('تعديل نسب التأمينات', null, null, 'اجتماعي ' + r.social + '% — صحي ' + r.health + '%');
         return { ok: true };
     };
@@ -1357,7 +1357,7 @@
         if (p.salary !== undefined && p.salary !== '' && p.salary !== null) { if (!hrCan('hr_salary')) fail('ليست لديك صلاحية لهذا الإجراء', 403); if (!(+p.salary > 0)) fail('اكتب المرتب الشهري'); salary = Math.round(+p.salary * 100) / 100; }
         var code = str(p.code, 64); if (code && DB.employees.some(function (e) { return e.code === code; })) fail('كود الموظف مستخدم لموظف آخر');
         var uid = +p.user_id || 0, uacc = uid ? byId('users', uid) : null;
-        if (uid && (!uacc || !+uacc.active || uacc.employee_id)) fail('الحساب ده مش موجود أو مربوط بموظف تاني');
+        if (uid && (!uacc || !+uacc.active || uacc.employee_id)) fail('هذا الحساب غير موجود أو مرتبط بموظف آخر');
         var hired = str(p.hire_date, 10) || today(), id = nextId('employees');
         DB.employees.push({ id: id, code: code, name: name, national_id: nid, department: d.name, job_title: title, branch: '', phone: str(p.phone, 32), email: '', active: 1, notes: '', created_at: now(),
             dept_id: d.id, is_manager: 0, salary: salary, social_ins: null, health_ins: null, hire_date: hired, hr_status: 'نشط', hr_onboard: null, hr_offboard: null });
@@ -1367,7 +1367,7 @@
         return { employee_id: id };
     };
     A['hr.leave_start'] = function (p) {
-        var e = byId('employees', p.employee_id); if (!e || !+e.active || e.hr_status !== 'نشط') fail('الموظف ده مش على رأس العمل أو بدأ إخلاء طرفه بالفعل');
+        var e = byId('employees', p.employee_id); if (!e || !+e.active || e.hr_status !== 'نشط') fail('هذا الموظف ليس على رأس العمل أو بدأ إخلاء طرفه بالفعل');
         if (HR_REASONS.indexOf(p.reason) < 0) fail('اختر سبب إنهاء الخدمة');
         e.hr_status = 'إخلاء طرف';
         e.hr_offboard = { reason: p.reason, last_day: str(p.last_day, 10) || today(), notes: str(p.notes, 500), checks: { account: false, handover: false, settlement: false }, started_at: now(), started_by: sessUser().name, returned: [] };
@@ -1375,21 +1375,21 @@
         return { ok: true };
     };
     A['hr.leave_cancel'] = function (p) {
-        var e = byId('employees', p.employee_id); if (!e || e.hr_status !== 'إخلاء طرف') fail('الموظف ده مش في إخلاء طرف');
+        var e = byId('employees', p.employee_id); if (!e || e.hr_status !== 'إخلاء طرف') fail('هذا الموظف ليس في إخلاء طرف');
         e.hr_status = 'نشط'; e.hr_offboard = null; log('إلغاء إخلاء طرف', 'employee', e.id, e.name); return { ok: true };
     };
     A['hr.offboard_check'] = function (p) {
-        var e = byId('employees', p.employee_id); if (!e || e.hr_status !== 'إخلاء طرف' || !HR_OFFBOARD[p.key]) fail('الموظف ده مش في إخلاء طرف، حدّث الصفحة');
+        var e = byId('employees', p.employee_id); if (!e || e.hr_status !== 'إخلاء طرف' || !HR_OFFBOARD[p.key]) fail('هذا الموظف ليس في إخلاء طرف، حدّث الصفحة');
         e.hr_offboard.checks[p.key] = !!+p.done;
-        log('بنود إخلاء الطرف', 'employee', e.id, e.name + ' — ' + HR_OFFBOARD[p.key] + (e.hr_offboard.checks[p.key] ? ' ✓' : ' (اتشالت العلامة)'));
+        log('بنود إخلاء الطرف', 'employee', e.id, e.name + ' — ' + HR_OFFBOARD[p.key] + (e.hr_offboard.checks[p.key] ? ' ✓' : ' (أُزيلت العلامة)'));
         return { ok: true };
     };
     A['hr.certify'] = function (p) {
-        var e = byId('employees', p.employee_id); if (!e || e.hr_status !== 'إخلاء طرف') fail('الموظف ده مش في إخلاء طرف');
+        var e = byId('employees', p.employee_id); if (!e || e.hr_status !== 'إخلاء طرف') fail('هذا الموظف ليس في إخلاء طرف');
         var off = e.hr_offboard;
-        Object.keys(HR_OFFBOARD).forEach(function (k) { if (!off.checks[k]) fail('لسه البند ده ماتقفلش: ' + HR_OFFBOARD[k]); });
+        Object.keys(HR_OFFBOARD).forEach(function (k) { if (!off.checks[k]) fail('لم يُغلق هذا البند بعد: ' + HR_OFFBOARD[k]); });
         var left = hrCustody()[e.id] || [];
-        if (left.length) fail('لسه مع الموظف ' + left.length + ' عهدة (أو مرتجع مستني رفع إقراره الموقّع)');
+        if (left.length) fail('ما زال مع الموظف ' + left.length + ' عهدة (أو مرتجع بانتظار رفع إقراره الموقّع)');
         var since = String(off.started_at || '').slice(0, 10), year = new Date().getFullYear();
         off.returned = DB.custody.filter(function (c) { return c.employee_id === e.id && c.returned_at && c.returned_at >= since; }).map(function (c) { return byId('items', c.item_id).code; });
         off.cert_no = 'EKH-' + year + '-' + pad(DB.employees.filter(function (x) { return x.hr_offboard && x.hr_offboard.cert_no && x.hr_offboard.cert_no.indexOf('EKH-' + year) === 0; }).length + 1, 4);
@@ -1431,9 +1431,9 @@
     function readDataUrl(file) { var d = $.Deferred(), fr = new FileReader(); fr.onload = function () { d.resolve(fr.result); }; fr.onerror = function () { d.reject(apiError('تعذر قراءة الملف')); }; fr.readAsDataURL(file); return d.promise(); }
     function hrCheckFile(files) {
         var f = (files || [])[0]; if (!f) fail('اختر الملف (PDF أو صورة)');
-        if (f.size > SCAN_LIMITS.file_mb * 1048576) fail('حجم الملف لازم يكون أقل من ' + SCAN_LIMITS.file_mb + ' ميجا');
+        if (f.size > SCAN_LIMITS.file_mb * 1048576) fail('يجب أن يكون حجم الملف أقل من ' + SCAN_LIMITS.file_mb + ' ميجا');
         var n = (f.name || '').toLowerCase();
-        if (!(/^(application\/pdf|image\/jpeg|image\/png)$/.test(f.type) || /\.(pdf|jpe?g|png)$/.test(n))) fail('الملف لازم يكون PDF أو صورة JPG / PNG');
+        if (!(/^(application\/pdf|image\/jpeg|image\/png)$/.test(f.type) || /\.(pdf|jpe?g|png)$/.test(n))) fail('يجب أن يكون الملف PDF أو صورة JPG / PNG');
         return f;
     }
     function hrMeta(r) { return { id: r.id, file_name: r.file_name, mime: r.mime, size: r.size, has_file: !!r.file, uploaded_at: r.uploaded_at, uploaded_by_name: userName(r.uploaded_by) }; }
@@ -1469,7 +1469,7 @@
         var e = byId('employees', p.employee_id); if (!e) fail('الموظف غير موجود', 404);
         var uid = +p.user_id || 0, old = DB.users.filter(function (u) { return u.employee_id === e.id; })[0], u = uid ? byId('users', uid) : null;
         if (uid && !u) fail('المستخدم غير موجود');
-        if (u && u.employee_id && u.employee_id !== e.id) fail('الحساب ده مربوط بموظف تاني');
+        if (u && u.employee_id && u.employee_id !== e.id) fail('هذا الحساب مرتبط بموظف آخر');
         if (old && old.id !== uid) old.employee_id = null;
         if (u) u.employee_id = e.id;
         log(uid ? 'ربط حساب مستخدم بموظف' : 'فك ربط حساب الموظف', 'employee', e.id, e.name + ' — ' + (u ? u.username : (old ? old.username : '')));
@@ -1487,14 +1487,14 @@
             DB.emp_contracts.push({ id: id, employee_id: e.id, kind: n ? 'تجديد' : 'عقد أول', start_date: start, end_date: end, notes: str(p.notes, 1000), file: 'local', file_name: f.name, mime: f.type || 'application/pdf', size: f.size, uploaded_by: sessUser().id, uploaded_at: now() });
             putHrFile('contract', id, url);
             if (!e.hire_date) e.hire_date = start;
-            log(n ? 'تجديد عقد' : 'رفع عقد العمل', 'employee', e.id, e.name + ' — من ' + start + (end ? ' لحد ' + end : ' (غير محدد المدة)') + (n ? ' — التجديد رقم ' + n : ''));
+            log(n ? 'تجديد عقد' : 'رفع عقد العمل', 'employee', e.id, e.name + ' — من ' + start + (end ? ' حتى ' + end : ' (غير محدد المدة)') + (n ? ' — التجديد رقم ' + n : ''));
             return { id: id };
         });
     };
     A['hr.contract_delete'] = function (p) {
         var c = (DB.emp_contracts || []).filter(function (x) { return x.id === +p.id; })[0]; if (!c) fail('العقد غير موجود', 404);
         var last = hrContractsOf(c.employee_id).slice().sort(function (a, b) { return a.start_date < b.start_date ? 1 : a.start_date > b.start_date ? -1 : b.id - a.id; })[0];
-        if (last.id !== c.id) fail('تقدر تحذف آخر عقد بس (لو اترفع بالغلط)');
+        if (last.id !== c.id) fail('يمكنك حذف آخر عقد فقط (إذا رُفع بالخطأ)');
         DB.emp_contracts = DB.emp_contracts.filter(function (x) { return x.id !== c.id; });
         log('حذف عقد', 'employee', c.employee_id, byId('employees', c.employee_id).name + ' — من ' + c.start_date);
         return { ok: true };
@@ -1536,7 +1536,7 @@
         load();
         var list = kind === 'contract' ? DB.emp_contracts : DB.emp_docs, r = (list || []).filter(function (x) { return x.id === +id; })[0];
         var d = getHrFile(kind, id) || (r && r.file === 'seed' ? demoPdf((kind === 'contract' ? 'Employment contract #' : 'Employee document #') + id + ' (' + (r.start_date || r.uploaded_at.slice(0, 10)) + ')') : null);
-        var blob = d ? new Blob([dataUrlToBytes(d)], { type: d.slice(5, d.indexOf(';')) }) : new Blob(['<!doctype html><meta charset="utf-8"><body dir="rtl" style="font-family:Tahoma;padding:30px">الملف ده مش محفوظ في المتصفح ده.</body>'], { type: 'text/html' });
+        var blob = d ? new Blob([dataUrlToBytes(d)], { type: d.slice(5, d.indexOf(';')) }) : new Blob(['<!doctype html><meta charset="utf-8"><body dir="rtl" style="font-family:Tahoma;padding:30px">هذا الملف غير محفوظ في هذا المتصفح.</body>'], { type: 'text/html' });
         return (HR_URLS[k] = URL.createObjectURL(blob));
     }
 
@@ -1572,10 +1572,10 @@
     A['hr.rate_save'] = function (p) {
         if (!hrCan('hr_incentives') && !hrCan('hr_rate') && !hrCan('hr_rate_all')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
         var e = byId('employees', p.employee_id); if (!e) fail('الموظف غير موجود', 404);
-        var ids = hrRateableIds(); if (ids !== null && ids.indexOf(e.id) < 0) fail('الموظف ده مش من فريقك المباشر، ومينفعش تقيّمه');
+        var ids = hrRateableIds(); if (ids !== null && ids.indexOf(e.id) < 0) fail('هذا الموظف ليس من فريقك المباشر، ولا يمكنك تقييمه');
         var year = +p.year || +today().slice(0, 4), old = (DB.evals || []).filter(function (x) { return x.employee_id === e.id && x.year === year; })[0];
         if (p.pct === '' || p.pct === null || p.pct === undefined) { DB.evals = DB.evals.filter(function (x) { return x !== old; }); log('حذف تقييم', 'employee', e.id, e.name + ' — ' + year); return { ok: true }; }
-        var pct = +p.pct; if (isNaN(pct) || pct < 0 || pct > 100) fail('التقييم نسبة من 0 لـ 100');
+        var pct = +p.pct; if (isNaN(pct) || pct < 0 || pct > 100) fail('التقييم نسبة من 0 إلى 100');
         pct = Math.round(pct * 100) / 100;
         var was = old ? old.pct : null;
         if (old) $.extend(old, { pct: pct, notes: str(p.notes, 1000), rated_by: sessUser().id, rated_at: now() });
@@ -1593,7 +1593,7 @@
             employees: DB.employees.filter(function (e) { return +e.active && e.dept_id; }).sort(function (a, b) { return a.name.localeCompare(b.name, 'ar'); }).map(function (e) { var d = hrDeptRow(e.dept_id); return { id: e.id, name: e.name, title: e.job_title, dept: d ? d.name : '' }; }) };
     };
     A['hr.incentive_add'] = function (p) {
-        var e = byId('employees', p.employee_id); if (!e || !+e.active) fail('الموظف ده موقوف أو ترك العمل');
+        var e = byId('employees', p.employee_id); if (!e || !+e.active) fail('هذا الموظف موقوف أو ترك العمل');
         if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(p.month || '')) fail('اختر الشهر');
         var amount = +p.amount; if (!(amount > 0)) fail('اكتب مبلغ الحافز');
         var reason = str(p.reason); if (!reason) fail('اكتب سبب الحافز');
@@ -1608,7 +1608,7 @@
         return { ok: true };
     };
     A['hr.bonus_save'] = function (p) {
-        var m = +p.months; if (isNaN(m) || m < 0 || m > 24 || p.months === '') fail('عدد شهور البونس من 0 لـ 24');
+        var m = +p.months; if (isNaN(m) || m < 0 || m > 24 || p.months === '') fail('عدد شهور البونس من 0 إلى 24');
         DB.hr_bonus = { months: Math.round(m * 100) / 100 }; log('تعديل البونس السنوي', null, null, DB.hr_bonus.months + ' شهر من المرتب × نسبة التقييم');
         return { ok: true };
     };
@@ -1697,7 +1697,7 @@
             if (SCAN_URLS[sc.id]) return SCAN_URLS[sc.id];
             var d = getScanFile(sc.id), blob;
             if (d) blob = new Blob([dataUrlToBytes(d)], { type: 'application/pdf' });
-            else blob = new Blob(['<!doctype html><meta charset="utf-8"><body dir="rtl" style="font-family:Tahoma;padding:30px">ملف الإقرار ده مش محفوظ في المتصفح ده (كان أكبر من مساحة التخزين أو اتمسح). ارفعه تاني من تفاصيل السند.</body>'], { type: 'text/html' });
+            else blob = new Blob(['<!doctype html><meta charset="utf-8"><body dir="rtl" style="font-family:Tahoma;padding:30px">ملف الإقرار هذا غير محفوظ في هذا المتصفح (كان أكبر من مساحة التخزين أو حُذف). ارفعه مرة أخرى من تفاصيل السند.</body>'], { type: 'text/html' });
             return (SCAN_URLS[sc.id] = URL.createObjectURL(blob));
         },
         print: function (url) {
@@ -1775,7 +1775,7 @@
             title = items.length ? 'بيان عهدة موظف' : 'شهادة إخلاء طرف من العهد';
         }
         var html = '<div class="print-actions no-print"><button class="btn btn-primary btn-action" onclick="window.print()"><i class="fa fa-print"></i> طباعة</button> <button class="btn btn-default btn-action" onclick="window.close()">إغلاق</button></div>' +
-            (h && h.paper_scan_id ? '<div class="alert alert-info no-print paper-note"><i class="fa fa-info-circle"></i> ده <b>نموذج الإقرار الأصلي</b> زي ما اتولّد من النظام، ومن غير توقيع الموظف الورقي. ' +
+            (h && h.paper_scan_id ? '<div class="alert alert-info no-print paper-note"><i class="fa fa-info-circle"></i> هذا <b>نموذج الإقرار الأصلي</b> كما أنشأه النظام، وبدون توقيع الموظف الورقي. ' +
                 'النسخة الموقّعة ورقيًا (بتاريخ <span class="d">' + h.paper_signed_on + '</span>) محفوظة على السند: افتحها من تفاصيل السند بزر «عرض الإقرار الموقّع».</div>' : '') +
             '<div class="sheet">' +
             '<div class="sheet-head"><div><div class="sheet-org">Hand in Hand</div><div class="info-label">الأصول الإلكترونية</div></div><h2>' + title + '</h2><div class="sheet-meta">' +
@@ -1815,11 +1815,11 @@
     // ملفات Excel الموحّدة (تصدير / قالب / تقرير) بتتعمل على السيرفر بس
     $(document).on('click', 'a[href^="api.php?action=data."]', function (e) {
         e.preventDefault();
-        alert('ملفات Excel (التصدير الموحّد وقالب الاستيراد وتقرير الاستيراد) بتتعمل على السيرفر بس، ومش متاحة في النسخة التجريبية.');
+        alert('ملفات Excel (التصدير الموحّد وقالب الاستيراد وتقرير الاستيراد) تُنشأ على الخادم فقط، وغير متاحة في النسخة التجريبية.');
     });
     Object.defineProperty(window.DEMO, 'go', {
         set: function (url) {
-            if (url.indexOf('backup.download') >= 0) { alert('النسخة الاحتياطية متاحة على السيرفر فقط، والنسخة التجريبية محفوظة في المتصفح.'); return; }
+            if (url.indexOf('backup.download') >= 0) { alert('النسخة الاحتياطية متاحة على الخادم فقط، والنسخة التجريبية محفوظة في المتصفح.'); return; }
             DEMO.exportCsv(url);
         }
     });

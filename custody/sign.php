@@ -12,8 +12,8 @@ page_head('التوقيع على العهدة');
         <div class="panel-heading"><b><?= h(cfg('app_name')) ?></b></div>
         <div class="panel-body text-center">
             <p><i class="fa fa-file-text-o fa-3x text-primary"></i></p>
-            <p><b>التوقيع على العهدة بقى على الإقرار الورقي بس.</b></p>
-            <p class="info-label">اطلب نسخة الإقرار المطبوعة من مسؤول العهد ووقّع عليها، وهو هيرفعها على السيستم.</p>
+            <p><b>أصبح التوقيع على العهدة على الإقرار الورقي فقط.</b></p>
+            <p class="info-label">اطلب نسخة الإقرار المطبوعة من مسؤول العهد ووقّع عليها، وسيرفعها على النظام.</p>
         </div>
     </div>
 </div>

@@ -24,7 +24,7 @@ function attachments_dir()
     }
     $dir = rtrim($dir, '/\\');
     if (!is_dir($dir) && !@mkdir($dir, 0750, true)) {
-        fail('تعذر إنشاء فولدر حفظ الإقرارات على السيرفر', 500);
+        fail('تعذر إنشاء مجلد حفظ الإقرارات على الخادم', 500);
     }
     return $dir;
 }
@@ -85,7 +85,7 @@ function scan_uploaded_files()
         return $x['ext'] === 'pdf';
     });
     if ($pdfs && count($files) > 1) {
-        fail('ارفع ملف PDF واحد فيه كل الصفحات، أو صور فقط. مينفعش الجمع بين PDF وصور');
+        fail('ارفع ملف PDF واحدًا يحتوي على كل الصفحات، أو صورًا فقط. لا يمكن الجمع بين PDF وصور');
     }
     return $files;
 }
@@ -129,7 +129,7 @@ function scan_jpeg_info(array $f)
         if (in_array($m, [0xC0, 0xC1, 0xC2], true)) {
             $s = unpack('Cbits/nh/nw/Cc', substr($data, $p + 4, 6));
             if ($s['bits'] !== 8 || !in_array($s['c'], [1, 3], true)) {
-                fail("الصورة \"{$f['name']}\" بصيغة ألوان غير مدعومة (مثل CMYK). احفظها JPG عادي وارفعها تاني");
+                fail("الصورة \"{$f['name']}\" بصيغة ألوان غير مدعومة (مثل CMYK). احفظها JPG عاديًا وارفعها مرة أخرى");
             }
             return ['w' => $s['w'], 'h' => $s['h'], 'colors' => $s['c'], 'data' => $data];
         }
@@ -206,7 +206,7 @@ function scan_png_info(array $f)
 function scan_png_flatten(array $f)
 {
     if (!function_exists('imagecreatefrompng')) {
-        fail("الصورة \"{$f['name']}\" بصيغة PNG غير مدعومة على السيرفر. احفظها JPG وارفعها تاني");
+        fail("الصورة \"{$f['name']}\" بصيغة PNG غير مدعومة على الخادم. احفظها JPG وارفعها مرة أخرى");
     }
     $src = @imagecreatefrompng($f['tmp']);
     if (!$src) {
@@ -225,7 +225,7 @@ function scan_png_flatten(array $f)
     $info = scan_png_info(['name' => $f['name'], 'tmp' => $tmp]);
     @unlink($tmp);
     if (!$info['direct']) {
-        fail("الصورة \"{$f['name']}\" بصيغة PNG غير مدعومة. احفظها JPG وارفعها تاني");
+        fail("الصورة \"{$f['name']}\" بصيغة PNG غير مدعومة. احفظها JPG وارفعها مرة أخرى");
     }
     return $info;
 }
@@ -250,7 +250,7 @@ function scan_image_object(array $f)
         fail("الصورة \"{$f['name']}\" تالفة أو امتدادها لا يطابق محتواها");
     }
     if ($size[0] < 200 || $size[1] < 200) {
-        fail("الصورة \"{$f['name']}\" صغيرة جدًا ومش هتكون واضحة. صوّر الإقرار بدقة أعلى");
+        fail("الصورة \"{$f['name']}\" صغيرة جدًا ولن تكون واضحة. صوّر الإقرار بدقة أعلى");
     }
     if ($size[0] > 12000 || $size[1] > 12000 || $size[0] * $size[1] > 60000000) {
         fail("أبعاد الصورة \"{$f['name']}\" كبيرة جدًا");
@@ -399,24 +399,24 @@ function save_paper_scan()
     $current = $h['paper_scan_id'] ? q_one('SELECT * FROM handover_scans WHERE id = ?', [$h['paper_scan_id']]) : null;
     $replace = (int)in('replace', 0) === 1;
     if ($current && !$replace) {
-        fail('السند عليه إقرار موقّع بالفعل. استخدم "تصحيح / استبدال المرفق"', 409);
+        fail('يوجد على السند إقرار موقّع بالفعل. استخدم "تصحيح / استبدال المرفق"', 409);
     }
     $reason = in_str('reason', 500);
     if ($current && $reason === '') {
         fail('اكتب سبب تصحيح أو استبدال الإقرار');
     }
     if ($current && (int)$current['id'] !== (int)in_int('current_scan_id')) {
-        fail('الإقرار اتغير من مستخدم تاني. افتح السند من جديد', 409);
+        fail('غيّر مستخدم آخر الإقرار. افتح السند من جديد', 409);
     }
     $signedOn = in_date('signed_on');
     if (!$signedOn) {
         fail('حدد تاريخ التوقيع الورقي');
     }
     if ($signedOn < $h['doc_date'] || $signedOn > today()) {
-        fail('تاريخ التوقيع لازم يكون من تاريخ السند (' . $h['doc_date'] . ') لحد النهارده');
+        fail('يجب أن يكون تاريخ التوقيع من تاريخ السند (' . $h['doc_date'] . ') حتى اليوم');
     }
     if (!in('confirm')) {
-        fail('أكّد إن الملف يخص هذا السند ويحتوي على توقيع الموظف');
+        fail('أكّد أن الملف يخص هذا السند ويحتوي على توقيع الموظف');
     }
     $notes = in_str('notes', 1000);
     $files = scan_uploaded_files();
@@ -427,7 +427,7 @@ function save_paper_scan()
     $rel = 'handovers/' . $id . '/v' . $version . '-' . bin2hex(random_bytes(4));
     $tmp = $root . '/tmp/' . bin2hex(random_bytes(8));
     if (!@mkdir($tmp, 0750, true)) {
-        fail('تعذر تجهيز فولدر الحفظ على السيرفر', 500);
+        fail('تعذر تجهيز مجلد الحفظ على الخادم', 500);
     }
     try {
         $originals = [];
@@ -463,7 +463,7 @@ function save_paper_scan()
     } catch (Throwable $e) {
         rrmdir($tmp);
         error_log('[custody] scan save: ' . $e);
-        fail('تعذر حفظ الملف على السيرفر، ولم يتم تغيير حالة السند', 500);
+        fail('تعذر حفظ الملف على الخادم، ولم يتم تغيير حالة السند', 500);
     }
 
     $uid = (int)current_user()['id'];
@@ -484,7 +484,7 @@ function save_paper_scan()
         $st = q('UPDATE handovers SET paper_scan_id = ?, paper_signed_on = ? WHERE id = ? AND ' . ($current ? 'paper_scan_id = ?' : 'paper_scan_id IS NULL'),
             $current ? [$sid, $signedOn, $id, $current['id']] : [$sid, $signedOn, $id]);
         if ($st->rowCount() !== 1) {
-            throw new ApiError('الإقرار اتغير من مستخدم تاني. افتح السند من جديد', 409);
+            throw new ApiError('غيّر مستخدم آخر الإقرار. افتح السند من جديد', 409);
         }
         // حالة العهدة: أصناف سند التسليم اللي لسه مع الموظف بتتحول من "جاري التوقيع" لـ "في الخدمة" أوتوماتيك
         if ($h['type'] === 'out') {
@@ -507,7 +507,7 @@ function save_paper_scan()
             throw $e;
         }
         if ($e instanceof PDOException && ($e->getCode() === '23000' || stripos($e->getMessage(), 'UNIQUE') !== false)) {
-            fail('في رفع تاني لنفس السند حصل في نفس اللحظة. افتح السند من جديد', 409);
+            fail('حدث رفع آخر للسند نفسه في اللحظة نفسها. افتح السند من جديد', 409);
         }
         throw $e;
     }
@@ -537,7 +537,7 @@ function send_scan_file()
     }
     if (!is_file($path)) {
         error_log('[custody] missing scan file: ' . $path);
-        fail('ملف الإقرار غير موجود على السيرفر. استرجعه من النسخة الاحتياطية', 404);
+        fail('ملف الإقرار غير موجود على الخادم. استرجعه من النسخة الاحتياطية', 404);
     }
     session_write_close();
     $ascii = preg_replace('/[^A-Za-z0-9._-]+/', '-', $name);

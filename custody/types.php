@@ -76,14 +76,14 @@ function build_type_def(array $in, $old, $key)
     $group = type_text($in['group'] ?? '') ?: 'أخرى';
     $prefix = strtoupper(trim((string)($in['prefix'] ?? '')));
     if (!preg_match('/^[A-Z]{2,5}$/', $prefix)) {
-        fail('بادئة الكود من 2 لـ 5 حروف إنجليزي، مثل LT أو PRN');
+        fail('بادئة الكود من 2 إلى 5 أحرف إنجليزية، مثل LT أو PRN');
     }
     foreach ($types as $k => $t) {
         if ($k === $key) {
             continue;
         }
         if (mb_strtolower($t['label']) === mb_strtolower($label)) {
-            fail('فيه صنف تاني اسمه «' . $label . '»');
+            fail('يوجد صنف آخر اسمه «' . $label . '»');
         }
         if ($t['prefix'] === $prefix) {
             fail('بادئة الكود ' . $prefix . ' مستخدمة للصنف «' . $t['label'] . '»');
@@ -98,7 +98,7 @@ function build_type_def(array $in, $old, $key)
     }
     $rows = array_values(array_filter((array)($in['fields'] ?? []), 'is_array'));
     if (!$rows) {
-        fail('الصنف لازم يكون فيه حقل واحد على الأقل');
+        fail('يجب أن يحتوي الصنف على حقل واحد على الأقل');
     }
     if (count($rows) > 40) {
         fail('أقصى عدد للحقول 40 حقل');
@@ -195,7 +195,7 @@ function build_type_def(array $in, $old, $key)
         }
     }
     if (!$hasSerial) {
-        fail('حقل الرقم التسلسلي أساسي ومينفعش يتشال (تقدر تغيّر اسمه أو تخليه مش مطلوب)');
+        fail('حقل الرقم التسلسلي أساسي ولا يمكن إزالته (يمكنك تغيير اسمه أو جعله غير مطلوب)');
     }
     if (!$columns) {
         $columns = ['serial_no'];
@@ -208,7 +208,7 @@ function build_type_def(array $in, $old, $key)
     // العمر الافتراضي المعتاد للنوع (بالشهور)، وأي صنف يقدر يغيّره لنفسه
     $life = (int)($in['life_months'] ?? 0);
     if ($life < 0 || $life > 600) {
-        fail('العمر الافتراضي من شهر لـ 50 سنة');
+        fail('العمر الافتراضي من شهر إلى 50 سنة');
     }
     if ($life) {
         $def['life_months'] = $life;
@@ -258,17 +258,17 @@ function delete_type()
         fail('الصنف غير موجود', 404);
     }
     if ($n = (int)q_val('SELECT COUNT(*) FROM items WHERE type = ?', [$key])) {
-        fail('مينفعش تمسح «' . $def['label'] . '» لأن عليه ' . $n . ' صنف متسجل. تقدر توقفه بدل المسح');
+        fail('لا يمكن حذف «' . $def['label'] . '» لأن عليه ' . $n . ' صنف مسجل. يمكنك إيقافه بدلًا من الحذف');
     }
     foreach (asset_types() as $k => $t) {
         foreach ($t['fields'] as $f) {
             if (($f['ref_type'] ?? '') === $key && $k !== $key) {
-                fail('«' . $t['label'] . '» فيه حقل مربوط بالصنف ده، ومينفعش يتمسح');
+                fail('«' . $t['label'] . '» يحتوي على حقل مرتبط بهذا الصنف، ولا يمكن حذفه');
             }
         }
     }
     if (count(asset_types()) <= 1) {
-        fail('لازم يفضل صنف واحد على الأقل');
+        fail('يجب أن يبقى صنف واحد على الأقل');
     }
     q('DELETE FROM item_types WHERE type_key = ?', [$key]);
     log_activity('حذف صنف', 'type', null, $def['label']);

@@ -42,7 +42,7 @@ page_head($title);
 </div>
 <?php if ($h && !empty($h['paper_scan_id'])): ?>
 <div class="alert alert-info no-print paper-note">
-    <i class="fa fa-info-circle"></i> ده <b>نموذج الإقرار الأصلي</b> زي ما اتولّد من النظام، ومن غير توقيع الموظف الورقي.
+    <i class="fa fa-info-circle"></i> هذا <b>نموذج الإقرار الأصلي</b> كما أنشأه النظام، وبدون توقيع الموظف الورقي.
     النسخة الموقّعة ورقيًا (بتاريخ <span class="d"><?= h($h['paper_signed_on']) ?></span>) محفوظة على السند: افتحها من تفاصيل السند بزر «عرض الإقرار الموقّع».
 </div>
 <?php endif; ?>

@@ -1,14 +1,14 @@
 <?php
 /*
- * سيستم الـ HR: الهيكل التنظيمي (شجرة الإدارات)، وتسكين الموظفين ومرتباتهم وتأميناتهم،
+ * نظام الـ HR: الهيكل التنظيمي (شجرة الإدارات)، وتسكين الموظفين ومرتباتهم وتأميناتهم،
  * والتعيين وإخلاء الطرف. مربوط بنفس جدول الموظفين، وبالعهد (التسليم والمرتجع بنفس مسار جاري التوقيع).
  */
 
 // الموظف بيتعيّن "نشط" على طول من معالج التعيين (مفيش حالة "تحت التعيين")
 const HR_STATUSES = ['نشط', 'إخلاء طرف', 'ترك العمل'];
 const HR_OFFBOARD = [
-    'account' => 'قفل حساب «عهدتي» وحسابات الشغل (الإيميل، السيستم)',
-    'handover' => 'تسليم الشغل والملفات للمدير المباشر',
+    'account' => 'إغلاق حساب «عهدتي» وحسابات العمل (البريد الإلكتروني، النظام)',
+    'handover' => 'تسليم العمل والملفات للمدير المباشر',
     'settlement' => 'التسوية المالية: آخر مرتب ورصيد الإجازات',
 ];
 const HR_LEAVE_REASONS = ['استقالة', 'انتهاء العقد', 'إنهاء تعاقد من الجمعية', 'أخرى'];
@@ -173,10 +173,10 @@ function hr_dept_save()
         $parent = null; // أعلى الشجرة مالهاش إدارة فوقها
     } else {
         if (!$parent || !hr_dept($parent)) {
-            fail('اختر الإدارة اللي هتبقى تابعة لها');
+            fail('اختر الإدارة التي ستتبعها');
         }
         if ($id && in_array($parent, hr_subtree($id), true)) {
-            fail('مينفعش الإدارة تبقى تابعة لنفسها أو لقسم تحتها');
+            fail('لا يمكن أن تتبع الإدارة نفسها أو قسمًا تحتها');
         }
     }
     if ($id) {
@@ -185,7 +185,7 @@ function hr_dept_save()
         if ($mgr !== '__keep') {
             $mgr = (int)$mgr;
             if ($mgr && !q_val('SELECT id FROM employees WHERE id = ? AND dept_id = ? AND active = 1', [$mgr, $id])) {
-                fail('مدير الإدارة لازم يكون من موظفينها');
+                fail('يجب أن يكون مدير الإدارة من موظفيها');
             }
             q('UPDATE employees SET is_manager = CASE WHEN id = ? THEN 1 ELSE 0 END WHERE dept_id = ?', [$mgr, $id]);
         }
@@ -206,13 +206,13 @@ function hr_dept_delete()
         fail('الإدارة غير موجودة', 404);
     }
     if ($d['parent_id'] === null) {
-        fail('مينفعش تحذف أعلى الشجرة');
+        fail('لا يمكن حذف أعلى الشجرة');
     }
     if (q_val('SELECT COUNT(*) FROM departments WHERE parent_id = ?', [$d['id']])) {
-        fail('الإدارة دي تحتها أقسام. انقلها لإدارة تانية الأول');
+        fail('هذه الإدارة تحتها أقسام. انقلها إلى إدارة أخرى أولًا');
     }
     if (q_val('SELECT COUNT(*) FROM employees WHERE dept_id = ? AND active = 1', [$d['id']])) {
-        fail('الإدارة دي فيها موظفين. سكّنهم في إدارة تانية الأول');
+        fail('هذه الإدارة بها موظفون. سكّنهم في إدارة أخرى أولًا');
     }
     q('UPDATE employees SET dept_id = NULL WHERE dept_id = ?', [$d['id']]);
     q('DELETE FROM departments WHERE id = ?', [$d['id']]);
@@ -226,7 +226,7 @@ function hr_place()
     need('hr_place');
     $e = hr_employee(in_int('employee_id'));
     if (!$e['active']) {
-        fail('الموظف ده موقوف أو ترك العمل');
+        fail('هذا الموظف موقوف أو ترك العمل');
     }
     $row = [];
     if (in('dept_id', '__keep') !== '__keep') {
@@ -249,7 +249,7 @@ function hr_place()
         $deptId = array_key_exists('dept_id', $row) ? $row['dept_id'] : $e['dept_id'];
         $on = in('is_manager') ? 1 : 0;
         if ($on && !$deptId) {
-            fail('سكّن الموظف في إدارة الأول قبل ما تخليه مديرها');
+            fail('سكّن الموظف في إدارة أولًا قبل جعله مديرًا لها');
         }
         if ($on) {
             q('UPDATE employees SET is_manager = 0 WHERE dept_id = ? AND id <> ?', [$deptId, $e['id']]);
@@ -266,7 +266,7 @@ function hr_place()
         if ($v === '' || $v === null) {
             $row[$col] = $k === 'salary' ? 0 : null;
         } elseif (!is_numeric($v) || $v < 0 || $v > 10000000) {
-            fail('اكتب مبلغ صحيح');
+            fail('اكتب مبلغًا صحيحًا');
         } else {
             $row[$col] = round((float)$v, 2);
         }
@@ -282,7 +282,7 @@ function hr_place()
             $what[] = 'المسمى: ' . $row['job_title'];
         }
         if (isset($row['is_manager'])) {
-            $what[] = $row['is_manager'] ? 'مدير الإدارة' : 'مش مدير';
+            $what[] = $row['is_manager'] ? 'مدير الإدارة' : 'ليس مديرًا';
         }
         if (array_intersect_key($row, ['salary' => 1, 'social_ins' => 1, 'health_ins' => 1])) {
             $what[] = 'تعديل المرتب/التأمينات';
@@ -299,7 +299,7 @@ function hr_rates_save()
     foreach (['social', 'health'] as $k) {
         $v = in($k);
         if (!is_numeric($v) || $v < 0 || $v > 100) {
-            fail('النسبة من 0 لـ 100');
+            fail('النسبة من 0 إلى 100');
         }
         $r[$k] = round((float)$v, 2);
     }
@@ -347,7 +347,7 @@ function hr_hire()
     if ($uid) {
         $u = q_one('SELECT id, employee_id FROM users WHERE id = ? AND active = 1', [$uid]);
         if (!$u || $u['employee_id']) {
-            fail('الحساب ده مش موجود أو مربوط بموظف تاني');
+            fail('هذا الحساب غير موجود أو مرتبط بموظف آخر');
         }
     }
     if (in_str('code', 64) !== '' && q_val('SELECT id FROM employees WHERE code = ?', [in_str('code', 64)])) {
@@ -374,7 +374,7 @@ function hr_leave_start()
     need('hr_leave');
     $e = hr_employee(in_int('employee_id'));
     if (!$e['active'] || $e['hr_status'] !== 'نشط') {
-        fail('الموظف ده مش على رأس العمل أو بدأ إخلاء طرفه بالفعل');
+        fail('هذا الموظف ليس على رأس العمل أو بدأ إخلاء طرفه بالفعل');
     }
     $reason = in_str('reason', 64);
     if (!in_array($reason, HR_LEAVE_REASONS, true)) {
@@ -394,7 +394,7 @@ function hr_leave_cancel()
     need('hr_leave');
     $e = hr_employee(in_int('employee_id'));
     if ($e['hr_status'] !== 'إخلاء طرف') {
-        fail('الموظف ده مش في إخلاء طرف');
+        fail('هذا الموظف ليس في إخلاء طرف');
     }
     update('employees', $e['id'], ['hr_status' => 'نشط', 'hr_offboard' => null]);
     log_activity('إلغاء إخلاء طرف', 'employee', $e['id'], $e['name']);
@@ -407,12 +407,12 @@ function hr_offboard_check()
     $e = hr_employee(in_int('employee_id'));
     $key = in_str('key', 32);
     if ($e['hr_status'] !== 'إخلاء طرف' || !isset(HR_OFFBOARD[$key])) {
-        fail('الموظف ده مش في إخلاء طرف، حدّث الصفحة');
+        fail('هذا الموظف ليس في إخلاء طرف، حدّث الصفحة');
     }
     $off = hr_json($e['hr_offboard']);
     $off['checks'][$key] = (bool)in('done');
     update('employees', $e['id'], ['hr_offboard' => json_encode($off, JSON_UNESCAPED_UNICODE)]);
-    log_activity('بنود إخلاء الطرف', 'employee', $e['id'], $e['name'] . ' — ' . HR_OFFBOARD[$key] . ($off['checks'][$key] ? ' ✓' : ' (اتشالت العلامة)'));
+    log_activity('بنود إخلاء الطرف', 'employee', $e['id'], $e['name'] . ' — ' . HR_OFFBOARD[$key] . ($off['checks'][$key] ? ' ✓' : ' (أُزيلت العلامة)'));
     return ['ok' => true];
 }
 
@@ -422,17 +422,17 @@ function hr_certify()
     need('hr_leave');
     $e = hr_employee(in_int('employee_id'));
     if ($e['hr_status'] !== 'إخلاء طرف') {
-        fail('الموظف ده مش في إخلاء طرف');
+        fail('هذا الموظف ليس في إخلاء طرف');
     }
     $off = hr_json($e['hr_offboard']);
     foreach (HR_OFFBOARD as $k => $label) {
         if (empty($off['checks'][$k])) {
-            fail('لسه البند ده ماتقفلش: ' . $label);
+            fail('لم يُغلق هذا البند بعد: ' . $label);
         }
     }
     $left = hr_custody_by_employee()[(int)$e['id']] ?? [];
     if ($left) {
-        fail('لسه مع الموظف ' . count($left) . ' عهدة (أو مرتجع مستني رفع إقراره الموقّع)');
+        fail('ما زال مع الموظف ' . count($left) . ' عهدة (أو مرتجع بانتظار رفع إقراره الموقّع)');
     }
     $returned = array_column(q_all('SELECT i.code FROM custody c JOIN items i ON i.id = c.item_id WHERE c.employee_id = ? AND c.returned_at >= ? ORDER BY c.id',
         [$e['id'], substr((string)($off['started_at'] ?? ''), 0, 10)]), 'code');
@@ -471,7 +471,7 @@ function hr_tenure($from, $to = null)
     return ['years' => $d->y, 'months' => $d->m, 'days' => $d->days];
 }
 
-// حالة العقد الحالي: none (مفيش عقد) / open (غير محدد المدة) / ok / soon (قرب يخلص) / expired
+// حالة العقد الحالي: none (لا يوجد عقد) / open (غير محدد المدة) / ok / soon (قرب يخلص) / expired
 function hr_contract_summary(array $contracts)
 {
     if (!$contracts) {
@@ -507,25 +507,25 @@ function hr_store_file($empId)
         fail('اختر الملف (PDF أو صورة)');
     }
     if ($f['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name'])) {
-        fail('الملف ماترفعش كامل، جرّب تاني');
+        fail('لم يُرفع الملف كاملًا، حاول مرة أخرى');
     }
     $max = (int)cfg('scan_max_file_mb') * 1048576;
     if ($f['size'] <= 0 || $f['size'] > $max) {
-        fail('حجم الملف لازم يكون أقل من ' . cfg('scan_max_file_mb') . ' ميجا');
+        fail('يجب أن يكون حجم الملف أقل من ' . cfg('scan_max_file_mb') . ' ميجا');
     }
     $mime = (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']);
     $ext = ['application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png'][$mime] ?? null;
     if (!$ext) {
-        fail('الملف لازم يكون PDF أو صورة JPG / PNG');
+        fail('يجب أن يكون الملف PDF أو صورة JPG / PNG');
     }
     $rel = 'hr/' . (int)$empId;
     $dir = attachments_dir() . '/' . $rel;
     if (!is_dir($dir) && !@mkdir($dir, 0750, true)) {
-        fail('تعذر إنشاء فولدر ملفات الموظفين على السيرفر', 500);
+        fail('تعذر إنشاء مجلد ملفات الموظفين على الخادم', 500);
     }
     $name = bin2hex(random_bytes(12)) . '.' . $ext;
     if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) {
-        fail('تعذر حفظ الملف على السيرفر', 500);
+        fail('تعذر حفظ الملف على الخادم', 500);
     }
     $orig = trim(mb_substr(basename((string)$f['name']), 0, 150)) ?: ('file.' . $ext);
     return ['file' => "$rel/$name", 'file_name' => $orig, 'mime' => $mime, 'size' => (int)$f['size']];
@@ -598,7 +598,7 @@ function hr_link_user()
             fail('المستخدم غير موجود');
         }
         if ($u['employee_id'] && (int)$u['employee_id'] !== (int)$e['id']) {
-            fail('الحساب ده مربوط بموظف تاني');
+            fail('هذا الحساب مرتبط بموظف آخر');
         }
     }
     if ($old && (int)$old['id'] !== $uid) {
@@ -637,7 +637,7 @@ function hr_contract_save()
     if ($set) {
         update('employees', $e['id'], $set);
     }
-    log_activity($count ? 'تجديد عقد' : 'رفع عقد العمل', 'employee', $e['id'], $e['name'] . ' — من ' . $start . ($end ? ' لحد ' . $end : ' (غير محدد المدة)') . ($count ? ' — التجديد رقم ' . $count : ''));
+    log_activity($count ? 'تجديد عقد' : 'رفع عقد العمل', 'employee', $e['id'], $e['name'] . ' — من ' . $start . ($end ? ' حتى ' . $end : ' (غير محدد المدة)') . ($count ? ' — التجديد رقم ' . $count : ''));
     return ['id' => $id];
 }
 
@@ -649,7 +649,7 @@ function hr_contract_delete()
         fail('العقد غير موجود', 404);
     }
     if ((int)q_val('SELECT id FROM employee_contracts WHERE employee_id = ? ORDER BY start_date DESC, id DESC LIMIT 1', [$c['employee_id']]) !== (int)$c['id']) {
-        fail('تقدر تحذف آخر عقد بس (لو اترفع بالغلط)');
+        fail('يمكنك حذف آخر عقد فقط (إذا رُفع بالخطأ)');
     }
     q('DELETE FROM employee_contracts WHERE id = ?', [$c['id']]);
     if ($c['file']) {
@@ -700,7 +700,7 @@ function hr_send_file()
     $r = q_one("SELECT * FROM $table WHERE id = ?", [in_int('id')]);
     $path = $r && $r['file'] ? attachments_dir() . '/' . $r['file'] : null;
     if (!$path || !is_file($path)) {
-        fail('الملف غير موجود على السيرفر', 404);
+        fail('الملف غير موجود على الخادم', 404);
     }
     session_write_close();
     $name = $r['file_name'] ?: basename($path);
@@ -798,7 +798,7 @@ function hr_rate_save()
     $e = hr_employee(in_int('employee_id'));
     $ids = hr_rateable_ids();
     if ($ids !== null && !in_array((int)$e['id'], $ids, true)) {
-        fail('الموظف ده مش من فريقك المباشر، ومينفعش تقيّمه');
+        fail('هذا الموظف ليس من فريقك المباشر، ولا يمكنك تقييمه');
     }
     $year = in_int('year') ?: (int)substr(today(), 0, 4);
     if ($year < 2000 || $year > (int)substr(today(), 0, 4) + 1) {
@@ -811,7 +811,7 @@ function hr_rate_save()
         return ['ok' => true];
     }
     if (!is_numeric($raw) || $raw < 0 || $raw > 100) {
-        fail('التقييم نسبة من 0 لـ 100');
+        fail('التقييم نسبة من 0 إلى 100');
     }
     $pct = round((float)$raw, 2);
     $row = ['pct' => $pct, 'notes' => in_str('notes', 1000), 'rated_by' => current_user()['id'], 'rated_at' => now()];
@@ -844,7 +844,7 @@ function hr_incentive_add()
     need('hr_incentives');
     $e = hr_employee(in_int('employee_id'));
     if (!$e['active']) {
-        fail('الموظف ده موقوف أو ترك العمل');
+        fail('هذا الموظف موقوف أو ترك العمل');
     }
     $month = in_str('month', 7);
     if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)) {
@@ -880,7 +880,7 @@ function hr_bonus_save()
     need('hr_settings');
     $m = in('months');
     if (!is_numeric($m) || $m < 0 || $m > 24) {
-        fail('عدد شهور البونس من 0 لـ 24');
+        fail('عدد شهور البونس من 0 إلى 24');
     }
     $v = json_encode(['months' => round((float)$m, 2)]);
     if (!q("UPDATE meta SET v = ? WHERE k = 'hr_bonus'", [$v])->rowCount() && !q_val("SELECT COUNT(*) FROM meta WHERE k = 'hr_bonus'")) {
@@ -904,7 +904,7 @@ function hr_export_csv()
     $deptNames = array_column($org['depts'], 'name', 'id');
     $mgrs = hr_direct_managers();
     $names = array_column(q_all('SELECT id, name FROM employees'), 'name', 'id');
-    $state = ['none' => 'مفيش عقد', 'open' => 'غير محدد المدة', 'ok' => 'ساري', 'soon' => 'قرب يخلص', 'expired' => 'خلص'];
+    $state = ['none' => 'لا يوجد عقد', 'open' => 'غير محدد المدة', 'ok' => 'ساري', 'soon' => 'قارب على الانتهاء', 'expired' => 'منتهٍ'];
     $money = can('hr_salary');
     $rows = array_map(function ($e) use ($deptNames, $mgrs, $names, $state, $money) {
         $c = $e['contract'];
