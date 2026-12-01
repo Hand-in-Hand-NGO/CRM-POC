@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v19';
+    var KEY = 'custody-demo-v20';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -30,12 +30,13 @@
         hr_leave: { section: 'hr', label: 'إنهاء الخدمة وإخلاء الطرف' },
         hr_docs: { section: 'hr', label: 'بروفايل الموظف: العقود والأوراق (عرض ورفع)' },
         hr_incentives: { section: 'hr', label: 'الحوافز الشهرية والبونس: إضافة الحوافز، وتقييم أي موظف (محتاجة عرض المرتبات)' },
+        hr_export: { section: 'hr', label: 'تصدير بيانات الموظفين Excel (من الهيكل التنظيمي)' },
         hr_rate_all: { section: 'hr', label: 'تقييم أي موظف (الـ HR): نسبة التقييم السنوي لكل الموظفين' },
         hr_rate: { section: 'hr', label: 'تقييم فريقي: مدير الإدارة بيقيّم الموظفين اللي تحته (الحساب لازم يكون مربوط بالموظف المدير)' },
         hr_settings: { section: 'hr', label: 'إعدادات التأمينات' }
     };
     var SECTIONS = { system: 'نظام العهد', hr: 'سيستم الـ HR', users: 'المستخدمين', settings: 'الإعدادات', portal: 'عهدتي' };
-    var HR_SUBPERMS = ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_settings'];
+    var HR_SUBPERMS = ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export', 'hr_settings'];
     var MAINT_STATUSES = { 'new': 'جديد', in_progress: 'جاري التنفيذ', done: 'تم الإصلاح', rejected: 'مرفوض' };
     // نسخة من غير فلوس في الـ HR (نفس 'hr_money' => false): صلاحيات الفلوس مش موجودة لأي حد
     var HR_MONEY = false, HR_MONEY_PERMS = ['hr_salary', 'hr_incentives', 'hr_settings'];
@@ -74,7 +75,7 @@
         db.users.push({ id: 1, username: 'admin', name: 'مدير النظام', role: 'admin', active: 1, must_change: 0, last_login: now(), created_at: now(), password: 'admin123' });
         db.users.push({ id: 2, username: 'store', name: 'مسؤول المخزن', role: 'user', perms: ['system', 'edit', 'excel'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'store1234' });
         db.users.push({ id: 3, username: 'viewer', name: 'مراجع الحسابات', role: 'user', perms: ['system'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'viewer1234' });
-        db.users.push({ id: 4, username: 'hrm', name: 'مسؤول الموارد البشرية', role: 'user', perms: ['users', 'log', 'hr_view', 'hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_incentives', 'hr_rate_all', 'hr_settings'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hrm12345' });
+        db.users.push({ id: 4, username: 'hrm', name: 'مسؤول الموارد البشرية', role: 'user', perms: ['users', 'log', 'hr_view', 'hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_incentives', 'hr_rate_all', 'hr_export', 'hr_settings'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hrm12345' });
         // مدير العمليات: بيقيّم فريقه المباشر من "تقييم فريقي"
         db.users.push({ id: 10, username: 'basem', name: 'باسم رمزي', role: 'user', perms: ['hr_view', 'hr_rate'], employee_id: 10, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'basem123' });
         // حسابات اتعملت من "المستخدمين" ولسه مش مربوطة بموظف (علشان تتسند لموظف من الـ HR)
@@ -86,7 +87,7 @@
         db.seq.users = 10;
         // الوظائف: تايتل بصلاحياته بيتعلّم على المستخدم (نفس seed_job_titles)
         db.titles = [['مسؤول عهد', ['system', 'edit', 'excel']], ['مشاهدة العهد', ['system']], ['موظف IT (الصيانة)', ['maint']], ['موظف (عهدتي)', ['self']],
-            ['مدير الموارد البشرية', ['hr_view', 'hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_incentives', 'hr_rate_all', 'hr_settings']], ['أخصائي موارد بشرية', ['hr_view', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs']],
+            ['مدير الموارد البشرية', ['hr_view', 'hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_incentives', 'hr_rate_all', 'hr_export', 'hr_settings']], ['أخصائي موارد بشرية', ['hr_view', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export']],
             ['مدير إدارة (تقييم فريقه)', ['hr_view', 'hr_rate']], ['مسؤول المستخدمين', ['users', 'log']], ['مسؤول إعدادات الأصناف', ['settings']]].map(function (t, i) { return { id: i + 1, name: t[0], perms: t[1] }; });
         db.seq.titles = db.titles.length;
         var userTitles = { 2: [1], 3: [2], 4: [5, 8], 5: [3, 9], 6: [4], 7: [4], 8: [4], 9: [4], 10: [7] };
@@ -120,6 +121,11 @@
             var d = db.depts.filter(function (x) { return x.name === e.department; })[0], h = hrData[e.id];
             $.extend(e, { dept_id: d ? d.id : null, is_manager: d ? h[1] : 0, salary: h[0], social_ins: null, health_ins: null, hire_date: h[2], hr_status: 'نشط', hr_onboard: null, hr_offboard: null });
         });
+        // موظف ترك العمل (غير نشط) علشان فلتر "غير نشط" يبان
+        db.employees.push({ id: 12, code: 'E012', name: 'وائل ممدوح', national_id: '', department: 'الصيانة', job_title: 'فني صيانة', branch: 'القاهرة', phone: '01009988776', email: '', active: 0, notes: '', created_at: now(),
+            dept_id: 6, is_manager: 0, salary: 9000, social_ins: null, health_ins: null, hire_date: '2022-02-01', hr_status: 'ترك العمل', hr_onboard: null,
+            hr_offboard: { reason: 'استقالة', last_day: today(-60), checks: { account: true, handover: true, settlement: true }, started_at: today(-75) + ' 10:00:00', returned: [], cert_no: 'EKH-' + today().slice(0, 4) + '-0001', left_at: today(-60) + ' 15:00:00' } });
+        db.seq.employees = 12;
         db.employees[7].social_ins = 2600;   // مثال: مبلغ تأمين متحدد للموظف بدل النسبة
         // التقييم السنوي (نسبة البونس) والحوافز الشهرية
         db.hr_bonus = { months: 2 };
@@ -818,6 +824,21 @@
     A['data.import_commit'] = A['data.import_preview'];
 
     A.export = function (p) {
+        if (p.what === 'hr') {
+            if (!hrCan('hr_export')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
+            var org = A['hr.org'](), root = org.depts.filter(function (d) { return d.parent_id === null; })[0], dept = +p.dept || root.id, ids = hrSubtree(dept);
+            var list = (p.status === 'inactive' ? org.former : p.status === 'all' ? org.employees.concat(org.former) : org.employees).filter(function (e) { return ids.indexOf(e.dept_id) >= 0; });
+            var mg = hrDirectManagers(), st = { none: 'مفيش عقد', open: 'غير محدد المدة', ok: 'ساري', soon: 'قرب يخلص', expired: 'خلص' }, money = hrCan('hr_salary');
+            var heads = ['الكود', 'الموظف', 'الإدارة', 'المسمى الوظيفي', 'مدير الإدارة', 'المدير المباشر', 'تاريخ التعيين', 'حالة العقد', 'نهاية العقد', 'مرات التجديد', 'الحالة', 'حساب الدخول', 'تقييم السنة %', 'العهدة', 'الموبايل', 'الرقم القومي'];
+            if (money) heads = heads.concat(['المرتب', 'تأمين اجتماعي', 'تأمين صحي', 'حوافز الشهر', 'البونس السنوي', 'التكلفة الشهرية']);
+            log('تصدير موظفين Excel', null, null, hrDeptRow(dept).name + ' — ' + list.length + ' موظف');
+            return csv('employees-hr-' + today() + '.csv', heads, list.map(function (e) {
+                var c = e.contract, m = mg[e.id] ? byId('employees', mg[e.id]) : null, d = hrDeptRow(e.dept_id);
+                var row = [e.code, e.name, d ? d.name : '', e.title, e.is_manager ? 'نعم' : '', m ? m.name : '', e.hire_date, st[c.state], c.end_date, c.count ? c.renewals : '', e.hr_status, e.username || '', e.eval_pct,
+                    e.items.map(function (i) { return i.code + ' (' + i.status + ')'; }).join('، '), e.phone, e.national_id];
+                return money ? row.concat([e.salary, e.social, e.health, e.incentives_month, e.bonus, e.total]) : row;
+            }));
+        }
         if (p.what === 'users') {
             var tname = function (id) { var t = (DB.titles || []).filter(function (x) { return x.id === id; })[0]; return t ? t.name : null; };
             return csv('users-' + today() + '.csv', ['اسم المستخدم', 'الاسم بالكامل', 'الإيميل', 'النوع', 'الوظائف', 'الصلاحيات', 'الموظف المرتبط', 'الحالة', 'آخر دخول'],
@@ -1232,7 +1253,7 @@
         return { depts: DB.depts.map(function (d) { return { id: d.id, name: d.name, parent_id: d.parent_id }; }),
             warn_days: HR_WARN_DAYS,
             employees: DB.employees.filter(function (e) { return +e.active; }).map(function (e) { return hrRowFull(e, cust); }).sort(function (a, b) { return b.is_manager - a.is_manager || a.name.localeCompare(b.name, 'ar'); }),
-            former: DB.employees.filter(function (e) { return e.hr_status === 'ترك العمل'; }).reverse().map(function (e) { return hrRowFull(e, cust); }),
+            former: DB.employees.filter(function (e) { return !+e.active; }).reverse().map(function (e) { return hrRowFull(e, cust); }),
             rates: hrCan('hr_salary') ? $.extend({}, DB.hr_rates) : null, bonus_months: (DB.hr_bonus || {}).months || 2, month: today().slice(0, 7), year: +today().slice(0, 4), offboard: HR_OFFBOARD, reasons: HR_REASONS };
     };
     A['hr.dept_save'] = function (p) {

@@ -1556,6 +1556,9 @@ function handle($action)
         // ---------- excel (csv)
         case 'export':
             $what = in('what');
+            if ($what === 'hr') {
+                hr_export_csv();
+            }
             if ($what === 'users') {
                 // تصدير المستخدمين وصلاحياتهم
                 need('users');

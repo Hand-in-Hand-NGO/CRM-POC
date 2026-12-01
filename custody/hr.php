@@ -147,7 +147,8 @@ function hr_org()
             return ['id' => (int)$d['id'], 'name' => $d['name'], 'parent_id' => $d['parent_id'] !== null ? (int)$d['parent_id'] : null];
         }, q_all('SELECT * FROM departments ORDER BY sort, id')),
         'employees' => array_map($map, q_all('SELECT * FROM employees WHERE active = 1 ORDER BY is_manager DESC, name')),
-        'former' => array_map($map, q_all("SELECT * FROM employees WHERE hr_status = 'ترك العمل' ORDER BY id DESC LIMIT 200")),
+        // غير النشطين: اللي تركوا العمل أو اتوقفوا
+        'former' => array_map($map, q_all('SELECT * FROM employees WHERE active = 0 ORDER BY id DESC LIMIT 500')),
         'rates' => can('hr_salary') ? $rates : null,
         'bonus_months' => hr_bonus_months(), 'month' => substr(today(), 0, 7), 'year' => (int)substr(today(), 0, 4),
         'offboard' => HR_OFFBOARD, 'reasons' => HR_LEAVE_REASONS, 'warn_days' => (int)cfg('hr_contract_warn_days'),
@@ -889,4 +890,39 @@ function hr_bonus_save()
     }
     log_activity('تعديل البونس السنوي', null, null, round((float)$m, 2) . ' شهر من المرتب × نسبة التقييم');
     return ['ok' => true];
+}
+
+
+// تصدير موظفين إدارة (وأقسامها) بنفس فلتر الشاشة: active / inactive / all
+function hr_export_csv()
+{
+    need('hr_export');
+    $org = hr_org();
+    $dept = in_int('dept') ?: (int)array_values(array_filter($org['depts'], function ($d) { return $d['parent_id'] === null; }))[0]['id'];
+    $ids = hr_subtree($dept);
+    $status = in_str('status', 16) ?: 'active';
+    $list = $status === 'inactive' ? $org['former'] : ($status === 'all' ? array_merge($org['employees'], $org['former']) : $org['employees']);
+    $list = array_values(array_filter($list, function ($e) use ($ids) { return in_array($e['dept_id'], $ids, true); }));
+    $deptNames = array_column($org['depts'], 'name', 'id');
+    $mgrs = hr_direct_managers();
+    $names = array_column(q_all('SELECT id, name FROM employees'), 'name', 'id');
+    $state = ['none' => 'مفيش عقد', 'open' => 'غير محدد المدة', 'ok' => 'ساري', 'soon' => 'قرب يخلص', 'expired' => 'خلص'];
+    $money = can('hr_salary');
+    $rows = array_map(function ($e) use ($deptNames, $mgrs, $names, $state, $money) {
+        $c = $e['contract'];
+        $row = [$e['code'], $e['name'], $deptNames[$e['dept_id']] ?? '', $e['title'], $e['is_manager'] ? 'نعم' : '', isset($mgrs[$e['id']]) ? ($names[$mgrs[$e['id']]] ?? '') : '',
+            $e['hire_date'], $state[$c['state']] ?? '', $c['end_date'], $c['count'] ? $c['renewals'] : '', $e['hr_status'], $e['username'] ?? '', $e['eval_pct'],
+            implode('، ', array_map(function ($i) { return $i['code'] . ' (' . $i['status'] . ')'; }, $e['items'])), $e['phone'], $e['national_id']];
+        if ($money) {
+            $row = array_merge($row, [$e['salary'], $e['social'], $e['health'], $e['incentives_month'], $e['bonus'], $e['total']]);
+        }
+        return $row;
+    }, $list);
+    $heads = ['الكود', 'الموظف', 'الإدارة', 'المسمى الوظيفي', 'مدير الإدارة', 'المدير المباشر', 'تاريخ التعيين', 'حالة العقد', 'نهاية العقد', 'مرات التجديد', 'الحالة', 'حساب الدخول',
+        'تقييم السنة %', 'العهدة', 'الموبايل', 'الرقم القومي'];
+    if ($money) {
+        $heads = array_merge($heads, ['المرتب', 'تأمين اجتماعي', 'تأمين صحي', 'حوافز الشهر', 'البونس السنوي', 'التكلفة الشهرية']);
+    }
+    log_activity('تصدير موظفين Excel', null, null, ($deptNames[$dept] ?? '') . ' — ' . count($rows) . ' موظف');
+    csv_out('employees-hr-' . today() . '.csv', $heads, $rows);
 }

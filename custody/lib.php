@@ -38,6 +38,7 @@ const PERMS = [
     'hr_leave' => ['section' => 'hr', 'label' => 'إنهاء الخدمة وإخلاء الطرف'],
     'hr_docs' => ['section' => 'hr', 'label' => 'بروفايل الموظف: العقود والأوراق (عرض ورفع)'],
     'hr_incentives' => ['section' => 'hr', 'label' => 'الحوافز الشهرية والبونس: إضافة الحوافز، وتقييم أي موظف (محتاجة عرض المرتبات)'],
+    'hr_export' => ['section' => 'hr', 'label' => 'تصدير بيانات الموظفين Excel (من الهيكل التنظيمي)'],
     'hr_rate_all' => ['section' => 'hr', 'label' => 'تقييم أي موظف (الـ HR): نسبة التقييم السنوي لكل الموظفين'],
     'hr_rate' => ['section' => 'hr', 'label' => 'تقييم فريقي: مدير الإدارة بيقيّم الموظفين اللي تحته (الحساب لازم يكون مربوط بالموظف المدير)'],
     'hr_settings' => ['section' => 'hr', 'label' => 'إعدادات التأمينات'],
@@ -108,7 +109,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 20;
+const SCHEMA_VERSION = 21;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -317,6 +318,18 @@ function install_schema(PDO $pdo, $driver)
         if ($v < 20) {
             // الإصدار 20: مفيش حالة "تحت التعيين"، الموظف بيتعيّن نشط على طول
             $pdo->exec("UPDATE employees SET hr_status = 'نشط' WHERE hr_status = 'تحت التعيين'");
+        }
+        if ($v < 21) {
+            // الإصدار 21: تصدير بيانات الموظفين صلاحية لوحدها، ووظائف الـ HR الجاهزة بتاخدها
+            foreach (['مدير الموارد البشرية', 'أخصائي موارد بشرية'] as $name) {
+                $t = $pdo->prepare('SELECT id, perms FROM job_titles WHERE name = ?');
+                $t->execute([$name]);
+                if ($row = $t->fetch(PDO::FETCH_ASSOC)) {
+                    $perms = json_decode((string)$row['perms'], true) ?: [];
+                    $perms[] = 'hr_export';
+                    $pdo->prepare('UPDATE job_titles SET perms = ? WHERE id = ?')->execute([json_encode(array_values(array_unique($perms))), $row['id']]);
+                }
+            }
         }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;
@@ -619,7 +632,7 @@ function user_perms(array $u)
     }
     // وصلاحيات الـ HR محتاجة الدخول على سيستم الـ HR
     if (!in_array('hr_view', $p, true)) {
-        $p = array_values(array_diff($p, ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_settings']));
+        $p = array_values(array_diff($p, ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export', 'hr_settings']));
     }
     // الحوافز والبونس فيها مبالغ، فمحتاجة عرض المرتبات. و"تقييم فريقي" لوحدها (المدير ممكن مايشوفش باقي الـ HR)
     if (!in_array('hr_salary', $p, true)) {
@@ -736,8 +749,8 @@ function seed_job_titles(PDO $pdo)
         'مشاهدة العهد' => ['system'],
         'موظف IT (الصيانة)' => ['maint'],
         'موظف (عهدتي)' => ['self'],
-        'مدير الموارد البشرية' => ['hr_view', 'hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_incentives', 'hr_rate_all', 'hr_settings'],
-        'أخصائي موارد بشرية' => ['hr_view', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs'],
+        'مدير الموارد البشرية' => ['hr_view', 'hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_incentives', 'hr_rate_all', 'hr_export', 'hr_settings'],
+        'أخصائي موارد بشرية' => ['hr_view', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export'],
         'مدير إدارة (تقييم فريقه)' => ['hr_view', 'hr_rate'],
         'مسؤول المستخدمين' => ['users', 'log'],
         'مسؤول إعدادات الأصناف' => ['settings'],
