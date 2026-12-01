@@ -385,10 +385,18 @@ select.form-control { padding-top: 2px; padding-bottom: 2px; }
 .pager-wrap .pagination { margin: 10px 0 0; }
 
 /* ---------- dashboard ---------- */
-.vs-kpi-grid.kpi-6 { grid-template-columns: repeat(4, 1fr); }
+.vs-kpi-grid.kpi-6 { grid-template-columns: repeat(4, 1fr); grid-auto-flow: row dense; }
 a.vs-kpi { color: var(--vs-text); text-decoration: none; transition: border-color .15s; }
 a.vs-kpi:hover { border-color: var(--vs-accent); }
 .vs-kpi .lbl .fa { color: var(--vs-text-faint); }
+.kpi-split { grid-column: span 2; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 18px; align-items: center; }
+.kpi-split .num { grid-row: 1; grid-column: 1; }
+.kpi-split .lbl { grid-row: 2; grid-column: 1; }
+.kpi-split .kpi-parts { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.kpi-split .kpi-parts a { flex: 1 1 120px; border: 1px solid var(--vs-border, #e2e5ea); border-radius: 10px; padding: 8px 10px; color: var(--vs-text); text-decoration: none; white-space: nowrap; transition: border-color .15s; }
+.kpi-split .kpi-parts a:hover { border-color: var(--vs-accent); }
+.kpi-split .kpi-parts a b { font-size: 18px; margin: 0 2px; }
+.kpi-split .kpi-parts a .fa { color: var(--vs-text-faint); }
 .dash-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
 .vs-chart-card .table { margin-bottom: 0; }
 .bar-row { display: grid; grid-template-columns: 130px 1fr 150px; gap: 10px; align-items: center; margin-bottom: 6px; font-size: 12px; }
@@ -3869,11 +3877,17 @@ window.CUSTODY_TYPES = {
                 '<span class="btn btn-danger btn-xs btn-action">عرض الأصناف</span></a>';
             html += '<div class="vs-kpi-grid kpi-6">' +
                 kpi(d.items_total, 'إجمالي الأصناف', 'fa-cubes', '#items') +
-                kpi(st[ST.service] || 0, 'في الخدمة (مع الموظفين)', 'fa-user', '#custody', { item_status: ST.service }) +
+                // في الخدمة وجاري التوقيع في بوكس واحد: الاتنين مع الموظفين، والفرق إن الإقرار الموقّع لسه مارفعش
+                (function () {
+                    var sv = st[ST.service] || 0, sg = st[ST.sign] || 0, part = function (n, lbl, icon, status) {
+                        return '<a href="#custody" data-preset=\'' + esc(JSON.stringify({ item_status: status })) + '\'><i class="fa ' + icon + '"></i> <b>' + n + '</b> ' + lbl + '</a>';
+                    };
+                    return '<div class="vs-kpi kpi-split' + (sv + sg ? '' : ' zero') + '"><span class="num">' + (sv + sg) + '</span><span class="lbl"><i class="fa fa-user"></i> مع الموظفين</span>' +
+                        '<span class="kpi-parts">' + part(sv, 'في الخدمة', 'fa-check', ST.service) + part(sg, 'جاري التوقيع', 'fa-pencil', ST.sign) + '</span></div>';
+                })() +
                 kpi(st[ST.store] || 0, 'في المخزن', 'fa-archive', '#items', { status: ST.store }) +
                 kpi(st[ST.maint] || 0, 'جاري الصيانة', 'fa-wrench', '#custody', { item_status: ST.maint }) +
                 kpi((st[ST.scrap] || 0) + (st[ST.lost] || 0), 'هالك / مفقودة', 'fa-exclamation-triangle', '#items') +
-                kpi(st[ST.sign] || 0, 'جاري التوقيع (مستني الإقرار)', 'fa-pencil', '#custody', { item_status: ST.sign }) +
                 kpi(d.employees_with_custody, 'موظفين لديهم عهدة', 'fa-users', '#custody') +
                 kpi(money(d.active_value), 'قيمة العهد القائمة', 'fa-money', '#custody') +
                 '</div>';

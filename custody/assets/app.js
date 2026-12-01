@@ -601,11 +601,17 @@
                 '<span class="btn btn-danger btn-xs btn-action">عرض الأصناف</span></a>';
             html += '<div class="vs-kpi-grid kpi-6">' +
                 kpi(d.items_total, 'إجمالي الأصناف', 'fa-cubes', '#items') +
-                kpi(st[ST.service] || 0, 'في الخدمة (مع الموظفين)', 'fa-user', '#custody', { item_status: ST.service }) +
+                // في الخدمة وجاري التوقيع في بوكس واحد: الاتنين مع الموظفين، والفرق إن الإقرار الموقّع لسه مارفعش
+                (function () {
+                    var sv = st[ST.service] || 0, sg = st[ST.sign] || 0, part = function (n, lbl, icon, status) {
+                        return '<a href="#custody" data-preset=\'' + esc(JSON.stringify({ item_status: status })) + '\'><i class="fa ' + icon + '"></i> <b>' + n + '</b> ' + lbl + '</a>';
+                    };
+                    return '<div class="vs-kpi kpi-split' + (sv + sg ? '' : ' zero') + '"><span class="num">' + (sv + sg) + '</span><span class="lbl"><i class="fa fa-user"></i> مع الموظفين</span>' +
+                        '<span class="kpi-parts">' + part(sv, 'في الخدمة', 'fa-check', ST.service) + part(sg, 'جاري التوقيع', 'fa-pencil', ST.sign) + '</span></div>';
+                })() +
                 kpi(st[ST.store] || 0, 'في المخزن', 'fa-archive', '#items', { status: ST.store }) +
                 kpi(st[ST.maint] || 0, 'جاري الصيانة', 'fa-wrench', '#custody', { item_status: ST.maint }) +
                 kpi((st[ST.scrap] || 0) + (st[ST.lost] || 0), 'هالك / مفقودة', 'fa-exclamation-triangle', '#items') +
-                kpi(st[ST.sign] || 0, 'جاري التوقيع (مستني الإقرار)', 'fa-pencil', '#custody', { item_status: ST.sign }) +
                 kpi(d.employees_with_custody, 'موظفين لديهم عهدة', 'fa-users', '#custody') +
                 kpi(money(d.active_value), 'قيمة العهد القائمة', 'fa-money', '#custody') +
                 '</div>';
