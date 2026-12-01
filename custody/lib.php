@@ -91,7 +91,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 16;
+const SCHEMA_VERSION = 17;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -254,6 +254,19 @@ function install_schema(PDO $pdo, $driver)
                 }
             }
         }
+        if ($v < 17) {
+            // الإصدار 17: الوظائف (تايتل بصلاحياته بيتعلّم على المستخدم) وإيميل المستخدم
+            $pk = $driver === 'mysql' ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+            $tbl = $driver === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+            foreach (require __DIR__ . '/schema.php' as $sql) {
+                if (preg_match('/TABLE IF NOT EXISTS job_titles/', $sql)) {
+                    $pdo->exec(str_replace(['{PK}', '{TBL}'], [$pk, $tbl], $sql));
+                }
+            }
+            $pdo->exec('ALTER TABLE users ADD COLUMN email VARCHAR(190)');
+            $pdo->exec('ALTER TABLE users ADD COLUMN titles TEXT');
+            seed_job_titles($pdo);
+        }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;
     }
@@ -275,6 +288,7 @@ function install_schema(PDO $pdo, $driver)
         $st->execute(['admin', 'مدير النظام', password_hash('admin123', PASSWORD_DEFAULT), 'admin', now()]);
     }
     seed_item_types($pdo);
+    seed_job_titles($pdo);
     // سيستم الـ HR: الشجرة بتبدأ بالإدارة العليا
     if (!(int)$pdo->query('SELECT COUNT(*) FROM departments')->fetchColumn()) {
         $pdo->prepare('INSERT INTO departments (name, parent_id, sort, created_at) VALUES (?, NULL, 0, ?)')->execute(['الإدارة العليا', now()]);
@@ -647,6 +661,29 @@ function doc_no($type, $id, $date)
 }
 
 // أول تشغيل: أنواع الأصناف من types.json (بعد كده بتتعدّل من "إعدادات الأصناف")
+// وظائف جاهزة (تايتل بصلاحياته) وبتتعدّل من صفحة "الوظائف والصلاحيات"
+function seed_job_titles(PDO $pdo)
+{
+    if ((int)$pdo->query('SELECT COUNT(*) FROM job_titles')->fetchColumn() > 0) {
+        return;
+    }
+    $st = $pdo->prepare('INSERT INTO job_titles (name, perms, sort, created_at) VALUES (?, ?, ?, ?)');
+    $i = 0;
+    foreach ([
+        'مسؤول عهد' => ['system', 'edit', 'excel'],
+        'مشاهدة العهد' => ['system'],
+        'موظف IT (الصيانة)' => ['maint'],
+        'موظف (عهدتي)' => ['self'],
+        'مدير الموارد البشرية' => ['hr_view', 'hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_settings'],
+        'أخصائي موارد بشرية' => ['hr_view', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs'],
+        'مدير إدارة (عرض الهيكل)' => ['hr_view'],
+        'مسؤول المستخدمين' => ['users', 'log'],
+        'مسؤول إعدادات الأصناف' => ['settings'],
+    ] as $name => $perms) {
+        $st->execute([$name, json_encode($perms), ++$i * 10, date('Y-m-d H:i:s')]);
+    }
+}
+
 function seed_item_types(PDO $pdo)
 {
     if ((int)$pdo->query('SELECT COUNT(*) FROM item_types')->fetchColumn() > 0) {

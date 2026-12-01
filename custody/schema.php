@@ -19,6 +19,16 @@ return [
         active INT NOT NULL DEFAULT 1,
         must_change INT NOT NULL DEFAULT 0,
         last_login VARCHAR(19),
+        created_at VARCHAR(19) NOT NULL,
+        email VARCHAR(190),
+        titles TEXT
+    ){TBL}",
+
+    "CREATE TABLE IF NOT EXISTS job_titles (
+        id {PK},
+        name VARCHAR(100) NOT NULL,
+        perms TEXT,
+        sort INT NOT NULL DEFAULT 0,
         created_at VARCHAR(19) NOT NULL
     ){TBL}",
 

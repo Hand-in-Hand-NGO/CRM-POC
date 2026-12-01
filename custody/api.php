@@ -1216,9 +1216,132 @@ function handle($action)
             need('users');
             return array_map(function ($u) {
                 $u['perms'] = user_perms($u);
+                $u['titles'] = array_values(array_map('intval', json_decode((string)$u['titles'], true) ?: []));
                 return $u;
-            }, q_all('SELECT u.id, u.username, u.name, u.role, u.perms, u.employee_id, e.name AS employee_name, e.code AS employee_code, u.active, u.must_change, u.last_login, u.created_at
+            }, q_all('SELECT u.id, u.username, u.name, u.email, u.role, u.perms, u.titles, u.employee_id, e.name AS employee_name, e.code AS employee_code, u.active, u.must_change, u.last_login, u.created_at
                 FROM users u LEFT JOIN employees e ON e.id = u.employee_id ORDER BY u.id'));
+
+        // ---------- الوظائف: تايتل بصلاحياته بيتعلّم على المستخدم فيحط صلاحياته
+        case 'titles.list':
+            need('users');
+            $counts = [];
+            foreach (q_all('SELECT titles FROM users') as $u) {
+                foreach (json_decode((string)$u['titles'], true) ?: [] as $t) {
+                    $counts[(int)$t] = ($counts[(int)$t] ?? 0) + 1;
+                }
+            }
+            return array_map(function ($t) use ($counts) {
+                return ['id' => (int)$t['id'], 'name' => $t['name'], 'perms' => array_values(array_intersect(array_keys(PERMS), json_decode((string)$t['perms'], true) ?: [])),
+                    'users_count' => $counts[(int)$t['id']] ?? 0];
+            }, q_all('SELECT * FROM job_titles ORDER BY sort, id'));
+
+        case 'titles.save':
+            need('users');
+            $id = in_int('id');
+            $name = trim(mb_substr((string)in('name', ''), 0, 100));
+            if (mb_strlen($name) < 2) {
+                fail('اكتب اسم الوظيفة');
+            }
+            if (q_val('SELECT id FROM job_titles WHERE name = ? AND id <> ?', [$name, $id ?: 0])) {
+                fail('فيه وظيفة بنفس الاسم');
+            }
+            $perms = array_values(array_intersect(array_keys(PERMS), array_map('strval', (array)in('perms', []))));
+            if (!$perms) {
+                fail('اختار صلاحية واحدة على الأقل للوظيفة');
+            }
+            $me = current_user();
+            if ($me['role'] !== 'admin' && ($extra = array_diff($perms, $me['perms'], ['self']))) {
+                fail('مينفعش تدّي الوظيفة صلاحية مش معاك: ' . implode('، ', array_map(function ($p) { return PERMS[$p]['label']; }, $extra)));
+            }
+            if ($id) {
+                if (!q_val('SELECT id FROM job_titles WHERE id = ?', [$id])) {
+                    fail('الوظيفة غير موجودة', 404);
+                }
+                update('job_titles', $id, ['name' => $name, 'perms' => json_encode($perms)]);
+            } else {
+                $id = insert('job_titles', ['name' => $name, 'perms' => json_encode($perms), 'sort' => (int)q_val('SELECT COALESCE(MAX(sort), 0) + 10 FROM job_titles'), 'created_at' => now()]);
+            }
+            $applied = 0;
+            if ($id && in('apply')) {
+                // تطبيق صلاحيات الوظائف على المستخدمين اللي واخدينها: صلاحياتهم = مجموع صلاحيات وظائفهم
+                $titlePerms = [];
+                foreach (q_all('SELECT id, perms FROM job_titles') as $t) {
+                    $titlePerms[(int)$t['id']] = json_decode((string)$t['perms'], true) ?: [];
+                }
+                foreach (q_all("SELECT id, role, titles, employee_id FROM users WHERE role <> 'admin'") as $u) {
+                    $ts = array_map('intval', json_decode((string)$u['titles'], true) ?: []);
+                    if (!in_array($id, $ts, true) || (int)$u['id'] === (int)$me['id']) {
+                        continue;
+                    }
+                    $up = [];
+                    foreach ($ts as $t) {
+                        $up = array_merge($up, $titlePerms[$t] ?? []);
+                    }
+                    $up = array_values(array_unique($up));
+                    if (!$u['employee_id']) {
+                        $up = array_values(array_diff($up, ['self']));
+                    }
+                    if ($up) {
+                        update('users', $u['id'], ['perms' => json_encode($up)]);
+                        $applied++;
+                    }
+                }
+            }
+            log_activity('حفظ وظيفة', 'title', $id, $name . ' — ' . count($perms) . ' صلاحية' . ($applied ? ' — اتطبقت على ' . $applied . ' مستخدم' : ''));
+            return ['id' => $id, 'applied' => $applied];
+
+        case 'titles.delete':
+            need('users');
+            $t = q_one('SELECT * FROM job_titles WHERE id = ?', [in_int('id')]);
+            if (!$t) {
+                fail('الوظيفة غير موجودة', 404);
+            }
+            foreach (q_all('SELECT id, titles FROM users') as $u) {
+                $ts = array_map('intval', json_decode((string)$u['titles'], true) ?: []);
+                if (in_array((int)$t['id'], $ts, true)) {
+                    update('users', $u['id'], ['titles' => json_encode(array_values(array_diff($ts, [(int)$t['id']])))]);
+                }
+            }
+            q('DELETE FROM job_titles WHERE id = ?', [$t['id']]);
+            log_activity('حذف وظيفة', 'title', $t['id'], $t['name'] . ' (صلاحيات المستخدمين زي ما هي)');
+            return ['ok' => true];
+
+        // تفعيل / إيقاف سريع من جدول المستخدمين
+        case 'users.set_active':
+            need('users');
+            $u = q_one('SELECT * FROM users WHERE id = ?', [in_int('id')]);
+            if (!$u) {
+                fail('المستخدم غير موجود', 404);
+            }
+            if ((int)$u['id'] === (int)current_user()['id']) {
+                fail('لا يمكنك إيقاف حسابك');
+            }
+            if ($u['role'] === 'admin' && current_user()['role'] !== 'admin') {
+                fail('حسابات مدير النظام يعدّلها مدير النظام بس');
+            }
+            update('users', $u['id'], ['active' => in('active') ? 1 : 0]);
+            log_activity(in('active') ? 'تفعيل مستخدم' : 'إيقاف مستخدم', 'user', $u['id'], $u['username']);
+            return ['ok' => true];
+
+        // حذف مستخدم: للحسابات اللي ماشتغلتش على السيستم بس، وغير كده بيتوقف
+        case 'users.delete':
+            need('users');
+            $u = q_one('SELECT * FROM users WHERE id = ?', [in_int('id')]);
+            if (!$u) {
+                fail('المستخدم غير موجود', 404);
+            }
+            if ((int)$u['id'] === (int)current_user()['id']) {
+                fail('لا يمكنك حذف حسابك');
+            }
+            if ($u['role'] === 'admin' && current_user()['role'] !== 'admin') {
+                fail('حسابات مدير النظام يعدّلها مدير النظام بس');
+            }
+            if ($u['last_login'] || q_val('SELECT COUNT(*) FROM activity_log WHERE user_id = ? OR impersonator_id = ?', [$u['id'], $u['id']])) {
+                fail('الحساب ده اشتغل على السيستم وليه سجل عمليات، فمينفعش يتمسح. اوقفه بدل الحذف');
+            }
+            q('DELETE FROM users WHERE id = ?', [$u['id']]);
+            log_activity('حذف مستخدم', 'user', $u['id'], $u['username'] . ' — ' . $u['name']);
+            return ['ok' => true];
 
         // الموظفين لقائمة "مربوط بموظف" في نموذج المستخدم
         case 'users.employee_options':
@@ -1234,7 +1357,14 @@ function handle($action)
                 'name' => in_str('name'),
                 'role' => in_str('role', 16),
                 'active' => in('active', 1) ? 1 : 0,
+                'email' => in_str('email'),
             ];
+            if ($row['email'] !== '' && !filter_var($row['email'], FILTER_VALIDATE_EMAIL)) {
+                fail('الإيميل غير صحيح');
+            }
+            // الوظائف اللي اتعلّمت على المستخدم (للعرض في "الصلاحيات الشائعة")
+            $validTitles = array_map('intval', array_column(q_all('SELECT id FROM job_titles'), 'id'));
+            $row['titles'] = json_encode(array_values(array_intersect($validTitles, array_map('intval', (array)in('titles', [])))));
             if ($row['username'] === '' || $row['name'] === '') {
                 fail('اسم المستخدم والاسم مطلوبان');
             }
@@ -1414,8 +1544,21 @@ function handle($action)
 
         // ---------- excel (csv)
         case 'export':
-            need('view');
             $what = in('what');
+            if ($what === 'users') {
+                // تصدير المستخدمين وصلاحياتهم
+                need('users');
+                $titles = array_column(q_all('SELECT id, name FROM job_titles'), 'name', 'id');
+                $rows = array_map(function ($u) use ($titles) {
+                    $p = user_perms($u);
+                    return [$u['username'], $u['name'], $u['email'], $u['role'] === 'admin' ? 'مدير النظام' : 'مستخدم',
+                        implode('، ', array_filter(array_map(function ($t) use ($titles) { return $titles[(int)$t] ?? null; }, json_decode((string)$u['titles'], true) ?: []))),
+                        $u['role'] === 'admin' ? 'كل الصلاحيات' : implode('، ', array_map(function ($k) { return PERMS[$k]['label']; }, $p)),
+                        $u['employee_name'], $u['active'] ? 'نشط' : 'موقوف', $u['last_login']];
+                }, q_all('SELECT u.*, e.name AS employee_name FROM users u LEFT JOIN employees e ON e.id = u.employee_id ORDER BY u.id'));
+                csv_out('users-' . today() . '.csv', ['اسم المستخدم', 'الاسم بالكامل', 'الإيميل', 'النوع', 'الوظائف', 'الصلاحيات', 'الموظف المرتبط', 'الحالة', 'آخر دخول'], $rows);
+            }
+            need('view');
             // عند تحديد نوع (لاب توب / موبايل / شريحة) تُصدَّر كل حقوله في أعمدة منفصلة
             $typeDef = asset_types()[in_str('type', 16)] ?? null;
             $specHeads = $typeDef ? array_column($typeDef['fields'], 'label') : ['النوع', serial_heading(array_keys(used_types())), 'المواصفات', 'الملحقات'];
@@ -1499,7 +1642,7 @@ try {
             fail('انتهت صلاحية الصفحة، أعد تحميلها', 419);
         }
     } elseif (!in_array($action, ['auth.me', 'auth.session', 'dashboard', 'lookups', 'employees.list', 'employees.get', 'items.list', 'items.get', 'items.status_counts',
-        'custody.list', 'handovers.list', 'handovers.get', 'users.list', 'log.list', 'export', 'items.ref_options', 'types.list', 'my.custody', 'maint.list', 'users.employee_options', 'hr.org', 'hr.profile', 'hr.user_options', 'hr.file', 'handovers.scan_file', 'sync.version',
+        'custody.list', 'handovers.list', 'handovers.get', 'users.list', 'log.list', 'export', 'items.ref_options', 'types.list', 'my.custody', 'maint.list', 'users.employee_options', 'titles.list', 'hr.org', 'hr.profile', 'hr.user_options', 'hr.file', 'handovers.scan_file', 'sync.version',
         'data.export', 'data.template', 'data.import_report'], true)) {
         fail('طريقة الطلب غير مسموحة', 405);
     }
