@@ -350,10 +350,6 @@ function hr_hire()
             fail('الحساب ده مش موجود أو مربوط بموظف تاني');
         }
     }
-    $items = array_values(array_unique(array_filter(array_map('intval', (array)in('items', [])))));
-    if ($items) {
-        need('edit'); // تسليم العهد نفسه صلاحية من نظام العهد
-    }
     if (in_str('code', 64) !== '' && q_val('SELECT id FROM employees WHERE code = ?', [in_str('code', 64)])) {
         fail('كود الموظف مستخدم لموظف آخر');
     }
@@ -367,13 +363,9 @@ function hr_hire()
         q('UPDATE users SET employee_id = ? WHERE id = ?', [$id, $uid]);
     }
     log_activity('تعيين موظف', 'employee', $id, $name . ' — ' . $title . ' — ' . $dept['name'] . ($uid ? ' — مربوط بحساب ' . q_val('SELECT username FROM users WHERE id = ?', [$uid]) : ''));
-    $hid = null;
-    if ($items) {
-        // سند تسليم بالعهد، والأصناف بتبقى "جاري التوقيع" لحد ما إقرار الاستلام يترفع
-        $hid = do_assign($id, array_map(function ($i) { return ['item_id' => $i]; }, $items), min($hired, today()), 'عهدة بداية العمل');
-    }
+    // تسليم العهدة مش من هنا: بعد التعيين الموظف بيظهر في سيستم العهد ويستلم من هناك
     db()->commit();
-    return ['employee_id' => $id, 'handover_id' => $hid];
+    return ['employee_id' => $id];
 }
 
 // ---------------------------------------------------------------- إنهاء الخدمة وإخلاء الطرف
@@ -564,6 +556,12 @@ function hr_profile()
             return hr_file_meta($d) + ['kind' => $d['kind'], 'title' => $d['title'], 'expires_on' => $d['expires_on'], 'notes' => $d['notes']];
         }, q_all('SELECT d.*, u.name AS uploaded_by_name FROM employee_docs d LEFT JOIN users u ON u.id = d.uploaded_by WHERE d.employee_id = ? ORDER BY d.id DESC', [$e['id']]));
     }
+    // تاريخ العهدة كله: استلم إيه وإمتى، ورجّعه ولا لسه (علشان إخلاء الطرف)
+    $row['custody_history'] = q_all("SELECT c.id, c.item_id, c.assigned_at, c.returned_at, c.out_handover_id, c.in_handover_id, c.return_status,
+            i.code, i.name, i.type, i.status, ho.doc_no AS out_doc_no, ho.paper_signed_on AS out_signed_on, hi.doc_no AS in_doc_no, hi.paper_signed_on AS in_signed_on,
+            CASE WHEN " . pending_return_sql() . " THEN 1 ELSE 0 END AS pending_return
+        FROM custody c JOIN items i ON i.id = c.item_id JOIN handovers ho ON ho.id = c.out_handover_id LEFT JOIN handovers hi ON hi.id = c.in_handover_id
+        WHERE c.employee_id = ? ORDER BY c.assigned_at DESC, c.id DESC", [$e['id']]);
     $row['evaluations'] = q_all('SELECT v.year, v.pct, v.notes, v.rated_at, u.name AS rated_by_name FROM employee_evaluations v LEFT JOIN users u ON u.id = v.rated_by WHERE v.employee_id = ? ORDER BY v.year DESC', [$e['id']]);
     if (can('hr_salary')) {
         $months = hr_bonus_months();

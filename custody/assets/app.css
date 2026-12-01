@@ -439,9 +439,6 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .hire-step.on .n { color: #0093e9; }
 .hire-step.ok { background: #e7f6ec; color: #1f8a43; }
 .hire-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; border-top: 1px solid #e2e5ea; padding-top: 12px; margin-top: 8px; }
-.hire-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
-.hire-pick label { display: flex; gap: 8px; align-items: flex-start; border: 1px solid #e2e5ea; border-radius: 10px; padding: 8px 10px; cursor: pointer; font-weight: normal; margin: 0; }
-.hire-pick label.on { border-color: #0093e9; background: #f3f9fe; }
 .hr-tabs { margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .hr-edit td { vertical-align: middle !important; }
 .hr-edit input[type=number] { min-width: 100px; }

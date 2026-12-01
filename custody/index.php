@@ -52,7 +52,6 @@ page_head(cfg('app_name'));
             <li data-view="custody" data-section="system"><a href="#custody"><i class="fa fa-exchange"></i> <span>العهد</span></a></li>
             <li data-view="maintenance" data-section="system"><a href="#maintenance"><i class="fa fa-wrench"></i> <span>طلبات الصيانة</span> <span class="badge maint-badge" style="display:none"></span></a></li>
             <li data-view="items" data-section="system"><a href="#items"><i class="fa fa-cubes"></i> <span>الأصناف والأصول</span></a></li>
-            <li data-view="employees" data-section="system"><a href="#employees"><i class="fa fa-users"></i> <span>الموظفين</span></a></li>
             <li data-view="data" data-section="system"><a href="#data"><i class="fa fa-file-excel-o"></i> <span>استيراد وتصدير Excel</span></a></li>
             <li data-view="hrorg" data-section="hr"><a href="#hrorg"><i class="fa fa-sitemap"></i> <span>الهيكل التنظيمي</span></a></li>
             <li data-view="hrhire" data-section="hr"><a href="#hrhire"><i class="fa fa-user-plus"></i> <span>تعيين موظف</span></a></li>

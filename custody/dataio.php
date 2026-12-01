@@ -30,7 +30,7 @@ function dx_spec()
             'help' => 'ثابت ومايتكررش. بيه بيترَبط الموظف بالعهد. مطلوب للموظف الجديد'],
         ['key' => 'name', 'title' => 'الاسم *', 'head' => 'req', 'width' => 28, 'help' => 'مطلوب للموظف الجديد'],
         ['key' => 'national_id', 'title' => 'الرقم القومي', 'width' => 18, 'ltr' => true, 'max' => 32, 'help' => 'نص (14 رقم)'],
-        ['key' => 'department', 'title' => 'القسم', 'width' => 18],
+        ['key' => 'department', 'title' => 'القسم', 'width' => 18, 'help' => 'اسم إدارة موجودة في شجرة الـ HR. الموظف من غير قسم مايقدرش يستلم عهدة'],
         ['key' => 'job_title', 'title' => 'الوظيفة', 'width' => 18],
         ['key' => 'branch', 'title' => 'الفرع', 'width' => 16],
         ['key' => 'phone', 'title' => 'الموبايل', 'width' => 15, 'ltr' => true, 'max' => 32, 'help' => 'نص، علشان الصفر اللي في الأول'],
@@ -517,10 +517,18 @@ function dx_plan(array $data, $mode)
     foreach (q_all('SELECT employee_id, COUNT(*) AS n FROM custody WHERE in_handover_id IS NULL GROUP BY employee_id') as $r) {
         $holding[$r['employee_id']] = (int)$r['n'];
     }
-    // empRef[code] = ['id' => رقم أو null للجديد, 'active' => الحالة بعد الاستيراد, 'name']
+    // القسم في الملف لازم يكون إدارة موجودة في شجرة الـ HR. الموظف اللي ليه إدارة وحالته نشط بيبقى متعيّن ويقدر يستلم عهدة
+    $deptByName = [];
+    foreach (q_all('SELECT id, name FROM departments') as $d) {
+        $deptByName[$d['name']] = (int)$d['id'];
+    }
+    $hiredOf = function ($e) {
+        return !empty($e['dept_id']) && ($e['hr_status'] ?? '') === 'نشط' && (int)$e['active'] === 1;
+    };
+    // empRef[code] = ['id' => رقم أو null للجديد, 'active' => الحالة بعد الاستيراد, 'name', 'hired']
     $empRef = [];
     foreach ($byCode as $code => $e) {
-        $empRef[$code] = ['id' => (int)$e['id'], 'active' => (int)$e['active'], 'name' => $e['name']];
+        $empRef[$code] = ['id' => (int)$e['id'], 'active' => (int)$e['active'], 'name' => $e['name'], 'hired' => $hiredOf($e)];
     }
     $C = dx_cols_by_key('employees');
     $seenCode = $seenNid = [];
@@ -540,6 +548,10 @@ function dx_plan(array $data, $mode)
             continue;
         }
         $active = $v['active'] === '' ? null : ($v['active'] === 'نشط' ? 1 : 0);
+        if ($v['department'] !== '' && !isset($deptByName[$v['department']])) {
+            $P->err('employees', $n, 'department', 'القسم «' . $v['department'] . '» مش موجود في شجرة الإدارات. ضيفه من سيستم الـ HR الأول');
+            continue;
+        }
         $ex = null;
         if ($v['code'] !== '') {
             if (isset($seenCode[$v['code']])) {
@@ -556,7 +568,7 @@ function dx_plan(array $data, $mode)
                 $ex = $codeless[$v['name']][0];
             }
             if (!$ex) {
-                $P->err('employees', $n, 'code', 'كود الموظف مطلوب. لو الموظف موجود في النظام من غير كود، ضيفله كود من صفحة الموظفين الأول');
+                $P->err('employees', $n, 'code', 'كود الموظف مطلوب. لو الموظف موجود في النظام من غير كود، ضيفله كود من بروفايله في سيستم الـ HR الأول');
                 continue;
             }
         }
@@ -585,10 +597,12 @@ function dx_plan(array $data, $mode)
             }
             $row = $v;
             $row['active'] = $active ?? 1;
+            $row['dept_id'] = $v['department'] !== '' ? $deptByName[$v['department']] : null;
+            $row['hr_status'] = 'نشط';
             $P->ops['emp_new'][] = ['row' => $n, 'data' => $row];
             $P->counts['employees']['new']++;
             $P->rec('new', 'employees', $n, $label);
-            $empRef[$v['code']] = ['id' => null, 'active' => $row['active'], 'name' => $v['name']];
+            $empRef[$v['code']] = ['id' => null, 'active' => $row['active'], 'name' => $v['name'], 'hired' => $row['dept_id'] && $row['active']];
             continue;
         }
         $changes = [];
@@ -598,6 +612,9 @@ function dx_plan(array $data, $mode)
                 $changes[] = ['col' => $C[$k]['title'], 'old' => (string)$ex[$k], 'new' => $v[$k]];
                 $set[$k] = $v[$k];
             }
+        }
+        if (isset($set['department'])) {
+            $set['dept_id'] = $deptByName[$set['department']];
         }
         if ($active !== null && $active !== (int)$ex['active']) {
             $changes[] = ['col' => $C['active']['title'], 'old' => $ex['active'] ? 'نشط' : 'موقوف', 'new' => $v['active']];
@@ -619,8 +636,9 @@ function dx_plan(array $data, $mode)
         $P->ops['emp_upd'][] = ['row' => $n, 'id' => (int)$ex['id'], 'set' => $set];
         $P->counts['employees']['update']++;
         $P->rec('updates', 'employees', $n, $label, $changes);
-        if ((string)$ex['code'] !== '' && isset($set['active'])) {
-            $empRef[$ex['code']]['active'] = $set['active'];
+        if ((string)$ex['code'] !== '') {
+            $empRef[$ex['code']] = ['id' => (int)$ex['id'], 'active' => $set['active'] ?? (int)$ex['active'], 'name' => $set['name'] ?? $ex['name'],
+                'hired' => $hiredOf(array_merge($ex, $set))];
         }
     }
 
@@ -982,6 +1000,10 @@ function dx_plan(array $data, $mode)
         $emp = $empRef[$v['employee_code']] ?? null;
         if (!$emp) {
             $P->err('custody', $n, 'employee_code', 'كود الموظف «' . $v['employee_code'] . '» مش موجود في النظام ولا في ورقة الموظفين');
+            continue;
+        }
+        if (empty($emp['hired'])) {
+            $P->err('custody', $n, 'employee_code', 'الموظف ' . $emp['name'] . ' لسه ماتعيّنش من سيستم الـ HR (مالوش إدارة أو مش نشط)، ومينفعش يستلم عهدة');
             continue;
         }
         if (!$item) {

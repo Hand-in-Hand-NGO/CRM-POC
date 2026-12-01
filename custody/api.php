@@ -108,6 +108,10 @@ function employee_filters(&$params)
         $where[] = 'e.department = ?';
         $params[] = $d;
     }
+    if (in('assignable') === '1') {
+        // اللي يقدر يستلم عهدة: متعيّن من الـ HR (له إدارة) وحالته نشط
+        $where[] = "e.dept_id IS NOT NULL AND e.hr_status = 'نشط' AND e.active = 1";
+    }
     $a = in('active', '1');
     if ($a === '1' || $a === '0') {
         $where[] = 'e.active = ?';
@@ -133,10 +137,14 @@ function employees_query()
         FROM employees e WHERE $where ORDER BY e.name", $params));
 }
 
+// بيانات الموظفين بقت مسؤولية سيستم الـ HR (التعيين والتسكين)
 function save_employee()
 {
-    need('edit');
+    need('hr_place');
     $id = in_int('id');
+    if (!$id || !q_val('SELECT id FROM employees WHERE id = ?', [$id])) {
+        fail('الموظف الجديد بيتعيّن من «تعيين موظف» في سيستم الـ HR');
+    }
     $row = [
         'code' => in_str('code', 64),
         'name' => in_str('name'),
@@ -145,9 +153,12 @@ function save_employee()
         'branch' => in_str('branch'),
         'phone' => in_str('phone', 32),
         'email' => in_str('email'),
-        'active' => in('active', 1) ? 1 : 0,
         'notes' => in_str('notes', 2000),
     ];
+    // نشط/مش نشط بيتحدد من دورة الـ HR (التعيين وإخلاء الطرف)، فالفورم مابيبعتهاش
+    if (in('active') !== null) {
+        $row['active'] = in('active', 1) ? 1 : 0;
+    }
     if ($row['name'] === '') {
         fail('اسم الموظف مطلوب');
     }
@@ -167,17 +178,11 @@ function save_employee()
     if ($row['code'] !== '' && q_val('SELECT id FROM employees WHERE code = ? AND id <> ?', [$row['code'], $id ?: 0])) {
         fail('كود الموظف مستخدم لموظف آخر');
     }
-    if ($id && !$row['active'] && q_val('SELECT COUNT(*) FROM custody WHERE employee_id = ? AND in_handover_id IS NULL', [$id])) {
+    if ($id && isset($row['active']) && !$row['active'] && q_val('SELECT COUNT(*) FROM custody WHERE employee_id = ? AND in_handover_id IS NULL', [$id])) {
         fail('لا يمكن إيقاف موظف لديه عهدة قائمة، اعمل مرتجع للعهدة الأول');
     }
-    if ($id) {
-        update('employees', $id, $row);
-        log_activity('تعديل موظف', 'employee', $id, $row['name']);
-    } else {
-        $row['created_at'] = now();
-        $id = insert('employees', $row);
-        log_activity('إضافة موظف', 'employee', $id, $row['name']);
-    }
+    update('employees', $id, $row);
+    log_activity('تعديل موظف', 'employee', $id, $row['name']);
     return ['id' => $id];
 }
 
@@ -516,6 +521,9 @@ function do_assign($employeeId, array $lines, $date, $notes)
     }
     if (($emp['hr_status'] ?? '') === 'إخلاء طرف') {
         fail('الموظف ده في إخلاء طرف، ومينفعش يستلم عهدة جديدة');
+    }
+    if (empty($emp['dept_id']) || ($emp['hr_status'] ?? '') !== 'نشط') {
+        fail('الموظف ده لسه ماتعيّنش من سيستم الـ HR، ومينفعش يستلم عهدة قبل التعيين');
     }
     if (!$lines) {
         fail('اختر صنفًا واحدًا على الأقل');
@@ -1063,7 +1071,7 @@ function handle($action)
             return save_employee();
 
         case 'employees.delete':
-            need('delete');
+            need('hr_place');
             $id = in_int('id');
             if (q_val('SELECT COUNT(*) FROM handovers WHERE employee_id = ?', [$id])) {
                 fail('لا يمكن حذف موظف له سجل عهد، يمكنك إيقافه بدلًا من ذلك');
