@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v22';
+    var KEY = 'custody-demo-v23';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -10,10 +10,6 @@
     var ST_STORE = 'المخزن', ST_SIGN = 'جاري التوقيع', ST_SERVICE = 'في الخدمة', ST_MAINT = 'جاري الصيانة', ST_SCRAP = 'هالك', ST_LOST = 'مفقودة';
     var STATUSES = [ST_STORE, ST_SIGN, ST_SERVICE, ST_MAINT, ST_SCRAP, ST_LOST], ASSIGNED = [ST_SIGN, ST_SERVICE, ST_MAINT], MANUAL = [ST_STORE, ST_SCRAP, ST_LOST];
     var CONDITIONS = ['جديد', 'جيد', 'مستعمل', 'يحتاج صيانة', 'تالف'];
-    // أصول المؤسسة (كراسي، مكاتب…): مابتتسلمش لموظفين، وحالتها كلها بتتختار بإيدك (نفس ORG_STATUSES في lib.php)
-    var ORG_STATUSES = ['المخزن', 'في الخدمة', 'جاري الصيانة', 'هالك', 'مفقودة'];
-    function isOrgType(t) { return !!(TYPES[t] || {}).org; }
-    function manualFor(t) { return isOrgType(t) ? ORG_STATUSES : MANUAL; }
     // نفس ROLES و PERMS و SECTIONS في lib.php
     var ROLES = { admin: 'مدير النظام', user: 'مستخدم' };
     var PERMS = {
@@ -76,7 +72,7 @@
     function seed() {
         var db = { seq: {}, users: [], employees: [], items: [], handovers: [], custody: [], log: [],
             types: Object.keys(SEED_TYPES).map(function (k) { return { key: k, def: JSON.parse(JSON.stringify(SEED_TYPES[k])) }; }).concat([{ key: 'furniture', def: {
-                label: 'أثاث', plural: 'الأثاث', group: 'أثاث مكتبي', color: '#c99a06', icon: 'fa-archive', prefix: 'FUR', org: true, life_months: 60, name: ['piece', 'model'],
+                label: 'أثاث', plural: 'الأثاث', group: 'أثاث مكتبي', color: '#c99a06', icon: 'fa-archive', prefix: 'FUR', life_months: 60, name: ['piece', 'model'],
                 fields: [{ key: 'piece', label: 'القطعة', required: true, options: ['كرسي مكتب', 'كرسي انتظار', 'مكتب', 'كنبة', 'دولاب', 'ترابيزة اجتماعات', 'رف'] },
                     { key: 'model', label: 'الموديل / الوصف' }, { key: 'serial_no', label: 'رقم الملصق', ltr: true },
                     { key: 'material', label: 'الخامة', options: ['خشب', 'معدن', 'جلد', 'قماش', 'بلاستيك'] }, { key: 'color', label: 'اللون' }],
@@ -183,10 +179,10 @@
             A['items.save']({ type: x[0], specs: x[1], value: x[2] || '', purchase_date: today(-(age || 300 - i * 9)), useful_life_months: i === 11 ? 12 : '',
                 item_condition: i % 5 === 0 ? 'جديد' : 'جيد', location: 'المخزن الرئيسي' });
         });
-        // أصول المؤسسة: أثاث (سجل بس، من غير تسليم)
-        [['مكتب', 'مدير خشب زان', 'FUR-A01', 'خشب', 'بني', 9500, 'في الخدمة', 'مكتب المدير التنفيذي', 900], ['كرسي مكتب', 'دوّار ظهر عالي', 'FUR-A02', 'جلد', 'أسود', 3200, 'في الخدمة', 'مكتب المدير التنفيذي', 900],
-         ['كنبة', '3 مقاعد', 'FUR-B01', 'قماش', 'رمادي', 12000, 'في الخدمة', 'الاستقبال', 1500], ['كرسي انتظار', 'صف 3 كراسي', 'FUR-B02', 'معدن', 'أسود', 1100, 'في الخدمة', 'الاستقبال', 1500],
-         ['ترابيزة اجتماعات', '10 أفراد', 'FUR-C01', 'خشب', 'بني', 18000, 'في الخدمة', 'قاعة الاجتماعات', 2000], ['دولاب', 'ملفات 4 أدراج', 'FUR-C02', 'معدن', 'رمادي', 4200, 'جاري الصيانة', 'الموارد البشرية', 1300],
+        // أثاث: أصول المؤسسة اللي في المخزن (ومنها كرسي هالك)، وتقدر تسلّم أي قطعة لموظف فتبقى عهدة
+        [['مكتب', 'مدير خشب زان', 'FUR-A01', 'خشب', 'بني', 9500, 'المخزن', 'مكتب المدير التنفيذي', 900], ['كرسي مكتب', 'دوّار ظهر عالي', 'FUR-A02', 'جلد', 'أسود', 3200, 'المخزن', 'مكتب المدير التنفيذي', 900],
+         ['كنبة', '3 مقاعد', 'FUR-B01', 'قماش', 'رمادي', 12000, 'المخزن', 'الاستقبال', 1500], ['كرسي انتظار', 'صف 3 كراسي', 'FUR-B02', 'معدن', 'أسود', 1100, 'المخزن', 'الاستقبال', 1500],
+         ['ترابيزة اجتماعات', '10 أفراد', 'FUR-C01', 'خشب', 'بني', 18000, 'المخزن', 'قاعة الاجتماعات', 2000], ['دولاب', 'ملفات 4 أدراج', 'FUR-C02', 'معدن', 'رمادي', 4200, 'المخزن', 'الموارد البشرية', 1300],
          ['كرسي مكتب', 'بدون مساند', 'FUR-D01', 'قماش', 'أزرق', 1800, 'المخزن', 'المخزن الرئيسي', 200], ['كرسي مكتب', 'موديل قديم', 'FUR-D02', 'قماش', 'أسود', 1500, 'هالك', 'المخزن الرئيسي', 2100]].forEach(function (f) {
             A['items.save']({ type: 'furniture', specs: { piece: f[0], model: f[1], serial_no: f[2], material: f[3], color: f[4] }, value: f[5], status: f[6], location: f[7], purchase_date: today(-f[8]), item_condition: f[6] === 'هالك' ? 'تالف' : 'جيد' });
         });
@@ -194,6 +190,8 @@
         sign(assign(5, [{ item_id: 3 }], today(-25), ''), 'محمود السيد');
         sign(assign(4, [{ item_id: 2 }, { item_id: 6 }], today(-12), 'جهاز تاني للتدريب الميداني'), 'سارة إبراهيم');
         sign(assign(7, [{ item_id: 4 }], today(-8), ''), 'عمرو فتحي');
+        // أصل من الأثاث اتسلّم لموظف فبقى عهدة معاه
+        sign(assign(7, [{ item_id: 14 }], today(-8), 'كرسي مكتب الإدارة'), 'عمرو فتحي');
         assign(2, [{ item_id: 5 }], today(-3), '');
         assign(3, [{ item_id: 10 }], today(-1), '');
         // سند عليه إقرار ورقي موقّع (Scan) بدل التوقيع الإلكتروني
@@ -308,7 +306,6 @@
         lines.forEach(function (l) {
             var it = byId('items', l.item_id);
             if (!it) fail('صنف غير موجود');
-            if (isOrgType(it.type)) fail('الصنف ' + it.code + ' - ' + it.name + ' أصل مؤسسة (' + TYPES[it.type].label + ')، ومابيتسلمش لموظف كعهدة');
             if (it.status !== ST_STORE) fail('الصنف ' + it.code + ' - ' + it.name + ' حالته (' + it.status + ') ولا يمكن تسليمه. اللي في المخزن بس هو اللي بيتسلّم');
         });
         var hid = createHandover('out', emp.id, date, notes), seen = {};
@@ -479,8 +476,9 @@
         return DB.items.slice().reverse().filter(function (i) {
             if (q && ![i.name, i.code, i.serial_no, i.brand, i.model, JSON.stringify(i.specs || {})].some(function (v) { return has(v, q); })) return false;
             if (TYPES[p.type] && i.type !== p.type) return false;
-            if (p.kind === 'org' && !isOrgType(i.type)) return false;
-            if (p.kind === 'custody' && isOrgType(i.type)) return false;
+            // أصول المؤسسة = اللي مش متسلّم لحد، والعهد = اللي مع موظف
+            if (p.kind === 'org' && ASSIGNED.indexOf(i.status) >= 0) return false;
+            if (p.kind === 'custody' && ASSIGNED.indexOf(i.status) < 0) return false;
             if (p.status && i.status !== p.status) return false;
             if (p.location && i.location !== p.location) return false;
             if (!likeOk(p, 'code', [i.code]) || !likeOk(p, 'serial', [i.serial_no]) || !likeOk(p, 'item', [i.name, i.brand, i.model, JSON.stringify(i.specs || {})])) return false;
@@ -525,7 +523,7 @@
         var u = sessUser(), imp = u && DB.sess.imp ? byId('users', DB.sess.imp) : null;
         return { user: u ? { id: u.id, username: u.username, name: u.name, role: u.role, perms: userPerms(u), employee_id: u.employee_id || null, must_change: 0 } : null, perms: permsAvailable(), hr_money: HR_MONEY, sections: SECTIONS, maint_statuses: MAINT_STATUSES,
             impersonator: imp ? { id: imp.id, name: imp.name } : null, csrf: 'demo', session: sessionInfo(),
-            app_name: 'الأصول الإلكترونية', org_name: 'Hand in Hand', statuses: STATUSES, manual_statuses: MANUAL, org_statuses: ORG_STATUSES, conditions: CONDITIONS, roles: ROLES, today: today(), life_warn_months: LIFE_WARN_MONTHS, types: TYPES, scan_limits: SCAN_LIMITS,
+            app_name: 'الأصول الإلكترونية', org_name: 'Hand in Hand', statuses: STATUSES, manual_statuses: MANUAL, conditions: CONDITIONS, roles: ROLES, today: today(), life_warn_months: LIFE_WARN_MONTHS, types: TYPES, scan_limits: SCAN_LIMITS,
             active_types: Object.keys(activeTypes()), used_types: Object.keys(TYPES).filter(function (t) { return activeTypes()[t] || DB.items.some(function (i) { return i.type === t; }); }) };
     };
     A['auth.session'] = function () {
@@ -572,19 +570,16 @@
     A['sync.version'] = function () { return { v: DB.seq.log + '-' + DB.scans.length + '-' + DB.handovers.filter(function (h) { return h.ack_at; }).length }; };
 
     A.dashboard = function () {
-        var by = {}, orgBy = {}, cust = DB.items.filter(function (i) { return !isOrgType(i.type); }), orgItems = DB.items.filter(function (i) { return isOrgType(i.type); });
-        cust.forEach(function (i) { by[i.status] = (by[i.status] || 0) + 1; });
-        orgItems.forEach(function (i) { orgBy[i.status] = (orgBy[i.status] || 0) + 1; });
+        var by = {}; DB.items.forEach(function (i) { by[i.status] = (by[i.status] || 0) + 1; });
         var active = DB.custody.filter(function (c) { return !c.in_handover_id; });
         var types = {}; DB.items.forEach(function (i) {
-            var t = types[i.type] = types[i.type] || { type: i.type, name: TYPES[i.type].label, org: isOrgType(i.type), total: 0, assigned: 0, available: 0 };
-            t.total++; if (i.status === ST_SERVICE || i.status === ST_MAINT) t.assigned++; if (i.status === ST_STORE) t.available++;
+            var t = types[i.type] = types[i.type] || { type: i.type, name: TYPES[i.type].label, total: 0, assigned: 0, available: 0 };
+            t.total++; if (ASSIGNED.indexOf(i.status) >= 0) t.assigned++; if (i.status === ST_STORE) t.available++;
         });
         var deps = {}; active.forEach(function (c) { var e = byId('employees', c.employee_id), n = e.department || 'بدون قسم'; deps[n] = deps[n] || { name: n, n: 0, value: 0 }; deps[n].n++; deps[n].value += +byId('items', c.item_id).value || 0; });
         var srt = function (k) { return function (a, b) { return b[k] - a[k]; }; };
         return {
-            items_total: cust.length, by_status: by,
-            org: { total: orgItems.length, by_status: orgBy, value: orgItems.reduce(function (s, i) { return s + ([ST_SCRAP, ST_LOST].indexOf(i.status) < 0 ? +i.value || 0 : 0); }, 0) },
+            items_total: DB.items.length, by_status: by,
             active_value: active.reduce(function (s, c) { return s + (+byId('items', c.item_id).value || 0); }, 0),
             employees_with_custody: distinct(active, 'employee_id').length,
             maint_new: DB.maint.filter(function (m) { return m.status === 'new'; }).length,
@@ -690,8 +685,8 @@
             useful_life_months: (function () { var m = p.useful_life_months; if (m === '' || m === undefined || m === null || !+m) return null; m = parseInt(m, 10); if (!(m >= 1 && m <= 600)) fail('العمر الافتراضي من شهر لـ 50 سنة'); return m; })() });
         var st = str(p.status, 32);
         if (old && old.status === ST_LOST) fail('الصنف ده مفقود، ومينفعش يتعدل. مدير النظام بس يقدر يرجعه للمخزن الأول');
-        if (old && !isOrgType(type) && ASSIGNED.indexOf(old.status) >= 0) st = old.status;
-        else if (manualFor(type).indexOf(st) < 0 && !(old && st === old.status)) st = old ? old.status : ST_STORE;
+        if (old && ASSIGNED.indexOf(old.status) >= 0) st = old.status;
+        else if (MANUAL.indexOf(st) < 0 && !(old && st === old.status)) st = old ? old.status : ST_STORE;
         row.status = st;
         if (row.code && DB.items.some(function (i) { return i.code === row.code && i.id !== id; })) fail('كود الأصل مستخدم لصنف آخر');
         var dup = row.serial_no && DB.items.filter(function (i) { return i.serial_no === row.serial_no && i.id !== id; })[0];
@@ -709,9 +704,8 @@
             return { id: s.id, code: s.code, serial_no: s.serial_no, brand: s.brand, status: s.status, linked_id: d ? d.id : null, linked_code: d ? d.code : null };
         });
     };
-    A['items.status_counts'] = function (p) {
-        var org = (p || {}).kind === 'org';
-        var n = {}; STATUSES.forEach(function (s) { n[s] = 0; }); DB.items.forEach(function (i) { if (isOrgType(i.type) === org) n[i.status] = (n[i.status] || 0) + 1; }); return n;
+    A['items.status_counts'] = function () {
+        var n = {}; STATUSES.forEach(function (s) { n[s] = 0; }); DB.items.forEach(function (i) { n[i.status] = (n[i.status] || 0) + 1; }); return n;
     };
     A['items.restore'] = function (p) {
         var it = byId('items', p.id); if (!it || it.status !== ST_LOST) fail('الصنف ده مش مفقود، حدّث الصفحة');
@@ -1074,7 +1068,7 @@
         return { icons: TYPE_ICONS, colors: TYPE_COLORS, groups: TYPE_GROUPS, kinds: FIELD_KINDS, types: DB.types.map(function (t) {
             var d = t.def;
             return { key: t.key, label: d.label, plural: d.plural || d.label, group: d.group || 'أخرى', icon: d.icon || 'fa-cube', color: d.color || '#5a6b7b', prefix: d.prefix,
-                active: d.active !== false, org: !!d.org, items_count: counts[t.key] || 0, life_months: +d.life_months || null, fields: d.fields.map(function (f) {
+                active: d.active !== false, items_count: counts[t.key] || 0, life_months: +d.life_months || null, fields: d.fields.map(function (f) {
                     return { key: f.key, label: f.label, kind: fieldKind(f), options: (f.options || f.suggest || []).slice(), required: !!f.required, ltr: !!f.ltr,
                         in_name: (d.name || []).indexOf(f.key) >= 0, in_summary: (d.summary || []).indexOf(f.key) >= 0, in_columns: (d.columns || []).indexOf(f.key) >= 0, in_filters: (d.filters || []).indexOf(f.key) >= 0,
                         has_rule: !!f.pattern, system: f.key === 'serial_no' };
@@ -1125,13 +1119,6 @@
         if (!hasSerial) fail('حقل الرقم التسلسلي أساسي ومينفعش يتشال (تقدر تغيّر اسمه أو تخليه مش مطلوب)');
         var def = $.extend({}, old || {}, { label: label, plural: plural, group: group, color: TYPE_COLORS.indexOf(inp.color) >= 0 ? inp.color : TYPE_COLORS[0],
             icon: TYPE_ICONS.indexOf(inp.icon) >= 0 ? inp.icon : 'fa-cube', prefix: prefix, name: name, fields: fields, summary: summary, columns: columns.length ? columns : ['serial_no'], filters: filters });
-        // عهدة ولا أصل مؤسسة: التحويل مايتعملش والأصناف في وضع مايناسبش النوع الجديد
-        var org = !!+inp.org || inp.org === true;
-        if (key && org !== !!(old || {}).org) {
-            if (org && DB.custody.some(function (c) { return byId('items', c.item_id).type === key && (!c.in_handover_id || pendingReturn(c)); })) fail('فيه أصناف من النوع ده مع موظفين (أو مرتجع مستني التوقيع). رجّعها المخزن الأول، وبعدين حوّل النوع لأصل مؤسسة');
-            if (!org && DB.items.some(function (i) { return i.type === key && (i.status === ST_SERVICE || i.status === ST_MAINT); })) fail('فيه أصناف من النوع ده حالتها «في الخدمة» أو «جاري الصيانة». غيّرها لـ «المخزن» الأول، علشان العهدة بتتسلم من المخزن بسند');
-        }
-        if (org) def.org = true; else delete def.org;
         if (+inp.active) delete def.active; else def.active = false;
         var life = parseInt(inp.life_months || 0, 10) || 0;
         if (life < 0 || life > 600) fail('العمر الافتراضي من شهر لـ 50 سنة');

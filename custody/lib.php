@@ -16,8 +16,6 @@ const ST_LOST = 'مفقودة';
 const ITEM_STATUSES = [ST_STORE, ST_SIGN, ST_SERVICE, ST_MAINT, ST_SCRAP, ST_LOST];
 const ASSIGNED_STATUSES = [ST_SIGN, ST_SERVICE, ST_MAINT];       // الصنف في عهدة موظف، وبيتغير بالمرتجع بس
 const MANUAL_STATUSES = [ST_STORE, ST_SCRAP, ST_LOST];  // اللي بيتختار بإيدك للصنف اللي مش في عهدة حد، ووقت المرتجع
-// أصول المؤسسة (كراسي، مكاتب…) مابتتسلمش لموظفين: حالتها كلها بتتختار بإيدك، من غير «جاري التوقيع»
-const ORG_STATUSES = [ST_STORE, ST_SERVICE, ST_MAINT, ST_SCRAP, ST_LOST];
 const ITEM_CONDITIONS = ['جديد', 'جيد', 'مستعمل', 'يحتاج صيانة', 'تالف'];
 // مدير النظام: كل الصلاحيات دايمًا. المستخدم: الصلاحيات اللي تتحدد له من صفحة المستخدمين
 const ROLES = ['admin' => 'مدير النظام', 'user' => 'مستخدم'];
@@ -111,7 +109,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 21;
+const SCHEMA_VERSION = 22;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -330,6 +328,19 @@ function install_schema(PDO $pdo, $driver)
                     $perms = json_decode((string)$row['perms'], true) ?: [];
                     $perms[] = 'hr_export';
                     $pdo->prepare('UPDATE job_titles SET perms = ? WHERE id = ?')->execute([json_encode(array_values(array_unique($perms))), $row['id']]);
+                }
+            }
+        }
+        if ($v < 22) {
+            // الإصدار 22: أي صنف أصل للمؤسسة، وبيبقى عهدة لما يتسلّم لموظف بس. فالصنف اللي حالته «في الخدمة» أو «جاري الصيانة»
+            // من غير ما يكون مع موظف (من تقسيمة «أصل مؤسسة» اللي اتلغت) بيرجع «المخزن»، والعلامة بتتشال من تعريف النوع
+            $pdo->prepare('UPDATE items SET status = ? WHERE status IN (?, ?) AND NOT EXISTS (SELECT 1 FROM custody c WHERE c.item_id = items.id AND c.in_handover_id IS NULL)')
+                ->execute([ST_STORE, ST_SERVICE, ST_MAINT]);
+            foreach ($pdo->query('SELECT id, def FROM item_types')->fetchAll(PDO::FETCH_ASSOC) as $t) {
+                $def = json_decode($t['def'], true);
+                if (is_array($def) && array_key_exists('org', $def)) {
+                    unset($def['org']);
+                    $pdo->prepare('UPDATE item_types SET def = ? WHERE id = ?')->execute([json_encode($def, JSON_UNESCAPED_UNICODE), $t['id']]);
                 }
             }
         }
@@ -787,37 +798,6 @@ function asset_types($reset = false)
         }
     }
     return $types;
-}
-
-// نوع «أصل مؤسسة» (org: true في تعريف النوع): سجل بالأصل وقيمته وإهلاكه وحالته، ومابيتسلمش لموظف كعهدة
-function is_org_type($type)
-{
-    return !empty(asset_types()[$type]['org']);
-}
-
-function org_type_keys()
-{
-    return array_keys(array_filter(asset_types(), function ($d) {
-        return !empty($d['org']);
-    }));
-}
-
-// شرط SQL: الأصناف اللي من أنواع العهد (true) أو أصول المؤسسة (false)
-function custody_types_sql($custody = true, $col = 'type')
-{
-    $org = org_type_keys();
-    if (!$org) {
-        return $custody ? '1=1' : '1=0';
-    }
-    return $col . ($custody ? ' NOT IN (' : ' IN (') . implode(', ', array_map(function ($k) {
-        return db()->quote($k);
-    }, $org)) . ')';
-}
-
-// الحالات اللي بتتختار بإيدك للصنف حسب نوعه
-function manual_statuses($type)
-{
-    return is_org_type($type) ? ORG_STATUSES : MANUAL_STATUSES;
 }
 
 // الأنواع المفعّلة. "active": false في types.json بيوقف إضافة أصناف جديدة من النوع ويخفيه من الواجهة

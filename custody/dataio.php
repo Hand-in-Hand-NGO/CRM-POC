@@ -779,7 +779,7 @@ function dx_plan(array $data, $mode)
                     $P->err($key, $n, $code !== '' ? 'code' : 'serial_no', 'نوع «' . $def['label'] . '» متوقف حاليًا، ومينفعش تضيف أصناف جديدة منه. تقدر تعدّل الموجود بس');
                     continue;
                 }
-                if ($v['status'] !== '' && !in_array($v['status'], manual_statuses($t), true)) {
+                if (in_array($v['status'], ASSIGNED_STATUSES, true)) {
                     $P->err($key, $n, 'status', 'حالة «' . $v['status'] . '» بتتحدد لوحدها (من ورقة العهد أو طلبات الصيانة). اكتب «المخزن» أو سيبها فاضية');
                     continue;
                 }
@@ -846,7 +846,7 @@ function dx_plan(array $data, $mode)
                     $P->err($key, $n, $code !== '' ? 'code' : 'serial_no', 'الصنف ' . $ex['code'] . ' مفقود، ومينفعش يتعدل. مدير النظام بس يقدر يرجعه للمخزن من النظام');
                     continue;
                 }
-                if (isset($set['status']) && !is_org_type($t) && (in_array($ex['status'], ASSIGNED_STATUSES, true) || in_array($set['status'], ASSIGNED_STATUSES, true))) {
+                if (isset($set['status']) && (in_array($ex['status'], ASSIGNED_STATUSES, true) || in_array($set['status'], ASSIGNED_STATUSES, true))) {
                     $P->err($key, $n, 'status', in_array($ex['status'], ASSIGNED_STATUSES, true) ? 'الصنف في عهدة موظف، وحالته بتتغير بالمرتجع أو الصيانة من النظام بس' : 'حالة «' . $set['status'] . '» بتتحدد لوحدها من ورقة العهد أو طلبات الصيانة');
                     continue;
                 }
@@ -1028,10 +1028,6 @@ function dx_plan(array $data, $mode)
         }
         if (!$emp['active']) {
             $P->err('custody', $n, 'employee_code', 'الموظف ' . $emp['name'] . ' موقوف، ومينفعش يستلم عهدة');
-            continue;
-        }
-        if (is_org_type($item['type'])) {
-            $P->err('custody', $n, 'item', 'الصنف أصل مؤسسة (' . type_label($item['type']) . ')، ومابيتسلمش لموظف كعهدة');
             continue;
         }
         if ($item['status'] !== ST_STORE) {

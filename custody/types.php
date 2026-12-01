@@ -53,7 +53,7 @@ function types_settings_view()
         $out[] = [
             'key' => $key, 'label' => $def['label'], 'plural' => $def['plural'] ?? $def['label'], 'group' => $def['group'] ?? 'أخرى',
             'icon' => $def['icon'] ?? 'fa-cube', 'color' => $def['color'] ?? '#5a6b7b', 'prefix' => $def['prefix'],
-            'active' => $def['active'] ?? true, 'org' => !empty($def['org']), 'items_count' => $counts[$key] ?? 0, 'fields' => $fields, 'life_months' => (int)($def['life_months'] ?? 0) ?: null,
+            'active' => $def['active'] ?? true, 'items_count' => $counts[$key] ?? 0, 'fields' => $fields, 'life_months' => (int)($def['life_months'] ?? 0) ?: null,
         ];
     }
     return ['types' => $out, 'icons' => TYPE_ICONS, 'colors' => TYPE_COLORS, 'groups' => TYPE_GROUPS, 'kinds' => FIELD_KINDS];
@@ -214,21 +214,6 @@ function build_type_def(array $in, $old, $key)
         $def['life_months'] = $life;
     } else {
         unset($def['life_months']);
-    }
-    // عهدة (بتتسلم لموظف) ولا أصل مؤسسة (سجل بس). التحويل مايتعملش والأصناف في وضع مايناسبش النوع الجديد
-    $org = !empty($in['org']);
-    if ($key && $org !== !empty($old['org'])) {
-        if ($org && q_val('SELECT COUNT(*) FROM custody c JOIN items i ON i.id = c.item_id WHERE i.type = ? AND (c.in_handover_id IS NULL OR ' . pending_return_sql() . ')', [$key])) {
-            fail('فيه أصناف من النوع ده مع موظفين (أو مرتجع مستني التوقيع). رجّعها المخزن الأول، وبعدين حوّل النوع لأصل مؤسسة');
-        }
-        if (!$org && q_val('SELECT COUNT(*) FROM items WHERE type = ? AND status IN (?, ?)', [$key, ST_SERVICE, ST_MAINT])) {
-            fail('فيه أصناف من النوع ده حالتها «في الخدمة» أو «جاري الصيانة». غيّرها لـ «المخزن» الأول، علشان العهدة بتتسلم من المخزن بسند');
-        }
-    }
-    if ($org) {
-        $def['org'] = true;
-    } else {
-        unset($def['org']);
     }
     if (empty($in['active'])) {
         $def['active'] = false;
