@@ -17,11 +17,27 @@ const ITEM_STATUSES = [ST_STORE, ST_SIGN, ST_SERVICE, ST_MAINT, ST_SCRAP, ST_LOS
 const ASSIGNED_STATUSES = [ST_SIGN, ST_SERVICE, ST_MAINT];       // الصنف في عهدة موظف، وبيتغير بالمرتجع بس
 const MANUAL_STATUSES = [ST_STORE, ST_SCRAP, ST_LOST];  // اللي بيتختار بإيدك للصنف اللي مش في عهدة حد، ووقت المرتجع
 const ITEM_CONDITIONS = ['جديد', 'جيد', 'مستعمل', 'يحتاج صيانة', 'تالف'];
-// مدير النظام: كل الصلاحيات دايمًا. المستخدم: الصلاحيات اللي تتحدد له من صفحة المستخدمين
-const ROLES = ['admin' => 'مدير النظام', 'user' => 'مستخدم'];
+// أربع صلاحيات ثابتة للمستخدمين:
+// admin = الـ HR: كل شيء مفتوح له (ومنه إضافة المستخدمين)
+// manager = المدير: يرى بياناته وبيانات من تحته في نظام الأصول ونظام الـ HR، ويقيّم فريقه
+// it = الـ IT: يسلّم العهد ويستلم المرتجع ويرفع الإقرارات، ويتابع طلبات الصيانة
+// employee = الموظف: يرى بياناته هو فقط (عهدتي)
+const ROLES = ['admin' => 'HR (كل الصلاحيات)', 'manager' => 'مدير', 'it' => 'IT', 'employee' => 'موظف'];
+const ROLE_PERMS = [
+    'manager' => ['team', 'hr_view', 'hr_rate', 'self'],
+    'it' => ['system', 'edit', 'maint', 'self'],
+    'employee' => ['self'],
+];
+const ROLE_DESC = [
+    'admin' => 'يرى ويعمل كل شيء في النظام: الأصول، والـ HR، والمستخدمين، والإعدادات',
+    'manager' => 'يرى أصوله وعهده وعهد من تحته، وملفاتهم في الـ HR (بدون مرتبات)، ويقيّم فريقه',
+    'it' => 'يسلّم العهد ويستلم المرتجع وينقلها، ويرفع الإقرارات، ويضيف الأصول ويعدّلها، ويتابع طلبات الصيانة',
+    'employee' => 'يرى عهدته فقط من «عهدتي»، ويوقّع على الإقرارات، ويطلب الصيانة',
+];
 // الصلاحيات، متقسمة على الأقسام اللي بتظهر في الشاشة الرئيسية بعد الدخول
 const PERMS = [
     'system' => ['section' => 'system', 'label' => 'الدخول على نظام الأصول (لوحة المتابعة، الأصول، الأصناف) — مشاهدة'],
+    'team' => ['section' => 'system', 'label' => 'مشاهدة أصول وعهد الموظف ومن تحته في الهيكل'],
     'edit' => ['section' => 'system', 'label' => 'تسليم ومرتجع ونقل، وإضافة وتعديل الأصناف والأصول، ورفع الإقرارات'],
     'delete' => ['section' => 'system', 'label' => 'حذف الأصناف (التي ليس لها سجل عهد)'],
     'excel' => ['section' => 'system', 'label' => 'استيراد وتصدير Excel'],
@@ -109,7 +125,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 22;
+const SCHEMA_VERSION = 23;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -342,6 +358,18 @@ function install_schema(PDO $pdo, $driver)
                     unset($def['org']);
                     $pdo->prepare('UPDATE item_types SET def = ? WHERE id = ?')->execute([json_encode($def, JSON_UNESCAPED_UNICODE), $t['id']]);
                 }
+            }
+        }
+        if ($v < 23) {
+            // الإصدار 23: الصلاحيات بقت 4 أنواع ثابتة. كل مستخدم بيتحول للنوع الأقرب لصلاحياته القديمة:
+            // اللي كان بيدير المستخدمين أو الـ HR = HR (كل الصلاحيات)، واللي بيسلّم عهد أو بيتابع الصيانة أو الإعدادات = IT،
+            // واللي بيقيّم فريقه أو بيشوف الهيكل = مدير، والباقي = موظف
+            foreach ($pdo->query("SELECT id, role, perms FROM users WHERE role <> 'admin'")->fetchAll(PDO::FETCH_ASSOC) as $u) {
+                $p = json_decode((string)$u['perms'], true) ?: [];
+                $has = function (array $keys) use ($p) { return (bool)array_intersect($keys, $p); };
+                $role = $has(['users', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_salary', 'hr_incentives', 'hr_settings', 'hr_rate_all']) ? 'admin'
+                    : ($has(['edit', 'maint', 'excel', 'delete', 'settings']) ? 'it' : ($has(['hr_rate', 'hr_view', 'system']) ? 'manager' : 'employee'));
+                $pdo->prepare('UPDATE users SET role = ?, perms = NULL, titles = NULL WHERE id = ?')->execute([$role, $u['id']]);
             }
         }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
@@ -637,8 +665,8 @@ function user_perms(array $u)
     if ($u['role'] === 'admin') {
         return array_keys(perms_available());
     }
-    $p = is_array($u['perms']) ? $u['perms'] : (json_decode((string)$u['perms'], true) ?: []);
-    $p = array_values(array_intersect(array_keys(PERMS), $p));
+    // الصلاحيات بتتحدد من نوع المستخدم بس (مفيش صلاحيات بالقطعة)
+    $p = ROLE_PERMS[$u['role']] ?? [];
     // صلاحيات نظام الأصول (تعديل، حذف، Excel) محتاجة الدخول على النظام نفسه
     if (!in_array('system', $p, true)) {
         $p = array_values(array_diff($p, ['edit', 'delete', 'excel']));

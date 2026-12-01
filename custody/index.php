@@ -60,7 +60,6 @@ page_head(cfg('app_name'));
             <li data-view="hrincentives" data-section="hr"><a href="#hrincentives"><i class="fa fa-gift"></i> <span>الحوافز الشهرية</span></a></li>
             <li data-view="hrsetup" data-section="hr"><a href="#hrsetup"><i class="fa fa-sliders"></i> <span>إعدادات الـ HR</span></a></li>
             <li data-view="users" data-section="users"><a href="#users"><i class="fa fa-users"></i> <span>المستخدمين</span></a></li>
-            <li data-view="titles" data-section="users"><a href="#titles"><i class="fa fa-id-card-o"></i> <span>الوظائف والصلاحيات</span></a></li>
             <li data-view="log" data-section="users"><a href="#log"><i class="fa fa-history"></i> <span>سجل العمليات</span></a></li>
         </ul>
     </aside>

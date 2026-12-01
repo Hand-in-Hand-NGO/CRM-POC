@@ -78,6 +78,47 @@ function hr_subtree($id)
     return $out;
 }
 
+// نطاق المدير: الإدارات اللي هو مديرها وكل اللي تحتها (null = يشوف الكل، زي الـ HR)
+function team_dept_ids()
+{
+    if (can('hr_place')) {
+        return null;
+    }
+    $u = current_user();
+    if (empty($u['employee_id'])) {
+        return [];
+    }
+    $out = [];
+    foreach (q_all('SELECT dept_id FROM employees WHERE id = ? AND is_manager = 1 AND dept_id IS NOT NULL AND active = 1', [$u['employee_id']]) as $r) {
+        $out = array_merge($out, hr_subtree($r['dept_id']));
+    }
+    return array_values(array_unique($out));
+}
+
+// الموظفين اللي المستخدم يقدر يشوفهم: نفسه + اللي تحته في الهيكل (null = الكل)
+function team_employee_ids()
+{
+    if (can('system') || can('hr_place')) {
+        return null;
+    }
+    $u = current_user();
+    $ids = $u['employee_id'] ? [(int)$u['employee_id']] : [];
+    $depts = team_dept_ids();
+    if ($depts) {
+        $ph = implode(',', array_fill(0, count($depts), '?'));
+        $ids = array_merge($ids, array_map('intval', array_column(q_all("SELECT id FROM employees WHERE dept_id IN ($ph)", $depts), 'id')));
+    }
+    return array_values(array_unique($ids));
+}
+
+function need_team_employee($employeeId)
+{
+    $ids = team_employee_ids();
+    if ($ids !== null && !in_array((int)$employeeId, $ids, true)) {
+        fail('ليست لديك صلاحية لهذا الإجراء', 403);
+    }
+}
+
 // خانة "القسم" القديمة في بيانات الموظف بتفضل نفس اسم الإدارة (بتستخدمها شاشات العهد والفلاتر والطباعة)
 function hr_sync_department_names()
 {
@@ -142,13 +183,29 @@ function hr_org()
     $map = function ($e) use ($custody, $rates, $contracts, $accounts) {
         return hr_employee_row($e, $custody, $rates) + ['contract' => hr_contract_summary($contracts[(int)$e['id']] ?? []), 'username' => $accounts[$e['id']] ?? null];
     };
+    $depts = q_all('SELECT * FROM departments ORDER BY sort, id');
+    $emps = q_all('SELECT * FROM employees WHERE active = 1 ORDER BY is_manager DESC, name');
+    $former = q_all('SELECT * FROM employees WHERE active = 0 ORDER BY id DESC LIMIT 500');
+    // المدير: الإدارات اللي هو مديرها وما تحتها بس، وأعلاها بيبقى أعلى الشجرة عنده
+    $scope = team_dept_ids();
+    if ($scope !== null) {
+        $depts = array_values(array_filter($depts, function ($d) use ($scope) { return in_array((int)$d['id'], $scope, true); }));
+        foreach ($depts as &$d) {
+            if (!in_array((int)$d['parent_id'], $scope, true)) {
+                $d['parent_id'] = null;
+            }
+        }
+        unset($d);
+        $emps = array_values(array_filter($emps, function ($e) use ($scope) { return in_array((int)$e['dept_id'], $scope, true); }));
+        $former = [];
+    }
     return [
         'depts' => array_map(function ($d) {
             return ['id' => (int)$d['id'], 'name' => $d['name'], 'parent_id' => $d['parent_id'] !== null ? (int)$d['parent_id'] : null];
-        }, q_all('SELECT * FROM departments ORDER BY sort, id')),
-        'employees' => array_map($map, q_all('SELECT * FROM employees WHERE active = 1 ORDER BY is_manager DESC, name')),
+        }, $depts),
+        'employees' => array_map($map, $emps),
         // غير النشطين: اللي تركوا العمل أو اتوقفوا
-        'former' => array_map($map, q_all('SELECT * FROM employees WHERE active = 0 ORDER BY id DESC LIMIT 500')),
+        'former' => array_map($map, $former),
         'rates' => can('hr_salary') ? $rates : null,
         'bonus_months' => hr_bonus_months(), 'month' => substr(today(), 0, 7), 'year' => (int)substr(today(), 0, 4),
         'offboard' => HR_OFFBOARD, 'reasons' => HR_LEAVE_REASONS, 'warn_days' => (int)cfg('hr_contract_warn_days'),
@@ -343,13 +400,6 @@ function hr_hire()
         $salary = round((float)in('salary'), 2);
     }
     $hired = in_date('hire_date', today());
-    $uid = in_int('user_id');
-    if ($uid) {
-        $u = q_one('SELECT id, employee_id FROM users WHERE id = ? AND active = 1', [$uid]);
-        if (!$u || $u['employee_id']) {
-            fail('هذا الحساب غير موجود أو مرتبط بموظف آخر');
-        }
-    }
     if (in_str('code', 64) !== '' && q_val('SELECT id FROM employees WHERE code = ?', [in_str('code', 64)])) {
         fail('كود الموظف مستخدم لموظف آخر');
     }
@@ -359,10 +409,8 @@ function hr_hire()
         'dept_id' => (int)$dept['id'], 'department' => $dept['name'], 'job_title' => $title, 'salary' => $salary, 'hire_date' => $hired,
         'hr_status' => 'نشط', 'active' => 1, 'created_at' => now(),
     ]);
-    if ($uid) {
-        q('UPDATE users SET employee_id = ? WHERE id = ?', [$id, $uid]);
-    }
-    log_activity('تعيين موظف', 'employee', $id, $name . ' — ' . $title . ' — ' . $dept['name'] . ($uid ? ' — مربوط بحساب ' . q_val('SELECT username FROM users WHERE id = ?', [$uid]) : ''));
+    // حساب الدخول بيتعمل ويتربط بالموظف من «المستخدمين»
+    log_activity('تعيين موظف', 'employee', $id, $name . ' — ' . $title . ' — ' . $dept['name']);
     // تسليم العهدة مش من هنا: بعد التعيين الموظف بيظهر في سيستم الأصول ويستلم من هناك
     db()->commit();
     return ['employee_id' => $id];
@@ -541,6 +589,7 @@ function hr_profile()
 {
     need('hr_view');
     $e = hr_employee(in_int('id'));
+    need_team_employee($e['id']);
     $row = hr_employee_row($e, hr_custody_by_employee(), hr_rates());
     $contracts = q_all('SELECT c.*, u.name AS uploaded_by_name FROM employee_contracts c LEFT JOIN users u ON u.id = c.uploaded_by WHERE c.employee_id = ? ORDER BY c.start_date, c.id', [$e['id']]);
     $row['contract'] = hr_contract_summary($contracts);

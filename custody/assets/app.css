@@ -506,3 +506,15 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .more-toggle .more-btn.active { background: #eef6fd; border-color: var(--vs-accent); }
 .more-toggle .badge { background: var(--vs-accent); }
 .more-filters { border-top: 1px dashed #dfe3e8; padding-top: 10px; margin-bottom: 8px; }
+/* ---------- المستخدمين: أربع صلاحيات ثابتة ---------- */
+.role-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; margin: 0 0 12px; padding: 10px 12px; border: 1px dashed #dfe3e8; border-radius: 10px; font-size: 12px; }
+.role-legend .label { margin-left: 6px; }
+.role-wrap { margin: 12px 0; }
+.role-wrap > .cms-lbl { display: block; margin-bottom: 6px; }
+.role-pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.role-pick .role-opt { display: block; border: 1px solid #e2e5ea; border-radius: 10px; padding: 10px 12px; cursor: pointer; font-weight: normal; margin: 0; }
+.role-pick .role-opt small { display: block; color: var(--vs-text-dim); margin-top: 4px; }
+.role-pick .role-opt.on { border-color: var(--vs-accent); background: #f3f9fe; box-shadow: inset 0 0 0 1px var(--vs-accent); }
+.role-pick .role-opt input { margin-left: 6px; }
+@media (max-width: 900px) { .role-pick { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 600px) { .role-legend, .role-pick { grid-template-columns: 1fr; } }
