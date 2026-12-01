@@ -185,6 +185,12 @@
         else if (r.item_status === ST.sign) sub = 'مستني توقيع إقرار الاستلام';
         return html + (sub ? '<small class="st-sub">' + sub + '</small>' : '');
     }
+    // خلية «العهدة»: الموظف اللي معاه الأصل وإدارته، أو «لا يوجد (ملكية المؤسسة)»
+    function holderCell(id, name, dept, since) {
+        if (!id) return '<span class="info-label"><i class="fa fa-building-o"></i> لا يوجد (ملكية المؤسسة)</span>';
+        return '<a href="#" data-act="employee" data-id="' + id + '"><i class="fa fa-user"></i> ' + esc(name) + '</a>' +
+            '<small class="holder-dept">' + esc(dept || 'بدون قسم') + (since ? ' · منذ ' + dt(since) : '') + '</small>';
+    }
     function isAssigned(s) { return s === ST.sign || s === ST.service || s === ST.maint; }
 
     // التوقيع ورقي بس: السند موقّع لما الإقرار الموقّع يترفع عليه (at = توقيع قديم قبل إلغاء التوقيع الإلكتروني)
@@ -676,20 +682,20 @@
                 '<button class="btn btn-primary btn-sm btn-action" data-act="transfer-selected"><i class="fa fa-random"></i> نقل المحدد لموظف آخر</button> ' : '') +
                 '<button class="btn btn-success btn-sm btn-action" data-export="custody"><i class="fa fa-file-excel-o"></i> اكسيل</button>',
             head: function (t) {
-                return check + '<th>الموظف</th><th>القسم</th><th>كود الأصل</th>' + (t ? '<th>الصنف</th>' + typeHeads(t) : '<th>النوع</th><th>الصنف</th><th>' + keyLabel('') + '</th><th>المواصفات والملحقات</th>') +
-                    '<th>حالة العهدة</th><th>تاريخ التسليم</th><th>سند التسليم</th><th>التوقيع</th>';
+                return check + '<th>كود الأصل</th>' + (t ? '<th>الصنف</th>' + typeHeads(t) : '<th>النوع</th><th>الصنف</th><th>' + keyLabel('') + '</th><th>المواصفات والملحقات</th>') +
+                    '<th>حالة العهدة</th><th>تاريخ التسليم</th><th>سند التسليم</th><th>التوقيع</th><th>العهدة</th>';
             },
             row: function (r, t) {
                 var active = !r.in_handover_id, inMaint = active && r.item_status === ST.maint;
                 return '<tr class="' + (active || +r.pending_return ? '' : 'row-returned') + (r.item_status === ST.lost ? ' row-lost' : '') + '">' +
                     (canEdit() ? '<td>' + (active ? '<input type="checkbox" class="row-check" value="' + r.id + '" data-emp="' + r.employee_id + '"' + (inMaint ? ' disabled title="الجهاز جاري الصيانة، ومينفعش مرتجع أو نقل لحد ما الـ IT يخلّص"' : '') + '>' : '') + '</td>' : '') +
-                    '<td><a href="#" data-act="employee" data-id="' + r.employee_id + '">' + esc(r.employee_name) + '</a></td><td>' + esc(r.department || '-') + '</td>' +
                     '<td class="key"><a href="#" data-act="item" data-id="' + r.item_id + '">' + esc(r.code) + '</a></td>' +
                     (t ? '<td>' + esc(r.item_name) + '</td>' + typeCells(r, t)
                         : '<td>' + typeBadge(r) + '</td><td>' + esc(r.item_name) + '</td><td dir="ltr">' + esc(r.serial_no || '-') + '</td><td class="details-cell">' + itemDetails(r) + '</td>') +
                     '<td>' + custodyStatusCell(r) + '</td>' +
                     '<td>' + esc(r.assigned_at) + '</td>' +
-                    '<td><a href="#" data-act="handover" data-id="' + r.out_handover_id + '">' + esc(r.out_doc_no) + '</a></td><td>' + ackLabel(r.out_ack_at, r.out_paper_on) + '</td></tr>';
+                    '<td><a href="#" data-act="handover" data-id="' + r.out_handover_id + '">' + esc(r.out_doc_no) + '</a></td><td>' + ackLabel(r.out_ack_at, r.out_paper_on) + '</td>' +
+                    '<td class="holder-cell">' + holderCell(r.employee_id, r.employee_name, r.department) + '</td></tr>';
             },
             init: function ($c) {
                 $c.on('change', '.check-all', function () { $c.find('.row-check:not(:disabled)').prop('checked', this.checked); });
@@ -751,14 +757,14 @@
             toolbar: '<button class="btn btn-success btn-sm btn-action" data-export="items"><i class="fa fa-file-excel-o"></i> اكسيل</button>',
             head: function (t) {
                 return '<th>كود الأصل</th>' + (t ? '<th>الأصل</th>' + typeHeads(t) : '<th>النوع</th><th>الأصل</th><th>المواصفات</th>') +
-                    '<th>تاريخ الشراء</th><th>القيمة</th><th>العمر الافتراضي والإهلاك</th><th>الحالة الفنية</th><th>الحالة</th><th>المكان</th><th>إجراءات</th>';
+                    '<th>تاريخ الشراء</th><th>القيمة</th><th>العمر الافتراضي والإهلاك</th><th>الحالة الفنية</th><th>الحالة</th><th>المكان</th><th>العهدة</th><th>إجراءات</th>';
             },
             row: function (i, t) {
                 var lost = i.status === ST.lost;
                 return '<tr class="' + (lost ? 'row-lost' : i.life_alert ? 'row-life-' + i.life_state : '') + '"><td class="key">' + esc(i.code) + '</td>' +
                     (t ? '<td>' + esc(i.name) + '</td>' + typeCells(i, t) : '<td>' + typeBadge(i) + '</td><td>' + esc(i.name) + '</td><td class="details-cell">' + itemDetails(i) + '</td>') +
                     '<td>' + (i.purchase_date ? '<bdi>' + esc(i.purchase_date) + '</bdi>' : '-') + '</td><td>' + money(i.value) + '</td><td>' + lifeCell(i) + '</td><td>' + esc(i.item_condition) + '</td><td>' + statusLabel(i.status) + '</td><td>' + esc(i.location || '-') + '</td>' +
-                    '<td class="nowrap"><button class="btn btn-default btn-xs" data-act="item" data-id="' + i.id + '"><i class="fa fa-history"></i> السجل</button> ' +
+                    '<td class="holder-cell">' + holderCell(null) + '</td><td class="nowrap"><button class="btn btn-default btn-xs" data-act="item" data-id="' + i.id + '"><i class="fa fa-history"></i> السجل</button> ' +
                     (lost ? (isAdmin() ? '<button class="btn btn-default btn-xs" data-act="item-restore" data-id="' + i.id + '" data-code="' + esc(i.code) + '"><i class="fa fa-undo"></i> إرجاع للمخزن</button>' : '') :
                         (canEdit() ? '<button class="btn btn-primary btn-xs" data-act="item-edit" data-id="' + i.id + '"><i class="fa fa-pencil"></i> تعديل</button> ' : '') +
                         // التسليم لموظف بيحوّل الأصل لعهدة (وبيظهر في «العهد»)
@@ -800,15 +806,15 @@
             toolbar: '<button class="btn btn-success btn-sm btn-action" data-export="items"><i class="fa fa-file-excel-o"></i> اكسيل</button>',
             head: function (t) {
                 return '<th>كود الأصل</th>' + (t ? '<th>الصنف</th>' + typeHeads(t) : '<th>النوع</th><th>الصنف</th><th>' + keyLabel('') + '</th><th>المواصفات والملحقات</th>') +
-                    '<th>القيمة</th><th>العمر الافتراضي</th><th>الحالة الفنية</th><th>الحالة</th><th>في عهدة</th><th>إجراءات</th>';
+                    '<th>القيمة</th><th>العمر الافتراضي</th><th>الحالة الفنية</th><th>الحالة</th><th>العهدة</th><th>إجراءات</th>';
             },
             row: function (i, t) {
                 var lost = i.status === ST.lost;
                 return '<tr class="' + (lost ? 'row-lost' : i.life_alert ? 'row-life-' + i.life_state : '') + '"><td class="key">' + esc(i.code) + '</td>' +
                     (t ? '<td>' + esc(i.name) + '</td>' + typeCells(i, t)
                         : '<td>' + typeBadge(i) + '</td><td>' + esc(i.name) + '</td><td dir="ltr">' + esc(i.serial_no || '-') + '</td><td class="details-cell">' + itemDetails(i) + '</td>') +
-                    '<td>' + money(i.value) + '</td><td>' + lifeCell(i) + '</td><td>' + esc(i.item_condition) + '</td><td>' + statusLabel(i.status) + '</td><td>' +
-                    (i.holder_id ? '<a href="#" data-act="employee" data-id="' + i.holder_id + '">' + esc(i.holder_name) + '</a><br><small class="info-label">منذ ' + dt(i.assigned_at) + '</small>' : '<small class="info-label"><i class="fa fa-building-o"></i> أصل مؤسسة</small>') +
+                    '<td>' + money(i.value) + '</td><td>' + lifeCell(i) + '</td><td>' + esc(i.item_condition) + '</td><td>' + statusLabel(i.status) + '</td><td class="holder-cell">' +
+                    holderCell(i.holder_id, i.holder_name, i.holder_department, i.assigned_at) +
                     '</td><td class="nowrap"><button class="btn btn-default btn-xs" data-act="item" data-id="' + i.id + '"><i class="fa fa-history"></i> السجل</button> ' +
                     // المفقودة: مفيش أي إجراء غير إن مدير النظام يرجعها للمخزن
                     (lost ? (isAdmin() ? '<button class="btn btn-default btn-xs" data-act="item-restore" data-id="' + i.id + '" data-code="' + esc(i.code) + '"><i class="fa fa-undo"></i> إرجاع للمخزن</button>' : '') :
