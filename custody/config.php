@@ -4,7 +4,7 @@
  * انسخ config.local.example.php إلى config.local.php وضع فيه ما تريد تغييره فقط.
  */
 $config = [
-    'app_name' => 'العهد الإلكترونية',
+    'app_name' => 'الأصول الإلكترونية',
     'org_name' => 'Hand in Hand',
     'timezone' => 'Africa/Cairo',
 

@@ -16,12 +16,14 @@ const ST_LOST = 'مفقودة';
 const ITEM_STATUSES = [ST_STORE, ST_SIGN, ST_SERVICE, ST_MAINT, ST_SCRAP, ST_LOST];
 const ASSIGNED_STATUSES = [ST_SIGN, ST_SERVICE, ST_MAINT];       // الصنف في عهدة موظف، وبيتغير بالمرتجع بس
 const MANUAL_STATUSES = [ST_STORE, ST_SCRAP, ST_LOST];  // اللي بيتختار بإيدك للصنف اللي مش في عهدة حد، ووقت المرتجع
+// أصول المؤسسة (كراسي، مكاتب…) مابتتسلمش لموظفين: حالتها كلها بتتختار بإيدك، من غير «جاري التوقيع»
+const ORG_STATUSES = [ST_STORE, ST_SERVICE, ST_MAINT, ST_SCRAP, ST_LOST];
 const ITEM_CONDITIONS = ['جديد', 'جيد', 'مستعمل', 'يحتاج صيانة', 'تالف'];
 // مدير النظام: كل الصلاحيات دايمًا. المستخدم: الصلاحيات اللي تتحدد له من صفحة المستخدمين
 const ROLES = ['admin' => 'مدير النظام', 'user' => 'مستخدم'];
 // الصلاحيات، متقسمة على الأقسام اللي بتظهر في الشاشة الرئيسية بعد الدخول
 const PERMS = [
-    'system' => ['section' => 'system', 'label' => 'الدخول على نظام العهد (لوحة المتابعة، العهد، الأصناف، الموظفين) — مشاهدة'],
+    'system' => ['section' => 'system', 'label' => 'الدخول على نظام الأصول (لوحة المتابعة، الأصول، الأصناف) — مشاهدة'],
     'edit' => ['section' => 'system', 'label' => 'تسليم ومرتجع ونقل، وإضافة وتعديل الأصناف والموظفين، ورفع الإقرارات'],
     'delete' => ['section' => 'system', 'label' => 'حذف الأصناف والموظفين (اللي مالهمش سجل عهد)'],
     'excel' => ['section' => 'system', 'label' => 'استيراد وتصدير Excel'],
@@ -57,7 +59,7 @@ function perms_available()
     return hr_money() ? PERMS : array_diff_key(PERMS, array_flip(HR_MONEY_PERMS));
 }
 
-const SECTIONS = ['system' => 'نظام العهد', 'hr' => 'سيستم الـ HR', 'users' => 'المستخدمين', 'settings' => 'الإعدادات', 'portal' => 'عهدتي'];
+const SECTIONS = ['system' => 'نظام الأصول', 'hr' => 'سيستم الـ HR', 'users' => 'المستخدمين', 'settings' => 'الإعدادات', 'portal' => 'عهدتي'];
 // حالات طلب الصيانة
 const MAINT_STATUSES = ['new' => 'جديد', 'in_progress' => 'جاري التنفيذ', 'done' => 'تم الإصلاح', 'rejected' => 'مرفوض'];
 
@@ -626,7 +628,7 @@ function user_perms(array $u)
     }
     $p = is_array($u['perms']) ? $u['perms'] : (json_decode((string)$u['perms'], true) ?: []);
     $p = array_values(array_intersect(array_keys(PERMS), $p));
-    // صلاحيات نظام العهد (تعديل، حذف، Excel) محتاجة الدخول على النظام نفسه
+    // صلاحيات نظام الأصول (تعديل، حذف، Excel) محتاجة الدخول على النظام نفسه
     if (!in_array('system', $p, true)) {
         $p = array_values(array_diff($p, ['edit', 'delete', 'excel']));
     }
@@ -644,7 +646,7 @@ function user_perms(array $u)
     return $p;
 }
 
-// view = الدخول على نظام العهد، admin = مدير النظام بس، وغير كده اسم الصلاحية من PERMS
+// view = الدخول على نظام الأصول، admin = مدير النظام بس، وغير كده اسم الصلاحية من PERMS
 function can($perm)
 {
     $u = current_user();
@@ -785,6 +787,37 @@ function asset_types($reset = false)
         }
     }
     return $types;
+}
+
+// نوع «أصل مؤسسة» (org: true في تعريف النوع): سجل بالأصل وقيمته وإهلاكه وحالته، ومابيتسلمش لموظف كعهدة
+function is_org_type($type)
+{
+    return !empty(asset_types()[$type]['org']);
+}
+
+function org_type_keys()
+{
+    return array_keys(array_filter(asset_types(), function ($d) {
+        return !empty($d['org']);
+    }));
+}
+
+// شرط SQL: الأصناف اللي من أنواع العهد (true) أو أصول المؤسسة (false)
+function custody_types_sql($custody = true, $col = 'type')
+{
+    $org = org_type_keys();
+    if (!$org) {
+        return $custody ? '1=1' : '1=0';
+    }
+    return $col . ($custody ? ' NOT IN (' : ' IN (') . implode(', ', array_map(function ($k) {
+        return db()->quote($k);
+    }, $org)) . ')';
+}
+
+// الحالات اللي بتتختار بإيدك للصنف حسب نوعه
+function manual_statuses($type)
+{
+    return is_org_type($type) ? ORG_STATUSES : MANUAL_STATUSES;
 }
 
 // الأنواع المفعّلة. "active": false في types.json بيوقف إضافة أصناف جديدة من النوع ويخفيه من الواجهة

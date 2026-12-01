@@ -66,6 +66,7 @@ select.form-control { padding-top: 2px; padding-bottom: 2px; }
 
 /* ---------- dashboard ---------- */
 .vs-kpi-grid.kpi-6 { grid-template-columns: repeat(4, 1fr); grid-auto-flow: row dense; }
+.vs-kpi-grid.kpi-3 { grid-template-columns: repeat(3, 1fr); }
 a.vs-kpi { color: var(--vs-text); text-decoration: none; transition: border-color .15s; }
 a.vs-kpi:hover { border-color: var(--vs-accent); }
 .vs-kpi .lbl .fa { color: var(--vs-text-faint); }
@@ -141,7 +142,7 @@ a.vs-kpi:hover { border-color: var(--vs-accent); }
 
 /* ---------- small screens ---------- */
 @media (max-width: 900px) {
-    .vs-kpi-grid.kpi-6 { grid-template-columns: repeat(2, 1fr); }
+    .vs-kpi-grid.kpi-6, .vs-kpi-grid.kpi-3 { grid-template-columns: repeat(2, 1fr); }
     .dash-grid { grid-template-columns: 1fr; }
     .bar-row { grid-template-columns: 90px 1fr 110px; }
 }
@@ -511,3 +512,16 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .rate-in { width: 110px; } .rate-table td { vertical-align: middle !important; }
 .hr-show { margin-right: 10px; vertical-align: middle; } .hr-show .btn { min-width: 64px; }
 .hr-show { margin-right: 10px; vertical-align: middle; } .hr-show .btn { min-width: 64px; }
+
+/* ---------- صفحة الأصول: العهد وأصول المؤسسة ---------- */
+.asset-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.asset-switch .as-tab { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid #e2e5ea; border-radius: 12px; background: #fff; color: var(--vs-text); text-decoration: none; transition: border-color .15s, background .15s; }
+.asset-switch .as-tab > .fa { font-size: 22px; color: var(--vs-text-faint); width: 26px; text-align: center; }
+.asset-switch .as-tab b { display: block; font-size: 15px; }
+.asset-switch .as-tab small { color: var(--vs-text-dim); }
+.asset-switch .as-tab:hover { border-color: var(--vs-accent); }
+.asset-switch .as-tab.on { border-color: var(--vs-accent); background: #f3f9fe; box-shadow: inset 0 0 0 1px var(--vs-accent); }
+.asset-switch .as-tab.on > .fa { color: var(--vs-accent); }
+.org-pick .radio-inline { display: block; margin: 0 0 6px; padding-right: 22px; }
+.org-pick .radio-inline + .radio-inline { margin-right: 0; }
+@media (max-width: 600px) { .asset-switch { grid-template-columns: 1fr; } }

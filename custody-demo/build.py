@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""يبني custody-demo.html: نسخة تجريبية من ملف واحد لنظام العهد، من نفس ملفات custody/ مباشرة.
+"""يبني custody-demo.html: نسخة تجريبية من ملف واحد لنظام الأصول، من نفس ملفات custody/ مباشرة.
 التشغيل: python3 custody-demo/build.py
 """
 import base64
@@ -40,7 +40,7 @@ css = '\n'.join([bootstrap, read(V / 'bootstrap/css/bootstrap-rtl.min.css'), fa,
 # ---------- HTML (من index.php بعد إزالة PHP)
 index = read(APP / 'index.php')
 body = index[index.index('<body class="app">') + len('<body class="app">'):index.index('<script src=')]
-body = body.replace("<?= h(cfg('app_name')) ?>", 'العهد الإلكترونية').replace("<?= h(cfg('org_name')) ?>", 'Hand in Hand')
+body = body.replace("<?= h(cfg('app_name')) ?>", 'الأصول الإلكترونية').replace("<?= h(cfg('org_name')) ?>", 'Hand in Hand')
 assert '<?' not in body, 'unhandled PHP left in index.php body'
 body = replace_once(body, '<div class="header-user">',
                     '<div class="header-user"><span class="demo-badge">نسخة تجريبية</span>'
@@ -58,7 +58,7 @@ js = '\n;\n'.join([read(V / 'jquery.min.js'), read(V / 'bootstrap/js/bootstrap.m
                     'window.CUSTODY_TYPES = ' + read(APP / 'types.json') + ';', read(ROOT / 'demo-api.js'), app])
 
 html = ('<!doctype html>\n<html lang="ar" dir="rtl">\n<head>\n<meta charset="utf-8">\n'
-        '<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>العهد الإلكترونية — نسخة تجريبية</title>\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>الأصول الإلكترونية — نسخة تجريبية</title>\n'
         '<style id="app-css">\n' + css + '\n</style>\n</head>\n<body class="app">' + body +
         '<script>\n' + js.replace('</script', '<\\/script') + '\n</script>\n</body>\n</html>\n')
 out = ROOT / 'custody-demo.html'

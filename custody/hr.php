@@ -363,7 +363,7 @@ function hr_hire()
         q('UPDATE users SET employee_id = ? WHERE id = ?', [$id, $uid]);
     }
     log_activity('تعيين موظف', 'employee', $id, $name . ' — ' . $title . ' — ' . $dept['name'] . ($uid ? ' — مربوط بحساب ' . q_val('SELECT username FROM users WHERE id = ?', [$uid]) : ''));
-    // تسليم العهدة مش من هنا: بعد التعيين الموظف بيظهر في سيستم العهد ويستلم من هناك
+    // تسليم العهدة مش من هنا: بعد التعيين الموظف بيظهر في سيستم الأصول ويستلم من هناك
     db()->commit();
     return ['employee_id' => $id];
 }

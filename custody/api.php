@@ -266,6 +266,10 @@ function items_query()
         $where[] = 'i.type = ?';
         $params[] = $t;
     }
+    // kind=org: أصول المؤسسة بس، kind=custody: الأصناف اللي بتتسلم لموظفين بس
+    if (($kind = in_str('kind', 8)) === 'org' || $kind === 'custody') {
+        $where[] = custody_types_sql($kind === 'custody', 'i.type');
+    }
     if (($st = in_str('status')) !== '') {
         $where[] = 'i.status = ?';
         $params[] = $st;
@@ -382,7 +386,7 @@ function save_item()
     $status = in_str('status', 32);
     if ($old && in_array($old['status'], ASSIGNED_STATUSES, true)) {
         $status = $old['status'];
-    } elseif (!in_array($status, MANUAL_STATUSES, true) && !($old && $status === $old['status'])) {
+    } elseif (!in_array($status, manual_statuses($type), true) && !($old && $status === $old['status'])) {
         $status = $old ? $old['status'] : ST_STORE;
     }
     $row['status'] = $status;
@@ -539,6 +543,9 @@ function do_assign($employeeId, array $lines, $date, $notes)
         $item = q_one('SELECT * FROM items WHERE id = ?', [$itemId]);
         if (!$item) {
             fail('صنف غير موجود');
+        }
+        if (is_org_type($item['type'])) {
+            fail("الصنف {$item['code']} - {$item['name']} أصل مؤسسة (" . type_label($item['type']) . ")، ومابيتسلمش لموظف كعهدة");
         }
         if ($item['status'] !== ST_STORE) {
             fail("الصنف {$item['code']} - {$item['name']} حالته ({$item['status']}) ولا يمكن تسليمه. اللي في المخزن بس هو اللي بيتسلّم");
@@ -880,6 +887,7 @@ function handle($action)
                 'org_name' => cfg('org_name'),
                 'statuses' => ITEM_STATUSES,
                 'manual_statuses' => MANUAL_STATUSES,
+                'org_statuses' => ORG_STATUSES,
                 'conditions' => ITEM_CONDITIONS,
                 'roles' => ROLES,
                 'perms' => perms_available(),
@@ -993,13 +1001,19 @@ function handle($action)
         // ---------- dashboard
         case 'dashboard':
             need('view');
-            $byStatus = [];
-            foreach (q_all('SELECT status, COUNT(*) AS n FROM items GROUP BY status') as $r) {
+            // حالات العهد (الأصناف اللي بتتسلم لموظفين)، وأصول المؤسسة لوحدها
+            $byStatus = $orgStatus = [];
+            foreach (q_all('SELECT status, COUNT(*) AS n FROM items WHERE ' . custody_types_sql(true) . ' GROUP BY status') as $r) {
                 $byStatus[$r['status']] = (int)$r['n'];
+            }
+            foreach (q_all('SELECT status, COUNT(*) AS n FROM items WHERE ' . custody_types_sql(false) . ' GROUP BY status') as $r) {
+                $orgStatus[$r['status']] = (int)$r['n'];
             }
             return [
                 'items_total' => array_sum($byStatus),
                 'by_status' => $byStatus,
+                'org' => ['total' => array_sum($orgStatus), 'by_status' => $orgStatus,
+                    'value' => (float)q_val('SELECT COALESCE(SUM(value), 0) FROM items WHERE status NOT IN (?, ?) AND ' . custody_types_sql(false), [ST_SCRAP, ST_LOST])],
                 'active_value' => (float)q_val('SELECT COALESCE(SUM(i.value),0) FROM custody c JOIN items i ON i.id = c.item_id WHERE c.in_handover_id IS NULL'),
                 'employees_with_custody' => (int)q_val('SELECT COUNT(DISTINCT employee_id) FROM custody WHERE in_handover_id IS NULL'),
                 'life' => (function () {
@@ -1015,7 +1029,7 @@ function handle($action)
                 'maint_new' => (int)q_val("SELECT COUNT(*) FROM maintenance_requests WHERE status = 'new'"),
                 'pending_ack' => (int)q_val("SELECT COUNT(*) FROM handovers h WHERE h.type = 'out' AND " . ack_filter_sql('pending', 'h')),
                 'by_type' => array_map(function ($r) {
-                    return ['type' => $r['type'], 'name' => type_label($r['type']), 'total' => (int)$r['total'], 'assigned' => (int)$r['assigned'], 'available' => (int)$r['available']];
+                    return ['type' => $r['type'], 'name' => type_label($r['type']), 'org' => is_org_type($r['type']), 'total' => (int)$r['total'], 'assigned' => (int)$r['assigned'], 'available' => (int)$r['available']];
                 }, q_all("SELECT type, COUNT(*) AS total,
                         SUM(CASE WHEN status IN ('" . ST_SERVICE . "', '" . ST_MAINT . "') THEN 1 ELSE 0 END) AS assigned,
                         SUM(CASE WHEN status = '" . ST_STORE . "' THEN 1 ELSE 0 END) AS available
@@ -1119,7 +1133,7 @@ function handle($action)
             // عدد الأصناف في كل حالة عهدة (مسار العهدة في صفحة العهد)
             need('view');
             $n = array_fill_keys(ITEM_STATUSES, 0);
-            foreach (q_all('SELECT status, COUNT(*) AS n FROM items GROUP BY status') as $r) {
+            foreach (q_all('SELECT status, COUNT(*) AS n FROM items WHERE ' . custody_types_sql(in('kind') !== 'org') . ' GROUP BY status') as $r) {
                 $n[$r['status']] = (int)$r['n'];
             }
             return $n;
