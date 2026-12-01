@@ -38,9 +38,24 @@ const PERMS = [
     'hr_leave' => ['section' => 'hr', 'label' => 'إنهاء الخدمة وإخلاء الطرف'],
     'hr_docs' => ['section' => 'hr', 'label' => 'بروفايل الموظف: العقود والأوراق (عرض ورفع)'],
     'hr_incentives' => ['section' => 'hr', 'label' => 'الحوافز الشهرية والبونس: إضافة الحوافز، وتقييم أي موظف (محتاجة عرض المرتبات)'],
+    'hr_rate_all' => ['section' => 'hr', 'label' => 'تقييم أي موظف (الـ HR): نسبة التقييم السنوي لكل الموظفين'],
     'hr_rate' => ['section' => 'hr', 'label' => 'تقييم فريقي: مدير الإدارة بيقيّم الموظفين اللي تحته (الحساب لازم يكون مربوط بالموظف المدير)'],
     'hr_settings' => ['section' => 'hr', 'label' => 'إعدادات التأمينات'],
 ];
+// صلاحيات الفلوس في الـ HR: بتختفي خالص لو 'hr_money' مقفول
+const HR_MONEY_PERMS = ['hr_salary', 'hr_incentives', 'hr_settings'];
+
+function hr_money()
+{
+    return (bool)cfg('hr_money');
+}
+
+// الصلاحيات المتاحة في النسخة دي (من غير صلاحيات الفلوس لو مقفولة)
+function perms_available()
+{
+    return hr_money() ? PERMS : array_diff_key(PERMS, array_flip(HR_MONEY_PERMS));
+}
+
 const SECTIONS = ['system' => 'نظام العهد', 'hr' => 'سيستم الـ HR', 'users' => 'المستخدمين', 'settings' => 'الإعدادات', 'portal' => 'عهدتي'];
 // حالات طلب الصيانة
 const MAINT_STATUSES = ['new' => 'جديد', 'in_progress' => 'جاري التنفيذ', 'done' => 'تم الإصلاح', 'rejected' => 'مرفوض'];
@@ -93,7 +108,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 18;
+const SCHEMA_VERSION = 19;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -287,6 +302,16 @@ function install_schema(PDO $pdo, $driver)
                     $perms[] = $perm;
                     $pdo->prepare('UPDATE job_titles SET perms = ?, name = ? WHERE id = ?')->execute([json_encode(array_values(array_unique($perms))), $rename ?: $name, $row['id']]);
                 }
+            }
+        }
+        if ($v < 19) {
+            // الإصدار 19: "تقييم أي موظف" صلاحية لوحدها (من غير فلوس)، ومدير الموارد البشرية بياخدها
+            $t = $pdo->prepare('SELECT id, perms FROM job_titles WHERE name = ?');
+            $t->execute(['مدير الموارد البشرية']);
+            if ($row = $t->fetch(PDO::FETCH_ASSOC)) {
+                $perms = json_decode((string)$row['perms'], true) ?: [];
+                $perms[] = 'hr_rate_all';
+                $pdo->prepare('UPDATE job_titles SET perms = ? WHERE id = ?')->execute([json_encode(array_values(array_unique($perms))), $row['id']]);
             }
         }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
@@ -580,7 +605,7 @@ function current_user($reset = false)
 function user_perms(array $u)
 {
     if ($u['role'] === 'admin') {
-        return array_keys(PERMS);
+        return array_keys(perms_available());
     }
     $p = is_array($u['perms']) ? $u['perms'] : (json_decode((string)$u['perms'], true) ?: []);
     $p = array_values(array_intersect(array_keys(PERMS), $p));
@@ -596,6 +621,9 @@ function user_perms(array $u)
     if (!in_array('hr_salary', $p, true)) {
         $p = array_values(array_diff($p, ['hr_incentives']));
     }
+    if (!hr_money()) {
+        $p = array_values(array_diff($p, HR_MONEY_PERMS));
+    }
     return $p;
 }
 
@@ -604,6 +632,10 @@ function can($perm)
 {
     $u = current_user();
     if (!$u) {
+        return false;
+    }
+    // نسخة من غير فلوس: محدش يشوف المرتبات ولا المبالغ، حتى مدير النظام
+    if (!hr_money() && in_array($perm, HR_MONEY_PERMS, true)) {
         return false;
     }
     if ($u['role'] === 'admin') {
@@ -700,7 +732,7 @@ function seed_job_titles(PDO $pdo)
         'مشاهدة العهد' => ['system'],
         'موظف IT (الصيانة)' => ['maint'],
         'موظف (عهدتي)' => ['self'],
-        'مدير الموارد البشرية' => ['hr_view', 'hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_incentives', 'hr_settings'],
+        'مدير الموارد البشرية' => ['hr_view', 'hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_incentives', 'hr_rate_all', 'hr_settings'],
         'أخصائي موارد بشرية' => ['hr_view', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs'],
         'مدير إدارة (تقييم فريقه)' => ['hr_view', 'hr_rate'],
         'مسؤول المستخدمين' => ['users', 'log'],

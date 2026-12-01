@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v17';
+    var KEY = 'custody-demo-v18';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -30,18 +30,23 @@
         hr_leave: { section: 'hr', label: 'إنهاء الخدمة وإخلاء الطرف' },
         hr_docs: { section: 'hr', label: 'بروفايل الموظف: العقود والأوراق (عرض ورفع)' },
         hr_incentives: { section: 'hr', label: 'الحوافز الشهرية والبونس: إضافة الحوافز، وتقييم أي موظف (محتاجة عرض المرتبات)' },
+        hr_rate_all: { section: 'hr', label: 'تقييم أي موظف (الـ HR): نسبة التقييم السنوي لكل الموظفين' },
         hr_rate: { section: 'hr', label: 'تقييم فريقي: مدير الإدارة بيقيّم الموظفين اللي تحته (الحساب لازم يكون مربوط بالموظف المدير)' },
         hr_settings: { section: 'hr', label: 'إعدادات التأمينات' }
     };
     var SECTIONS = { system: 'نظام العهد', hr: 'سيستم الـ HR', users: 'المستخدمين', settings: 'الإعدادات', portal: 'عهدتي' };
     var HR_SUBPERMS = ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_settings'];
     var MAINT_STATUSES = { 'new': 'جديد', in_progress: 'جاري التنفيذ', done: 'تم الإصلاح', rejected: 'مرفوض' };
+    // نسخة من غير فلوس في الـ HR (نفس 'hr_money' => false): صلاحيات الفلوس مش موجودة لأي حد
+    var HR_MONEY = false, HR_MONEY_PERMS = ['hr_salary', 'hr_incentives', 'hr_settings'];
+    function permsAvailable() { var o = {}; Object.keys(PERMS).forEach(function (k) { if (HR_MONEY || HR_MONEY_PERMS.indexOf(k) < 0) o[k] = PERMS[k]; }); return o; }
     function userPerms(u) {
-        if (u.role === 'admin') return Object.keys(PERMS);
+        if (u.role === 'admin') return Object.keys(permsAvailable());
         var p = Object.keys(PERMS).filter(function (k) { return (u.perms || []).indexOf(k) >= 0; });
         if (p.indexOf('system') < 0) p = p.filter(function (k) { return ['edit', 'delete', 'excel'].indexOf(k) < 0; });
         if (p.indexOf('hr_view') < 0) p = p.filter(function (k) { return HR_SUBPERMS.indexOf(k) < 0; });
         if (p.indexOf('hr_salary') < 0) p = p.filter(function (k) { return k !== 'hr_incentives'; });
+        if (!HR_MONEY) p = p.filter(function (k) { return HR_MONEY_PERMS.indexOf(k) < 0; });
         return p;
     }
     var TERMS_OUT = 'أقر أنا الموقع أدناه بأنني استلمت العهدة الموضحة بهذا السند بحالة جيدة وصالحة للاستخدام، وأتعهد بالمحافظة عليها واستخدامها في أغراض العمل فقط، وعدم التصرف فيها بالبيع أو الإعارة، وردها عند طلبها أو عند انتهاء علاقتي بالعمل، وأتحمل قيمتها في حالة فقدها أو تلفها نتيجة الإهمال.';
@@ -69,7 +74,7 @@
         db.users.push({ id: 1, username: 'admin', name: 'مدير النظام', role: 'admin', active: 1, must_change: 0, last_login: now(), created_at: now(), password: 'admin123' });
         db.users.push({ id: 2, username: 'store', name: 'مسؤول المخزن', role: 'user', perms: ['system', 'edit', 'excel'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'store1234' });
         db.users.push({ id: 3, username: 'viewer', name: 'مراجع الحسابات', role: 'user', perms: ['system'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'viewer1234' });
-        db.users.push({ id: 4, username: 'hrm', name: 'مسؤول الموارد البشرية', role: 'user', perms: ['users', 'log', 'hr_view', 'hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_incentives', 'hr_settings'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hrm12345' });
+        db.users.push({ id: 4, username: 'hrm', name: 'مسؤول الموارد البشرية', role: 'user', perms: ['users', 'log', 'hr_view', 'hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_incentives', 'hr_rate_all', 'hr_settings'], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hrm12345' });
         // مدير العمليات: بيقيّم فريقه المباشر من "تقييم فريقي"
         db.users.push({ id: 10, username: 'basem', name: 'باسم رمزي', role: 'user', perms: ['hr_view', 'hr_rate'], employee_id: 10, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'basem123' });
         // حسابات اتعملت من "المستخدمين" ولسه مش مربوطة بموظف (علشان تتسند لموظف من الـ HR)
@@ -81,7 +86,7 @@
         db.seq.users = 10;
         // الوظائف: تايتل بصلاحياته بيتعلّم على المستخدم (نفس seed_job_titles)
         db.titles = [['مسؤول عهد', ['system', 'edit', 'excel']], ['مشاهدة العهد', ['system']], ['موظف IT (الصيانة)', ['maint']], ['موظف (عهدتي)', ['self']],
-            ['مدير الموارد البشرية', ['hr_view', 'hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_incentives', 'hr_settings']], ['أخصائي موارد بشرية', ['hr_view', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs']],
+            ['مدير الموارد البشرية', ['hr_view', 'hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_incentives', 'hr_rate_all', 'hr_settings']], ['أخصائي موارد بشرية', ['hr_view', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs']],
             ['مدير إدارة (تقييم فريقه)', ['hr_view', 'hr_rate']], ['مسؤول المستخدمين', ['users', 'log']], ['مسؤول إعدادات الأصناف', ['settings']]].map(function (t, i) { return { id: i + 1, name: t[0], perms: t[1] }; });
         db.seq.titles = db.titles.length;
         var userTitles = { 2: [1], 3: [2], 4: [5, 8], 5: [3, 9], 6: [4], 7: [4], 8: [4], 9: [4], 10: [7] };
@@ -491,7 +496,7 @@
     }
     A['auth.me'] = function () {
         var u = sessUser(), imp = u && DB.sess.imp ? byId('users', DB.sess.imp) : null;
-        return { user: u ? { id: u.id, username: u.username, name: u.name, role: u.role, perms: userPerms(u), employee_id: u.employee_id || null, must_change: 0 } : null, perms: PERMS, sections: SECTIONS, maint_statuses: MAINT_STATUSES,
+        return { user: u ? { id: u.id, username: u.username, name: u.name, role: u.role, perms: userPerms(u), employee_id: u.employee_id || null, must_change: 0 } : null, perms: permsAvailable(), hr_money: HR_MONEY, sections: SECTIONS, maint_statuses: MAINT_STATUSES,
             impersonator: imp ? { id: imp.id, name: imp.name } : null, csrf: 'demo', session: sessionInfo(),
             app_name: 'العهد الإلكترونية', org_name: 'Hand in Hand', statuses: STATUSES, manual_statuses: MANUAL, conditions: CONDITIONS, roles: ROLES, today: today(), life_warn_months: LIFE_WARN_MONTHS, types: TYPES, scan_limits: SCAN_LIMITS,
             active_types: Object.keys(activeTypes()), used_types: Object.keys(TYPES).filter(function (t) { return activeTypes()[t] || DB.items.some(function (i) { return i.type === t; }); }) };
@@ -726,7 +731,8 @@
     A['users.list'] = function () { return DB.users.map(function (u) { var c = copy(u), e = u.employee_id ? byId('employees', u.employee_id) : null; delete c.password; c.perms = userPerms(u); c.employee_name = e ? e.name : null; c.employee_code = e ? e.code : null; c.titles = (u.titles || []).slice(); return c; }); };
     // الوظائف (نفس titles.* في api.php)
     A['titles.list'] = function () {
-        return (DB.titles || []).map(function (t) { return { id: t.id, name: t.name, perms: t.perms.slice(), users_count: DB.users.filter(function (u) { return (u.titles || []).indexOf(t.id) >= 0; }).length }; });
+        var av = permsAvailable();
+        return (DB.titles || []).map(function (t) { return { id: t.id, name: t.name, perms: t.perms.filter(function (k) { return av[k]; }), users_count: DB.users.filter(function (u) { return (u.titles || []).indexOf(t.id) >= 0; }).length }; });
     };
     A['titles.save'] = function (p) {
         var id = +p.id || 0, name = String(p.name || '').trim().slice(0, 100);
@@ -1191,7 +1197,7 @@
     var HR_ONBOARD = { contract: 'توقيع عقد العمل', docs: 'استلام المستندات (البطاقة، المؤهل، الفيش)', insurance: 'التسجيل في التأمينات', account: 'إنشاء حساب «عهدتي» على نظام العهد' };
     var HR_OFFBOARD = { account: 'قفل حساب «عهدتي» وحسابات الشغل (الإيميل، السيستم)', handover: 'تسليم الشغل والملفات للمدير المباشر', settlement: 'التسوية المالية: آخر مرتب ورصيد الإجازات' };
     var HR_REASONS = ['استقالة', 'انتهاء العقد', 'إنهاء تعاقد من الجمعية', 'أخرى'];
-    function hrCan(p) { var u = sessUser(); return u && (u.role === 'admin' || userPerms(u).indexOf(p) >= 0); }
+    function hrCan(p) { var u = sessUser(); if (!HR_MONEY && HR_MONEY_PERMS.indexOf(p) >= 0) return false; return u && (u.role === 'admin' || userPerms(u).indexOf(p) >= 0); }
     function hrDeptRow(id) { return DB.depts.filter(function (d) { return d.id === id; })[0]; }
     function hrSubtree(id) { return [id].concat(DB.depts.filter(function (d) { return d.parent_id === id; }).reduce(function (a, k) { return a.concat(hrSubtree(k.id)); }, [])); }
     function hrSyncNames() { DB.employees.forEach(function (e) { var d = e.dept_id && hrDeptRow(e.dept_id); if (d) e.department = d.name; }); }
@@ -1516,12 +1522,12 @@
         return out;
     }
     function hrRateableIds() {
-        if (hrCan('hr_incentives')) return null;
+        if (hrCan('hr_incentives') || hrCan('hr_rate_all')) return null;
         var me = sessUser().employee_id, m = hrDirectManagers();
         return me ? Object.keys(m).filter(function (k) { return m[k] === me; }).map(Number) : [];
     }
     A['hr.rate_list'] = function (p) {
-        if (!hrCan('hr_incentives') && !hrCan('hr_rate')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
+        if (!hrCan('hr_incentives') && !hrCan('hr_rate') && !hrCan('hr_rate_all')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
         var year = +p.year || +today().slice(0, 4), ids = hrRateableIds(), mg = hrDirectManagers(), months = (DB.hr_bonus || {}).months || 2, me = sessUser();
         var rows = DB.employees.filter(function (e) { return +e.active && e.dept_id && e.hr_status !== 'ترك العمل' && (ids === null || ids.indexOf(e.id) >= 0); })
             .sort(function (a, b) { return a.name.localeCompare(b.name, 'ar'); }).map(function (e) {
@@ -1533,7 +1539,7 @@
         return { year: year, bonus_months: months, rows: rows, scope: ids === null ? 'all' : 'team', manager_name: ids !== null && me.employee_id ? byId('employees', me.employee_id).name : null, linked: !!me.employee_id };
     };
     A['hr.rate_save'] = function (p) {
-        if (!hrCan('hr_incentives') && !hrCan('hr_rate')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
+        if (!hrCan('hr_incentives') && !hrCan('hr_rate') && !hrCan('hr_rate_all')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
         var e = byId('employees', p.employee_id); if (!e) fail('الموظف غير موجود', 404);
         var ids = hrRateableIds(); if (ids !== null && ids.indexOf(e.id) < 0) fail('الموظف ده مش من فريقك المباشر، ومينفعش تقيّمه');
         var year = +p.year || +today().slice(0, 4), old = (DB.evals || []).filter(function (x) { return x.employee_id === e.id && x.year === year; })[0];
@@ -1593,6 +1599,7 @@
         var u = sessUser();
         if (!u) fail('انتهت الجلسة، سجّل الدخول مرة أخرى', 401);
         var perm = NEED[action] || 'system';
+        if (!HR_MONEY && HR_MONEY_PERMS.indexOf(perm) >= 0) fail('ليست لديك صلاحية لهذا الإجراء', 403);
         if (perm === 'login' || u.role === 'admin') return;
         var mine = userPerms(u);
         if (perm === 'admin' || mine.indexOf(perm) < 0 || (['edit', 'delete', 'excel'].indexOf(perm) >= 0 && mine.indexOf('system') < 0)) fail('ليست لديك صلاحية لهذا الإجراء', 403);

@@ -874,7 +874,8 @@ function handle($action)
                 'manual_statuses' => MANUAL_STATUSES,
                 'conditions' => ITEM_CONDITIONS,
                 'roles' => ROLES,
-                'perms' => PERMS,
+                'perms' => perms_available(),
+                'hr_money' => hr_money(),
                 'sections' => SECTIONS,
                 'maint_statuses' => MAINT_STATUSES,
                 'today' => today(),
@@ -1231,7 +1232,7 @@ function handle($action)
                 }
             }
             return array_map(function ($t) use ($counts) {
-                return ['id' => (int)$t['id'], 'name' => $t['name'], 'perms' => array_values(array_intersect(array_keys(PERMS), json_decode((string)$t['perms'], true) ?: [])),
+                return ['id' => (int)$t['id'], 'name' => $t['name'], 'perms' => array_values(array_intersect(array_keys(perms_available()), json_decode((string)$t['perms'], true) ?: [])),
                     'users_count' => $counts[(int)$t['id']] ?? 0];
             }, q_all('SELECT * FROM job_titles ORDER BY sort, id'));
 
@@ -1245,7 +1246,7 @@ function handle($action)
             if (q_val('SELECT id FROM job_titles WHERE name = ? AND id <> ?', [$name, $id ?: 0])) {
                 fail('فيه وظيفة بنفس الاسم');
             }
-            $perms = array_values(array_intersect(array_keys(PERMS), array_map('strval', (array)in('perms', []))));
+            $perms = array_values(array_intersect(array_keys(perms_available()), array_map('strval', (array)in('perms', []))));
             if (!$perms) {
                 fail('اختار صلاحية واحدة على الأقل للوظيفة');
             }
@@ -1382,7 +1383,7 @@ function handle($action)
             if ($id && !$old) {
                 fail('المستخدم غير موجود', 404);
             }
-            $perms = array_values(array_intersect(array_keys(PERMS), array_map('strval', (array)in('perms', []))));
+            $perms = array_values(array_intersect(array_keys(perms_available()), array_map('strval', (array)in('perms', []))));
             if ($id === (int)$me['id']) {
                 // حسابك أنت: مينفعش توقفه ولا تغيّر صلاحياته (علشان ماتقفلش على نفسك)
                 if (!$row['active'] || $row['role'] !== $old['role'] || ($old['role'] !== 'admin' && $perms != user_perms($old))) {

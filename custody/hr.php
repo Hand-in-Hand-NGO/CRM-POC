@@ -790,7 +790,7 @@ function hr_direct_managers()
 // الموظفين اللي المستخدم الحالي يقدر يقيّمهم: الكل (حوافز وبونس)، أو فريقه المباشر (تقييم فريقي)
 function hr_rateable_ids()
 {
-    if (can('hr_incentives')) {
+    if (can('hr_incentives') || can('hr_rate_all')) {
         return null; // الكل
     }
     need('hr_rate');
@@ -803,7 +803,7 @@ function hr_rateable_ids()
 
 function hr_rate_list()
 {
-    if (!can('hr_incentives')) {
+    if (!can('hr_incentives') && !can('hr_rate_all')) {
         need('hr_rate');
     }
     $year = in_int('year') ?: (int)substr(today(), 0, 4);
@@ -838,7 +838,7 @@ function hr_rate_list()
 
 function hr_rate_save()
 {
-    if (!can('hr_incentives')) {
+    if (!can('hr_incentives') && !can('hr_rate_all')) {
         need('hr_rate');
     }
     $e = hr_employee(in_int('employee_id'));
