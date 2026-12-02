@@ -1,6 +1,6 @@
 Options -Indexes
 DirectoryIndex index.php
 
-<FilesMatch "^(config\.php|config\.local\.php|lib\.php|schema\.php|types\.php|types\.json|dataio\.php|xlsx\.php|scans\.php|portal\.php|hr\.php)$">
+<FilesMatch "^(config\.php|config\.local\.php|lib\.php|schema\.php|types\.php|types\.json|dataio\.php|xlsx\.php|scans\.php|portal\.php|hr\.php|purchase\.php|print_expense\.php)$">
     Require all denied
 </FilesMatch>

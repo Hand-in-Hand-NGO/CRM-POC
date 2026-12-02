@@ -17,12 +17,12 @@ if (!empty($_GET['pr'])) {
     }
     $r = $rows[0];
     $money = function ($v) { return $v === null ? '-' : number_format((float)$v, 2); };
-    page_head('طلب شراء ' . $r['req_no']);
+    page_head($r['kind_label'] . ' ' . $r['req_no']);
     // نفس شكل نموذج طلب الشراء الورقي المعتمد في المؤسسة
     $days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
     $dayDate = function ($d) use ($days) {
         $t = strtotime(substr($d, 0, 10));
-        return '<b>' . $days[(int)date('w', $t)] . '</b> : <span dir="ltr">' . date('d / m / Y', $t) . '</span> م';
+        return '<b>' . $days[(int)date('w', $t)] . '</b> : <span dir="rtl">' . date('d / m / Y', $t) . '</span> م';
     };
     $qty = function ($q) { return rtrim(rtrim(number_format($q, 2, '.', ''), '0'), '.'); };
     $box = function ($on) { return '<span class="prf-box">' . ($on ? '✓' : '') . '</span>'; };
@@ -31,8 +31,12 @@ if (!empty($_GET['pr'])) {
         $rows[] = null;
     }
     $who = $r['employee_name'] ?: $r['user_name'];
+    if ($r['kind'] === 'expense') {
+        require __DIR__ . '/print_expense.php';
+        exit;
+    }
     $buy = $r['status'] === 'done';
-    $noBuy = $r['status'] === 'rejected' && $r['rejected_stage'] === 'admin';
+    $noBuy = $r['status'] === 'rejected' && $r['rejected_stage'] === 'exec';
     ?>
 <body class="print-page">
 <div class="print-actions no-print">
@@ -74,12 +78,19 @@ if (!empty($_GET['pr'])) {
     <p class="prf-note"><b>ملحوظة:</b> تُقدَّم الطلبات قبل وقت الاستلام بأسبوع على الأقل حتى يتسنى استخراج الشيك وعمل عروض الأسعار وتنفيذ الشراء.<br>
         <u>الطلبات التي تُقدَّم بنهاية اليوم تُحتسب المدة من اليوم التالي، ولا يُحتسب يوما الجمعة والسبت من المدة.</u></p>
     <div class="prf-cut">هذا الجزء خاص بالإدارة</div>
+    <?php if ($r['committee']): ?>
+        <p class="prf-line"><b>لجنة المشتريات:</b>
+            <?php foreach ($r['committee'] as $c): $v = $c['vote']; ?>
+                &nbsp; <?= h($c['name']) ?>: <?= $v ? ($v['decision'] === 'approve' ? '✓ موافق' : '✗ رافض') . ' <small class="info-label">(' . h($v['user_name']) . ' — <span class="d">' . h(substr($v['at'], 0, 10)) . '</span>)</small>' : '<span class="info-label">لم يصوّت</span>' ?> &nbsp;
+            <?php endforeach; ?>
+        </p>
+    <?php endif; ?>
     <div class="prf-sub">الشؤون المالية والإدارية</div>
     <table class="prf-checks">
         <tr><td><?= $box(false) ?> يوجد في الموازنة</td><td><?= $box(false) ?> يوجد بالمخازن</td><td><?= $box($buy) ?> يتم الشراء</td></tr>
         <tr><td><?= $box(false) ?> لا يوجد في الموازنة</td><td><?= $box(false) ?> يتم الشراء من بند آخر ..........................</td><td><?= $box($noBuy) ?> لا يتم الشراء</td></tr>
     </table>
-    <?php if ($r['done_at'] || ($r['rejected_at'] && $r['rejected_stage'] === 'admin')): ?>
+    <?php if ($r['done_at'] || ($r['rejected_at'] && $r['rejected_stage'] === 'exec')): ?>
         <p class="prf-line"><small class="info-label"><?= $r['done_at'] ? 'تم التنفيذ: ' . h($r['done_by_name']) . ' — ' . h(substr($r['done_at'], 0, 10)) . ($r['done_note'] ? ' — ' . h($r['done_note']) : '') : 'سبب عدم الشراء: ' . h($r['reject_reason']) ?></small></p>
     <?php endif; ?>
     <div class="sheet-signs prf-signs">

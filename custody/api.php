@@ -932,6 +932,9 @@ function handle($action)
                 'sections' => SECTIONS,
                 'maint_statuses' => MAINT_STATUSES,
                 'pr_statuses' => PR_STATUSES,
+                'ec_statuses' => EC_STATUSES,
+                'pr_kinds' => PR_KINDS,
+                'fin' => fin_me(),
                 'today' => today(),
                 'life_warn_months' => (int)cfg('life_warn_months'),
                 'types' => asset_types(),
@@ -1311,7 +1314,7 @@ function handle($action)
             if ((int)$u['id'] === (int)current_user()['id']) {
                 fail('لا يمكنك إيقاف حسابك');
             }
-            if ($u['role'] === 'admin' && current_user()['role'] !== 'admin') {
+            if (is_super_role($u['role']) && !is_super_role(current_user()['role'])) {
                 fail('حسابات مدير النظام لا يعدّلها إلا مدير النظام');
             }
             update('users', $u['id'], ['active' => in('active') ? 1 : 0]);
@@ -1328,7 +1331,7 @@ function handle($action)
             if ((int)$u['id'] === (int)current_user()['id']) {
                 fail('لا يمكنك حذف حسابك');
             }
-            if ($u['role'] === 'admin' && current_user()['role'] !== 'admin') {
+            if (is_super_role($u['role']) && !is_super_role(current_user()['role'])) {
                 fail('حسابات مدير النظام لا يعدّلها إلا مدير النظام');
             }
             if ($u['last_login'] || q_val('SELECT COUNT(*) FROM activity_log WHERE user_id = ? OR impersonator_id = ?', [$u['id'], $u['id']])) {
@@ -1485,6 +1488,10 @@ function handle($action)
             return pr_save();
         case 'pr.action':
             return pr_action();
+        case 'fin.settings':
+            return fin_settings_get();
+        case 'fin.settings_save':
+            return fin_settings_save();
 
         case 'maint.update':
             return maint_update();
@@ -1638,7 +1645,7 @@ try {
             fail('انتهت صلاحية الصفحة، أعد تحميلها', 419);
         }
     } elseif (!in_array($action, ['auth.me', 'auth.session', 'dashboard', 'lookups', 'employees.list', 'employees.get', 'items.list', 'items.get', 'items.status_counts',
-        'custody.list', 'handovers.list', 'handovers.get', 'users.list', 'log.list', 'export', 'items.ref_options', 'types.list', 'my.custody', 'maint.list', 'pr.list', 'pr.get', 'users.employee_options', 'hr.org', 'hr.profile', 'hr.user_options', 'hr.file', 'handovers.scan_file', 'sync.version',
+        'custody.list', 'handovers.list', 'handovers.get', 'users.list', 'log.list', 'export', 'items.ref_options', 'types.list', 'my.custody', 'maint.list', 'pr.list', 'pr.get', 'fin.settings', 'users.employee_options', 'hr.org', 'hr.profile', 'hr.user_options', 'hr.file', 'handovers.scan_file', 'sync.version',
         'data.export', 'data.template', 'data.import_report'], true)) {
         fail('طريقة الطلب غير مسموحة', 405);
     }

@@ -1,25 +1,79 @@
 <?php
-// طلبات الشراء: الموظف بيقدّم الطلب ← مديره المباشر بيوافق ← الإدارة (صلاحية purchase) بتنفّذه.
-// كل واحد بيشوف طلباته، والمدير بيشوف طلبات اللي تحته، والإدارة بتشوف الكل.
-// الطلب ممكن يتربط بطلب صيانة (قطع غيار يطلبها الـ IT وهو بيصلّح الجهاز).
+// نظام المشتريات والمصروفات: نوعين من الطلبات بنفس الدورة
+//   purchase = طلب شراء (PR)، و expense = استرداد مصروفات (EC: موظف دفع حاجة من جيبه وعايز فلوسه)
+// الدورة: مقدم الطلب ← مديره المباشر يوافق ← اللجنة (أعضاء بيتحددوا بالاسم من الإعدادات، وكلهم لازم يوافقوا)
+//   ← التنفيذ: مسؤول المشتريات ينفّذ طلب الشراء، ومسؤول الصرف يصرف المصروفات. وأي رفض بيقفل الطلب.
+// الرؤية: كل واحد طلباته، والمدير طلبات اللي تحته، وأعضاء اللجنة والمنفّذين والـ HR والمدير التنفيذي كل الطلبات.
 
+const PR_KINDS = ['purchase' => 'طلب شراء', 'expense' => 'استرداد مصروفات'];
 const PR_STATUSES = [
     'manager' => 'بانتظار موافقة المدير',
-    'admin' => 'بانتظار التنفيذ',
+    'committee' => 'بانتظار موافقة اللجنة',
+    'exec' => 'بانتظار التنفيذ',
     'done' => 'تم التنفيذ',
     'rejected' => 'مرفوض',
     'cancelled' => 'ملغى',
 ];
+// أسماء مرحلة التنفيذ في استرداد المصروفات
+const EC_STATUSES = ['exec' => 'بانتظار الصرف', 'done' => 'تم الصرف'];
 
-function pr_no($id, $date)
+function pr_status_label($kind, $st)
 {
-    return 'PR-' . substr($date, 0, 4) . '-' . str_pad((string)$id, 5, '0', STR_PAD_LEFT);
+    return ($kind === 'expense' ? (EC_STATUSES[$st] ?? null) : null) ?? (PR_STATUSES[$st] ?? $st);
+}
+
+// إعدادات اللجنة: الأعضاء، ومسؤولي تنفيذ طلبات الشراء، ومسؤولي صرف المصروفات (ids مستخدمين)
+function fin_settings()
+{
+    static $s = null;
+    if ($s === null) {
+        $v = json_decode((string)q_val("SELECT v FROM meta WHERE k = 'fin_committee'"), true) ?: [];
+        $active = array_map('intval', array_column(q_all('SELECT id FROM users WHERE active = 1'), 'id'));
+        $clean = function ($ids) use ($active) { return array_values(array_intersect(array_map('intval', (array)$ids), $active)); };
+        $s = ['members' => $clean($v['members'] ?? []), 'purchase_exec' => $clean($v['purchase_exec'] ?? []), 'expense_exec' => $clean($v['expense_exec'] ?? [])];
+    }
+    return $s;
+}
+
+function fin_is_member()
+{
+    return in_array((int)current_user()['id'], fin_settings()['members'], true);
+}
+
+// المنفّذ: المحددين في الإعدادات، ولو مفيش حد محدد الـ HR والمدير التنفيذي
+function fin_is_exec($kind)
+{
+    $list = fin_settings()[$kind === 'expense' ? 'expense_exec' : 'purchase_exec'];
+    return $list ? in_array((int)current_user()['id'], $list, true) : is_super_role(current_user()['role']);
+}
+
+// بيانات المستخدم في النظام ده (بتروح للواجهة مع auth.me)
+function fin_me()
+{
+    if (!current_user()) {
+        return null;
+    }
+    $s = fin_settings();
+    $names = array_column(q_all('SELECT id, name FROM users'), 'name', 'id');
+    return ['member' => fin_is_member(), 'exec_purchase' => fin_is_exec('purchase'), 'exec_expense' => fin_is_exec('expense'),
+        'members' => array_values(array_map(function ($id) use ($names) { return $names[$id] ?? ''; }, $s['members']))];
+}
+
+// بيشوف كل الطلبات؟
+function fin_sees_all()
+{
+    return is_super_role(current_user()['role']) || fin_is_member() || fin_is_exec('purchase') || fin_is_exec('expense');
+}
+
+function pr_no($kind, $id, $date)
+{
+    return ($kind === 'expense' ? 'EC' : 'PR') . '-' . substr($date, 0, 4) . '-' . str_pad((string)$id, 5, '0', STR_PAD_LEFT);
 }
 
 // الموظفين اللي المستخدم يشوف طلباتهم: نفسه + اللي تحته في الهيكل (null = الكل)
 function pr_scope_ids()
 {
-    if (can('purchase')) {
+    if (fin_sees_all()) {
         return null;
     }
     $u = current_user();
@@ -38,7 +92,6 @@ function pr_managers_of($employeeId)
     return $employeeId ? (hr_manager_sets()[(int)$employeeId] ?? []) : [];
 }
 
-// المستخدم الحالي هو المدير المباشر لصاحب الطلب؟
 function pr_is_manager_of(array $r)
 {
     $me = (int)(current_user()['employee_id'] ?? 0);
@@ -55,7 +108,7 @@ function pr_rows($where = '1=1', array $params = [])
 {
     $rows = q_all("SELECT r.*, e.name AS employee_name, e.code AS employee_code, e.department, e.job_title, u.name AS user_name,
             mu.name AS manager_user_name, du.name AS done_by_name, ru.name AS rejected_by_name,
-            m.id AS maint_ref, i.code AS maint_item_code, i.name AS maint_item_name
+            i.code AS maint_item_code, i.name AS maint_item_name
         FROM purchase_requests r
         LEFT JOIN employees e ON e.id = r.employee_id
         LEFT JOIN users u ON u.id = r.user_id
@@ -64,26 +117,42 @@ function pr_rows($where = '1=1', array $params = [])
         LEFT JOIN users ru ON ru.id = r.rejected_by
         LEFT JOIN maintenance_requests m ON m.id = r.maint_id
         LEFT JOIN items i ON i.id = m.item_id
-        WHERE $where ORDER BY CASE r.status WHEN 'manager' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, r.id DESC LIMIT 1000", $params);
+        WHERE $where ORDER BY CASE r.status WHEN 'manager' THEN 0 WHEN 'committee' THEN 1 WHEN 'exec' THEN 2 ELSE 3 END, r.id DESC LIMIT 1000", $params);
     if (!$rows) {
         return [];
     }
-    $items = [];
     $ph = implode(',', array_fill(0, count($rows), '?'));
-    foreach (q_all("SELECT * FROM purchase_request_items WHERE request_id IN ($ph) ORDER BY id", array_column($rows, 'id')) as $it) {
+    $ids = array_column($rows, 'id');
+    $items = [];
+    foreach (q_all("SELECT * FROM purchase_request_items WHERE request_id IN ($ph) ORDER BY id", $ids) as $it) {
         $items[(int)$it['request_id']][] = ['description' => $it['description'], 'qty' => (float)$it['qty'], 'unit' => $it['unit'],
-            'est_price' => $it['est_price'] !== null ? (float)$it['est_price'] : null, 'notes' => $it['notes']];
+            'est_price' => $it['est_price'] !== null ? (float)$it['est_price'] : null, 'spent_on' => $it['spent_on'], 'notes' => $it['notes']];
+    }
+    $votes = [];
+    foreach (q_all("SELECT v.*, u.name AS user_name FROM purchase_request_votes v LEFT JOIN users u ON u.id = v.user_id WHERE v.request_id IN ($ph) ORDER BY v.id", $ids) as $v) {
+        $votes[(int)$v['request_id']][(int)$v['user_id']] = ['user_id' => (int)$v['user_id'], 'user_name' => $v['user_name'], 'decision' => $v['decision'], 'note' => $v['note'], 'at' => $v['created_at']];
     }
     $mgrNames = array_column(q_all('SELECT id, name FROM employees'), 'name', 'id');
-    return array_map(function ($r) use ($items, $mgrNames) {
+    $userNames = array_column(q_all('SELECT id, name FROM users'), 'name', 'id');
+    $members = fin_settings()['members'];
+    $me = (int)current_user()['id'];
+    $super = is_super_role(current_user()['role']);
+    return array_map(function ($r) use ($items, $mgrNames, $userNames, $votes, $members, $me, $super) {
         $r['items'] = $items[(int)$r['id']] ?? [];
         $r['total'] = array_sum(array_map(function ($i) { return $i['est_price'] === null ? 0 : $i['qty'] * $i['est_price']; }, $r['items']));
-        $r['status_label'] = PR_STATUSES[$r['status']] ?? $r['status'];
+        $r['kind_label'] = PR_KINDS[$r['kind']] ?? $r['kind'];
+        $r['status_label'] = pr_status_label($r['kind'], $r['status']);
         $r['managers'] = array_values(array_map(function ($id) use ($mgrNames) { return $mgrNames[$id] ?? ''; }, pr_managers_of($r['employee_id'])));
-        // الإجراءات المتاحة للمستخدم الحالي
-        $mine = (int)$r['user_id'] === (int)current_user()['id'];
-        $r['can_approve'] = $r['status'] === 'manager' && (pr_is_manager_of($r) || can('purchase'));
-        $r['can_execute'] = $r['status'] === 'admin' && can('purchase');
+        // اللجنة: وهي مستنية بيظهر كل الأعضاء الحاليين ورأي كل واحد، وبعدها اللي صوّتوا بس
+        $v = $votes[(int)$r['id']] ?? [];
+        $list = $r['status'] === 'committee' ? array_values(array_unique(array_merge($members, array_keys($v)))) : array_keys($v);
+        $r['committee'] = array_map(function ($uid) use ($v, $userNames) {
+            return ['user_id' => $uid, 'name' => $userNames[$uid] ?? '', 'vote' => $v[$uid] ?? null];
+        }, $list);
+        $mine = (int)$r['user_id'] === $me;
+        $r['can_approve'] = $r['status'] === 'manager' && (pr_is_manager_of($r) || $super);
+        $r['can_vote'] = $r['status'] === 'committee' && in_array($me, $members, true) && !isset($v[$me]);
+        $r['can_execute'] = $r['status'] === 'exec' && fin_is_exec($r['kind']);
         $r['can_cancel'] = $mine && $r['status'] === 'manager';
         return $r;
     }, $rows);
@@ -99,20 +168,24 @@ function pr_list()
         $where[] = '(r.user_id = ?' . ($ids ? ' OR r.employee_id IN (' . implode(',', $ids) . ')' : '') . ')';
         $params[] = current_user()['id'];
     }
+    if (isset(PR_KINDS[$k = in_str('kind', 16)])) {
+        $where[] = 'r.kind = ?';
+        $params[] = $k;
+    }
     $st = in_str('status', 16);
     if ($st === 'open') {
-        $where[] = "r.status IN ('manager', 'admin')";
+        $where[] = "r.status IN ('manager', 'committee', 'exec')";
     } elseif (isset(PR_STATUSES[$st])) {
         $where[] = 'r.status = ?';
         $params[] = $st;
     }
-    if (in_str('mine', 4) === '1') {
+    $mine = in_str('mine', 4);
+    if ($mine === '1') {
         $where[] = 'r.user_id = ?';
         $params[] = current_user()['id'];
-    }
-    // اللي مستني موافقتي أنا كمدير
-    if (in_str('mine', 4) === 'appr') {
-        $where[] = "r.status = 'manager'";
+    } elseif ($mine === 'appr') {
+        // اللي مستني إجراء مني (موافقة كمدير، أو صوت في اللجنة، أو تنفيذ)
+        $where[] = "r.status IN ('manager', 'committee', 'exec')";
     }
     if (($s = in_str('q')) !== '') {
         $where[] = "(r.req_no LIKE ? ESCAPE '!' OR e.name LIKE ? ESCAPE '!' OR u.name LIKE ? ESCAPE '!' OR r.purpose LIKE ? ESCAPE '!'
@@ -128,8 +201,8 @@ function pr_list()
         $params[] = $to . ' 23:59:59';
     }
     $rows = pr_rows(implode(' AND ', $where), $params);
-    if (in_str('mine', 4) === 'appr') {
-        $rows = array_values(array_filter($rows, function ($r) { return $r['can_approve']; }));
+    if ($mine === 'appr') {
+        $rows = array_values(array_filter($rows, function ($r) { return $r['can_approve'] || $r['can_vote'] || $r['can_execute']; }));
     }
     return $rows;
 }
@@ -149,13 +222,26 @@ function pr_get()
     return pr_get_row(in_int('id'));
 }
 
-// الأصناف المطلوبة: وصف + كمية + وحدة + سعر تقديري (اختياري)
-function pr_read_items()
+// الأصناف: طلب الشراء = وصف + كمية + وحدة + تكلفة الوحدة التقديرية، والمصروفات = بيان + تاريخ الدفع + المبلغ
+function pr_read_items($kind)
 {
     $out = [];
     foreach ((array)in('items', []) as $it) {
         $d = trim(mb_substr((string)($it['description'] ?? ''), 0, 500));
         if ($d === '') {
+            continue;
+        }
+        $notes = trim(mb_substr((string)($it['notes'] ?? ''), 0, 500));
+        if ($kind === 'expense') {
+            $amount = (float)($it['amount'] ?? $it['est_price'] ?? 0);
+            if ($amount <= 0 || $amount > 100000000) {
+                fail('اكتب المبلغ المدفوع في: ' . $d);
+            }
+            $date = trim((string)($it['spent_on'] ?? ''));
+            if ($date !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+                fail('صيغة التاريخ غير صحيحة في: ' . $d);
+            }
+            $out[] = ['description' => $d, 'qty' => 1, 'unit' => '', 'est_price' => round($amount, 2), 'spent_on' => $date ?: null, 'notes' => $notes];
             continue;
         }
         $qty = (float)($it['qty'] ?? 1);
@@ -166,28 +252,34 @@ function pr_read_items()
         if ($price !== null && ($price < 0 || $price > 100000000)) {
             fail('السعر التقديري غير صحيح في: ' . $d);
         }
-        $out[] = ['description' => $d, 'qty' => $qty, 'unit' => trim(mb_substr((string)($it['unit'] ?? ''), 0, 40)), 'est_price' => $price,
-            'notes' => trim(mb_substr((string)($it['notes'] ?? ''), 0, 500))];
+        $out[] = ['description' => $d, 'qty' => $qty, 'unit' => trim(mb_substr((string)($it['unit'] ?? ''), 0, 40)), 'est_price' => $price, 'spent_on' => null, 'notes' => $notes];
     }
     if (!$out) {
-        fail('أضف صنفًا واحدًا على الأقل في الطلب');
+        fail($kind === 'expense' ? 'أضف مصروفًا واحدًا على الأقل' : 'أضف صنفًا واحدًا على الأقل في الطلب');
     }
     if (count($out) > 50) {
-        fail('الحد الأقصى 50 صنفًا في الطلب الواحد');
+        fail('الحد الأقصى 50 سطرًا في الطلب الواحد');
     }
     return $out;
+}
+
+// المرحلة اللي بعد موافقة المدير: اللجنة، ولو مفيش أعضاء متحددين يروح للتنفيذ على طول
+function pr_after_manager()
+{
+    return fin_settings()['members'] ? 'committee' : 'exec';
 }
 
 function pr_save()
 {
     need('buy');
     $u = current_user();
+    $kind = in_str('kind', 16) === 'expense' ? 'expense' : 'purchase';
     $purpose = in_str('purpose', 2000);
     if (mb_strlen($purpose) < 3) {
-        fail('اكتب سبب الطلب أو الغرض منه');
+        fail($kind === 'expense' ? 'اكتب سبب المصروفات' : 'اكتب سبب الطلب أو الغرض منه');
     }
-    $items = pr_read_items();
-    $maintId = in_int('maint_id');
+    $items = pr_read_items($kind);
+    $maintId = $kind === 'purchase' ? in_int('maint_id') : null;
     if ($maintId) {
         need('maint');
         if (!q_val('SELECT id FROM maintenance_requests WHERE id = ?', [$maintId])) {
@@ -195,22 +287,23 @@ function pr_save()
         }
     }
     $empId = $u['employee_id'] ? (int)$u['employee_id'] : null;
-    // لو مالوش مدير مباشر (أعلى الهيكل أو حساب مش مربوط بموظف) الطلب بيروح للإدارة على طول
-    $status = pr_managers_of($empId) ? 'manager' : 'admin';
+    // لو مالوش مدير مباشر (أعلى الهيكل أو حساب مش مربوط بموظف) الطلب بيروح للجنة على طول
+    $status = pr_managers_of($empId) ? 'manager' : pr_after_manager();
     db()->beginTransaction();
-    $id = insert('purchase_requests', ['req_no' => '', 'employee_id' => $empId, 'user_id' => $u['id'], 'maint_id' => $maintId, 'purpose' => $purpose,
-        'needed_by' => in_date('needed_by'), 'status' => $status, 'created_at' => now(), 'updated_at' => now()]);
-    $no = pr_no($id, today());
+    $id = insert('purchase_requests', ['req_no' => '', 'kind' => $kind, 'employee_id' => $empId, 'user_id' => $u['id'], 'maint_id' => $maintId, 'purpose' => $purpose,
+        'needed_by' => $kind === 'purchase' ? in_date('needed_by') : null, 'status' => $status, 'created_at' => now(), 'updated_at' => now()]);
+    $no = pr_no($kind, $id, today());
     update('purchase_requests', $id, ['req_no' => $no]);
     foreach ($items as $it) {
         insert('purchase_request_items', $it + ['request_id' => $id]);
     }
-    log_activity('طلب شراء', 'purchase', $id, $no . ' — ' . count($items) . ' صنف' . ($maintId ? ' (صيانة #' . $maintId . ')' : '') . ($status === 'admin' ? ' — أُحيل للإدارة مباشرة' : ''));
+    log_activity(PR_KINDS[$kind], 'purchase', $id, $no . ' — ' . count($items) . ' سطر' . ($maintId ? ' (صيانة #' . $maintId . ')' : '') . ($status !== 'manager' ? ' — أُحيل مباشرة: ' . pr_status_label($kind, $status) : ''));
     db()->commit();
     return ['id' => $id, 'req_no' => $no, 'status' => $status];
 }
 
-// approve / reject (المدير أو الإدارة)، done (الإدارة)، cancel (صاحب الطلب قبل موافقة المدير)
+// approve: موافقة المدير، أو صوت موافقة من عضو اللجنة. reject: المدير أو عضو اللجنة أو المنفّذ.
+// done: المنفّذ (تم الشراء / تم الصرف). cancel: صاحب الطلب قبل موافقة المدير
 function pr_action()
 {
     need('buy');
@@ -219,38 +312,86 @@ function pr_action()
     $note = in_str('note', 1000);
     $u = current_user();
     $row = ['updated_at' => now()];
-    if ($op === 'approve') {
-        if (!$r['can_approve']) {
-            fail('لا يمكنك اعتماد هذا الطلب');
-        }
-        $row += ['status' => 'admin', 'manager_user_id' => $u['id'], 'manager_at' => now(), 'manager_note' => $note];
-        $msg = 'موافقة المدير على طلب شراء';
+    $vote = null;
+    if ($op === 'approve' && $r['can_approve']) {
+        $row += ['status' => pr_after_manager(), 'manager_user_id' => $u['id'], 'manager_at' => now(), 'manager_note' => $note];
+        $msg = 'موافقة المدير على ' . $r['kind_label'];
+    } elseif ($op === 'approve' && $r['can_vote']) {
+        $vote = 'approve';
+        $msg = 'موافقة عضو اللجنة على ' . $r['kind_label'];
+    } elseif ($op === 'approve') {
+        fail('لا يمكنك الموافقة على هذا الطلب');
     } elseif ($op === 'reject') {
-        if (!$r['can_approve'] && !$r['can_execute']) {
+        if (!$r['can_approve'] && !$r['can_vote'] && !$r['can_execute']) {
             fail('لا يمكنك رفض هذا الطلب');
         }
         if (mb_strlen($note) < 3) {
             fail('اكتب سبب الرفض');
         }
+        if ($r['can_vote']) {
+            $vote = 'reject';
+        }
         $row += ['status' => 'rejected', 'rejected_by' => $u['id'], 'rejected_at' => now(), 'reject_reason' => $note, 'rejected_stage' => $r['status']];
-        $msg = 'رفض طلب شراء';
+        $msg = 'رفض ' . $r['kind_label'];
     } elseif ($op === 'done') {
         if (!$r['can_execute']) {
             fail('لا يمكنك تنفيذ هذا الطلب');
         }
         $row += ['status' => 'done', 'done_by' => $u['id'], 'done_at' => now(), 'done_note' => $note];
-        $msg = 'تنفيذ طلب شراء';
+        $msg = ($r['kind'] === 'expense' ? 'صرف ' : 'تنفيذ ') . $r['kind_label'];
     } elseif ($op === 'cancel') {
         if (!$r['can_cancel']) {
             fail('لا يمكن إلغاء الطلب بعد موافقة المدير');
         }
         $row += ['status' => 'cancelled'];
-        $msg = 'إلغاء طلب شراء';
+        $msg = 'إلغاء ' . $r['kind_label'];
     } else {
         fail('إجراء غير معروف');
     }
+    db()->beginTransaction();
+    if ($vote) {
+        insert('purchase_request_votes', ['request_id' => $r['id'], 'user_id' => $u['id'], 'decision' => $vote, 'note' => $note, 'created_at' => now()]);
+        // لما كل أعضاء اللجنة الحاليين يوافقوا الطلب بيروح للتنفيذ
+        if ($vote === 'approve') {
+            $yes = array_map('intval', array_column(q_all("SELECT user_id FROM purchase_request_votes WHERE request_id = ? AND decision = 'approve'", [$r['id']]), 'user_id'));
+            if (!array_diff(fin_settings()['members'], $yes)) {
+                $row['status'] = 'exec';
+                $msg .= ' — اكتملت موافقة اللجنة';
+            }
+        }
+    }
     update('purchase_requests', $r['id'], $row);
     log_activity($msg, 'purchase', $r['id'], $r['req_no'] . ($note !== '' ? ' — ' . $note : ''));
+    db()->commit();
+    return ['ok' => true, 'status' => $row['status'] ?? $r['status']];
+}
+
+// إعدادات اللجنة (الـ HR والمدير التنفيذي بس)
+function fin_settings_get()
+{
+    need('admin');
+    return fin_settings() + ['users' => q_all("SELECT id, name, username, role FROM users WHERE active = 1 ORDER BY name")];
+}
+
+function fin_settings_save()
+{
+    need('admin');
+    $active = array_map('intval', array_column(q_all('SELECT id FROM users WHERE active = 1'), 'id'));
+    $pick = function ($k) use ($active) { return array_values(array_unique(array_intersect(array_map('intval', (array)in($k, [])), $active))); };
+    $v = ['members' => $pick('members'), 'purchase_exec' => $pick('purchase_exec'), 'expense_exec' => $pick('expense_exec')];
+    $json = json_encode($v);
+    if (!q("UPDATE meta SET v = ? WHERE k = 'fin_committee'", [$json])->rowCount() && !q_val("SELECT COUNT(*) FROM meta WHERE k = 'fin_committee'")) {
+        q("INSERT INTO meta (k, v) VALUES ('fin_committee', ?)", [$json]);
+    }
+    // الطلبات اللي كانت مستنية اللجنة: لو الأعضاء الجداد كلهم وافقوا (أو مفيش لجنة) تروح للتنفيذ
+    $names = array_column(q_all('SELECT id, name FROM users'), 'name', 'id');
+    foreach (q_all("SELECT id FROM purchase_requests WHERE status = 'committee'") as $r) {
+        $yes = array_map('intval', array_column(q_all("SELECT user_id FROM purchase_request_votes WHERE request_id = ? AND decision = 'approve'", [$r['id']]), 'user_id'));
+        if (!array_diff($v['members'], $yes)) {
+            update('purchase_requests', $r['id'], ['status' => 'exec', 'updated_at' => now()]);
+        }
+    }
+    log_activity('تعديل لجنة المشتريات والمصروفات', null, null, 'الأعضاء: ' . implode('، ', array_map(function ($id) use ($names) { return $names[$id] ?? $id; }, $v['members'])));
     return ['ok' => true];
 }
 
@@ -262,8 +403,8 @@ function pr_by_maint(array $maintIds)
     }
     $out = [];
     $ph = implode(',', array_fill(0, count($maintIds), '?'));
-    foreach (q_all("SELECT id, req_no, status, maint_id FROM purchase_requests WHERE maint_id IN ($ph) ORDER BY id", array_values($maintIds)) as $r) {
-        $out[(int)$r['maint_id']][] = ['id' => (int)$r['id'], 'req_no' => $r['req_no'], 'status' => $r['status'], 'status_label' => PR_STATUSES[$r['status']] ?? $r['status']];
+    foreach (q_all("SELECT id, req_no, status, kind, maint_id FROM purchase_requests WHERE maint_id IN ($ph) ORDER BY id", array_values($maintIds)) as $r) {
+        $out[(int)$r['maint_id']][] = ['id' => (int)$r['id'], 'req_no' => $r['req_no'], 'status' => $r['status'], 'status_label' => pr_status_label($r['kind'], $r['status'])];
     }
     return $out;
 }

@@ -77,33 +77,38 @@
     function has(p) {
         if (!S.user) return false;
         if (MONEY_PERMS.indexOf(p) >= 0 && S.meta && !S.meta.hr_money) return false;
-        return S.user.role === 'admin' || (S.user.perms || []).indexOf(p) >= 0;
+        return isAdmin() || (S.user.perms || []).indexOf(p) >= 0;
     }
     function canEdit() { return has('system') && has('edit'); }
     function canDelete() { return has('system') && has('delete'); }
-    function isAdmin() { return S.user && S.user.role === 'admin'; }
+    // الـ HR والمدير التنفيذي ليهم كل الصلاحيات
+    function isAdmin() { return !!S.user && (S.user.role === 'admin' || S.user.role === 'ceo'); }
 
     // كل صفحة تابعة لأنهي قسم وأنهي صلاحية
     var VIEW_ACCESS = { dashboard: ['system', 'system'], custody: ['system', ['system', 'team']], 
         data: ['system', 'excel'], users: ['users', 'users'], log: ['users', 'log'], types: ['system', 'settings'], maintenance: ['system', 'maint'], mycustody: ['portal', 'self'],
         hrorg: ['hr', 'hr_view'], hrhire: ['hr', 'hr_hire'], hrleave: ['hr', 'hr_leave'], hrsetup: ['hr', ['hr_structure', 'hr_place', 'hr_settings', 'hr_leave']], hrprofile: ['hr', 'hr_view'],
-        hrpositions: ['hr', 'hr_hire'], purchases: ['purchase', 'buy'] };
+        hrpositions: ['hr', 'hr_hire'], purchases: ['finance', 'buy'], expenses: ['finance', 'buy'], fincommittee: ['finance', 'buy'], finsettings: ['finance', 'users'] };
     var SECTION_INFO = {
         system: { icon: 'fa-briefcase', color: '#0093e9', home: 'dashboard', desc: 'كل أصول المؤسسة، والعهد مع الموظفين (تسليم ومرتجع)، ولوحة المتابعة، وإعدادات الأصناف' },
+        finance: { icon: 'fa-shopping-cart', color: '#ff6a00', home: 'purchases', desc: 'طلبات الشراء واسترداد المصروفات: موافقة المدير المباشر، ثم اللجنة، ثم التنفيذ أو الصرف، وطباعة الطلب للتوقيع' },
         users: { icon: 'fa-user-secret', color: '#7b5ea7', home: 'users', desc: 'إضافة المستخدمين وتحديد صلاحيات كل مستخدم، وسجل العمليات' },
         portal: { icon: 'fa-id-badge', color: '#31c860', home: 'mycustody', desc: 'العهدة التي معك، والتوقيع على السندات، وطلبات الصيانة' },
-        hr: { icon: 'fa-sitemap', color: '#f96a74', home: 'hrorg', desc: 'كل الموظفين: الهيكل التنظيمي والتسكين، والتعيين وإخلاء الطرف، وملف الموظف والعقود' },
-        purchase: { icon: 'fa-shopping-cart', color: '#ff6a00', home: 'purchases', desc: 'تقديم طلبات الشراء ومتابعتها، وموافقة المدير المباشر، وتنفيذ الإدارة، وطباعة الطلب للتوقيع' }
+        hr: { icon: 'fa-sitemap', color: '#f96a74', home: 'hrorg', desc: 'كل الموظفين: الهيكل التنظيمي والتسكين، والتعيين وإخلاء الطرف، وملف الموظف والعقود' }
     };
     // "عهدتي" محتاجة الحساب يكون مربوط بموظف
     function canView(v) {
         if (!VIEW_ACCESS[v]) return true;
         var p = VIEW_ACCESS[v][1];
+        var fin = S.meta && S.meta.fin || {};
+        // صفحة اللجنة لأعضائها والمنفّذين والـ HR، وإعداداتها للـ HR والمدير التنفيذي بس
+        if (v === 'fincommittee' && !(isAdmin() || fin.member || fin.exec_purchase || fin.exec_expense)) return false;
+        if (v === 'finsettings' && !isAdmin()) return false;
         return ($.isArray(p) ? p.some(has) : has(p)) && (v !== 'mycustody' || !!S.user.employee_id);
     }
     // الأقسام اللي المستخدم يقدر يدخلها، وأول صفحة مسموحة في كل قسم
     function mySections() {
-        return ['portal', 'system', 'purchase', 'hr', 'users'].map(function (sec) {
+        return ['portal', 'system', 'finance', 'hr', 'users'].map(function (sec) {
             var views = Object.keys(VIEW_ACCESS).filter(function (v) { return VIEW_ACCESS[v][0] === sec && canView(v); });
             if (!views.length) return null;
             return { key: sec, first: views.indexOf(SECTION_INFO[sec].home) >= 0 ? SECTION_INFO[sec].home : views[0] };
@@ -1622,8 +1627,8 @@
     }
 
     // ------------------------------------------------------------ المستخدمين: كل مستخدم له صلاحية واحدة من أربع (HR، مدير، IT، موظف)
-    var ROLE_ICON = { admin: 'fa-star', manager: 'fa-sitemap', it: 'fa-wrench', employee: 'fa-id-badge' };
-    var ROLE_CLS = { admin: 'primary', manager: 'info', it: 'warning', employee: 'default' };
+    var ROLE_ICON = { admin: 'fa-star', ceo: 'fa-star', manager: 'fa-sitemap', it: 'fa-wrench', purchasing: 'fa-shopping-cart', employee: 'fa-id-badge' };
+    var ROLE_CLS = { admin: 'primary', ceo: 'primary', manager: 'info', it: 'warning', purchasing: 'success', employee: 'default' };
     function roleLabel(r) { return '<span class="label label-' + (ROLE_CLS[r] || 'default') + '"><i class="fa ' + (ROLE_ICON[r] || 'fa-user') + '"></i> ' + esc(S.meta.roles[r] || r) + '</span>'; }
     function yesNo(on) { return on ? '<i class="fa fa-check text-success"></i>' : '<i class="fa fa-times text-danger"></i>'; }
     function printTable(title, tableHtml) {
@@ -1900,58 +1905,87 @@
         });
     };
 
-    // ------------------------------------------------------------ طلبات الشراء
-    // الموظف بيقدّم ← مديره المباشر بيوافق ← الإدارة بتنفّذ. والـ IT يقدر يطلب قطع غيار من طلب الصيانة نفسه
+    // ------------------------------------------------------------ المشتريات والمصروفات
+    // نوعين بنفس الدورة: طلب شراء (purchase) واسترداد مصروفات (expense)
+    // مقدم الطلب ← مديره المباشر ← اللجنة (كل الأعضاء يوافقوا) ← التنفيذ (المشتريات) أو الصرف (الحسابات)
+    var KIND = {
+        purchase: { title: 'طلب شراء', list: 'طلبات الشراء', icon: 'fa-shopping-cart', exec: 'التنفيذ (المشتريات)', done: 'تم التنفيذ', doneMsg: 'سُجِّل تنفيذ الطلب', view: 'purchases' },
+        expense: { title: 'استرداد مصروفات', list: 'استرداد المصروفات', icon: 'fa-money', exec: 'الصرف', done: 'تم الصرف', doneMsg: 'سُجِّل صرف المبلغ', view: 'expenses' }
+    };
     function prLabel(st, txt) {
-        var cls = { manager: 'warning', admin: 'primary', done: 'success', rejected: 'danger', cancelled: 'default' }[st] || 'default';
+        var cls = { manager: 'warning', committee: 'info', exec: 'primary', done: 'success', rejected: 'danger', cancelled: 'default' }[st] || 'default';
         return '<span class="label label-' + cls + '">' + esc(txt || (S.meta.pr_statuses || {})[st] || st) + '</span>';
     }
     function qtyText(q) { return String(Math.round(+q * 100) / 100); }
     function prItemsText(r) {
-        return r.items.map(function (i) { return esc(i.description) + ' <small class="info-label">(' + qtyText(i.qty) + (i.unit ? ' ' + esc(i.unit) : '') + ')</small>'; }).join('<br>');
+        return r.items.map(function (i) {
+            return esc(i.description) + ' <small class="info-label">(' + (r.kind === 'expense' ? money(i.est_price) + (i.spent_on ? ' — ' + esc(i.spent_on) : '') : qtyText(i.qty) + (i.unit ? ' ' + esc(i.unit) : '')) + ')</small>';
+        }).join('<br>');
     }
-    // سطر حالة الطلب: مين وافق أو نفّذ أو رفض
+    // أصوات اللجنة: ✓ موافق، ✗ رافض، الساعة = لم يصوّت بعد
+    function prVotes(r) {
+        if (!r.committee.length) return '';
+        return '<span class="pr-votes">' + r.committee.map(function (c) {
+            var v = c.vote, cls = v ? (v.decision === 'approve' ? 'yes' : 'no') : 'wait';
+            return '<span class="pr-vote ' + cls + '" title="' + esc(v ? v.at.slice(0, 16) + (v.note ? ': ' + v.note : '') : 'لم يصوّت بعد') + '"><i class="fa ' +
+                (cls === 'yes' ? 'fa-check' : cls === 'no' ? 'fa-times' : 'fa-clock-o') + '"></i> ' + esc(c.name) + '</span>';
+        }).join('') + '</span>';
+    }
+    // سطر حالة الطلب: عند مين دلوقتي
     function prTrail(r) {
         if (r.status === 'manager') return r.managers.length ? '<small class="info-label">عند: ' + esc(r.managers.join(' / ')) + '</small>' : '';
+        if (r.status === 'committee') return prVotes(r);
+        if (r.status === 'exec') return '<small class="info-label">' + (r.kind === 'expense' ? 'عند مسؤول الصرف' : 'عند مسؤول المشتريات') + '</small>';
         if (r.status === 'rejected') return '<small class="info-label">' + esc(r.rejected_by_name || '') + ': ' + esc(r.reject_reason || '') + '</small>';
         if (r.status === 'done') return '<small class="info-label">' + esc(r.done_by_name || '') + ' — ' + dt((r.done_at || '').slice(0, 10)) + '</small>';
-        if (r.status === 'admin' && r.manager_user_name) return '<small class="info-label">وافق: ' + esc(r.manager_user_name) + '</small>';
         return '';
     }
-    function setPrBadge(n) { $('.pr-badge').text(n || '').toggle(!!n); }
-    // العدد اللي مستني المستخدم: موافقته كمدير، أو تنفيذه كإدارة
+    // العدد اللي مستني المستخدم جنب كل صفحة: موافقته كمدير أو تنفيذه، وصوته في اللجنة
     function prBadgeRefresh() {
         if (!canView('purchases')) return;
         api('pr.list', { status: 'open' }, 'GET', true).then(function (l) {
-            setPrBadge(l.filter(function (r) { return r.can_approve || r.can_execute; }).length);
+            var n = function (f) { return l.filter(f).length; };
+            var set = function (cls, c) { $('.' + cls).text(c || '').toggle(!!c); };
+            set('pr-badge', n(function (r) { return r.kind === 'purchase' && (r.can_approve || r.can_execute); }));
+            set('ec-badge', n(function (r) { return r.kind === 'expense' && (r.can_approve || r.can_execute); }));
+            set('prc-badge', n(function (r) { return r.can_vote; }));
         });
     }
 
-    function prItemRow(i) {
+    function prItemRow(kind, i) {
         i = i || {};
+        var del = '<td><button type="button" class="btn btn-default btn-xs pr-del" title="حذف السطر"><i class="fa fa-trash"></i></button></td></tr>';
+        if (kind === 'expense') {
+            return '<tr class="pr-item"><td><input class="form-control input-sm" name="description" maxlength="500" placeholder="مثال: مواصلات لزيارة عميل بالجيزة"></td>' +
+                '<td><input class="form-control input-sm" type="date" name="spent_on" value="' + esc(S.meta.today) + '"></td>' +
+                '<td><input class="form-control input-sm" type="number" name="amount" min="0.01" step="any" dir="ltr"></td>' +
+                '<td><input class="form-control input-sm" name="notes" maxlength="500" placeholder="رقم الإيصال أو الفاتورة"></td>' + del;
+        }
         return '<tr class="pr-item"><td><input class="form-control input-sm" name="description" maxlength="500" value="' + esc(i.description || '') + '" placeholder="مثال: بطارية لاب توب Dell Latitude 5420"></td>' +
             '<td><input class="form-control input-sm" type="number" name="qty" min="0.01" step="any" dir="ltr" value="' + esc(i.qty || 1) + '"></td>' +
             '<td><input class="form-control input-sm" name="unit" maxlength="40" value="' + esc(i.unit || '') + '" placeholder="قطعة"></td>' +
-            '<td><input class="form-control input-sm" type="number" name="est_price" min="0" step="any" dir="ltr" value="' + esc(i.est_price === null || i.est_price === undefined ? '' : i.est_price) + '"></td>' +
-            '<td><input class="form-control input-sm" name="notes" maxlength="500" value="' + esc(i.notes || '') + '"></td>' +
-            '<td><button type="button" class="btn btn-default btn-xs pr-del" title="حذف السطر"><i class="fa fa-trash"></i></button></td></tr>';
+            '<td><input class="form-control input-sm" type="number" name="est_price" min="0" step="any" dir="ltr"></td>' +
+            '<td><input class="form-control input-sm" name="notes" maxlength="500"></td>' + del;
     }
-    // نموذج طلب شراء جديد. opts.maint = طلب الصيانة اللي الطلب مرتبط بيه (قطع غيار)
+    // نموذج طلب جديد. opts.kind = purchase / expense، و opts.maint = طلب الصيانة اللي طلب الشراء مرتبط بيه (قطع غيار)
     function prForm(opts) {
         opts = opts || {};
-        var m = opts.maint;
+        var kind = opts.kind || 'purchase', K = KIND[kind], m = opts.maint, exp = kind === 'expense';
+        var head = exp ? '<th>البيان *</th><th style="width:150px">تاريخ الدفع</th><th style="width:130px">المبلغ (ج.م) *</th><th>ملاحظات</th><th></th>'
+            : '<th>الصنف (البيان)</th><th style="width:90px">الكمية</th><th style="width:100px">الوحدة</th><th style="width:120px">تكلفة الوحدة التقديرية</th><th>ملاحظات</th><th></th>';
         var body = '<form id="prForm">' +
             (m ? '<div class="alert alert-info small"><i class="fa fa-wrench"></i> مرتبط بطلب الصيانة <b>#' + m.id + '</b> — ' + esc(m.code) + ' ' + esc(m.item_name) + ' (' + esc(m.employee_name) + ')</div>' : '') +
-            '<div class="row"><div class="col-sm-8 form-group"><label>الغرض من الطلب *</label><textarea class="form-control" name="purpose" rows="2" required minlength="3" maxlength="2000" placeholder="لماذا تحتاج هذه الأصناف؟">' +
-            esc(m ? 'قطع غيار لصيانة الجهاز ' + m.code + ' — ' + m.item_name + (m.fault ? ': ' + m.fault : '') : '') + '</textarea></div>' +
-            '<div class="col-sm-4 form-group"><label>مطلوب قبل (اختياري)</label><input class="form-control" type="date" name="needed_by"></div></div>' +
-            '<label>الأصناف المطلوبة *</label><div class="table-scroll"><table class="table table-bordered table-condensed pr-items"><thead><tr><th>الصنف (الوصف)</th><th style="width:90px">الكمية</th><th style="width:100px">الوحدة</th><th style="width:120px">السعر التقديري</th><th>ملاحظات</th><th></th></tr></thead><tbody>' +
-            prItemRow() + '</tbody></table></div>' +
-            '<button type="button" class="btn btn-default btn-sm btn-action" id="prAddRow"><i class="fa fa-plus"></i> إضافة صنف</button>' +
-            '<p class="info-label small" style="margin-top:10px">' + (S.user.employee_id ? 'يُرسَل الطلب إلى مديرك المباشر للموافقة، ثم إلى الإدارة للتنفيذ. يمكنك طباعته بعد التقديم للتوقيع.' : 'حسابك غير مرتبط بموظف، لذلك يُرسَل الطلب إلى الإدارة مباشرة.') + '</p></form>';
-        var $m = modal('<i class="fa fa-shopping-cart"></i> طلب شراء جديد', body,
+            '<div class="row"><div class="col-sm-' + (exp ? 12 : 8) + ' form-group"><label>' + (exp ? 'سبب المصروفات *' : 'الغرض من الطلب *') + '</label><textarea class="form-control" name="purpose" rows="2" required minlength="3" maxlength="2000" placeholder="' +
+            (exp ? 'فيمَ أُنفقت هذه المبالغ؟' : 'لماذا تحتاج هذه الأصناف؟') + '">' + esc(m ? 'قطع غيار لصيانة الجهاز ' + m.code + ' — ' + m.item_name + (m.fault ? ': ' + m.fault : '') : '') + '</textarea></div>' +
+            (exp ? '' : '<div class="col-sm-4 form-group"><label>مطلوب قبل (اختياري)</label><input class="form-control" type="date" name="needed_by"></div>') + '</div>' +
+            '<label>' + (exp ? 'المصروفات *' : 'الأصناف المطلوبة *') + '</label><div class="table-scroll"><table class="table table-bordered table-condensed pr-items"><thead><tr>' + head + '</tr></thead><tbody>' +
+            prItemRow(kind) + '</tbody></table></div>' +
+            '<button type="button" class="btn btn-default btn-sm btn-action" id="prAddRow"><i class="fa fa-plus"></i> ' + (exp ? 'إضافة مصروف' : 'إضافة صنف') + '</button>' +
+            '<p class="info-label small" style="margin-top:10px">' + (S.user.employee_id ? 'يُرسَل الطلب إلى مديرك المباشر للموافقة، ثم إلى اللجنة، ثم ' + (exp ? 'يُصرف المبلغ' : 'يُنفَّذ الشراء') + '. يمكنك طباعته بعد التقديم للتوقيع' + (exp ? ' وإرفاق الإيصالات الأصلية به' : '') + '.'
+                : 'حسابك غير مرتبط بموظف، لذلك يُرسَل الطلب إلى اللجنة مباشرة.') + '</p></form>';
+        var $m = modal('<i class="fa ' + K.icon + '"></i> ' + K.title + ' جديد', body,
             '<button class="btn btn-success btn-action" id="btnSave"><i class="fa fa-paper-plane"></i> تقديم الطلب</button><button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>', 'modal-lg');
-        $m.find('#prAddRow').on('click', function () { $m.find('.pr-items tbody').append(prItemRow()); $m.find('.pr-items tbody tr:last input:first').focus(); });
+        $m.find('#prAddRow').on('click', function () { $m.find('.pr-items tbody').append(prItemRow(kind)); $m.find('.pr-items tbody tr:last input:first').focus(); });
         $m.find('.pr-items').on('click', '.pr-del', function () { if ($m.find('.pr-item').length > 1) $(this).closest('tr').remove(); else $(this).closest('tr').find('input').val(''); });
         $m.find('#btnSave').on('click', function () {
             var $f = $m.find('#prForm');
@@ -1959,52 +1993,61 @@
             var items = $m.find('.pr-item').map(function () {
                 var o = {}; $(this).find('input').each(function () { o[this.name] = this.value; }); return o;
             }).get().filter(function (i) { return $.trim(i.description); });
-            if (!items.length) { toast('أضف صنفًا واحدًا على الأقل', 'danger'); return; }
+            if (!items.length) { toast(exp ? 'أضف مصروفًا واحدًا على الأقل' : 'أضف صنفًا واحدًا على الأقل', 'danger'); return; }
             var $b = $(this).prop('disabled', true);
-            api('pr.save', { purpose: $f.find('[name=purpose]').val(), needed_by: $f.find('[name=needed_by]').val(), items: items, maint_id: m ? m.id : null }).then(function (d) {
+            api('pr.save', { kind: kind, purpose: $f.find('[name=purpose]').val(), needed_by: $f.find('[name=needed_by]').val() || '', items: items, maint_id: m ? m.id : null }).then(function (d) {
                 $m.modal('hide');
-                toast('قُدِّم طلب الشراء ' + d.req_no + (d.status === 'manager' ? ' وأُرسل لمديرك المباشر' : ' وأُرسل للإدارة'));
+                toast('قُدِّم الطلب ' + d.req_no + (d.status === 'manager' ? ' وأُرسل لمديرك المباشر' : d.status === 'committee' ? ' وأُرسل للجنة' : ''));
                 prBadgeRefresh();
                 if (opts.done) opts.done(d); else if (current && current.reload) current.reload();
                 prView(d.id);
             }).always(function () { $b.prop('disabled', false); });
         });
     }
-    // تفاصيل الطلب: الأصناف ومسار الموافقة، وأزرار الإجراء المتاحة
+    function prBtns(r, xs) {
+        var b = function (cls, op, icon, txt) { return '<button class="btn btn-' + cls + (xs ? ' btn-xs' : ' btn-action') + '" data-pr-op="' + op + '" data-id="' + r.id + '" data-kind="' + r.kind + '"><i class="fa ' + icon + '"></i> ' + txt + '</button> '; };
+        return (r.can_approve || r.can_vote ? b('success', 'approve', 'fa-check', r.can_vote ? 'موافقة اللجنة' : 'موافقة') : '') +
+            (r.can_execute ? b('success', 'done', 'fa-check-circle', KIND[r.kind].done) : '') +
+            (r.can_approve || r.can_vote || r.can_execute ? b('danger', 'reject', 'fa-ban', 'رفض') : '') +
+            (!xs && r.can_cancel ? b('default', 'cancel', 'fa-times', 'إلغاء الطلب') : '');
+    }
+    // تفاصيل الطلب: السطور ومسار الموافقة وأزرار الإجراء المتاحة
     function prView(id) {
         api('pr.get', { id: id }, 'GET').then(function (r) {
+            var K = KIND[r.kind], exp = r.kind === 'expense';
             var step = function (done, icon, title, sub) { return '<li class="' + (done ? 'done' : '') + '"><i class="fa ' + icon + '"></i> <b>' + title + '</b>' + (sub ? '<br><small class="info-label">' + sub + '</small>' : '') + '</li>'; };
+            var committeeDone = r.committee.length && r.committee.every(function (c) { return c.vote && c.vote.decision === 'approve'; });
             var trail = '<ul class="pr-steps">' + step(true, 'fa-paper-plane', 'تقديم الطلب', esc(r.employee_name || r.user_name) + ' — ' + dt(r.created_at.slice(0, 16))) +
                 (r.status === 'cancelled' ? step(true, 'fa-times', 'أُلغي الطلب', '') :
                     step(!!r.manager_at, 'fa-user', 'موافقة المدير المباشر', r.manager_at ? esc(r.manager_user_name) + ' — ' + dt(r.manager_at.slice(0, 16)) + (r.manager_note ? ': ' + esc(r.manager_note) : '')
-                        : r.status === 'manager' ? 'بانتظار: ' + esc(r.managers.join(' / ')) : (r.rejected_stage === 'manager' ? '' : 'لا يوجد مدير مباشر، أُحيل للإدارة مباشرة')) +
+                        : r.status === 'manager' ? 'بانتظار: ' + esc(r.managers.join(' / ')) : (r.rejected_stage === 'manager' ? '' : 'لا يوجد مدير مباشر، أُحيل للجنة مباشرة')) +
+                    (r.status === 'manager' || r.rejected_stage === 'manager' ? '' : step(committeeDone, 'fa-users', 'اللجنة', prVotes(r) || (r.status === 'committee' ? '' : '<span>لا توجد لجنة محددة</span>'))) +
                     (r.status === 'rejected' ? step(true, 'fa-ban', 'رُفض الطلب', esc(r.rejected_by_name || '') + ' — ' + dt((r.rejected_at || '').slice(0, 16)) + ': ' + esc(r.reject_reason || '')) :
-                        step(!!r.done_at, 'fa-check-circle', 'التنفيذ (الإدارة)', r.done_at ? esc(r.done_by_name) + ' — ' + dt(r.done_at.slice(0, 16)) + (r.done_note ? ': ' + esc(r.done_note) : '') : ''))) + '</ul>';
+                        step(!!r.done_at, 'fa-check-circle', K.exec, r.done_at ? esc(r.done_by_name) + ' — ' + dt(r.done_at.slice(0, 16)) + (r.done_note ? ': ' + esc(r.done_note) : '') : ''))) + '</ul>';
+            var table = exp ? '<thead><tr><th>#</th><th>البيان</th><th>تاريخ الدفع</th><th>المبلغ</th><th>ملاحظات</th></tr></thead><tbody>' + r.items.map(function (i, n) {
+                return '<tr><td>' + (n + 1) + '</td><td>' + esc(i.description) + '</td><td>' + (i.spent_on ? dt(i.spent_on) : '-') + '</td><td>' + money(i.est_price) + '</td><td>' + esc(i.notes || '') + '</td></tr>';
+            }).join('') + '</tbody><tfoot><tr><th colspan="3">الإجمالي</th><th>' + money(r.total) + '</th><th></th></tr></tfoot>'
+                : '<thead><tr><th>#</th><th>الصنف</th><th>الكمية</th><th>الوحدة</th><th>تكلفة الوحدة</th><th>الإجمالي</th><th>ملاحظات</th></tr></thead><tbody>' + r.items.map(function (i, n) {
+                    return '<tr><td>' + (n + 1) + '</td><td>' + esc(i.description) + '</td><td>' + qtyText(i.qty) + '</td><td>' + esc(i.unit || '-') + '</td><td>' + (i.est_price === null ? '-' : money(i.est_price)) + '</td><td>' +
+                        (i.est_price === null ? '-' : money(i.qty * i.est_price)) + '</td><td>' + esc(i.notes || '') + '</td></tr>';
+                }).join('') + '</tbody>' + (r.total ? '<tfoot><tr><th colspan="5">الإجمالي التقديري</th><th>' + money(r.total) + '</th><th></th></tr></tfoot>' : '');
             var body = '<div class="emp-info"><span><span class="info-label">رقم الطلب:</span> <b>' + esc(r.req_no) + '</b></span><span><span class="info-label">مقدم الطلب:</span> ' + esc(r.employee_name || r.user_name) +
                 (r.department ? ' — ' + esc(r.department) : '') + '</span>' + (r.needed_by ? '<span><span class="info-label">مطلوب قبل:</span> ' + dt(r.needed_by) + '</span>' : '') + prLabel(r.status, r.status_label) + '</div>' +
                 (r.maint_id ? '<p><span class="info-label"><i class="fa fa-wrench"></i> مرتبط بطلب الصيانة:</span> #' + r.maint_id + ' — ' + esc(r.maint_item_code || '') + ' ' + esc(r.maint_item_name || '') + '</p>' : '') +
-                '<p><span class="info-label">الغرض من الطلب:</span> ' + esc(r.purpose) + '</p>' +
-                '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>#</th><th>الصنف</th><th>الكمية</th><th>الوحدة</th><th>السعر التقديري</th><th>الإجمالي</th><th>ملاحظات</th></tr></thead><tbody>' +
-                r.items.map(function (i, n) {
-                    return '<tr><td>' + (n + 1) + '</td><td>' + esc(i.description) + '</td><td>' + qtyText(i.qty) + '</td><td>' + esc(i.unit || '-') + '</td><td>' + (i.est_price === null ? '-' : money(i.est_price)) + '</td><td>' +
-                        (i.est_price === null ? '-' : money(i.qty * i.est_price)) + '</td><td>' + esc(i.notes || '') + '</td></tr>';
-                }).join('') + '</tbody>' + (r.total ? '<tfoot><tr><th colspan="5">الإجمالي التقديري</th><th>' + money(r.total) + '</th><th></th></tr></tfoot>' : '') + '</table></div>' + trail;
-            var btns = (r.can_approve ? '<button class="btn btn-success btn-action" data-pr-op="approve" data-id="' + r.id + '"><i class="fa fa-check"></i> موافقة</button> ' : '') +
-                (r.can_execute ? '<button class="btn btn-success btn-action" data-pr-op="done" data-id="' + r.id + '"><i class="fa fa-check-circle"></i> تم التنفيذ</button> ' : '') +
-                (r.can_approve || r.can_execute ? '<button class="btn btn-danger btn-action" data-pr-op="reject" data-id="' + r.id + '"><i class="fa fa-ban"></i> رفض</button> ' : '') +
-                (r.can_cancel ? '<button class="btn btn-default btn-action" data-pr-op="cancel" data-id="' + r.id + '"><i class="fa fa-times"></i> إلغاء الطلب</button> ' : '') +
-                '<button class="btn btn-primary btn-action" data-act="print-pr" data-id="' + r.id + '"><i class="fa fa-print"></i> طباعة للتوقيع</button> <button class="btn btn-default btn-action" data-dismiss="modal">إغلاق</button>';
-            modal('<i class="fa fa-shopping-cart"></i> طلب شراء ' + esc(r.req_no), body, btns, 'modal-lg');
+                '<p><span class="info-label">' + (exp ? 'سبب المصروفات:' : 'الغرض من الطلب:') + '</span> ' + esc(r.purpose) + '</p>' +
+                '<div class="table-scroll"><table class="table table-bordered table-condensed">' + table + '</table></div>' + trail;
+            modal('<i class="fa ' + K.icon + '"></i> ' + K.title + ' ' + esc(r.req_no), body, prBtns(r) +
+                '<button class="btn btn-primary btn-action" data-act="print-pr" data-id="' + r.id + '"><i class="fa fa-print"></i> طباعة للتوقيع</button> <button class="btn btn-default btn-action" data-dismiss="modal">إغلاق</button>', 'modal-lg');
         });
     }
-    // موافقة / رفض / تنفيذ / إلغاء
+    // موافقة / رفض / تنفيذ أو صرف / إلغاء
     $(document).on('click', '[data-pr-op]', function () {
-        var op = $(this).data('pr-op'), id = $(this).data('id');
+        var op = $(this).data('pr-op'), id = $(this).data('id'), K = KIND[$(this).data('kind')] || KIND.purchase;
         var cfg = {
-            approve: ['<i class="fa fa-check"></i> الموافقة على طلب الشراء', 'ملاحظة (اختياري)', false, 'success', 'موافقة وإرسال للإدارة', 'تمت الموافقة، وأُرسل الطلب للإدارة'],
-            done: ['<i class="fa fa-check-circle"></i> تنفيذ طلب الشراء', 'ما تم (اختياري): المورد، رقم الفاتورة، التكلفة الفعلية', false, 'success', 'تم التنفيذ', 'سُجِّل تنفيذ الطلب'],
-            reject: ['<i class="fa fa-ban"></i> رفض طلب الشراء', 'سبب الرفض *', true, 'danger', 'رفض الطلب', 'رُفض الطلب'],
-            cancel: ['<i class="fa fa-times"></i> إلغاء طلب الشراء', 'سبب الإلغاء (اختياري)', false, 'danger', 'إلغاء الطلب', 'أُلغي الطلب']
+            approve: ['<i class="fa fa-check"></i> الموافقة على الطلب', 'ملاحظة (اختياري)', false, 'success', 'موافقة', 'سُجِّلت موافقتك على الطلب'],
+            done: ['<i class="fa fa-check-circle"></i> ' + K.done, $(this).data('kind') === 'expense' ? 'ملاحظة (اختياري): طريقة الصرف، رقم الشيك أو الإيصال' : 'ما تم (اختياري): المورد، رقم الفاتورة، التكلفة الفعلية', false, 'success', K.done, K.doneMsg],
+            reject: ['<i class="fa fa-ban"></i> رفض الطلب', 'سبب الرفض *', true, 'danger', 'رفض الطلب', 'رُفض الطلب'],
+            cancel: ['<i class="fa fa-times"></i> إلغاء الطلب', 'سبب الإلغاء (اختياري)', false, 'danger', 'إلغاء الطلب', 'أُلغي الطلب']
         }[op];
         var $m = modal(cfg[0], '<form id="prOpForm"><div class="form-group"><label>' + cfg[1] + '</label><textarea class="form-control" name="note" rows="3" maxlength="1000"' + (cfg[2] ? ' required minlength="3"' : '') + '></textarea></div></form>',
             '<button class="btn btn-' + cfg[3] + ' btn-action" id="btnSave">' + cfg[4] + '</button><button class="btn btn-default btn-action" data-dismiss="modal">رجوع</button>');
@@ -2012,44 +2055,105 @@
             var $f = $m.find('#prOpForm');
             if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
             var $b = $(this).prop('disabled', true);
-            api('pr.action', { id: id, op: op, note: $f.find('[name=note]').val() }).then(function () {
-                $m.modal('hide'); toast(cfg[5]); prBadgeRefresh();
+            api('pr.action', { id: id, op: op, note: $f.find('[name=note]').val() }).then(function (d) {
+                $m.modal('hide');
+                toast(cfg[5] + (op === 'approve' ? (d.status === 'committee' ? '، وأُرسل للجنة' : d.status === 'exec' ? '، وأُرسل إلى ' + K.exec : '') : ''));
+                prBadgeRefresh();
                 if (current && current.reload) current.reload();
             }).always(function () { $b.prop('disabled', false); });
         });
     });
     $(document).on('click', '[data-pr]', function (e) { e.preventDefault(); prView($(this).data('pr')); });
 
-    views.purchases = function () {
-        var approver = isAdmin() || has('purchase') || has('team');
+    function prRowHtml(r, showKind) {
+        return '<tr class="' + (r.can_approve || r.can_vote || r.can_execute ? 'row-maint' : '') + '"><td class="key"><a href="#" data-pr="' + r.id + '">' + esc(r.req_no) + '</a>' +
+            (showKind ? '<br><small class="info-label"><i class="fa ' + KIND[r.kind].icon + '"></i> ' + esc(r.kind_label) + '</small>' : '') +
+            (r.maint_id ? '<br><small class="info-label"><i class="fa fa-wrench"></i> صيانة #' + r.maint_id + '</small>' : '') + '</td>' +
+            '<td class="nowrap">' + dt(r.created_at.slice(0, 10)) + (r.needed_by ? '<br><small class="info-label">مطلوب قبل ' + dt(r.needed_by) + '</small>' : '') + '</td>' +
+            '<td>' + esc(r.employee_name || r.user_name) + '<br><small class="info-label">' + esc(r.department || '') + '</small></td>' +
+            '<td class="details-cell">' + prItemsText(r) + '</td><td class="details-cell">' + esc(r.purpose) + '</td>' +
+            '<td>' + (r.total ? money(r.total) : '<span class="info-label">-</span>') + '</td>' +
+            '<td>' + prLabel(r.status, r.status_label) + '<br>' + prTrail(r) + '</td>' +
+            '<td class="nowrap"><button class="btn btn-default btn-xs" data-pr="' + r.id + '"><i class="fa fa-eye"></i> عرض</button> ' + prBtns(r, true) +
+            '<button class="btn btn-primary btn-xs" data-act="print-pr" data-id="' + r.id + '" title="طباعة للتوقيع"><i class="fa fa-print"></i></button></td></tr>';
+    }
+    function prHead(kind) {
+        return '<th>رقم الطلب</th><th>التاريخ</th><th>مقدم الطلب</th><th>' + (kind === 'expense' ? 'المصروفات' : kind ? 'الأصناف المطلوبة' : 'السطور') + '</th><th>' +
+            (kind === 'expense' ? 'السبب' : 'الغرض') + '</th><th>' + (kind === 'expense' ? 'المبلغ' : 'الإجمالي') + '</th><th>الحالة</th><th>إجراءات</th>';
+    }
+    function prStatusToggle(kind, def) {
+        var ex = kind === 'expense';
+        return fToggle('status', 'حالة الطلب', [['open', 'المفتوحة', 'on'], ['manager', 'بانتظار المدير', 'off'], ['committee', 'بانتظار اللجنة', 'on'], ['exec', ex ? 'بانتظار الصرف' : 'بانتظار التنفيذ', 'on'],
+            ['done', ex ? 'تم الصرف' : 'تم التنفيذ', 'on'], ['rejected', 'مرفوض', 'off'], ['', 'الكل', 'all']], def || 'open');
+    }
+    // صفحة طلبات الشراء / استرداد المصروفات: أي حد يقدّم ويتابع طلباته (والمدير اللي تحته، واللجنة والمنفّذين الكل)
+    function prListView(kind) {
+        var K = KIND[kind], fin = S.meta.fin || {};
+        var wide = isAdmin() || has('team') || fin.member || fin.exec_purchase || fin.exec_expense;
         current = listView({
-            title: 'طلبات الشراء', icon: 'fa-shopping-cart', action: 'pr.list',
-            actions: '<button class="btn btn-success btn-action" id="prNew"><i class="fa fa-plus"></i> طلب شراء جديد</button>',
+            title: K.list, icon: K.icon, action: 'pr.list',
+            actions: '<button class="btn btn-success btn-action" id="prNew"><i class="fa fa-plus"></i> ' + K.title + ' جديد</button>',
             filters:
-                fToggle('status', 'حالة الطلب', [['open', 'المفتوحة', 'on'], ['manager', 'بانتظار موافقة المدير', 'off'], ['admin', 'بانتظار التنفيذ', 'on'], ['done', 'تم التنفيذ', 'on'], ['rejected', 'مرفوض', 'off'], ['', 'الكل', 'all']], 'open') +
-                (approver ? fToggle('mine', 'الطلبات', [['', 'الكل', 'all'], ['appr', 'بانتظار موافقتي', 'off'], ['1', 'طلباتي أنا', 'on']], '') : ''),
+                '<input type="hidden" name="kind" value="' + kind + '">' + prStatusToggle(kind) +
+                (wide ? fToggle('mine', 'الطلبات', [['', 'الكل', 'all'], ['appr', 'بانتظار إجراء مني', 'off'], ['1', 'طلباتي أنا', 'on']], '') : ''),
             moreFilters:
-                fText('q', 'بحث', 'رقم الطلب أو اسم الموظف أو الصنف') +
+                fText('q', 'بحث', 'رقم الطلب أو اسم الموظف أو البيان') +
                 fDates('تاريخ الطلب'),
-            head: '<th>رقم الطلب</th><th>التاريخ</th><th>مقدم الطلب</th><th>الأصناف المطلوبة</th><th>الغرض</th><th>الإجمالي التقديري</th><th>الحالة</th><th>إجراءات</th>',
-            row: function (r) {
-                return '<tr class="' + (r.can_approve || r.can_execute ? 'row-maint' : '') + '"><td class="key"><a href="#" data-pr="' + r.id + '">' + esc(r.req_no) + '</a>' +
-                    (r.maint_id ? '<br><small class="info-label"><i class="fa fa-wrench"></i> صيانة #' + r.maint_id + '</small>' : '') + '</td>' +
-                    '<td class="nowrap">' + dt(r.created_at.slice(0, 10)) + (r.needed_by ? '<br><small class="info-label">مطلوب قبل ' + dt(r.needed_by) + '</small>' : '') + '</td>' +
-                    '<td>' + esc(r.employee_name || r.user_name) + '<br><small class="info-label">' + esc(r.department || '') + '</small></td>' +
-                    '<td class="details-cell">' + prItemsText(r) + '</td><td class="details-cell">' + esc(r.purpose) + '</td>' +
-                    '<td>' + (r.total ? money(r.total) : '<span class="info-label">-</span>') + '</td>' +
-                    '<td>' + prLabel(r.status, r.status_label) + '<br>' + prTrail(r) + '</td>' +
-                    '<td class="nowrap"><button class="btn btn-default btn-xs" data-pr="' + r.id + '"><i class="fa fa-eye"></i> عرض</button> ' +
-                    (r.can_approve ? '<button class="btn btn-success btn-xs" data-pr-op="approve" data-id="' + r.id + '"><i class="fa fa-check"></i> موافقة</button> ' : '') +
-                    (r.can_execute ? '<button class="btn btn-success btn-xs" data-pr-op="done" data-id="' + r.id + '"><i class="fa fa-check-circle"></i> تم التنفيذ</button> ' : '') +
-                    '<button class="btn btn-primary btn-xs" data-act="print-pr" data-id="' + r.id + '" title="طباعة للتوقيع"><i class="fa fa-print"></i></button></td></tr>';
-            },
-            init: function ($c) {
-                $c.on('click', '#prNew', function () { prForm(); });
-            }
+            head: prHead(kind),
+            row: function (r) { return prRowHtml(r); },
+            init: function ($c) { $c.on('click', '#prNew', function () { prForm({ kind: kind }); }); }
         });
         prBadgeRefresh();
+    }
+    views.purchases = function () { prListView('purchase'); };
+    views.expenses = function () { prListView('expense'); };
+
+    // «اللجنة»: كل الطلبات (شراء ومصروفات) اللي وافق عليها المديرين ومستنية اللجنة
+    views.fincommittee = function () {
+        var fin = S.meta.fin || {};
+        current = listView({
+            title: 'اللجنة', icon: 'fa-users', action: 'pr.list',
+            before: '<div class="alert alert-info small"><i class="fa fa-info-circle"></i> أعضاء اللجنة: <b>' + (fin.members && fin.members.length ? esc(fin.members.join('، ')) : 'لم يُحدَّد أعضاء بعد') + '</b>' +
+                (isAdmin() ? ' — <a href="#finsettings">تعديل الأعضاء</a>' : '') +
+                '. بعد موافقة المدير المباشر يصل الطلب إلى اللجنة، ويوافق كل عضو أو يرفض. عندما يوافق كل الأعضاء يُحال الطلب إلى التنفيذ (طلب الشراء) أو الصرف (استرداد المصروفات)، وأي رفض يُغلق الطلب.</div>',
+            filters:
+                fToggle('kind', 'النوع', [['', 'الكل', 'all'], ['purchase', 'طلبات الشراء', 'on'], ['expense', 'استرداد المصروفات', 'on']], '') +
+                fToggle('status', 'حالة الطلب', [['committee', 'بانتظار اللجنة', 'on'], ['exec', 'بانتظار التنفيذ أو الصرف', 'on'], ['done', 'تم', 'on'], ['rejected', 'مرفوض', 'off'], ['', 'الكل', 'all']], 'committee') +
+                fToggle('mine', 'الطلبات', [['', 'الكل', 'all'], ['appr', 'بانتظار إجراء مني', 'off']], ''),
+            moreFilters:
+                fText('q', 'بحث', 'رقم الطلب أو اسم الموظف أو البيان') +
+                fDates('تاريخ الطلب'),
+            head: prHead(''),
+            row: function (r) { return prRowHtml(r, true); }
+        });
+        prBadgeRefresh();
+    };
+
+    // «إعدادات اللجنة»: أعضاء اللجنة بالاسم، ومين بينفّذ طلبات الشراء، ومين بيصرف المصروفات
+    views.finsettings = function () {
+        current = { reload: function () { views.finsettings(); } };
+        var $c = $('#content').html('<div class="empty"><i class="fa fa-spinner fa-spin"></i></div>');
+        api('fin.settings', null, 'GET').then(function (d) {
+            var pick = function (key, title, help) {
+                return '<div class="col-md-4"><div class="box fin-pick"><div class="vs-group-label">' + title + '</div><p class="info-label small">' + help + '</p>' +
+                    d.users.map(function (u) {
+                        return '<label class="fin-user"><input type="checkbox" name="' + key + '" value="' + u.id + '"' + (d[key].indexOf(+u.id) >= 0 ? ' checked' : '') + '> ' + esc(u.name) +
+                            ' <small class="info-label">(' + esc(S.meta.roles[u.role] || u.role) + ')</small></label>';
+                    }).join('') + '</div></div>';
+            };
+            $c.html('<div class="page-head"><h3><i class="fa fa-cog"></i> إعدادات اللجنة</h3><div class="page-actions"><button class="btn btn-success btn-action" id="finSave"><i class="fa fa-check"></i> حفظ</button></div></div>' +
+                '<div class="alert alert-info small">كل طلب (شراء أو استرداد مصروفات) يمر على المدير المباشر لمقدم الطلب، ثم على <b>كل</b> أعضاء اللجنة، ثم يُنفَّذ. إذا لم يُحدَّد أعضاء للجنة يُحال الطلب للتنفيذ بعد موافقة المدير مباشرة، وإذا لم يُحدَّد منفّذ ينفّذه الـ HR أو المدير التنفيذي.</div>' +
+                '<div class="row">' + pick('members', '<i class="fa fa-users"></i> أعضاء اللجنة', 'يوافق كل عضو على الطلب أو يرفضه، ولا يُحال الطلب للتنفيذ إلا بعد موافقة الجميع.') +
+                pick('purchase_exec', '<i class="fa fa-shopping-cart"></i> تنفيذ طلبات الشراء', 'مثل مدير المشتريات: يشتري الأصناف بعد موافقة اللجنة ويسجّل «تم التنفيذ».') +
+                pick('expense_exec', '<i class="fa fa-money"></i> صرف المصروفات', 'مثل الحسابات: يصرف المبلغ لصاحب الطلب بعد موافقة اللجنة ويسجّل «تم الصرف».') + '</div>');
+            $c.on('click', '#finSave', function () {
+                var v = function (k) { return $c.find('input[name=' + k + ']:checked').map(function () { return +this.value; }).get(); };
+                var $b = $(this).prop('disabled', true);
+                api('fin.settings_save', { members: v('members'), purchase_exec: v('purchase_exec'), expense_exec: v('expense_exec') }).then(function () {
+                    toast('حُفظت إعدادات اللجنة'); return refreshMeta();
+                }).always(function () { $b.prop('disabled', false); });
+            });
+        });
     };
 
     // ------------------------------------------------------------ الشاشة الرئيسية بعد الدخول: أيقونة لكل قسم مسموح للمستخدم

@@ -22,17 +22,25 @@ const ITEM_CONDITIONS = ['جديد', 'جيد', 'مستعمل', 'يحتاج صي�
 // manager = المدير: يرى بياناته وبيانات من تحته في نظام الأصول ونظام الـ HR
 // it = الـ IT: يسلّم العهد ويستلم المرتجع ويرفع الإقرارات، ويتابع طلبات الصيانة
 // employee = الموظف: يرى بياناته هو فقط (عهدتي)
-const ROLES = ['admin' => 'HR (كل الصلاحيات)', 'manager' => 'مدير', 'it' => 'IT', 'employee' => 'موظف'];
+// ceo = المدير التنفيذي: نفس صلاحيات الـ HR (يرى كل شيء)، وعضو في لجنة المشتريات
+// (أعضاء لجنة المشتريات والمصروفات ومسؤولي التنفيذ والصرف بيتحددوا بالاسم من «إعدادات اللجنة»)
+const ROLES = ['admin' => 'HR (كل الصلاحيات)', 'ceo' => 'المدير التنفيذي (كل الصلاحيات)', 'manager' => 'مدير', 'it' => 'IT', 'employee' => 'موظف'];
+// الأنواع اللي ليها كل الصلاحيات
+function is_super_role($role)
+{
+    return $role === 'admin' || $role === 'ceo';
+}
 const ROLE_PERMS = [
     'manager' => ['team', 'hr_view', 'self', 'buy'],  // تقييم الموظفين متوقف حاليًا
     'it' => ['system', 'edit', 'maint', 'self', 'buy'],
     'employee' => ['self', 'buy'],
 ];
 const ROLE_DESC = [
-    'admin' => 'يرى ويعمل كل شيء في النظام: الأصول، والـ HR، والمستخدمين، والإعدادات، وينفّذ طلبات الشراء',
-    'manager' => 'يرى أصوله وعهده وعهد من تحته، وملفاتهم في الـ HR (بدون مرتبات)، ويوافق على طلبات الشراء لمن تحته',
+    'admin' => 'يرى ويعمل كل شيء في النظام: الأصول، والـ HR، والمشتريات والمصروفات، والمستخدمين، والإعدادات',
+    'ceo' => 'نفس صلاحيات الـ HR: يرى ويعمل كل شيء في النظام',
+    'manager' => 'يرى أصوله وعهده وعهد من تحته، وملفاتهم في الـ HR (بدون مرتبات)، ويوافق على طلبات الشراء والمصروفات لمن تحته',
     'it' => 'يسلّم العهد ويستلم المرتجع وينقلها، ويرفع الإقرارات، ويضيف الأصول ويعدّلها، ويتابع طلبات الصيانة ويطلب قطع الغيار',
-    'employee' => 'يرى عهدته فقط من «عهدتي»، ويوقّع على الإقرارات، ويطلب الصيانة، ويقدّم طلبات الشراء',
+    'employee' => 'يرى عهدته فقط من «عهدتي»، ويوقّع على الإقرارات، ويطلب الصيانة، ويقدّم طلبات الشراء واسترداد المصروفات',
 ];
 // الصلاحيات، متقسمة على الأقسام اللي بتظهر في الشاشة الرئيسية بعد الدخول
 const PERMS = [
@@ -45,8 +53,7 @@ const PERMS = [
     'log' => ['section' => 'users', 'label' => 'سجل العمليات'],
     'settings' => ['section' => 'system', 'label' => 'إعدادات الأصناف وحقولها (ضمن نظام الأصول)'],
     'maint' => ['section' => 'system', 'label' => 'طلبات الصيانة (IT): تحديد العطل ومدة الصيانة وإنهاء الطلب'],
-    'buy' => ['section' => 'purchase', 'label' => 'طلبات الشراء: يقدّم طلب شراء ويتابع طلباته، والمدير يوافق على طلبات من تحته'],
-    'purchase' => ['section' => 'purchase', 'label' => 'تنفيذ طلبات الشراء (الإدارة): يرى كل الطلبات وينفّذها أو يرفضها'],
+    'buy' => ['section' => 'finance', 'label' => 'المشتريات والمصروفات: يقدّم طلب شراء أو استرداد مصروفات ويتابع طلباته، والمدير يوافق على طلبات من تحته'],
     'self' => ['section' => 'portal', 'label' => 'عهدتي: يطّلع على العهدة التي معه ويطلب الصيانة (يجب أن يكون الحساب مرتبطًا بموظف)'],
     'hr_view' => ['section' => 'hr', 'label' => 'الدخول على نظام الـ HR: الهيكل التنظيمي والموظفين وعهدهم — مشاهدة'],
     'hr_salary' => ['section' => 'hr', 'label' => 'عرض المرتبات والتأمينات وتعديلها'],
@@ -74,7 +81,7 @@ function perms_available()
     return hr_money() ? PERMS : array_diff_key(PERMS, array_flip(HR_MONEY_PERMS));
 }
 
-const SECTIONS = ['system' => 'نظام الأصول', 'hr' => 'نظام الـ HR', 'users' => 'المستخدمين', 'portal' => 'عهدتي', 'purchase' => 'طلبات الشراء'];
+const SECTIONS = ['system' => 'نظام الأصول', 'hr' => 'نظام الـ HR', 'finance' => 'المشتريات والمصروفات', 'users' => 'المستخدمين', 'portal' => 'عهدتي'];
 // حالات طلب الصيانة
 // حالة الطلب للمستخدم حالتين بس: «جاري الصيانة» (لسه مفتوح، سواء اتحدد العطل أو لأ) و«تمت الصيانة». والمرفوض بيتقفل باسمه
 const MAINT_STATUSES = ['new' => 'جاري الصيانة', 'in_progress' => 'جاري الصيانة', 'done' => 'تمت الصيانة', 'rejected' => 'مرفوض'];
@@ -127,7 +134,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 26;
+const SCHEMA_VERSION = 27;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -399,6 +406,27 @@ function install_schema(PDO $pdo, $driver)
                     }
                 }
             }
+        }
+        if ($v < 27) {
+            // الإصدار 27: نظام المشتريات والمصروفات: نوع الطلب (شراء / استرداد مصروفات)، وتاريخ الدفع لكل مصروف،
+            // وأصوات أعضاء اللجنة. الطلبات اللي كانت مستنية تنفيذ الإدارة بتروح للتنفيذ زي ما هي
+            $pdo->exec("ALTER TABLE purchase_requests ADD COLUMN kind VARCHAR(16) NOT NULL DEFAULT 'purchase'");
+            $pdo->exec('ALTER TABLE purchase_request_items ADD COLUMN spent_on VARCHAR(10)');
+            $pk = $driver === 'mysql' ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+            $tbl = $driver === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+            foreach (require __DIR__ . '/schema.php' as $sql) {
+                if (preg_match('/purchase_request_votes|idx_prv_/', $sql)) {
+                    try {
+                        $pdo->exec(str_replace(['{PK}', '{TBL}'], [$pk, $tbl], $sql));
+                    } catch (PDOException $e) {
+                        if (!preg_match('/^CREATE (UNIQUE )?INDEX/i', $sql)) {
+                            throw $e;
+                        }
+                    }
+                }
+            }
+            $pdo->exec("UPDATE purchase_requests SET status = 'exec' WHERE status = 'admin'");
+            $pdo->exec("UPDATE purchase_requests SET rejected_stage = 'exec' WHERE rejected_stage = 'admin'");
         }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;
@@ -690,7 +718,7 @@ function current_user($reset = false)
 // صلاحيات المستخدم الفعلية (مدير النظام = كل الصلاحيات)
 function user_perms(array $u)
 {
-    if ($u['role'] === 'admin') {
+    if (is_super_role($u['role'])) {
         return array_keys(perms_available());
     }
     // الصلاحيات بتتحدد من نوع المستخدم بس (مفيش صلاحيات بالقطعة)
@@ -720,7 +748,7 @@ function can($perm)
     if (!hr_money() && in_array($perm, HR_MONEY_PERMS, true)) {
         return false;
     }
-    if ($u['role'] === 'admin') {
+    if (is_super_role($u['role'])) {
         return true;
     }
     if ($perm === 'admin') {
@@ -743,7 +771,7 @@ function impersonator()
     start_session();
     $admin = null;
     if (!empty($_SESSION['imp_admin'])) {
-        $admin = q_one("SELECT id, username, name FROM users WHERE id = ? AND active = 1 AND role = 'admin'", [$_SESSION['imp_admin']]);
+        $admin = q_one("SELECT id, username, name FROM users WHERE id = ? AND active = 1 AND role IN ('admin', 'ceo')", [$_SESSION['imp_admin']]);
         if (!$admin) {
             end_session('disabled');
             current_user(true);
