@@ -2031,17 +2031,31 @@
             .on('click', '[data-hr-export]', function () { downloadExport('hr', { dept: S.hrSel, status: S.hrShow || 'active' }); })
             .on('click', '[data-hr-emp]', function (e) { e.preventDefault(); hrEmpCard(+$(this).data('hr-emp')); });
     };
+    // الشجرة: الإدارة في مربع، وتحتها مديرها في مربع لوحده، وتحت المدير موظفين الإدارة والأقسام اللي تحتها
     function hrNode(d) {
         var ids = hrSub(d.id), people = S.hr.employees.filter(function (e) { return ids.indexOf(e.dept_id) >= 0; });
-        var items = [].concat.apply([], people.map(function (e) { return e.items; })), pend = items.filter(function (i) { return i.status === ST.sign; }).length, m = hrMgr(d.id);
+        var items = [].concat.apply([], people.map(function (e) { return e.items; })), pend = items.filter(function (i) { return i.status === ST.sign; }).length;
         return '<button type="button" class="org-node' + (d.parent_id ? '' : ' root') + (S.hrSel === d.id ? ' sel' : '') + '" data-hr-dept="' + d.id + '">' +
-            '<span class="dn"><i class="fa fa-building-o"></i> ' + esc(d.name) + '</span><span class="mg">' + (m ? esc(m.name) + ' — ' + esc(m.title) : 'ليس لها مدير بعد') + '</span>' +
+            '<span class="dn"><i class="fa fa-building-o"></i> ' + esc(d.name) + '</span>' +
             '<span class="stats"><span class="stat">' + people.length + ' موظف</span>' + (has('hr_salary') ? '<span class="stat" title="المرتبات + التأمين الاجتماعي والصحي">' + hrNum(hrCost(people).total) + ' ج.م</span>' : '') +
             '<span class="stat">' + items.length + ' عهدة</span>' + (pend ? '<span class="stat warn">' + pend + ' جاري التوقيع</span>' : '') + '</span></button>';
     }
+    function hrPersonNode(m) {
+        if (!m) return '<div class="org-person empty"><i class="fa fa-user-o"></i> ليس لها مدير بعد</div>';
+        return '<a href="#" class="org-person" data-hr-emp="' + m.id + '"><span class="op-av">' + esc(m.name.trim().charAt(0)) + '</span><span class="op-txt"><b>' + esc(m.name) + '</b>' +
+            '<small>' + esc(m.title || 'مدير الإدارة') + '</small>' + (m.items.length ? '<small class="op-it"><i class="fa fa-briefcase"></i> ' + m.items.length + ' عهدة</small>' : '') + '</span></a>';
+    }
+    function hrStaffNode(list) {
+        var max = 8;
+        return '<div class="org-staff"><div class="os-head"><i class="fa fa-users"></i> الموظفون (' + list.length + ')</div>' + list.slice(0, max).map(function (e) {
+            return '<a href="#" data-hr-emp="' + e.id + '"><span>' + esc(e.name) + '</span><small>' + esc(e.title || '') + '</small></a>';
+        }).join('') + (list.length > max ? '<div class="os-more">+ ' + (list.length - max) + ' آخرين (في الجدول بالأسفل)</div>' : '') + '</div>';
+    }
     function hrBranch(d) {
-        var ch = hrKids(d.id).slice().reverse(); // الشجرة متبنية LTR، فبنعكس علشان أول إدارة تبقى على اليمين
-        return '<li>' + hrNode(d) + (ch.length ? '<ul>' + ch.map(hrBranch).join('') + '</ul>' : '') + '</li>';
+        var subs = hrKids(d.id).slice().reverse(); // الشجرة متبنية LTR، فبنعكس علشان أول إدارة تبقى على اليمين
+        var m = hrMgr(d.id), staff = S.hr.employees.filter(function (e) { return e.dept_id === d.id && (!m || e.id !== m.id); });
+        var under = subs.map(hrBranch).concat(staff.length ? ['<li>' + hrStaffNode(staff) + '</li>'] : []); // الموظفين على اليمين وبعدهم الأقسام
+        return '<li>' + hrNode(d) + '<ul><li>' + hrPersonNode(m) + (under.length ? '<ul>' + under.join('') + '</ul>' : '') + '</li></ul></li>';
     }
     function drawHrOrg() {
         var placed = S.hr.employees.filter(function (e) { return e.dept_id; }), sal = has('hr_salary'), c = hrCost(placed);

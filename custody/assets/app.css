@@ -518,3 +518,19 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .role-pick .role-opt input { margin-left: 6px; }
 @media (max-width: 900px) { .role-pick { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 600px) { .role-legend, .role-pick { grid-template-columns: 1fr; } }
+/* الشجرة: مربع للمدير لوحده تحت إدارته، وتحته موظفين الإدارة */
+.org-person { direction: rtl; width: 162px; background: #f4faff; border: 1px solid #cfe3f3; border-right: 3px solid #0093e9; border-radius: 10px; padding: 7px 9px; display: flex; gap: 8px; align-items: center; text-align: right; color: #1a1d23; text-decoration: none; }
+.org-person:hover { border-color: #9fcff0; text-decoration: none; color: #1a1d23; }
+.org-person .op-av { flex: 0 0 30px; height: 30px; border-radius: 50%; background: #0093e9; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+.org-person .op-txt { display: flex; flex-direction: column; min-width: 0; }
+.org-person .op-txt b { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.org-person .op-txt small { font-size: 11px; color: #62697a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.org-person .op-it { color: #6b4b98 !important; }
+.org-person.empty { background: #fafbfc; border: 1px dashed #cfd5dc; color: #8a9099; font-size: 12px; justify-content: center; }
+.org-staff { direction: rtl; width: 172px; background: #fff; border: 1px solid #e2e5ea; border-radius: 10px; padding: 6px 8px; text-align: right; }
+.org-staff .os-head { font-size: 11.5px; font-weight: 700; color: #62697a; margin-bottom: 4px; }
+.org-staff a { display: block; padding: 3px 4px; border-radius: 6px; color: #1a1d23; text-decoration: none; }
+.org-staff a:hover { background: #f3f9fe; }
+.org-staff a span { display: block; font-size: 12px; font-weight: 600; }
+.org-staff a small { display: block; font-size: 10.5px; color: #8a9099; }
+.org-staff .os-more { font-size: 11px; color: #8a9099; padding: 2px 4px; }
