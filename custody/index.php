@@ -57,6 +57,7 @@ page_head(cfg('app_name'));
             <li data-view="hrhire" data-section="hr"><a href="#hrhire"><i class="fa fa-user-plus"></i> <span>تعيين موظف</span></a></li>
             <li data-view="hrpositions" data-section="hr"><a href="#hrpositions"><i class="fa fa-plus-square-o"></i> <span>الوظائف جاري التعيين</span></a></li>
             <li data-view="hrleave" data-section="hr"><a href="#hrleave"><i class="fa fa-user-times"></i> <span>إنهاء الخدمة وإخلاء الطرف</span></a></li>
+            <li data-view="hrformer" data-section="hr"><a href="#hrformer"><i class="fa fa-archive"></i> <span>تم إخلاء طرفهم</span> <span class="badge former-badge" style="display:none"></span></a></li>
             <li data-view="hrrate" data-section="hr"><a href="#hrrate"><i class="fa fa-star-half-o"></i> <span>تقييم الموظفين</span></a></li>
             <li data-view="hrincentives" data-section="hr"><a href="#hrincentives"><i class="fa fa-gift"></i> <span>الحوافز الشهرية</span></a></li>
             <li data-view="hrsetup" data-section="hr"><a href="#hrsetup"><i class="fa fa-sliders"></i> <span>إعدادات الـ HR</span></a></li>
