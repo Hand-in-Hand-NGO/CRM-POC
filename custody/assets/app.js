@@ -2181,7 +2181,29 @@
                 fDates('تاريخ الطلب'),
             head: prHead(kind),
             row: function (r) { return prRowHtml(r); },
-            init: function ($c) { $c.on('click', '#prNew', function () { prForm({ kind: kind }); }); }
+            // بعد كل تحميل للجدول (وبعد أي موافقة أو تنفيذ) الشريط اللي فوق بيتحدّث
+            drawn: function ($c) {
+                api('pr.list', { kind: kind, status: 'open' }, 'GET', true).then(function (l) {
+                    var n = function (f) { return l.filter(f).length; };
+                    var cnt = function (x) { return x === 1 ? 'طلب واحد' : x === 2 ? 'طلبان' : x + (x <= 10 ? ' طلبات' : ' طلبًا'); };
+                    var ex = n(function (r) { return r.can_execute; }), ap = n(function (r) { return r.can_approve; }), vo = n(function (r) { return r.can_vote; });
+                    var parts = [];
+                    if (ex) parts.push('<b>' + cnt(ex) + '</b> ' + (kind === 'expense' ? 'بانتظار الصرف منك' : 'بانتظار الشراء منك') + ' (زر «' + K.done + '»)');
+                    if (ap) parts.push('<b>' + cnt(ap) + '</b> بانتظار موافقتك كمدير مباشر');
+                    if (vo) parts.push('<b>' + cnt(vo) + '</b> بانتظار صوتك في اللجنة');
+                    $c.find('.pr-todo').html(parts.length ? '<div class="alert alert-warning pr-todo-bar"><i class="fa fa-bell"></i> لديك ' + parts.join('، و') +
+                        ' <button type="button" class="btn btn-warning btn-sm btn-action" id="prTodo"><i class="fa fa-filter"></i> اعرضها فقط</button></div>' : '');
+                });
+            },
+            init: function ($c) {
+                $c.on('click', '#prNew', function () { prForm({ kind: kind }); });
+                // شريط واضح فوق لو فيه طلبات مستنية إجراء من المستخدم (موافقة، أو صوت في اللجنة، أو شراء / صرف)
+                $c.find('.page-head').after('<div class="pr-todo"></div>');
+                $c.on('click', '#prTodo', function () {
+                    S.preset = { view: K.view, values: { mine: 'appr', status: '' } };
+                    prListView(kind);
+                });
+            }
         });
         prBadgeRefresh();
     }

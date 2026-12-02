@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v36';
+    var KEY = 'custody-demo-v37';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -247,6 +247,11 @@
         var ec3 = prAdd('expense', 6, 'انتقالات لتركيب جهاز عند عميل', [ex('بنزين', 300, 10), ex('موقف سيارات', 20, 10)], 9);
         $.extend(ec3, { status: 'done', manager_user_id: 10, manager_at: today(-8) + ' 09:00:00', done_by: 13, done_at: today(-5) + ' 13:00:00', done_note: 'صُرف نقدًا' }); vote(ec3, 4); vote(ec3, 11); vote(ec3, 12);
         if (ec1.status === 'manager') { $.extend(ec1, { status: 'committee', manager_user_id: 10, manager_at: today(-1) + ' 10:00:00' }); vote(ec1, 11); }
+        // طلب شراء وافقت عليه اللجنة كلها ومستني علاء (مدير المشتريات) يشتريه، ومصروفات مستنية المحاسب يصرفها
+        var pr5 = prAdd('purchase', 6, 'ماوس ولوحة مفاتيح بدل التالفة', [it('ماوس لاسلكي', 1, 'قطعة', 350), it('لوحة مفاتيح عربي / إنجليزي', 1, 'قطعة', 450)], 4);
+        $.extend(pr5, { status: 'exec', manager_user_id: 10, manager_at: today(-3) + ' 09:00:00' }); vote(pr5, 4); vote(pr5, 11); vote(pr5, 12);
+        var ec5 = prAdd('expense', 8, 'شحن رصيد لخط الاستقبال', [ex('كارت شحن', 100, 2, 'إيصال رقم 7781')], 3);
+        $.extend(ec5, { status: 'exec', manager_user_id: 10, manager_at: today(-2) + ' 10:00:00' }); vote(ec5, 4); vote(ec5, 11); vote(ec5, 12);
         DB.log = [];
         log('إنشاء البيانات التجريبية', null, null, '');
         save();
