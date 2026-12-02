@@ -11,7 +11,14 @@ const HR_OFFBOARD = [
     'handover' => 'تسليم العمل والملفات للمدير المباشر',
     'settlement' => 'التسوية المالية: آخر مرتب ورصيد الإجازات',
 ];
+// أسباب إنهاء الخدمة الافتراضية، وبتتعدّل من «إعدادات الـ HR ← أسباب إنهاء الخدمة»
 const HR_LEAVE_REASONS = ['استقالة', 'انتهاء العقد', 'إنهاء تعاقد من الجمعية', 'أخرى'];
+
+function hr_leave_reasons()
+{
+    $r = json_decode((string)q_val("SELECT v FROM meta WHERE k = 'hr_leave_reasons'"), true);
+    return is_array($r) && $r ? array_values($r) : HR_LEAVE_REASONS;
+}
 
 // نسب التأمين الاجتماعي والصحي من المرتب (بتتظبط من إعدادات الـ HR)
 function hr_rates()
@@ -214,7 +221,7 @@ function hr_org()
         'former' => array_map($map, $former),
         'rates' => can('hr_salary') ? $rates : null,
         'bonus_months' => hr_bonus_months(), 'month' => substr(today(), 0, 7), 'year' => (int)substr(today(), 0, 4),
-        'offboard' => HR_OFFBOARD, 'reasons' => HR_LEAVE_REASONS, 'warn_days' => (int)cfg('hr_contract_warn_days'),
+        'offboard' => HR_OFFBOARD, 'reasons' => hr_leave_reasons(), 'warn_days' => (int)cfg('hr_contract_warn_days'),
     ];
 }
 
@@ -361,6 +368,33 @@ function hr_place()
     return ['ok' => true];
 }
 
+// تعديل قائمة أسباب إنهاء الخدمة (القائمة اللي بتظهر في «إنهاء الخدمة وإخلاء الطرف»)
+function hr_reasons_save()
+{
+    need('hr_leave');
+    $list = [];
+    foreach ((array)in('reasons', []) as $r) {
+        $r = trim(mb_substr(preg_replace('/\s+/u', ' ', (string)$r), 0, 100));
+        if ($r !== '' && !in_array($r, $list, true)) {
+            $list[] = $r;
+        }
+    }
+    if (!$list) {
+        fail('اكتب سببًا واحدًا على الأقل');
+    }
+    if (count($list) > 30) {
+        fail('أقصى عدد 30 سببًا');
+    }
+    $v = json_encode($list, JSON_UNESCAPED_UNICODE);
+    if (q_val("SELECT COUNT(*) FROM meta WHERE k = 'hr_leave_reasons'")) {
+        q("UPDATE meta SET v = ? WHERE k = 'hr_leave_reasons'", [$v]);
+    } else {
+        q("INSERT INTO meta (k, v) VALUES ('hr_leave_reasons', ?)", [$v]);
+    }
+    log_activity('تعديل أسباب إنهاء الخدمة', null, null, implode('، ', $list));
+    return ['ok' => true, 'reasons' => $list];
+}
+
 function hr_rates_save()
 {
     need('hr_settings');
@@ -445,7 +479,7 @@ function hr_leave_start()
         fail('هذا الموظف ليس على رأس العمل أو بدأ إخلاء طرفه بالفعل');
     }
     $reason = in_str('reason', 64);
-    if (!in_array($reason, HR_LEAVE_REASONS, true)) {
+    if (!in_array($reason, hr_leave_reasons(), true)) {
         fail('اختر سبب إنهاء الخدمة');
     }
     $last = in_date('last_day', today());

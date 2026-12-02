@@ -86,7 +86,7 @@
     // كل صفحة تابعة لأنهي قسم وأنهي صلاحية
     var VIEW_ACCESS = { dashboard: ['system', 'system'], custody: ['system', ['system', 'team']], 
         data: ['system', 'excel'], users: ['users', 'users'], log: ['users', 'log'], types: ['system', 'settings'], maintenance: ['system', 'maint'], mycustody: ['portal', 'self'],
-        hrorg: ['hr', 'hr_view'], hrhire: ['hr', 'hr_hire'], hrleave: ['hr', 'hr_leave'], hrsetup: ['hr', ['hr_structure', 'hr_place', 'hr_settings']], hrprofile: ['hr', 'hr_view'],
+        hrorg: ['hr', 'hr_view'], hrhire: ['hr', 'hr_hire'], hrleave: ['hr', 'hr_leave'], hrsetup: ['hr', ['hr_structure', 'hr_place', 'hr_settings', 'hr_leave']], hrprofile: ['hr', 'hr_view'],
         hrpositions: ['hr', 'hr_hire'], hrrate: ['hr', ['hr_rate', 'hr_rate_all', 'hr_incentives']], hrincentives: ['hr', 'hr_incentives'] };
     var SECTION_INFO = {
         system: { icon: 'fa-briefcase', color: '#0093e9', home: 'dashboard', desc: 'كل أصول المؤسسة، والعهد مع الموظفين (تسليم ومرتجع)، ولوحة المتابعة، وإعدادات الأصناف' },
@@ -2511,7 +2511,7 @@
         e = e || { dept_id: S.hrSel || hrRoot().id, title: '', is_manager: 0, notes: '' };
         var html = '<div class="page-head"><h3><i class="fa fa-plus-square-o"></i> الوظائف جاري التعيين</h3><div class="page-actions"><a class="btn btn-default btn-action" href="#hrorg"><i class="fa fa-sitemap"></i> الهيكل التنظيمي</a></div></div>' +
             '<div class="box"><div class="vs-group-label">' + (e.id ? 'تعديل وظيفة' : 'إضافة وظيفة') + '</div>' +
-            '<p class="info-label">الوظيفة مكان في الهيكل لسه مالوش موظف، وبتظهر في الشجرة «جاري التعيين». ولما تعيّن موظف عليها من «تعيين موظف» بتاخد مكانها في الشجرة.</p>' +
+            '<p class="info-label">الوظيفة مكان في الهيكل لم يُعيَّن عليه موظف بعد، وتظهر في الشجرة «جاري التعيين». وعند تعيين موظف عليها من «تعيين موظف» يأخذ مكانها في الشجرة.</p>' +
             '<input type="hidden" id="posId" value="' + (e.id || '') + '"><div class="row hr-add">' +
             fg(3, 'الإدارة / القسم *', '<select class="form-control" id="posDept">' + hrDeptOptions(e.dept_id) + '</select>') +
             fg(3, 'المسمى الوظيفي *', '<input class="form-control" id="posTitle" value="' + esc(e.title) + '" placeholder="مثال: محاسب">') +
@@ -2602,7 +2602,7 @@
     }
 
     // ---------- إعدادات الـ HR: الإدارات، والتسكين، والتأمينات
-    var HR_TABS = [['structure', 'الإدارات والهيكل', 'hr_structure'], ['place', 'تسكين الموظفين', 'hr_place'], ['insurance', 'التأمينات', 'hr_settings'], ['bonus', 'البونس السنوي', 'hr_settings']];
+    var HR_TABS = [['structure', 'الإدارات والهيكل', 'hr_structure'], ['place', 'تسكين الموظفين', 'hr_place'], ['insurance', 'التأمينات', 'hr_settings'], ['bonus', 'البونس السنوي', 'hr_settings'], ['reasons', 'أسباب إنهاء الخدمة', 'hr_leave']];
     views.hrsetup = function () {
         hrView(drawSetup);
         var keepFocus = function (id) { return function () { var $e = $('#' + id); if ($e.length) $e.focus(); }; };
@@ -2627,12 +2627,21 @@
                 var f = $(this).data('place'), data = { employee_id: $(this).closest('tr').data('emp') }, focus = this.id;
                 data[f] = this.type === 'checkbox' ? (this.checked ? 1 : 0) : $(this).val();
                 api('hr.place', data).then(function () { loadLookups(); return current.reload(); }, function () { current.reload(); }).then(keepFocus(focus));
+            }).on('click', '#rsAdd', function () {
+                $('#rsList').append(reasonRow('')); $('#rsList .rs-in:last').focus();
+            }).on('click', '[data-rs-del]', function () { $(this).closest('.rs-row').remove(); })
+            .on('click', '#rsSave', function () {
+                var list = $('#rsList .rs-in').map(function () { return $.trim(this.value); }).get().filter(Boolean), $b = $(this).prop('disabled', true);
+                api('hr.reasons_save', { reasons: list }).then(function () { toast('حُفظت أسباب إنهاء الخدمة'); current.reload(); }).always(function () { $b.prop('disabled', false); });
             }).on('click', '#saveBonus', function () {
                 api('hr.bonus_save', { months: $('#bonusMonths').val() }).then(function () { toast('حُفظ البونس السنوي'); current.reload(); });
             }).on('click', '#saveRates', function () {
                 api('hr.rates_save', { social: $('#rateSocial').val(), health: $('#rateHealth').val() }).then(function () { toast('حُفظت نسب التأمينات'); current.reload(); });
             });
     };
+    function reasonRow(r) {
+        return '<div class="rs-row"><input class="form-control input-sm rs-in" maxlength="100" value="' + esc(r) + '" placeholder="مثال: نقل لجهة أخرى"><button type="button" class="btn btn-danger btn-xs" data-rs-del title="حذف"><i class="fa fa-times"></i></button></div>';
+    }
     function drawSetup() {
         var tabs = HR_TABS.filter(function (t) { return has(t[2]); });
         if (!tabs.some(function (t) { return t[0] === S.hrTab; })) S.hrTab = tabs[0][0];
@@ -2674,6 +2683,12 @@
                             '<td><input class="form-control input-sm" type="number" min="0" step="10" dir="ltr" id="ph' + e.id + '" data-place="health_ins" value="' + (e.health_ins !== null ? e.health_ins : '') + '" placeholder="' + hrNum(e.health) + ' تلقائي"></td>' +
                             '<td class="nowrap"><b>' + hrNum(e.total) + '</b> ج.م</td>' : '') + '</tr>';
                 }).join('') + '</tbody></table></div>';
+        }
+        if (S.hrTab === 'reasons') {
+            html += '<div class="alert alert-info" style="max-width:720px">هذه الأسباب هي التي تظهر في قائمة «السبب» عند بدء إنهاء خدمة موظف من «إنهاء الخدمة وإخلاء الطرف». تعديلها لا يغيّر السبب المسجّل للموظفين الذين خرجوا من قبل.</div>' +
+                '<div id="rsList" class="rs-list">' + (S.hr.reasons || []).map(reasonRow).join('') + '</div>' +
+                '<button type="button" class="btn btn-default btn-sm btn-action" id="rsAdd"><i class="fa fa-plus"></i> إضافة سبب</button> ' +
+                '<button type="button" class="btn btn-success btn-action" id="rsSave"><i class="fa fa-check"></i> حفظ</button>';
         }
         if (S.hrTab === 'bonus') {
             var bm = S.hr.bonus_months;

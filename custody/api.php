@@ -1416,6 +1416,9 @@ function handle($action)
         case 'hr.hire':
             return hr_hire();
 
+        case 'hr.reasons_save':
+            return hr_reasons_save();
+
         case 'hr.position_save':
             return hr_position_save();
 

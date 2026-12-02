@@ -891,6 +891,7 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .org-node.org-top .dn .fa { color: #fff; }
 .org-node.org-top .org-sub { font-size: 11px; opacity: .9; }
 .org-node.org-top.sel { box-shadow: 0 0 0 3px #cfe8fa; }
+.rs-list { max-width: 520px; margin-bottom: 10px; } .rs-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; } .rs-row .rs-in { flex: 1; }
 
 .demo-badge{background:#ff6a00;color:#fff;border-radius:10px;padding:2px 10px;font-size:11px;font-weight:700;margin-left:6px}
 </style>
@@ -2738,6 +2739,8 @@ window.CUSTODY_TYPES = {
     // ------------------------------------------------------------ نظام الـ HR (نفس hr.php)
     var HR_OFFBOARD = { account: 'إغلاق حساب «عهدتي» وحسابات العمل (البريد الإلكتروني، النظام)', handover: 'تسليم العمل والملفات للمدير المباشر', settlement: 'التسوية المالية: آخر مرتب ورصيد الإجازات' };
     var HR_REASONS = ['استقالة', 'انتهاء العقد', 'إنهاء تعاقد من الجمعية', 'أخرى'];
+    // أسباب إنهاء الخدمة: بتتعدّل من إعدادات الـ HR (نفس hr_leave_reasons)
+    function hrReasons() { return DB.hr_reasons && DB.hr_reasons.length ? DB.hr_reasons : HR_REASONS; }
     function hrCan(p) { var u = sessUser(); if (!HR_MONEY && HR_MONEY_PERMS.indexOf(p) >= 0) return false; return u && (u.role === 'admin' || userPerms(u).indexOf(p) >= 0); }
     // نطاق المدير (نفس team_dept_ids و team_employee_ids في hr.php): null = يشوف الكل
     function teamDeptIds() {
@@ -2792,7 +2795,7 @@ window.CUSTODY_TYPES = {
             warn_days: HR_WARN_DAYS,
             employees: DB.employees.filter(function (e) { return +e.active && (!scope || scope.indexOf(e.dept_id) >= 0); }).map(function (e) { return hrRowFull(e, cust); }).sort(function (a, b) { return b.is_manager - a.is_manager || a.name.localeCompare(b.name, 'ar'); }),
             former: DB.employees.filter(function (e) { return !scope && !+e.active; }).reverse().map(function (e) { return hrRowFull(e, cust); }),
-            rates: hrCan('hr_salary') ? $.extend({}, DB.hr_rates) : null, bonus_months: (DB.hr_bonus || {}).months || 2, month: today().slice(0, 7), year: +today().slice(0, 4), offboard: HR_OFFBOARD, reasons: HR_REASONS };
+            rates: hrCan('hr_salary') ? $.extend({}, DB.hr_rates) : null, bonus_months: (DB.hr_bonus || {}).months || 2, month: today().slice(0, 7), year: +today().slice(0, 4), offboard: HR_OFFBOARD, reasons: hrReasons() };
     };
     A['hr.dept_save'] = function (p) {
         var id = +p.id || 0, name = String(p.name || '').trim().slice(0, 100), old = id ? hrDeptRow(id) : null, parent = +p.parent_id || null;
@@ -2880,6 +2883,14 @@ window.CUSTODY_TYPES = {
         return { employee_id: id };
     };
     // الوظائف جاري التعيين (نفس hr_position_save / hr_position_delete)
+    A['hr.reasons_save'] = function (p) {
+        var list = [];
+        (p.reasons || []).forEach(function (r) { r = String(r).replace(/\s+/g, ' ').trim().slice(0, 100); if (r && list.indexOf(r) < 0) list.push(r); });
+        if (!list.length) fail('اكتب سببًا واحدًا على الأقل');
+        if (list.length > 30) fail('أقصى عدد 30 سببًا');
+        DB.hr_reasons = list; log('تعديل أسباب إنهاء الخدمة', null, null, list.join('، '));
+        return { ok: true, reasons: list };
+    };
     A['hr.position_save'] = function (p) {
         var id = +p.id || 0, d = hrDeptRow(+p.dept_id); if (!d) fail('اختر الإدارة');
         var title = str(p.title); if (!title) fail('اكتب المسمى الوظيفي');
@@ -2897,7 +2908,7 @@ window.CUSTODY_TYPES = {
     };
     A['hr.leave_start'] = function (p) {
         var e = byId('employees', p.employee_id); if (!e || !+e.active || e.hr_status !== 'نشط') fail('هذا الموظف ليس على رأس العمل أو بدأ إخلاء طرفه بالفعل');
-        if (HR_REASONS.indexOf(p.reason) < 0) fail('اختر سبب إنهاء الخدمة');
+        if (hrReasons().indexOf(p.reason) < 0) fail('اختر سبب إنهاء الخدمة');
         e.hr_status = 'إخلاء طرف';
         e.hr_offboard = { reason: p.reason, last_day: str(p.last_day, 10) || today(), notes: str(p.notes, 500), checks: { account: false, handover: false, settlement: false }, started_at: now(), started_by: sessUser().name, returned: [] };
         log('بدء إخلاء طرف', 'employee', e.id, e.name + ' — ' + p.reason + ' — آخر يوم ' + e.hr_offboard.last_day);
@@ -3157,7 +3168,7 @@ window.CUSTODY_TYPES = {
         'users.list': 'users', 'users.save': 'users', 'users.set_active': 'users', 'users.delete': 'users', 'log.list': 'log', 'types.list': 'settings', 'types.save': 'settings', 'types.delete': 'settings', 'types.reorder': 'settings',
         'employees.delete': 'hr_place', 'items.delete': 'delete', 'data.import_preview': 'excel', 'data.import_commit': 'excel',
         'employees.save': 'hr_place', 'items.save': 'edit', 'custody.assign': 'edit', 'custody.return': 'edit', 'custody.transfer': 'edit',
-        'hr.org': 'hr_view', 'hr.dept_save': 'hr_structure', 'hr.dept_delete': 'hr_structure', 'hr.place': 'hr_place', 'hr.rates_save': 'hr_settings', 'hr.hire': 'hr_hire', 'hr.position_save': 'hr_hire', 'hr.position_delete': 'hr_hire',
+        'hr.org': 'hr_view', 'hr.dept_save': 'hr_structure', 'hr.dept_delete': 'hr_structure', 'hr.place': 'hr_place', 'hr.rates_save': 'hr_settings', 'hr.hire': 'hr_hire', 'hr.position_save': 'hr_hire', 'hr.reasons_save': 'hr_leave', 'hr.position_delete': 'hr_hire',
         'hr.leave_start': 'hr_leave', 'hr.leave_cancel': 'hr_leave', 'hr.offboard_check': 'hr_leave', 'hr.certify': 'hr_leave',
         'hr.rate_list': 'login', 'hr.rate_save': 'login', 'hr.incentives_list': 'hr_incentives', 'hr.incentive_add': 'hr_incentives', 'hr.incentive_delete': 'hr_incentives', 'hr.bonus_save': 'hr_settings',
         'hr.profile': 'hr_view', 'hr.user_options': 'hr_view', 'hr.link_user': 'hr_place', 'hr.contract_save': 'hr_docs', 'hr.contract_delete': 'hr_docs', 'hr.doc_upload': 'hr_docs', 'hr.doc_delete': 'hr_docs', 'handovers.paper_upload': 'edit' };
@@ -3452,7 +3463,7 @@ window.CUSTODY_TYPES = {
     // كل صفحة تابعة لأنهي قسم وأنهي صلاحية
     var VIEW_ACCESS = { dashboard: ['system', 'system'], custody: ['system', ['system', 'team']], 
         data: ['system', 'excel'], users: ['users', 'users'], log: ['users', 'log'], types: ['system', 'settings'], maintenance: ['system', 'maint'], mycustody: ['portal', 'self'],
-        hrorg: ['hr', 'hr_view'], hrhire: ['hr', 'hr_hire'], hrleave: ['hr', 'hr_leave'], hrsetup: ['hr', ['hr_structure', 'hr_place', 'hr_settings']], hrprofile: ['hr', 'hr_view'],
+        hrorg: ['hr', 'hr_view'], hrhire: ['hr', 'hr_hire'], hrleave: ['hr', 'hr_leave'], hrsetup: ['hr', ['hr_structure', 'hr_place', 'hr_settings', 'hr_leave']], hrprofile: ['hr', 'hr_view'],
         hrpositions: ['hr', 'hr_hire'], hrrate: ['hr', ['hr_rate', 'hr_rate_all', 'hr_incentives']], hrincentives: ['hr', 'hr_incentives'] };
     var SECTION_INFO = {
         system: { icon: 'fa-briefcase', color: '#0093e9', home: 'dashboard', desc: 'كل أصول المؤسسة، والعهد مع الموظفين (تسليم ومرتجع)، ولوحة المتابعة، وإعدادات الأصناف' },
@@ -5877,7 +5888,7 @@ window.CUSTODY_TYPES = {
         e = e || { dept_id: S.hrSel || hrRoot().id, title: '', is_manager: 0, notes: '' };
         var html = '<div class="page-head"><h3><i class="fa fa-plus-square-o"></i> الوظائف جاري التعيين</h3><div class="page-actions"><a class="btn btn-default btn-action" href="#hrorg"><i class="fa fa-sitemap"></i> الهيكل التنظيمي</a></div></div>' +
             '<div class="box"><div class="vs-group-label">' + (e.id ? 'تعديل وظيفة' : 'إضافة وظيفة') + '</div>' +
-            '<p class="info-label">الوظيفة مكان في الهيكل لسه مالوش موظف، وبتظهر في الشجرة «جاري التعيين». ولما تعيّن موظف عليها من «تعيين موظف» بتاخد مكانها في الشجرة.</p>' +
+            '<p class="info-label">الوظيفة مكان في الهيكل لم يُعيَّن عليه موظف بعد، وتظهر في الشجرة «جاري التعيين». وعند تعيين موظف عليها من «تعيين موظف» يأخذ مكانها في الشجرة.</p>' +
             '<input type="hidden" id="posId" value="' + (e.id || '') + '"><div class="row hr-add">' +
             fg(3, 'الإدارة / القسم *', '<select class="form-control" id="posDept">' + hrDeptOptions(e.dept_id) + '</select>') +
             fg(3, 'المسمى الوظيفي *', '<input class="form-control" id="posTitle" value="' + esc(e.title) + '" placeholder="مثال: محاسب">') +
@@ -5968,7 +5979,7 @@ window.CUSTODY_TYPES = {
     }
 
     // ---------- إعدادات الـ HR: الإدارات، والتسكين، والتأمينات
-    var HR_TABS = [['structure', 'الإدارات والهيكل', 'hr_structure'], ['place', 'تسكين الموظفين', 'hr_place'], ['insurance', 'التأمينات', 'hr_settings'], ['bonus', 'البونس السنوي', 'hr_settings']];
+    var HR_TABS = [['structure', 'الإدارات والهيكل', 'hr_structure'], ['place', 'تسكين الموظفين', 'hr_place'], ['insurance', 'التأمينات', 'hr_settings'], ['bonus', 'البونس السنوي', 'hr_settings'], ['reasons', 'أسباب إنهاء الخدمة', 'hr_leave']];
     views.hrsetup = function () {
         hrView(drawSetup);
         var keepFocus = function (id) { return function () { var $e = $('#' + id); if ($e.length) $e.focus(); }; };
@@ -5993,12 +6004,21 @@ window.CUSTODY_TYPES = {
                 var f = $(this).data('place'), data = { employee_id: $(this).closest('tr').data('emp') }, focus = this.id;
                 data[f] = this.type === 'checkbox' ? (this.checked ? 1 : 0) : $(this).val();
                 api('hr.place', data).then(function () { loadLookups(); return current.reload(); }, function () { current.reload(); }).then(keepFocus(focus));
+            }).on('click', '#rsAdd', function () {
+                $('#rsList').append(reasonRow('')); $('#rsList .rs-in:last').focus();
+            }).on('click', '[data-rs-del]', function () { $(this).closest('.rs-row').remove(); })
+            .on('click', '#rsSave', function () {
+                var list = $('#rsList .rs-in').map(function () { return $.trim(this.value); }).get().filter(Boolean), $b = $(this).prop('disabled', true);
+                api('hr.reasons_save', { reasons: list }).then(function () { toast('حُفظت أسباب إنهاء الخدمة'); current.reload(); }).always(function () { $b.prop('disabled', false); });
             }).on('click', '#saveBonus', function () {
                 api('hr.bonus_save', { months: $('#bonusMonths').val() }).then(function () { toast('حُفظ البونس السنوي'); current.reload(); });
             }).on('click', '#saveRates', function () {
                 api('hr.rates_save', { social: $('#rateSocial').val(), health: $('#rateHealth').val() }).then(function () { toast('حُفظت نسب التأمينات'); current.reload(); });
             });
     };
+    function reasonRow(r) {
+        return '<div class="rs-row"><input class="form-control input-sm rs-in" maxlength="100" value="' + esc(r) + '" placeholder="مثال: نقل لجهة أخرى"><button type="button" class="btn btn-danger btn-xs" data-rs-del title="حذف"><i class="fa fa-times"></i></button></div>';
+    }
     function drawSetup() {
         var tabs = HR_TABS.filter(function (t) { return has(t[2]); });
         if (!tabs.some(function (t) { return t[0] === S.hrTab; })) S.hrTab = tabs[0][0];
@@ -6040,6 +6060,12 @@ window.CUSTODY_TYPES = {
                             '<td><input class="form-control input-sm" type="number" min="0" step="10" dir="ltr" id="ph' + e.id + '" data-place="health_ins" value="' + (e.health_ins !== null ? e.health_ins : '') + '" placeholder="' + hrNum(e.health) + ' تلقائي"></td>' +
                             '<td class="nowrap"><b>' + hrNum(e.total) + '</b> ج.م</td>' : '') + '</tr>';
                 }).join('') + '</tbody></table></div>';
+        }
+        if (S.hrTab === 'reasons') {
+            html += '<div class="alert alert-info" style="max-width:720px">هذه الأسباب هي التي تظهر في قائمة «السبب» عند بدء إنهاء خدمة موظف من «إنهاء الخدمة وإخلاء الطرف». تعديلها لا يغيّر السبب المسجّل للموظفين الذين خرجوا من قبل.</div>' +
+                '<div id="rsList" class="rs-list">' + (S.hr.reasons || []).map(reasonRow).join('') + '</div>' +
+                '<button type="button" class="btn btn-default btn-sm btn-action" id="rsAdd"><i class="fa fa-plus"></i> إضافة سبب</button> ' +
+                '<button type="button" class="btn btn-success btn-action" id="rsSave"><i class="fa fa-check"></i> حفظ</button>';
         }
         if (S.hrTab === 'bonus') {
             var bm = S.hr.bonus_months;
