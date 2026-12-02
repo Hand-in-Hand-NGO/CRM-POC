@@ -194,17 +194,17 @@
         sign(r, 'سارة إبراهيم');
         // طلبات صيانة تجريبية من "عهدتي"
         var c2 = DB.custody.filter(function (c) { return c.item_id === 2 && !c.in_handover_id; })[0];
-        DB.maint.push({ id: nextId('maint'), item_id: 2, employee_id: 4, custody_id: c2.id, requested_by: 7, problem: 'بعض أزرار لوحة المفاتيح لا تعمل (حرفا الألف والباء)', priority: 'عادي', status: 'new', response: '', fault: null, expected_days: null, started_at: null, handled_by: null, created_at: today(-1) + ' 10:15:00', updated_at: null, closed_at: null });
+        DB.maint.push({ id: nextId('maint'), item_id: 2, employee_id: 4, custody_id: c2.id, requested_by: 7, problem: 'بعض أزرار لوحة المفاتيح لا تعمل (حرفا الألف والباء)', status: 'new', response: '', fault: null, expected_days: null, started_at: null, handled_by: null, created_at: today(-1) + ' 10:15:00', updated_at: null, closed_at: null });
         // طلب صيانة الـ IT بدأ فيه: الجهاز "جاري الصيانة"
         var c3 = DB.custody.filter(function (c) { return c.item_id === 3 && !c.in_handover_id; })[0];
-        DB.maint.push({ id: nextId('maint'), item_id: 3, employee_id: 5, custody_id: c3.id, requested_by: null, problem: 'الجهاز يتوقف تلقائيًا بعد نصف ساعة من التشغيل', priority: 'عاجل', status: 'in_progress', response: 'الجهاز لدى قسم الـ IT', fault: 'المروحة مسدودة وحرارة الجهاز ترتفع', expected_days: 2, started_at: today(-1) + ' 12:00:00', handled_by: 5, created_at: today(-2) + ' 09:30:00', updated_at: today(-1) + ' 12:00:00', closed_at: null });
+        DB.maint.push({ id: nextId('maint'), item_id: 3, employee_id: 5, custody_id: c3.id, requested_by: null, problem: 'الجهاز يتوقف تلقائيًا بعد نصف ساعة من التشغيل', status: 'in_progress', response: 'الجهاز لدى قسم الـ IT', fault: 'المروحة مسدودة وحرارة الجهاز ترتفع', expected_days: 2, started_at: today(-1) + ' 12:00:00', handled_by: 5, created_at: today(-2) + ' 09:30:00', updated_at: today(-1) + ' 12:00:00', closed_at: null });
         byId('items', 3).status = ST_MAINT;
         // أصناف هالكة ومفقودة علشان المسار يبان كامل
         byId('items', 7).status = ST_SCRAP; byId('items', 9).status = ST_LOST;
         var c1 = DB.custody.filter(function (c) { return c.item_id === 1 && !c.in_handover_id; })[0];
-        DB.maint.push({ id: nextId('maint'), item_id: 1, employee_id: 1, custody_id: c1.id, requested_by: 6, problem: 'البطارية تنفد بسرعة كبيرة', priority: 'عادي', status: 'done', response: 'تم تغيير البطارية', fault: 'البطارية ضعيفة (كفاءتها 40%) وتحتاج إلى تغيير', expected_days: 3, started_at: today(-19) + ' 11:00:00', handled_by: 5, created_at: today(-20) + ' 09:00:00', updated_at: today(-16) + ' 13:00:00', closed_at: today(-16) + ' 13:00:00' });
+        DB.maint.push({ id: nextId('maint'), item_id: 1, employee_id: 1, custody_id: c1.id, requested_by: 6, problem: 'البطارية تنفد بسرعة كبيرة', status: 'done', response: 'تم تغيير البطارية', fault: 'البطارية ضعيفة (كفاءتها 40%) وتحتاج إلى تغيير', expected_days: 3, started_at: today(-19) + ' 11:00:00', handled_by: 5, created_at: today(-20) + ' 09:00:00', updated_at: today(-16) + ' 13:00:00', closed_at: today(-16) + ' 13:00:00' });
         var c8 = DB.custody.filter(function (c) { return c.item_id === 8 && !c.in_handover_id; })[0];
-        DB.maint.push({ id: nextId('maint'), item_id: 8, employee_id: 6, custody_id: c8.id, requested_by: null, problem: 'نظام ويندوز يعيد التشغيل تلقائيًا', priority: 'عاجل', status: 'in_progress', response: 'استلمنا الجهاز، وسنسلّمه بعد إعادة التثبيت', fault: 'نظام ويندوز تالف ويحتاج إلى إعادة تثبيت', expected_days: 2, started_at: today(-4) + ' 12:00:00', handled_by: 5, created_at: today(-5) + ' 09:30:00', updated_at: today(-4) + ' 12:00:00', closed_at: null });
+        DB.maint.push({ id: nextId('maint'), item_id: 8, employee_id: 6, custody_id: c8.id, requested_by: null, problem: 'نظام ويندوز يعيد التشغيل تلقائيًا', status: 'in_progress', response: 'استلمنا الجهاز، وسنسلّمه بعد إعادة التثبيت', fault: 'نظام ويندوز تالف ويحتاج إلى إعادة تثبيت', expected_days: 2, started_at: today(-4) + ' 12:00:00', handled_by: 5, created_at: today(-5) + ' 09:30:00', updated_at: today(-4) + ' 12:00:00', closed_at: null });
         byId('items', 8).status = ST_MAINT;
         DB.log = [];
         log('إنشاء البيانات التجريبية', null, null, '');
@@ -1145,7 +1145,7 @@
                 open_requests: DB.maint.filter(function (m) { return m.custody_id === c.id && (m.status === 'new' || m.status === 'in_progress'); }).length }));
         });
         return { employee: { name: e.name, code: e.code, department: e.department, job_title: e.job_title }, items: items,
-            requests: maintRows(function (m) { return m.employee_id === e.id; }), priorities: ['عادي', 'عاجل'] };
+            requests: maintRows(function (m) { return m.employee_id === e.id; }) };
     };
     A['my.maintenance_add'] = function (p) {
         var e = portalEmployee(), c = byId('custody', p.custody_id);
@@ -1154,9 +1154,9 @@
         var problem = String(p.problem || '').trim().slice(0, 1000);
         if (problem.length < 5) fail('اكتب المشكلة بالتفصيل (5 أحرف على الأقل)');
         if (DB.maint.some(function (m) { return m.custody_id === c.id && (m.status === 'new' || m.status === 'in_progress'); })) fail('يوجد طلب صيانة مفتوح لهذا الجهاز بالفعل، انتظر رد مسؤول العهد');
-        var pr = p.priority === 'عاجل' ? 'عاجل' : 'عادي', id = nextId('maint');
-        DB.maint.push({ id: id, item_id: c.item_id, employee_id: e.id, custody_id: c.id, requested_by: sessUser().id, problem: problem, priority: pr, status: 'new', response: '', fault: null, expected_days: null, started_at: null, handled_by: null, created_at: now(), updated_at: null, closed_at: null });
-        log('طلب صيانة', 'maintenance', id, byId('items', c.item_id).code + ' — ' + e.name + (pr === 'عاجل' ? ' (عاجل)' : ''));
+        var id = nextId('maint');
+        DB.maint.push({ id: id, item_id: c.item_id, employee_id: e.id, custody_id: c.id, requested_by: sessUser().id, problem: problem, status: 'new', response: '', fault: null, expected_days: null, started_at: null, handled_by: null, created_at: now(), updated_at: null, closed_at: null });
+        log('طلب صيانة', 'maintenance', id, byId('items', c.item_id).code + ' — ' + e.name);
         return A['my.custody']();
     };
     A['maint.list'] = function (p) {
@@ -1165,7 +1165,6 @@
             if (st === 'open' && !(m.status === 'new' || m.status === 'in_progress')) return false;
             if (st === 'closed' && !(m.status === 'done' || m.status === 'rejected')) return false;
             if (MAINT_STATUSES[st] && m.status !== st) return false;
-            if (p.priority === 'عاجل' && m.priority !== 'عاجل') return false;
             var e = byId('employees', m.employee_id), it = byId('items', m.item_id);
             return likeOk(p, 'emp', [e.name, e.code]) && likeOk(p, 'code', [it.code]) && likeOk(p, 'serial', [it.serial_no]);
         }).filter(function (r) { return p.late !== '1' || r.late; });

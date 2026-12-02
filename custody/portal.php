@@ -54,7 +54,6 @@ function my_custody()
         'employee' => ['name' => $e['name'], 'code' => $e['code'], 'department' => $e['department'], 'job_title' => $e['job_title']],
         'items' => $items,
         'requests' => maint_rows('m.employee_id = ?', [$e['id']]),
-        'priorities' => ['عادي', 'عاجل'],
     ];
 }
 
@@ -72,15 +71,14 @@ function my_maintenance_add()
     if (q_val('SELECT status FROM items WHERE id = ?', [$c['item_id']]) === ST_SIGN) {
         fail('هذا الجهاز ما زال بانتظار توقيعك على إقرار الاستلام الورقي. بعد أن يرفع مسؤول العهد الإقرار الموقّع يمكنك طلب الصيانة');
     }
-    $priority = in_str('priority', 16) === 'عاجل' ? 'عاجل' : 'عادي';
     if (q_val("SELECT COUNT(*) FROM maintenance_requests WHERE custody_id = ? AND status IN ('new', 'in_progress')", [$c['id']])) {
         fail('يوجد طلب صيانة مفتوح لهذا الجهاز بالفعل، انتظر رد مسؤول العهد');
     }
     $id = insert('maintenance_requests', [
         'item_id' => $c['item_id'], 'employee_id' => $e['id'], 'custody_id' => $c['id'], 'requested_by' => current_user()['id'],
-        'problem' => $problem, 'priority' => $priority, 'status' => 'new', 'created_at' => now(),
+        'problem' => $problem, 'status' => 'new', 'created_at' => now(),
     ]);
-    log_activity('طلب صيانة', 'maintenance', $id, q_val('SELECT code FROM items WHERE id = ?', [$c['item_id']]) . ' — ' . $e['name'] . ($priority === 'عاجل' ? ' (عاجل)' : ''));
+    log_activity('طلب صيانة', 'maintenance', $id, q_val('SELECT code FROM items WHERE id = ?', [$c['item_id']]) . ' — ' . $e['name']);
     return my_custody();
 }
 
@@ -98,9 +96,6 @@ function maint_list()
     } elseif (isset(MAINT_STATUSES[$st])) {
         $where[] = 'm.status = ?';
         $params[] = $st;
-    }
-    if (in_str('priority', 16) === 'عاجل') {
-        $where[] = "m.priority = 'عاجل'";
     }
     like_filter($where, $params, 'emp', ['e.name', 'e.code']);
     like_filter($where, $params, 'code', ['i.code']);

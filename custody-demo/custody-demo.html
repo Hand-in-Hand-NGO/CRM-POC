@@ -1744,17 +1744,17 @@ window.CUSTODY_TYPES = {
         sign(r, 'سارة إبراهيم');
         // طلبات صيانة تجريبية من "عهدتي"
         var c2 = DB.custody.filter(function (c) { return c.item_id === 2 && !c.in_handover_id; })[0];
-        DB.maint.push({ id: nextId('maint'), item_id: 2, employee_id: 4, custody_id: c2.id, requested_by: 7, problem: 'بعض أزرار لوحة المفاتيح لا تعمل (حرفا الألف والباء)', priority: 'عادي', status: 'new', response: '', fault: null, expected_days: null, started_at: null, handled_by: null, created_at: today(-1) + ' 10:15:00', updated_at: null, closed_at: null });
+        DB.maint.push({ id: nextId('maint'), item_id: 2, employee_id: 4, custody_id: c2.id, requested_by: 7, problem: 'بعض أزرار لوحة المفاتيح لا تعمل (حرفا الألف والباء)', status: 'new', response: '', fault: null, expected_days: null, started_at: null, handled_by: null, created_at: today(-1) + ' 10:15:00', updated_at: null, closed_at: null });
         // طلب صيانة الـ IT بدأ فيه: الجهاز "جاري الصيانة"
         var c3 = DB.custody.filter(function (c) { return c.item_id === 3 && !c.in_handover_id; })[0];
-        DB.maint.push({ id: nextId('maint'), item_id: 3, employee_id: 5, custody_id: c3.id, requested_by: null, problem: 'الجهاز يتوقف تلقائيًا بعد نصف ساعة من التشغيل', priority: 'عاجل', status: 'in_progress', response: 'الجهاز لدى قسم الـ IT', fault: 'المروحة مسدودة وحرارة الجهاز ترتفع', expected_days: 2, started_at: today(-1) + ' 12:00:00', handled_by: 5, created_at: today(-2) + ' 09:30:00', updated_at: today(-1) + ' 12:00:00', closed_at: null });
+        DB.maint.push({ id: nextId('maint'), item_id: 3, employee_id: 5, custody_id: c3.id, requested_by: null, problem: 'الجهاز يتوقف تلقائيًا بعد نصف ساعة من التشغيل', status: 'in_progress', response: 'الجهاز لدى قسم الـ IT', fault: 'المروحة مسدودة وحرارة الجهاز ترتفع', expected_days: 2, started_at: today(-1) + ' 12:00:00', handled_by: 5, created_at: today(-2) + ' 09:30:00', updated_at: today(-1) + ' 12:00:00', closed_at: null });
         byId('items', 3).status = ST_MAINT;
         // أصناف هالكة ومفقودة علشان المسار يبان كامل
         byId('items', 7).status = ST_SCRAP; byId('items', 9).status = ST_LOST;
         var c1 = DB.custody.filter(function (c) { return c.item_id === 1 && !c.in_handover_id; })[0];
-        DB.maint.push({ id: nextId('maint'), item_id: 1, employee_id: 1, custody_id: c1.id, requested_by: 6, problem: 'البطارية تنفد بسرعة كبيرة', priority: 'عادي', status: 'done', response: 'تم تغيير البطارية', fault: 'البطارية ضعيفة (كفاءتها 40%) وتحتاج إلى تغيير', expected_days: 3, started_at: today(-19) + ' 11:00:00', handled_by: 5, created_at: today(-20) + ' 09:00:00', updated_at: today(-16) + ' 13:00:00', closed_at: today(-16) + ' 13:00:00' });
+        DB.maint.push({ id: nextId('maint'), item_id: 1, employee_id: 1, custody_id: c1.id, requested_by: 6, problem: 'البطارية تنفد بسرعة كبيرة', status: 'done', response: 'تم تغيير البطارية', fault: 'البطارية ضعيفة (كفاءتها 40%) وتحتاج إلى تغيير', expected_days: 3, started_at: today(-19) + ' 11:00:00', handled_by: 5, created_at: today(-20) + ' 09:00:00', updated_at: today(-16) + ' 13:00:00', closed_at: today(-16) + ' 13:00:00' });
         var c8 = DB.custody.filter(function (c) { return c.item_id === 8 && !c.in_handover_id; })[0];
-        DB.maint.push({ id: nextId('maint'), item_id: 8, employee_id: 6, custody_id: c8.id, requested_by: null, problem: 'نظام ويندوز يعيد التشغيل تلقائيًا', priority: 'عاجل', status: 'in_progress', response: 'استلمنا الجهاز، وسنسلّمه بعد إعادة التثبيت', fault: 'نظام ويندوز تالف ويحتاج إلى إعادة تثبيت', expected_days: 2, started_at: today(-4) + ' 12:00:00', handled_by: 5, created_at: today(-5) + ' 09:30:00', updated_at: today(-4) + ' 12:00:00', closed_at: null });
+        DB.maint.push({ id: nextId('maint'), item_id: 8, employee_id: 6, custody_id: c8.id, requested_by: null, problem: 'نظام ويندوز يعيد التشغيل تلقائيًا', status: 'in_progress', response: 'استلمنا الجهاز، وسنسلّمه بعد إعادة التثبيت', fault: 'نظام ويندوز تالف ويحتاج إلى إعادة تثبيت', expected_days: 2, started_at: today(-4) + ' 12:00:00', handled_by: 5, created_at: today(-5) + ' 09:30:00', updated_at: today(-4) + ' 12:00:00', closed_at: null });
         byId('items', 8).status = ST_MAINT;
         DB.log = [];
         log('إنشاء البيانات التجريبية', null, null, '');
@@ -2695,7 +2695,7 @@ window.CUSTODY_TYPES = {
                 open_requests: DB.maint.filter(function (m) { return m.custody_id === c.id && (m.status === 'new' || m.status === 'in_progress'); }).length }));
         });
         return { employee: { name: e.name, code: e.code, department: e.department, job_title: e.job_title }, items: items,
-            requests: maintRows(function (m) { return m.employee_id === e.id; }), priorities: ['عادي', 'عاجل'] };
+            requests: maintRows(function (m) { return m.employee_id === e.id; }) };
     };
     A['my.maintenance_add'] = function (p) {
         var e = portalEmployee(), c = byId('custody', p.custody_id);
@@ -2704,9 +2704,9 @@ window.CUSTODY_TYPES = {
         var problem = String(p.problem || '').trim().slice(0, 1000);
         if (problem.length < 5) fail('اكتب المشكلة بالتفصيل (5 أحرف على الأقل)');
         if (DB.maint.some(function (m) { return m.custody_id === c.id && (m.status === 'new' || m.status === 'in_progress'); })) fail('يوجد طلب صيانة مفتوح لهذا الجهاز بالفعل، انتظر رد مسؤول العهد');
-        var pr = p.priority === 'عاجل' ? 'عاجل' : 'عادي', id = nextId('maint');
-        DB.maint.push({ id: id, item_id: c.item_id, employee_id: e.id, custody_id: c.id, requested_by: sessUser().id, problem: problem, priority: pr, status: 'new', response: '', fault: null, expected_days: null, started_at: null, handled_by: null, created_at: now(), updated_at: null, closed_at: null });
-        log('طلب صيانة', 'maintenance', id, byId('items', c.item_id).code + ' — ' + e.name + (pr === 'عاجل' ? ' (عاجل)' : ''));
+        var id = nextId('maint');
+        DB.maint.push({ id: id, item_id: c.item_id, employee_id: e.id, custody_id: c.id, requested_by: sessUser().id, problem: problem, status: 'new', response: '', fault: null, expected_days: null, started_at: null, handled_by: null, created_at: now(), updated_at: null, closed_at: null });
+        log('طلب صيانة', 'maintenance', id, byId('items', c.item_id).code + ' — ' + e.name);
         return A['my.custody']();
     };
     A['maint.list'] = function (p) {
@@ -2715,7 +2715,6 @@ window.CUSTODY_TYPES = {
             if (st === 'open' && !(m.status === 'new' || m.status === 'in_progress')) return false;
             if (st === 'closed' && !(m.status === 'done' || m.status === 'rejected')) return false;
             if (MAINT_STATUSES[st] && m.status !== st) return false;
-            if (p.priority === 'عاجل' && m.priority !== 'عاجل') return false;
             var e = byId('employees', m.employee_id), it = byId('items', m.item_id);
             return likeOk(p, 'emp', [e.name, e.code]) && likeOk(p, 'code', [it.code]) && likeOk(p, 'serial', [it.serial_no]);
         }).filter(function (r) { return p.late !== '1' || r.late; });
@@ -5116,10 +5115,10 @@ window.CUSTODY_TYPES = {
                         : '<button class="btn btn-danger btn-sm btn-action" data-maint="' + it.id + '"><i class="fa fa-wrench"></i> طلب صيانة</button>') + '</div></div>';
             }).join('') + '</div>' : '<div class="box-table empty">لا توجد أصناف في عهدتك حاليًا</div>';
             html += '<div class="vs-chart-card my-requests"><div class="vs-group-label"><i class="fa fa-wrench"></i> طلبات الصيانة الخاصة بي</div>' +
-                (d.requests.length ? '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>التاريخ</th><th>الصنف</th><th>المشكلة</th><th>الأولوية</th><th>العطل</th><th>مدة الصيانة المتوقعة</th><th>عدد أيام الصيانة</th><th>الحالة</th><th>رد الصيانة</th></tr></thead><tbody>' +
+                (d.requests.length ? '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>التاريخ</th><th>الصنف</th><th>المشكلة</th><th>العطل</th><th>مدة الصيانة المتوقعة</th><th>عدد أيام الصيانة</th><th>الحالة</th><th>رد الصيانة</th></tr></thead><tbody>' +
                     d.requests.map(function (r) {
                         return '<tr><td class="nowrap">' + dt(r.created_at.slice(0, 10)) + '</td><td>' + esc(r.item_name) + '<br><small class="info-label" dir="ltr">' + esc(r.code) + '</small></td><td class="details-cell">' + esc(r.problem) +
-                            '</td><td>' + (r.priority === 'عاجل' ? '<span class="label label-danger">عاجل</span>' : 'عادي') + '</td><td class="details-cell">' + (r.fault ? esc(r.fault) : '<span class="info-label">لم يُحدَّد بعد</span>') +
+                            '</td><td class="details-cell">' + (r.fault ? esc(r.fault) : '<span class="info-label">لم يُحدَّد بعد</span>') +
                             '</td><td class="nowrap">' + maintPlanCell(r) + '</td><td class="nowrap">' + maintDaysCell(r) + '</td><td>' + maintLabel(r.status, r.status_label) + '</td><td class="details-cell">' +
                             (r.response ? esc(r.response) + '<br><small class="info-label">' + esc(r.handled_by_name || '') + (r.updated_at ? ' — ' + dt(r.updated_at.slice(0, 10)) : '') + '</small>' : '<span class="info-label">لم يُحدَّد بعد</span>') + '</td></tr>';
                     }).join('') + '</tbody></table></div>' : '<div class="info-label">لا توجد طلبات صيانة.</div>') + '</div>';
@@ -5127,16 +5126,13 @@ window.CUSTODY_TYPES = {
             $c.on('click', '[data-maint]', function () {
                 var it = d.items.filter(function (x) { return +x.id === +$(this).data('maint'); }.bind(this))[0];
                 var body = '<form id="maintForm"><p>الجهاز: <b>' + esc(it.item_name) + '</b> <span dir="ltr" class="info-label">' + esc(it.code) + (it.serial_no ? ' — ' + esc(it.serial_no) : '') + '</span></p>' +
-                    '<div class="form-group"><label>المشكلة *</label><textarea class="form-control" name="problem" rows="4" required minlength="5" maxlength="1000" placeholder="اكتب المشكلة بالتفصيل: ماذا يحدث، ومنذ متى"></textarea></div>' +
-                    '<div class="form-group"><label>الأولوية</label><div class="btn-group btn-group-justified f-toggle maint-priority">' +
-                    '<label class="btn btn-default btn-all active"><input type="radio" name="priority" value="عادي" checked> عادي</label><label class="btn btn-default btn-off"><input type="radio" name="priority" value="عاجل"> عاجل (الجهاز متوقف عن العمل)</label></div></div></form>';
+                    '<div class="form-group"><label>المشكلة *</label><textarea class="form-control" name="problem" rows="4" required minlength="5" maxlength="1000" placeholder="اكتب المشكلة بالتفصيل: ماذا يحدث، ومنذ متى"></textarea></div></form>';
                 var $m = modal('<i class="fa fa-wrench"></i> طلب صيانة', body, '<button class="btn btn-danger btn-action" id="btnSave"><i class="fa fa-paper-plane"></i> إرسال لمسؤول العهد</button><button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>');
-                $m.find('.maint-priority').on('change', 'input', function () { $(this).closest('.f-toggle').find('label').removeClass('active'); $(this).closest('label').addClass('active'); });
                 $m.find('#btnSave').on('click', function () {
                     var $f = $m.find('#maintForm');
                     if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
                     var v = formData($f), $b = $(this).prop('disabled', true);
-                    api('my.maintenance_add', { custody_id: it.id, problem: v.problem, priority: v.priority }).then(function () {
+                    api('my.maintenance_add', { custody_id: it.id, problem: v.problem }).then(function () {
                         $m.modal('hide'); toast('أُرسل طلب الصيانة إلى مسؤول العهد'); views.mycustody();
                     }).always(function () { $b.prop('disabled', false); });
                 });
@@ -5150,12 +5146,11 @@ window.CUSTODY_TYPES = {
             title: 'طلبات الصيانة', icon: 'fa-wrench', action: 'maint.list',
             filters:
                 fToggle('status', 'حالة الطلب', [['open', 'جاري الصيانة', 'on'], ['closed', 'تمت الصيانة', 'off'], ['', 'الكل', 'all']], 'open') +
-                fToggle('priority', 'الأولوية', [['', 'الكل', 'all'], ['عاجل', 'العاجل فقط', 'off']], '') +
                 fToggle('late', 'المتأخر عن المدة المتوقعة', [['', 'الكل', 'all'], ['1', 'المتأخر فقط', 'off']], '') +
                 fText('emp', 'الموظف', 'اسم الموظف أو كوده') +
                 fText('code', 'كود الأصل', 'مثال: LT-00012', true) +
                 fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true),
-            head: '<th>#</th><th>تاريخ الطلب</th><th>الموظف</th><th>الصنف</th><th>المشكلة (من الموظف)</th><th>الأولوية</th><th>العطل</th><th>مدة الصيانة المتوقعة</th><th>عدد أيام الصيانة</th><th>الحالة</th><th>إجراءات</th>',
+            head: '<th>#</th><th>تاريخ الطلب</th><th>الموظف</th><th>الصنف</th><th>المشكلة (من الموظف)</th><th>العطل</th><th>مدة الصيانة المتوقعة</th><th>عدد أيام الصيانة</th><th>الحالة</th><th>إجراءات</th>',
             row: function (r) {
                 var acts = '';
                 if (r.status === 'new') acts = '<button class="btn btn-primary btn-xs" data-mop="diagnose" data-id="' + r.id + '"><i class="fa fa-stethoscope"></i> تحديد العطل والمدة</button> <button class="btn btn-default btn-xs" data-mop="reject" data-id="' + r.id + '"><i class="fa fa-ban"></i> رفض</button>';
@@ -5163,7 +5158,7 @@ window.CUSTODY_TYPES = {
                 return '<tr class="' + (r.status === 'new' ? 'row-maint' : r.late ? 'row-late' : '') + '"><td>' + r.id + '</td><td class="nowrap">' + dt(r.created_at.slice(0, 16)) + '</td>' +
                     '<td>' + esc(r.employee_name) + '<br><small class="info-label">' + esc(r.department || '') + '</small></td>' +
                     '<td>' + esc(r.code) + '<br><small>' + esc(r.item_name) + '</small><br><small class="info-label" dir="ltr">' + esc(r.serial_no || '') + '</small></td>' +
-                    '<td class="details-cell">' + esc(r.problem) + '</td><td>' + (r.priority === 'عاجل' ? '<span class="label label-danger">عاجل</span>' : 'عادي') + '</td>' +
+                    '<td class="details-cell">' + esc(r.problem) + '</td>' +
                     '<td class="details-cell">' + (r.fault ? esc(r.fault) : '<span class="info-label">لم يُحدَّد بعد</span>') + (r.response ? '<br><small class="info-label">للموظف: ' + esc(r.response) + '</small>' : '') + '</td>' +
                     '<td class="nowrap">' + maintPlanCell(r) + '</td><td class="nowrap">' + maintDaysCell(r) + '</td>' +
                     '<td>' + maintLabel(r.status, r.status_label) + (r.handled_by_name ? '<br><small class="info-label">' + esc(r.handled_by_name) + '</small>' : '') + '</td>' +

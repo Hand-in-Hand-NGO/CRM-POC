@@ -1800,10 +1800,10 @@
                         : '<button class="btn btn-danger btn-sm btn-action" data-maint="' + it.id + '"><i class="fa fa-wrench"></i> طلب صيانة</button>') + '</div></div>';
             }).join('') + '</div>' : '<div class="box-table empty">لا توجد أصناف في عهدتك حاليًا</div>';
             html += '<div class="vs-chart-card my-requests"><div class="vs-group-label"><i class="fa fa-wrench"></i> طلبات الصيانة الخاصة بي</div>' +
-                (d.requests.length ? '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>التاريخ</th><th>الصنف</th><th>المشكلة</th><th>الأولوية</th><th>العطل</th><th>مدة الصيانة المتوقعة</th><th>عدد أيام الصيانة</th><th>الحالة</th><th>رد الصيانة</th></tr></thead><tbody>' +
+                (d.requests.length ? '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>التاريخ</th><th>الصنف</th><th>المشكلة</th><th>العطل</th><th>مدة الصيانة المتوقعة</th><th>عدد أيام الصيانة</th><th>الحالة</th><th>رد الصيانة</th></tr></thead><tbody>' +
                     d.requests.map(function (r) {
                         return '<tr><td class="nowrap">' + dt(r.created_at.slice(0, 10)) + '</td><td>' + esc(r.item_name) + '<br><small class="info-label" dir="ltr">' + esc(r.code) + '</small></td><td class="details-cell">' + esc(r.problem) +
-                            '</td><td>' + (r.priority === 'عاجل' ? '<span class="label label-danger">عاجل</span>' : 'عادي') + '</td><td class="details-cell">' + (r.fault ? esc(r.fault) : '<span class="info-label">لم يُحدَّد بعد</span>') +
+                            '</td><td class="details-cell">' + (r.fault ? esc(r.fault) : '<span class="info-label">لم يُحدَّد بعد</span>') +
                             '</td><td class="nowrap">' + maintPlanCell(r) + '</td><td class="nowrap">' + maintDaysCell(r) + '</td><td>' + maintLabel(r.status, r.status_label) + '</td><td class="details-cell">' +
                             (r.response ? esc(r.response) + '<br><small class="info-label">' + esc(r.handled_by_name || '') + (r.updated_at ? ' — ' + dt(r.updated_at.slice(0, 10)) : '') + '</small>' : '<span class="info-label">لم يُحدَّد بعد</span>') + '</td></tr>';
                     }).join('') + '</tbody></table></div>' : '<div class="info-label">لا توجد طلبات صيانة.</div>') + '</div>';
@@ -1811,16 +1811,13 @@
             $c.on('click', '[data-maint]', function () {
                 var it = d.items.filter(function (x) { return +x.id === +$(this).data('maint'); }.bind(this))[0];
                 var body = '<form id="maintForm"><p>الجهاز: <b>' + esc(it.item_name) + '</b> <span dir="ltr" class="info-label">' + esc(it.code) + (it.serial_no ? ' — ' + esc(it.serial_no) : '') + '</span></p>' +
-                    '<div class="form-group"><label>المشكلة *</label><textarea class="form-control" name="problem" rows="4" required minlength="5" maxlength="1000" placeholder="اكتب المشكلة بالتفصيل: ماذا يحدث، ومنذ متى"></textarea></div>' +
-                    '<div class="form-group"><label>الأولوية</label><div class="btn-group btn-group-justified f-toggle maint-priority">' +
-                    '<label class="btn btn-default btn-all active"><input type="radio" name="priority" value="عادي" checked> عادي</label><label class="btn btn-default btn-off"><input type="radio" name="priority" value="عاجل"> عاجل (الجهاز متوقف عن العمل)</label></div></div></form>';
+                    '<div class="form-group"><label>المشكلة *</label><textarea class="form-control" name="problem" rows="4" required minlength="5" maxlength="1000" placeholder="اكتب المشكلة بالتفصيل: ماذا يحدث، ومنذ متى"></textarea></div></form>';
                 var $m = modal('<i class="fa fa-wrench"></i> طلب صيانة', body, '<button class="btn btn-danger btn-action" id="btnSave"><i class="fa fa-paper-plane"></i> إرسال لمسؤول العهد</button><button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>');
-                $m.find('.maint-priority').on('change', 'input', function () { $(this).closest('.f-toggle').find('label').removeClass('active'); $(this).closest('label').addClass('active'); });
                 $m.find('#btnSave').on('click', function () {
                     var $f = $m.find('#maintForm');
                     if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
                     var v = formData($f), $b = $(this).prop('disabled', true);
-                    api('my.maintenance_add', { custody_id: it.id, problem: v.problem, priority: v.priority }).then(function () {
+                    api('my.maintenance_add', { custody_id: it.id, problem: v.problem }).then(function () {
                         $m.modal('hide'); toast('أُرسل طلب الصيانة إلى مسؤول العهد'); views.mycustody();
                     }).always(function () { $b.prop('disabled', false); });
                 });
@@ -1834,12 +1831,11 @@
             title: 'طلبات الصيانة', icon: 'fa-wrench', action: 'maint.list',
             filters:
                 fToggle('status', 'حالة الطلب', [['open', 'جاري الصيانة', 'on'], ['closed', 'تمت الصيانة', 'off'], ['', 'الكل', 'all']], 'open') +
-                fToggle('priority', 'الأولوية', [['', 'الكل', 'all'], ['عاجل', 'العاجل فقط', 'off']], '') +
                 fToggle('late', 'المتأخر عن المدة المتوقعة', [['', 'الكل', 'all'], ['1', 'المتأخر فقط', 'off']], '') +
                 fText('emp', 'الموظف', 'اسم الموظف أو كوده') +
                 fText('code', 'كود الأصل', 'مثال: LT-00012', true) +
                 fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true),
-            head: '<th>#</th><th>تاريخ الطلب</th><th>الموظف</th><th>الصنف</th><th>المشكلة (من الموظف)</th><th>الأولوية</th><th>العطل</th><th>مدة الصيانة المتوقعة</th><th>عدد أيام الصيانة</th><th>الحالة</th><th>إجراءات</th>',
+            head: '<th>#</th><th>تاريخ الطلب</th><th>الموظف</th><th>الصنف</th><th>المشكلة (من الموظف)</th><th>العطل</th><th>مدة الصيانة المتوقعة</th><th>عدد أيام الصيانة</th><th>الحالة</th><th>إجراءات</th>',
             row: function (r) {
                 var acts = '';
                 if (r.status === 'new') acts = '<button class="btn btn-primary btn-xs" data-mop="diagnose" data-id="' + r.id + '"><i class="fa fa-stethoscope"></i> تحديد العطل والمدة</button> <button class="btn btn-default btn-xs" data-mop="reject" data-id="' + r.id + '"><i class="fa fa-ban"></i> رفض</button>';
@@ -1847,7 +1843,7 @@
                 return '<tr class="' + (r.status === 'new' ? 'row-maint' : r.late ? 'row-late' : '') + '"><td>' + r.id + '</td><td class="nowrap">' + dt(r.created_at.slice(0, 16)) + '</td>' +
                     '<td>' + esc(r.employee_name) + '<br><small class="info-label">' + esc(r.department || '') + '</small></td>' +
                     '<td>' + esc(r.code) + '<br><small>' + esc(r.item_name) + '</small><br><small class="info-label" dir="ltr">' + esc(r.serial_no || '') + '</small></td>' +
-                    '<td class="details-cell">' + esc(r.problem) + '</td><td>' + (r.priority === 'عاجل' ? '<span class="label label-danger">عاجل</span>' : 'عادي') + '</td>' +
+                    '<td class="details-cell">' + esc(r.problem) + '</td>' +
                     '<td class="details-cell">' + (r.fault ? esc(r.fault) : '<span class="info-label">لم يُحدَّد بعد</span>') + (r.response ? '<br><small class="info-label">للموظف: ' + esc(r.response) + '</small>' : '') + '</td>' +
                     '<td class="nowrap">' + maintPlanCell(r) + '</td><td class="nowrap">' + maintDaysCell(r) + '</td>' +
                     '<td>' + maintLabel(r.status, r.status_label) + (r.handled_by_name ? '<br><small class="info-label">' + esc(r.handled_by_name) + '</small>' : '') + '</td>' +
