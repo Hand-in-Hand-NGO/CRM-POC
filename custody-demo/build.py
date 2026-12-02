@@ -55,7 +55,8 @@ app = replace_once(app, "function hrFileUrl(kind, id) { return 'api.php?action=h
 app = replace_once(app, "function scanUrl(sc, extra) { return 'api.php?action=handovers.scan_file&id=' + sc.id + (extra || ''); }",
                    'function scanUrl(sc, extra) { return DEMO.scanUrl(sc, extra); }')
 js = '\n;\n'.join([read(V / 'jquery.min.js'), read(V / 'bootstrap/js/bootstrap.min.js'), read(V / 'select2/select2.min.js'),
-                    'window.CUSTODY_TYPES = ' + read(APP / 'types.json') + ';', read(ROOT / 'demo-api.js'), app])
+                    'window.CUSTODY_TYPES = ' + read(APP / 'types.json') + ';',
+                    'window.PR_LOGO = "data:image/jpeg;base64,' + base64.b64encode((APP / 'assets/img/pr-logo.jpg').read_bytes()).decode() + '";', read(ROOT / 'demo-api.js'), app])
 
 html = ('<!doctype html>\n<html lang="ar" dir="rtl">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>الأصول الإلكترونية — نسخة تجريبية</title>\n'

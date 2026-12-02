@@ -1797,28 +1797,33 @@
     }
     function money2(v) { return Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 
-    // طباعة طلب شراء (نفس print.php?pr=)
+    // طباعة طلب شراء (نفس print.php?pr=): نفس شكل نموذج طلب الشراء الورقي
     function prPrintHtml(id) {
         var e = esc, r = prRow(prFind(id)), m2 = function (v) { return v === null || v === undefined || v === '' ? '-' : money2(v); };
-        var who = r.employee_name || r.user_name;
+        var DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+        var dayDate = function (d) { var a = d.slice(0, 10).split('-'), w = new Date(+a[0], +a[1] - 1, +a[2]).getDay(); return '<b>' + DAYS[w] + '</b> : <span dir="ltr">' + a[2] + ' / ' + a[1] + ' / ' + a[0] + '</span> م'; };
+        var box = function (on) { return '<span class="prf-box">' + (on ? '✓' : '') + '</span>'; };
+        var rows = r.items.slice(); while (rows.length < 10) rows.push(null);
+        var who = r.employee_name || r.user_name, buy = r.status === 'done', noBuy = r.status === 'rejected' && r.rejected_stage === 'admin';
         return '<div class="print-actions no-print"><button class="btn btn-primary btn-action" onclick="window.print()"><i class="fa fa-print"></i> طباعة</button> <button class="btn btn-default btn-action" onclick="window.close()"><i class="fa fa-times"></i> إغلاق</button></div>' +
-            '<div class="sheet"><div class="sheet-head"><div><div class="sheet-org">Hand in Hand</div><div class="info-label">الأصول الإلكترونية</div></div><h2>طلب شراء</h2><div class="sheet-meta">' +
-            '<div><span class="info-label">رقم الطلب:</span> <b>' + e(r.req_no) + '</b></div><div><span class="info-label">التاريخ:</span> <span class="d">' + e(r.created_at.slice(0, 10)) + '</span></div><div><span class="info-label">الحالة:</span> ' + e(r.status_label) + '</div></div></div>' +
-            '<table class="table table-bordered sheet-info"><tr><td><span class="info-label">مقدم الطلب:</span> <b>' + e(who) + '</b></td><td><span class="info-label">الكود:</span> ' + e(r.employee_code || '-') + '</td><td><span class="info-label">الإدارة:</span> ' + e(r.department || '-') + '</td></tr>' +
-            '<tr><td><span class="info-label">الوظيفة:</span> ' + e(r.job_title || '-') + '</td><td><span class="info-label">مطلوب قبل:</span> <span class="d">' + e(r.needed_by || '-') + '</span></td><td>' +
-            (r.maint_id ? '<span class="info-label">مرتبط بطلب الصيانة:</span> #' + r.maint_id + ' — ' + e((r.maint_item_code || '') + ' ' + (r.maint_item_name || '')) : '&nbsp;') + '</td></tr></table>' +
-            '<p><span class="info-label">الغرض من الطلب:</span> ' + e(r.purpose).replace(/\n/g, '<br>') + '</p>' +
-            '<table class="table table-bordered table-condensed sheet-items"><thead><tr><th>#</th><th>الصنف المطلوب</th><th>الكمية</th><th>الوحدة</th><th>السعر التقديري</th><th>الإجمالي التقديري</th><th>ملاحظات</th></tr></thead><tbody>' +
-            r.items.map(function (i, n) { return '<tr><td>' + (n + 1) + '</td><td>' + e(i.description) + '</td><td>' + (Math.round(i.qty * 100) / 100) + '</td><td>' + e(i.unit || '-') + '</td><td>' + m2(i.est_price) + '</td><td>' + (i.est_price === null || i.est_price === '' ? '-' : m2(i.qty * i.est_price)) + '</td><td>' + e(i.notes || '') + '</td></tr>'; }).join('') +
-            '</tbody><tfoot><tr><th colspan="5">الإجمالي التقديري (' + r.items.length + ' صنف)</th><th>' + (r.total ? m2(r.total) : '-') + '</th><th></th></tr></tfoot></table>' +
-            (r.manager_at || r.done_at || r.rejected_at ? '<table class="table table-bordered table-condensed">' +
-                (r.manager_at ? '<tr><td class="info-label" style="width:28%">موافقة المدير المباشر</td><td>' + e(r.manager_user_name) + ' — <span class="d">' + r.manager_at.slice(0, 10) + '</span>' + (r.manager_note ? ' — ' + e(r.manager_note) : '') + '</td></tr>' : '') +
-                (r.done_at ? '<tr><td class="info-label">التنفيذ</td><td>' + e(r.done_by_name) + ' — <span class="d">' + r.done_at.slice(0, 10) + '</span>' + (r.done_note ? ' — ' + e(r.done_note) : '') + '</td></tr>' : '') +
-                (r.rejected_at ? '<tr><td class="info-label">الرفض</td><td>' + e(r.rejected_by_name) + ' — <span class="d">' + r.rejected_at.slice(0, 10) + '</span> — ' + e(r.reject_reason) + '</td></tr>' : '') + '</table>' : '') +
-            '<div class="sheet-signs"><div><div class="info-label">مقدم الطلب</div><div class="sig-line"></div><div>' + e(who) + '</div></div>' +
-            '<div><div class="info-label">المدير المباشر</div><div class="sig-line"></div><div>' + e(r.manager_user_name || r.managers.join(' / ')) + '</div></div>' +
-            '<div><div class="info-label">اعتماد الإدارة</div><div class="sig-line"></div></div>' +
-            '<div><div class="info-label">المشتريات (التنفيذ)</div><div class="sig-line"></div><div>' + e(r.done_by_name || '') + '</div></div></div></div>';
+            '<div class="sheet prf"><div class="prf-head"><div><div class="prf-title">طلب شراء رقم ( <span dir="ltr">' + e(r.req_no) + '</span> )</div>' +
+            '<div>تاريخ تقديم الطلب يوم ' + dayDate(r.created_at) + ' &nbsp;&nbsp; الساعة <span class="d">' + r.created_at.slice(11, 16) + '</span></div></div><img class="prf-logo" src="' + (window.PR_LOGO || '') + '" alt=""></div>' +
+            '<table class="table table-bordered table-condensed prf-table"><thead><tr><th style="width:5%">م</th><th style="width:33%">البيان</th><th style="width:9%">الكمية</th><th style="width:11%">تكلفة الوحدة</th><th style="width:15%">التكلفة التقديرية الإجمالية</th><th>ملاحظات</th></tr></thead><tbody>' +
+            rows.map(function (i, n) {
+                return '<tr><td><b>' + (n + 1) + '</b></td>' + (i ? '<td>' + e(i.description) + (i.unit ? ' <small class="info-label">(' + e(i.unit) + ')</small>' : '') + '</td><td>' + (Math.round(i.qty * 100) / 100) + '</td><td>' + m2(i.est_price) + '</td><td>' +
+                    (i.est_price === null || i.est_price === '' ? '-' : m2(i.qty * i.est_price)) + '</td><td>' + e(i.notes || '') + '</td>' : '<td></td><td></td><td></td><td></td><td></td>') + '</tr>';
+            }).join('') + '</tbody>' + (r.total ? '<tfoot><tr><th colspan="4">الإجمالي التقديري</th><th>' + m2(r.total) + '</th><th></th></tr></tfoot>' : '') + '</table>' +
+            '<p class="prf-line"><span class="info-label">الغرض من الطلب:</span> ' + e(r.purpose).replace(/\n/g, '<br>') + (r.maint_id ? ' <small class="info-label">(مرتبط بطلب الصيانة #' + r.maint_id + ' — ' + e(r.maint_item_code || '') + ')</small>' : '') + '</p>' +
+            '<p class="prf-line">الطلبات المذكورة بعاليه سيتم الاحتياج إليها في موعد يوم ' + (r.needed_by ? dayDate(r.needed_by) : '........... : &nbsp; / &nbsp; / ' + today().slice(0, 4) + ' م') + ' من تاريخ الطلب.</p>' +
+            '<div class="prf-req"><div>مقدم الطلب : <b>' + e(who) + '</b></div><div>القسم : <b>' + e(r.department || '...........................') + '</b></div></div>' +
+            '<div class="prf-req"><div>توقيع مدير الإدارة : ......................................' + (r.manager_at ? '<br><small class="info-label">وافق عليه في النظام: ' + e(r.manager_user_name) + ' — <span class="d">' + r.manager_at.slice(0, 10) + '</span></small>' : '') + '</div></div>' +
+            '<p class="prf-note"><b>ملحوظة:</b> تُقدَّم الطلبات قبل وقت الاستلام بأسبوع على الأقل حتى يتسنى استخراج الشيك وعمل عروض الأسعار وتنفيذ الشراء.<br><u>الطلبات التي تُقدَّم بنهاية اليوم تُحتسب المدة من اليوم التالي، ولا يُحتسب يوما الجمعة والسبت من المدة.</u></p>' +
+            '<div class="prf-cut">هذا الجزء خاص بالإدارة</div><div class="prf-sub">الشؤون المالية والإدارية</div>' +
+            '<table class="prf-checks"><tr><td>' + box(false) + ' يوجد في الموازنة</td><td>' + box(false) + ' يوجد بالمخازن</td><td>' + box(buy) + ' يتم الشراء</td></tr>' +
+            '<tr><td>' + box(false) + ' لا يوجد في الموازنة</td><td>' + box(false) + ' يتم الشراء من بند آخر ..........................</td><td>' + box(noBuy) + ' لا يتم الشراء</td></tr></table>' +
+            (r.done_at || noBuy ? '<p class="prf-line"><small class="info-label">' + (r.done_at ? 'تم التنفيذ: ' + e(r.done_by_name) + ' — ' + r.done_at.slice(0, 10) + (r.done_note ? ' — ' + e(r.done_note) : '') : 'سبب عدم الشراء: ' + e(r.reject_reason)) + '</small></p>' : '') +
+            '<div class="sheet-signs prf-signs"><div><div class="info-label">المشتريات</div><div class="sig-line"></div></div><div><div class="info-label">الحسابات</div><div class="sig-line"></div></div>' +
+            '<div><div class="info-label">المدير الإداري</div><div class="sig-line"></div></div><div><div class="info-label">المدير التنفيذي</div><div class="sig-line"></div></div></div></div>';
     }
     function printHtml(p) {
         if (p.pr) return prPrintHtml(p.pr);

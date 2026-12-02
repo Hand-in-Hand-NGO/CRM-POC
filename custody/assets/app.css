@@ -601,3 +601,21 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .pr-steps li .fa { color: #b5bcc6; } .pr-steps li.done .fa { color: #31c860; }
 .pr-items td { vertical-align: middle !important; }
 .maint-prs { margin-top: 6px; font-size: 12px; }
+/* نموذج طلب الشراء المطبوع (نفس النموذج الورقي) */
+.prf { font-size: 13px; }
+.prf-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.prf-title { font-weight: 700; font-size: 18px; margin-bottom: 6px; }
+.prf-logo { width: 100px; height: 100px; object-fit: contain; }
+.prf-table th { background: #d9d9d9 !important; text-align: center; vertical-align: middle !important; }
+.prf-table td { height: 26px; }
+.prf-line { margin: 8px 0; }
+.prf-req { display: flex; gap: 40px; margin: 8px 0; }
+.prf-req > div { flex: 1; }
+.prf-note { font-size: 11px; margin-top: 10px; }
+.prf-cut { border-top: 2px dashed #333; border-bottom: 2px dashed #333; text-align: center; font-weight: 700; margin: 14px 0 10px; padding: 3px 0; }
+.prf-sub { font-weight: 700; margin-bottom: 6px; }
+.prf-checks { width: 100%; margin-bottom: 10px; }
+.prf-checks td { padding: 5px 0; }
+.prf-box { display: inline-block; width: 18px; height: 18px; border: 1px solid #333; vertical-align: middle; margin-left: 6px; text-align: center; line-height: 16px; font-weight: 700; }
+.prf-signs { margin-top: 40px; }
+@media print { .prf-table th { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

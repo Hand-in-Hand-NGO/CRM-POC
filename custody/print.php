@@ -18,62 +18,75 @@ if (!empty($_GET['pr'])) {
     $r = $rows[0];
     $money = function ($v) { return $v === null ? '-' : number_format((float)$v, 2); };
     page_head('طلب شراء ' . $r['req_no']);
+    // نفس شكل نموذج طلب الشراء الورقي المعتمد في المؤسسة
+    $days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+    $dayDate = function ($d) use ($days) {
+        $t = strtotime(substr($d, 0, 10));
+        return '<b>' . $days[(int)date('w', $t)] . '</b> : <span dir="ltr">' . date('d / m / Y', $t) . '</span> م';
+    };
+    $qty = function ($q) { return rtrim(rtrim(number_format($q, 2, '.', ''), '0'), '.'); };
+    $box = function ($on) { return '<span class="prf-box">' . ($on ? '✓' : '') . '</span>'; };
+    $rows = $r['items'];
+    while (count($rows) < 10) {
+        $rows[] = null;
+    }
+    $who = $r['employee_name'] ?: $r['user_name'];
+    $buy = $r['status'] === 'done';
+    $noBuy = $r['status'] === 'rejected' && $r['rejected_stage'] === 'admin';
     ?>
 <body class="print-page">
 <div class="print-actions no-print">
     <button class="btn btn-primary btn-action" onclick="window.print()"><i class="fa fa-print"></i> طباعة</button>
     <button class="btn btn-default btn-action" onclick="window.close()"><i class="fa fa-times"></i> إغلاق</button>
 </div>
-<div class="sheet">
-    <div class="sheet-head">
+<div class="sheet prf">
+    <div class="prf-head">
         <div>
-            <div class="sheet-org"><?= h(cfg('org_name')) ?></div>
-            <div class="info-label"><?= h(cfg('app_name')) ?></div>
+            <div class="prf-title">طلب شراء رقم ( <span dir="ltr"><?= h($r['req_no']) ?></span> )</div>
+            <div>تاريخ تقديم الطلب يوم <?= $dayDate($r['created_at']) ?> &nbsp;&nbsp; الساعة <span class="d"><?= h(substr($r['created_at'], 11, 5)) ?></span></div>
         </div>
-        <h2>طلب شراء</h2>
-        <div class="sheet-meta">
-            <div><span class="info-label">رقم الطلب:</span> <b><?= h($r['req_no']) ?></b></div>
-            <div><span class="info-label">التاريخ:</span> <span class="d"><?= h(substr($r['created_at'], 0, 10)) ?></span></div>
-            <div><span class="info-label">الحالة:</span> <?= h($r['status_label']) ?></div>
-        </div>
+        <img class="prf-logo" src="assets/img/pr-logo.jpg" alt="">
     </div>
-    <table class="table table-bordered sheet-info">
-        <tr>
-            <td><span class="info-label">مقدم الطلب:</span> <b><?= h($r['employee_name'] ?: $r['user_name']) ?></b></td>
-            <td><span class="info-label">الكود:</span> <?= h($r['employee_code'] ?: '-') ?></td>
-            <td><span class="info-label">الإدارة:</span> <?= h($r['department'] ?: '-') ?></td>
-        </tr>
-        <tr>
-            <td><span class="info-label">الوظيفة:</span> <?= h($r['job_title'] ?: '-') ?></td>
-            <td><span class="info-label">مطلوب قبل:</span> <span class="d"><?= h($r['needed_by'] ?: '-') ?></span></td>
-            <td><?php if ($r['maint_id']): ?><span class="info-label">مرتبط بطلب الصيانة:</span> #<?= (int)$r['maint_id'] ?> — <?= h($r['maint_item_code'] . ' ' . $r['maint_item_name']) ?><?php else: ?>&nbsp;<?php endif; ?></td>
-        </tr>
-    </table>
-    <p><span class="info-label">الغرض من الطلب:</span> <?= nl2br(h($r['purpose'])) ?></p>
-    <table class="table table-bordered table-condensed sheet-items">
-        <thead><tr><th>#</th><th>الصنف المطلوب</th><th>الكمية</th><th>الوحدة</th><th>السعر التقديري</th><th>الإجمالي التقديري</th><th>ملاحظات</th></tr></thead>
+    <table class="table table-bordered table-condensed prf-table">
+        <thead><tr><th style="width:5%">م</th><th style="width:33%">البيان</th><th style="width:9%">الكمية</th><th style="width:11%">تكلفة الوحدة</th><th style="width:15%">التكلفة التقديرية الإجمالية</th><th>ملاحظات</th></tr></thead>
         <tbody>
-        <?php foreach ($r['items'] as $n => $it): ?>
-            <tr>
-                <td><?= $n + 1 ?></td><td><?= h($it['description']) ?></td><td><?= h(rtrim(rtrim(number_format($it['qty'], 2, '.', ''), '0'), '.')) ?></td><td><?= h($it['unit'] ?: '-') ?></td>
-                <td><?= $money($it['est_price']) ?></td><td><?= $it['est_price'] === null ? '-' : $money($it['qty'] * $it['est_price']) ?></td><td><?= h($it['notes'] ?: '') ?></td>
+        <?php foreach ($rows as $n => $it): ?>
+            <tr><td><b><?= $n + 1 ?></b></td>
+                <?php if ($it): ?>
+                    <td><?= h($it['description']) ?><?= $it['unit'] ? ' <small class="info-label">(' . h($it['unit']) . ')</small>' : '' ?></td><td><?= h($qty($it['qty'])) ?></td>
+                    <td><?= $money($it['est_price']) ?></td><td><?= $it['est_price'] === null ? '-' : $money($it['qty'] * $it['est_price']) ?></td><td><?= h($it['notes'] ?: '') ?></td>
+                <?php else: ?><td></td><td></td><td></td><td></td><td></td><?php endif; ?>
             </tr>
         <?php endforeach; ?>
         </tbody>
-        <tfoot><tr><th colspan="5">الإجمالي التقديري (<?= count($r['items']) ?> صنف)</th><th><?= $r['total'] ? $money($r['total']) : '-' ?></th><th></th></tr></tfoot>
+        <?php if ($r['total']): ?><tfoot><tr><th colspan="4">الإجمالي التقديري</th><th><?= $money($r['total']) ?></th><th></th></tr></tfoot><?php endif; ?>
     </table>
-    <?php if ($r['manager_at'] || $r['done_at'] || $r['rejected_at']): ?>
-    <table class="table table-bordered table-condensed">
-        <?php if ($r['manager_at']): ?><tr><td class="info-label" style="width:28%">موافقة المدير المباشر</td><td><?= h($r['manager_user_name']) ?> — <span class="d"><?= h(substr($r['manager_at'], 0, 10)) ?></span><?= $r['manager_note'] ? ' — ' . h($r['manager_note']) : '' ?></td></tr><?php endif; ?>
-        <?php if ($r['done_at']): ?><tr><td class="info-label">التنفيذ</td><td><?= h($r['done_by_name']) ?> — <span class="d"><?= h(substr($r['done_at'], 0, 10)) ?></span><?= $r['done_note'] ? ' — ' . h($r['done_note']) : '' ?></td></tr><?php endif; ?>
-        <?php if ($r['rejected_at']): ?><tr><td class="info-label">الرفض</td><td><?= h($r['rejected_by_name']) ?> — <span class="d"><?= h(substr($r['rejected_at'], 0, 10)) ?></span> — <?= h($r['reject_reason']) ?></td></tr><?php endif; ?>
+    <p class="prf-line"><span class="info-label">الغرض من الطلب:</span> <?= nl2br(h($r['purpose'])) ?><?php if ($r['maint_id']): ?> <small class="info-label">(مرتبط بطلب الصيانة #<?= (int)$r['maint_id'] ?> — <?= h($r['maint_item_code']) ?>)</small><?php endif; ?></p>
+    <p class="prf-line">الطلبات المذكورة بعاليه سيتم الاحتياج إليها في موعد يوم <?= $r['needed_by'] ? $dayDate($r['needed_by']) : '........... : &nbsp; / &nbsp; / ' . date('Y') . ' م' ?> من تاريخ الطلب.</p>
+    <div class="prf-req">
+        <div>مقدم الطلب : <b><?= h($who) ?></b></div>
+        <div>القسم : <b><?= h($r['department'] ?: '...........................') ?></b></div>
+    </div>
+    <div class="prf-req">
+        <div>توقيع مدير الإدارة : ......................................
+            <?php if ($r['manager_at']): ?><br><small class="info-label">وافق عليه في النظام: <?= h($r['manager_user_name']) ?> — <span class="d"><?= h(substr($r['manager_at'], 0, 10)) ?></span></small><?php endif; ?></div>
+    </div>
+    <p class="prf-note"><b>ملحوظة:</b> تُقدَّم الطلبات قبل وقت الاستلام بأسبوع على الأقل حتى يتسنى استخراج الشيك وعمل عروض الأسعار وتنفيذ الشراء.<br>
+        <u>الطلبات التي تُقدَّم بنهاية اليوم تُحتسب المدة من اليوم التالي، ولا يُحتسب يوما الجمعة والسبت من المدة.</u></p>
+    <div class="prf-cut">هذا الجزء خاص بالإدارة</div>
+    <div class="prf-sub">الشؤون المالية والإدارية</div>
+    <table class="prf-checks">
+        <tr><td><?= $box(false) ?> يوجد في الموازنة</td><td><?= $box(false) ?> يوجد بالمخازن</td><td><?= $box($buy) ?> يتم الشراء</td></tr>
+        <tr><td><?= $box(false) ?> لا يوجد في الموازنة</td><td><?= $box(false) ?> يتم الشراء من بند آخر ..........................</td><td><?= $box($noBuy) ?> لا يتم الشراء</td></tr>
     </table>
+    <?php if ($r['done_at'] || ($r['rejected_at'] && $r['rejected_stage'] === 'admin')): ?>
+        <p class="prf-line"><small class="info-label"><?= $r['done_at'] ? 'تم التنفيذ: ' . h($r['done_by_name']) . ' — ' . h(substr($r['done_at'], 0, 10)) . ($r['done_note'] ? ' — ' . h($r['done_note']) : '') : 'سبب عدم الشراء: ' . h($r['reject_reason']) ?></small></p>
     <?php endif; ?>
-    <div class="sheet-signs">
-        <div><div class="info-label">مقدم الطلب</div><div class="sig-line"></div><div><?= h($r['employee_name'] ?: $r['user_name']) ?></div></div>
-        <div><div class="info-label">المدير المباشر</div><div class="sig-line"></div><div><?= h($r['manager_user_name'] ?: implode(' / ', $r['managers'])) ?></div></div>
-        <div><div class="info-label">اعتماد الإدارة</div><div class="sig-line"></div></div>
-        <div><div class="info-label">المشتريات (التنفيذ)</div><div class="sig-line"></div><div><?= h($r['done_by_name'] ?: '') ?></div></div>
+    <div class="sheet-signs prf-signs">
+        <div><div class="info-label">المشتريات</div><div class="sig-line"></div></div>
+        <div><div class="info-label">الحسابات</div><div class="sig-line"></div></div>
+        <div><div class="info-label">المدير الإداري</div><div class="sig-line"></div></div>
+        <div><div class="info-label">المدير التنفيذي</div><div class="sig-line"></div></div>
     </div>
 </div>
 </body>
