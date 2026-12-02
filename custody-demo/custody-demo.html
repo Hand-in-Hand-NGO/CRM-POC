@@ -1525,7 +1525,7 @@ window.CUSTODY_TYPES = {
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v28';
+    var KEY = 'custody-demo-v29';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -1644,7 +1644,7 @@ window.CUSTODY_TYPES = {
             [8, 'خدمة العملاء', 1], [9, 'الاستقبال', 2], [10, 'الموارد البشرية', 1]].map(function (d) { return { id: d[0], name: d[1], parent_id: d[2] }; });
         db.seq.depts = 10;
         db.hr_rates = { social: 18.75, health: 4 };
-        [['هشام عبد الرحمن', 'المدير التنفيذي', 'الإدارة العليا'], ['نهى سمير', 'مدير الموارد البشرية', 'الموارد البشرية'], ['باسم رمزي', 'مدير العمليات', 'العمليات'], ['هاني مجدي', '', '']].forEach(function (x, i) {
+        [['هشام عبد الرحمن', 'المدير التنفيذي', 'الإدارة العليا'], ['نهى سمير', 'مدير الموارد البشرية', 'الموارد البشرية'], ['باسم رمزي', 'مدير العمليات', 'العمليات'], ['هاني مجدي', 'موظف استقبال', 'الاستقبال']].forEach(function (x, i) {
             db.employees.push({ id: 8 + i, code: 'E00' + (8 + i), name: x[0], national_id: '', department: x[2], job_title: x[1], branch: 'القاهرة', phone: '', email: '', active: 1, notes: '', created_at: now() });
         });
         db.seq.employees = 11;
@@ -5481,9 +5481,6 @@ window.CUSTODY_TYPES = {
             }).join('');
         }).join('');
         // الموظفين اللي لسه ماتسكنوش بيظهروا تحت أعلى الشجرة
-        var unplaced = d.parent_id === null && show !== 'inactive' ? S.hr.employees.filter(function (e) { return !e.dept_id; }) : [];
-        if (unplaced.length) rows += '<tr class="hr-sub"><td colspan="' + cols + '">لم يُسكَّنوا في إدارة بعد' + (has('hr_place') ? ' — <a href="#hrsetup" data-hr-setup-tab="place">سكّنهم</a>' : '') + '</td></tr>' +
-            unplaced.map(function (e) { return '<tr class="warning"><td><a href="#" data-hr-emp="' + e.id + '"><b>' + esc(e.name) + '</b></a></td><td colspan="' + (cols - 1) + '" class="info-label">' + (e.username ? 'حساب: <span dir="ltr">' + esc(e.username) + '</span> — ' : '') + 'غير مسكَّن</td></tr>'; }).join('');
         var people = src.filter(function (e) { return ids.indexOf(e.dept_id) >= 0; }), t = hrCost(people);
         var showBtn = function (v, txt, cls) { return '<button type="button" class="btn btn-sm btn-' + (show === v ? cls : 'default') + '" data-hr-show="' + v + '">' + txt + '</button>'; };
         html += '<div class="box box-table"><div class="table-toolbar"><span class="records"><b>' + esc(d.name) + '</b> — ' + people.length + ' موظف ' +

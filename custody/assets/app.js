@@ -2120,9 +2120,6 @@
             }).join('');
         }).join('');
         // الموظفين اللي لسه ماتسكنوش بيظهروا تحت أعلى الشجرة
-        var unplaced = d.parent_id === null && show !== 'inactive' ? S.hr.employees.filter(function (e) { return !e.dept_id; }) : [];
-        if (unplaced.length) rows += '<tr class="hr-sub"><td colspan="' + cols + '">لم يُسكَّنوا في إدارة بعد' + (has('hr_place') ? ' — <a href="#hrsetup" data-hr-setup-tab="place">سكّنهم</a>' : '') + '</td></tr>' +
-            unplaced.map(function (e) { return '<tr class="warning"><td><a href="#" data-hr-emp="' + e.id + '"><b>' + esc(e.name) + '</b></a></td><td colspan="' + (cols - 1) + '" class="info-label">' + (e.username ? 'حساب: <span dir="ltr">' + esc(e.username) + '</span> — ' : '') + 'غير مسكَّن</td></tr>'; }).join('');
         var people = src.filter(function (e) { return ids.indexOf(e.dept_id) >= 0; }), t = hrCost(people);
         var showBtn = function (v, txt, cls) { return '<button type="button" class="btn btn-sm btn-' + (show === v ? cls : 'default') + '" data-hr-show="' + v + '">' + txt + '</button>'; };
         html += '<div class="box box-table"><div class="table-toolbar"><span class="records"><b>' + esc(d.name) + '</b> — ' + people.length + ' موظف ' +
