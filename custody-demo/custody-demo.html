@@ -1840,7 +1840,9 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
     }
 
     var DB = null;
-    function load() { try { DB = JSON.parse(localStorage.getItem(KEY)); } catch (e) { DB = null; } if (!DB) seed(); rebuildTypes(); }
+    // لو المتصفح مش سامح بالتخزين (زي العرض جوه تطبيق أو iframe محمي) البيانات بتفضل في الذاكرة طول ما الصفحة مفتوحة
+    var STORAGE_OK = (function () { try { localStorage.setItem('__demo_t', '1'); localStorage.removeItem('__demo_t'); return true; } catch (e) { return false; } })();
+    function load() { var d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) { d = null; } if (d) DB = d; else if (!DB) seed(); rebuildTypes(); }
     function rebuildTypes() { TYPES = {}; DB.types.forEach(function (t) { TYPES[t.key] = t.def; }); }
     function save() { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { /* التخزين غير متاح: تبقى البيانات في الذاكرة */ } }
     function nextId(t) { DB.seq[t] = (DB.seq[t] || 0) + 1; return DB.seq[t]; }
@@ -3441,14 +3443,20 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
                 $(window).trigger('hashchange');
             };
         },
-        reset: function () { try { localStorage.removeItem(KEY); } catch (e) { } seed(); location.hash = ''; location.reload(); },
+        reset: function () { try { localStorage.removeItem(KEY); } catch (e) { } DB = null; seed(); location.hash = ''; DEMO.reload(); },
+        // إعادة تحميل: لو التخزين شغال بنعمل reload عادي، ولو لأ بندخل النظام من جديد من غير ما الصفحة تتمسح من الذاكرة
+        reload: function () {
+            if (STORAGE_OK) { location.reload(); return; }
+            $('#modal').modal('hide');
+            if (window.__appBoot) window.__appBoot().then(function () { $(document).trigger('demo:reloaded'); });
+        },
         // «جرّب باسم»: تبديل المستخدم في النسخة التجريبية علشان تشوف نفس الطلب من عند كل واحد في الدورة
         switchUser: function (uid) {
             load();
             var u = byId('users', uid); if (!u || !+u.active) return;
             var page = location.hash;
             DB.sess = { uid: u.id, imp: null, imp_started: null, ended: null }; save();
-            location.hash = page; location.reload();
+            location.hash = page; DEMO.reload();
         },
         personas: function () {
             load();
@@ -3595,7 +3603,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
 jQuery(function ($) {
     var $s = $('#demoUser'); if (!$s.length) return;
     var fill = function () { $s.html(DEMO.personas().map(function (p) { return '<option value="' + p.id + '"' + (p.current ? ' selected' : '') + '>' + $('<div>').text(p.label).html() + '</option>'; }).join('')); };
-    fill(); $(window).on('hashchange', fill);
+    fill(); $(window).on('hashchange', fill); $(document).on('demo:reloaded', fill);
 });
 
 
@@ -5308,7 +5316,7 @@ jQuery(function ($) {
             }
             if (!u) return;
             if (act === 'edit') return userForm(u.id);
-            if (act === 'switch') return confirmBox('ستدخل النظام باسم "' + u.name + '" وبصلاحياته فقط. متابعة؟').then(function () { api('auth.impersonate', { id: u.id }).then(function () { location.hash = 'home'; location.reload(); }); });
+            if (act === 'switch') return confirmBox('ستدخل النظام باسم "' + u.name + '" وبصلاحياته فقط. متابعة؟').then(function () { api('auth.impersonate', { id: u.id }).then(function () { location.hash = 'home'; DEMO.reload(); }); });
             if (act === 'active') return confirmBox((+u.active ? 'إيقاف' : 'تفعيل') + ' حساب «' + u.name + '»؟').then(function () { api('users.set_active', { id: u.id, active: +u.active ? 0 : 1 }).then(function () { toast(+u.active ? 'أُوقف الحساب' : 'فُعّل الحساب'); load(); }); });
             if (act === 'delete') return confirmBox('حذف حساب «' + u.name + '» نهائيًا؟ (إذا استُخدم الحساب على النظام فلن يُحذف، ويمكنك إيقافه)').then(function () { api('users.delete', { id: u.id }).then(function () { toast('حُذف الحساب'); load(); }); });
         }).on('click', '[data-upage]', function (e) { e.preventDefault(); if ($(this).parent().hasClass('disabled')) return; U.page = +$(this).data('upage'); draw(); })
@@ -6469,7 +6477,7 @@ jQuery(function ($) {
             case 'user-edit': userForm(id); break;
             case 'user-impersonate':
                 confirmBox('ستدخل النظام باسم "' + $t.data('name') + '" وبصلاحياته فقط. متابعة؟').then(function () {
-                    api('auth.impersonate', { id: id }).then(function () { location.hash = 'dashboard'; location.reload(); });
+                    api('auth.impersonate', { id: id }).then(function () { location.hash = 'dashboard'; DEMO.reload(); });
                 });
                 break;
             case 'item-restore':
@@ -6575,7 +6583,7 @@ jQuery(function ($) {
             S.csrf = d.csrf;
             if (!S.user || SESS.expired) return;
             if (!d.user) { sessionExpired(d.session.message); return; }
-            if (!sameIdentity(d)) { location.reload(); return; }
+            if (!sameIdentity(d)) { DEMO.reload(); return; }
             sessionSync(d.session);
             if (d.user.role !== S.user.role || String(d.user.perms) !== String(S.user.perms)) {
                 toast('تم تغيير صلاحيات حسابك، وتم تحديث الصفحة على الصلاحيات الجديدة', 'warning');
@@ -6698,6 +6706,7 @@ jQuery(function ($) {
     $(window).on('online focus', syncCheck);
     setInterval(sessionTick, 1000);
 
+    window.__appBoot = boot;
     function boot() {
         return api('auth.me', null, 'GET').then(function (d) {
             S.csrf = d.csrf;
@@ -6742,10 +6751,10 @@ jQuery(function ($) {
         }, function (msg) { $('#loginError').text(msg).show(); });
     });
 
-    $('#btnLogout').on('click', function () { api('auth.logout', {}).then(function () { location.hash = ''; location.reload(); }); });
+    $('#btnLogout').on('click', function () { api('auth.logout', {}).then(function () { location.hash = ''; DEMO.reload(); }); });
     $('#btnStopImp').on('click', function () {
         $(this).prop('disabled', true);
-        api('auth.stop_impersonation', {}).then(function () { location.hash = 'users'; location.reload(); }, function () { $('#btnStopImp').prop('disabled', false); });
+        api('auth.stop_impersonation', {}).then(function () { location.hash = 'users'; DEMO.reload(); }, function () { $('#btnStopImp').prop('disabled', false); });
     });
     $('#btnChangePw').on('click', function () { passwordDialog(false); });
     $('#sidebarToggle').on('click', function () { $('body').toggleClass('sidebar-open'); });

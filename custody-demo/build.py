@@ -52,6 +52,9 @@ body = replace_once(body, '<div class="header-user">',
 app = read(APP / 'assets/app.js')
 app = replace_once(app, "function openPrint(url) { window.open(url, '_blank'); }", 'function openPrint(url) { DEMO.print(url); }')
 app = replace_once(app, 'window.location = exportUrl(', 'DEMO.go = exportUrl(')
+# الديمو ممكن يشتغل من غير تخزين في المتصفح: إعادة التحميل بتدخل النظام من جديد من غير ما البيانات اللي في الذاكرة تضيع
+app = app.replace('location.reload()', 'DEMO.reload()')
+app = replace_once(app, '    function boot() {', '    window.__appBoot = boot;\n    function boot() {')
 app = replace_once(app, "function hrFileUrl(kind, id) { return 'api.php?action=hr.file&kind=' + kind + '&id=' + id; }",
                    'function hrFileUrl(kind, id) { return DEMO.hrFileUrl(kind, id); }')
 app = replace_once(app, "function scanUrl(sc, extra) { return 'api.php?action=handovers.scan_file&id=' + sc.id + (extra || ''); }",

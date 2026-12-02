@@ -248,7 +248,9 @@
     }
 
     var DB = null;
-    function load() { try { DB = JSON.parse(localStorage.getItem(KEY)); } catch (e) { DB = null; } if (!DB) seed(); rebuildTypes(); }
+    // لو المتصفح مش سامح بالتخزين (زي العرض جوه تطبيق أو iframe محمي) البيانات بتفضل في الذاكرة طول ما الصفحة مفتوحة
+    var STORAGE_OK = (function () { try { localStorage.setItem('__demo_t', '1'); localStorage.removeItem('__demo_t'); return true; } catch (e) { return false; } })();
+    function load() { var d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) { d = null; } if (d) DB = d; else if (!DB) seed(); rebuildTypes(); }
     function rebuildTypes() { TYPES = {}; DB.types.forEach(function (t) { TYPES[t.key] = t.def; }); }
     function save() { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { /* التخزين غير متاح: تبقى البيانات في الذاكرة */ } }
     function nextId(t) { DB.seq[t] = (DB.seq[t] || 0) + 1; return DB.seq[t]; }
@@ -1849,14 +1851,20 @@
                 $(window).trigger('hashchange');
             };
         },
-        reset: function () { try { localStorage.removeItem(KEY); } catch (e) { } seed(); location.hash = ''; location.reload(); },
+        reset: function () { try { localStorage.removeItem(KEY); } catch (e) { } DB = null; seed(); location.hash = ''; DEMO.reload(); },
+        // إعادة تحميل: لو التخزين شغال بنعمل reload عادي، ولو لأ بندخل النظام من جديد من غير ما الصفحة تتمسح من الذاكرة
+        reload: function () {
+            if (STORAGE_OK) { location.reload(); return; }
+            $('#modal').modal('hide');
+            if (window.__appBoot) window.__appBoot().then(function () { $(document).trigger('demo:reloaded'); });
+        },
         // «جرّب باسم»: تبديل المستخدم في النسخة التجريبية علشان تشوف نفس الطلب من عند كل واحد في الدورة
         switchUser: function (uid) {
             load();
             var u = byId('users', uid); if (!u || !+u.active) return;
             var page = location.hash;
             DB.sess = { uid: u.id, imp: null, imp_started: null, ended: null }; save();
-            location.hash = page; location.reload();
+            location.hash = page; DEMO.reload();
         },
         personas: function () {
             load();
@@ -2003,6 +2011,6 @@
 jQuery(function ($) {
     var $s = $('#demoUser'); if (!$s.length) return;
     var fill = function () { $s.html(DEMO.personas().map(function (p) { return '<option value="' + p.id + '"' + (p.current ? ' selected' : '') + '>' + $('<div>').text(p.label).html() + '</option>'; }).join('')); };
-    fill(); $(window).on('hashchange', fill);
+    fill(); $(window).on('hashchange', fill); $(document).on('demo:reloaded', fill);
 });
 
