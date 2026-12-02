@@ -304,6 +304,10 @@ function items_query()
         $where[] = 'i.status = ?';
         $params[] = $st;
     }
+    if (($cond = in_str('condition', 32)) !== '') {
+        $where[] = 'i.item_condition = ?';
+        $params[] = $cond;
+    }
     $where = implode(' AND ', $where);
     $rows = array_map(function ($r) {
         return array_merge($r, life_info($r));
@@ -318,7 +322,7 @@ function items_query()
         LEFT JOIN handovers hi ON hi.id = c.in_handover_id
         WHERE $where ORDER BY i.id DESC", $params)));
     $rows = spec_filter($rows);
-    // فلتر الإهلاك: alert = قرب يخلص أو خلص، soon، expired، none = من غير عمر افتراضي
+    // فلتر العمر الافتراضي: alert = قرب يخلص أو خلص، soon، expired، none = من غير عمر افتراضي
     $life = in_str('life', 16);
     if ($life !== '') {
         $rows = array_values(array_filter($rows, function ($r) use ($life) {
@@ -1571,12 +1575,12 @@ function handle($action)
                 $rows = array_map(function ($r) use ($specCells) {
                     $lifeText = ['ok' => 'سليم', 'soon' => 'قارب على الانتهاء', 'expired' => 'انتهى', 'none' => ''][$r['life_state']];
                     return array_merge([$r['code'], $r['name']], $specCells($r),
-                        [$r['purchase_date'], $r['value'], $r['life_months'], $r['life_end'], $lifeText, $r['book_value'],
+                        [$r['purchase_date'], $r['value'], $r['life_months'], $r['life_end'], $lifeText,
                             $r['item_condition'], $r['status'], $r['holder_name'] ? $r['holder_name'] . ($r['holder_department'] ? ' — ' . $r['holder_department'] : '') : 'لا يوجد (ملكية المؤسسة)',
                             $r['assigned_at'], $r['out_doc_no'], $r['location'], $r['notes']]);
                 }, items_query());
                 csv_out('items-' . today() . '.csv', array_merge(['كود الأصل', 'الصنف'], $specHeads,
-                    ['تاريخ الشراء', 'القيمة', 'العمر الافتراضي (شهور)', 'نهاية العمر الافتراضي', 'حالة الإهلاك', 'القيمة الدفترية الحالية',
+                    ['تاريخ الشراء', 'القيمة', 'العمر الافتراضي (شهور)', 'نهاية العمر الافتراضي', 'حالة العمر الافتراضي',
                         'الحالة الفنية', 'الحالة', 'العهدة', 'تاريخ التسليم', 'سند التسليم', 'المكان', 'ملاحظات']), $rows);
             }
             if ($what === 'employees') {

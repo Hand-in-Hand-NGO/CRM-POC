@@ -697,17 +697,6 @@ form.filters .spec-filters .filter-item { max-width: none; }
 .table tbody tr.row-lost > td { background: #eceef1 !important; color: #8a9099; }
 .table tbody tr.row-lost > td a { color: #6c737d; }
 .table tbody tr.row-lost > td .label:not(.st-lost) { opacity: .6; }
-.status-path { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; background: #fff; border: 1px solid var(--hih-box-border); border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; }
-.status-path .sp-main, .status-path .sp-end { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.status-path .sp-end { margin-right: auto; padding-right: 14px; border-right: 1px dashed var(--hih-box-border); }
-.status-path .sp-arrow { color: #b5bcc6; }
-.sp-step { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 20px; color: #fff !important; text-decoration: none !important; opacity: .9; border: 2px solid transparent; }
-.sp-step:hover { opacity: 1; }
-.sp-step b { font-size: 15px; }
-.sp-step span { font-size: 12.5px; }
-.sp-step.active { opacity: 1; border-color: #1d2733; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
-.sp-end .sp-step { padding: 4px 10px; }
-@media (max-width: 767px) { .status-path .sp-end { margin-right: 0; padding-right: 0; border-right: 0; } }
 .st-sign { background: #7b5ea7; }
 .sign-steps { background: #f4f0fa; border: 1px solid #d9cdee; border-right: 5px solid #7b5ea7; border-radius: 10px; padding: 10px 14px; margin: 10px 0; color: #4a3570; }
 .sign-steps ol { margin: 6px 0; padding-right: 20px; }
@@ -922,6 +911,9 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .org-tree li.dim:hover > .org-node, .org-tree li.dim:hover > ul { opacity: .8; }
 .org-tree li.on-path > ul > li > .org-person, .org-tree li.on-path > ul > li > .org-mgrs { opacity: .6; }
 .org-tree li.dim li.dim > .org-node, .org-tree li.dim li.dim > ul { opacity: 1; }
+
+/* زرار «إضافة <الصنف>» تحت الفلاتر في تبويب الصنف */
+.tab-action { margin: -4px 0 12px; }
 
 .demo-badge{background:#ff6a00;color:#fff;border-radius:10px;padding:2px 10px;font-size:11px;font-weight:700;margin-left:6px}
 </style>
@@ -1602,7 +1594,7 @@ window.CUSTODY_TYPES = {
     var DEPT_COLORS = ['#0093e9', '#31c860', '#ff6a00', '#7b5ea7', '#f96a74', '#13a8a8', '#c99a06', '#5a6b7b', '#e91e63', '#3f51b5'];
     var SECTIONS = { system: 'نظام الأصول', hr: 'نظام الـ HR', users: 'المستخدمين', portal: 'عهدتي' };
     var HR_SUBPERMS = ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export', 'hr_settings'];
-    var MAINT_STATUSES = { 'new': 'جديد', in_progress: 'جاري التنفيذ', done: 'تم الإصلاح', rejected: 'مرفوض' };
+    var MAINT_STATUSES = { 'new': 'جاري الصيانة', in_progress: 'جاري الصيانة', done: 'تمت الصيانة', rejected: 'مرفوض' };
     // نسخة من غير فلوس في الـ HR (نفس 'hr_money' => false): صلاحيات الفلوس مش موجودة لأي حد
     var HR_MONEY = false, HR_MONEY_PERMS = ['hr_salary', 'hr_settings'];
     function permsAvailable() { var o = {}; Object.keys(PERMS).forEach(function (k) { if (HR_MONEY || HR_MONEY_PERMS.indexOf(k) < 0) o[k] = PERMS[k]; }); return o; }
@@ -2003,21 +1995,19 @@ window.CUSTODY_TYPES = {
         }).sort(function (a, b) { return a.name.localeCompare(b.name, 'ar'); });
     }
 
-    // نفس life_info في lib.php: الإهلاك بالقسط الثابت والتنبيه قبل نهاية العمر الافتراضي
+    // نفس life_info في lib.php: الوقت المتبقي من العمر الافتراضي والتنبيه قبل نهاية العمر الافتراضي
     var LIFE_WARN_MONTHS = 3;
     function addMonths(ds, n) { var a = ds.split('-'); var d = new Date(+a[0], +a[1] - 1 + n, +a[2]); return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2) + '-' + pad(d.getDate(), 2); }
     function dayNum(ds) { var a = ds.split('-'); return Date.UTC(+a[0], +a[1] - 1, +a[2]) / 864e5; }
     function lifeInfo(i) {
         var typeLife = +((TYPES[i.type] || {}).life_months || 0), life = +(i.useful_life_months || 0) || typeLife;
         var out = { life_months: life || null, life_from_type: !+(i.useful_life_months || 0) && typeLife > 0, life_state: 'none', life_start: null, life_end: null,
-            life_days_left: null, life_pct: null, book_value: null, monthly_depreciation: null, life_alert: false };
+            life_days_left: null, life_pct: null, life_alert: false };
         if (!life) return out;
         var start = i.purchase_date || String(i.created_at).slice(0, 10), end = addMonths(start, life), t = dayNum(today());
         var t0 = dayNum(start), t1 = dayNum(end), pct = t1 > t0 ? Math.min(1, Math.max(0, (t - t0) / (t1 - t0))) : 1, left = Math.round(t1 - t);
         var state = left <= 0 ? 'expired' : (t >= dayNum(addMonths(end, -LIFE_WARN_MONTHS)) ? 'soon' : 'ok');
-        var v = i.value === null || i.value === undefined || i.value === '' ? null : +i.value;
         return $.extend(out, { life_state: state, life_start: start, life_end: end, life_days_left: left, life_pct: Math.round(pct * 100),
-            book_value: v === null ? null : Math.round(v * (1 - pct) * 100) / 100, monthly_depreciation: v === null ? null : Math.round(v / life * 100) / 100,
             life_alert: (state === 'soon' || state === 'expired') && [ST_SCRAP, ST_LOST].indexOf(i.status) < 0 });
     }
 
@@ -2040,6 +2030,7 @@ window.CUSTODY_TYPES = {
             if (p.kind === 'custody' && ASSIGNED.indexOf(r.status) < 0) return false;
             if (p.status && r.status !== p.status) return false;
             if (p.location && r.location !== p.location) return false;
+            if (p.condition && r.item_condition !== p.condition) return false;
             if (p.department && r.holder_department !== p.department) return false;
             if (p.ack && (!r.custody_id || !ackOk(r.out_ack_at, r._out_paper, p.ack))) return false;
             if (p.from && (!r.assigned_at || r.assigned_at < p.from)) return false;
@@ -2403,8 +2394,8 @@ window.CUSTODY_TYPES = {
             csv('custody-' + today() + '.csv', ['رقم سند التسليم', 'كود الموظف', 'الموظف', 'القسم', 'كود الأصل', 'الصنف'].concat(specHeads, ['القيمة', 'تاريخ التسليم', 'الحالة عند التسليم', 'توقيع الموظف', 'تاريخ المرتجع', 'الحالة عند المرتجع', 'رقم سند المرتجع', 'حالة العهدة الحالية']),
                 specFilter(custodyRows(p), p).map(function (r) { return [r.out_doc_no, r.employee_code, r.employee_name, r.department, r.code, r.item_name].concat(specCells(r), [r.value, r.assigned_at, r.condition_out, ackText(r.out_ack_at, r.out_paper_on), r.returned_at, r.condition_in, r.in_doc_no, r.item_status]); }));
         } else if (p.what === 'items') {
-            csv('items-' + today() + '.csv', ['كود الأصل', 'الصنف'].concat(specHeads, ['تاريخ الشراء', 'القيمة', 'العمر الافتراضي (شهور)', 'نهاية العمر الافتراضي', 'حالة الإهلاك', 'القيمة الدفترية الحالية', 'الحالة الفنية', 'الحالة', 'العهدة', 'تاريخ التسليم', 'سند التسليم', 'المكان', 'ملاحظات']),
-                specFilter(itemRows(p), p).map(function (r) { return [r.code, r.name].concat(specCells(r), [r.purchase_date, r.value, r.life_months, r.life_end, { ok: 'سليم', soon: 'قارب على الانتهاء', expired: 'انتهى', none: '' }[r.life_state], r.book_value, r.item_condition, r.status, r.holder_name ? r.holder_name + (r.holder_department ? ' — ' + r.holder_department : '') : 'لا يوجد (ملكية المؤسسة)', r.assigned_at, r.out_doc_no, r.location, r.notes]); }));
+            csv('items-' + today() + '.csv', ['كود الأصل', 'الصنف'].concat(specHeads, ['تاريخ الشراء', 'القيمة', 'العمر الافتراضي (شهور)', 'نهاية العمر الافتراضي', 'حالة العمر الافتراضي', 'الحالة الفنية', 'الحالة', 'العهدة', 'تاريخ التسليم', 'سند التسليم', 'المكان', 'ملاحظات']),
+                specFilter(itemRows(p), p).map(function (r) { return [r.code, r.name].concat(specCells(r), [r.purchase_date, r.value, r.life_months, r.life_end, { ok: 'سليم', soon: 'قارب على الانتهاء', expired: 'انتهى', none: '' }[r.life_state], r.item_condition, r.status, r.holder_name ? r.holder_name + (r.holder_department ? ' — ' + r.holder_department : '') : 'لا يوجد (ملكية المؤسسة)', r.assigned_at, r.out_doc_no, r.location, r.notes]); }));
         } else {
             csv('employees-' + today() + '.csv', ['الكود', 'الاسم', 'الرقم القومي', 'القسم', 'الوظيفة', 'الفرع', 'الموبايل', 'البريد', 'الحالة', 'عدد أصناف العهدة', 'قيمة العهدة'],
                 employeeRows(p).map(function (r) { return [r.code, r.name, r.national_id, r.department, r.job_title, r.branch, r.phone, r.email, +r.active ? 'نشط' : 'موقوف', r.active_count, r.active_value]; }));
@@ -2722,6 +2713,7 @@ window.CUSTODY_TYPES = {
         var st = str(p.status, 16);
         return maintRows(function (m) {
             if (st === 'open' && !(m.status === 'new' || m.status === 'in_progress')) return false;
+            if (st === 'closed' && !(m.status === 'done' || m.status === 'rejected')) return false;
             if (MAINT_STATUSES[st] && m.status !== st) return false;
             if (p.priority === 'عاجل' && m.priority !== 'عاجل') return false;
             var e = byId('employees', m.employee_id), it = byId('items', m.item_id);
@@ -3728,6 +3720,7 @@ window.CUSTODY_TYPES = {
                     : (cfg.tabs ? '<div class="spec-filters-wrap"></div>' : '')) + '<div class="filter-actions"><button class="btn btn-success btn-action" type="submit"><span class="glyphicon glyphicon-search"></span> بحث</button>' +
                 ' <button class="btn btn-danger btn-action" type="reset"><i class="fa fa-times"></i> مسح الكل</button></div></form></div></div>';
         }
+        if (cfg.tabAction) html += '<div class="tab-action"></div>';
         html += '<div class="box box-table"><div class="table-toolbar"><span class="records"></span><span class="toolbar-extra">' + (cfg.toolbar || '') + '</span></div>' +
             '<div class="table-scroll"><table class="table table-bordered table-hover data-table"><thead><tr></tr></thead><tbody></tbody></table></div>' +
             '<div class="pager-wrap"></div></div>';
@@ -3759,6 +3752,7 @@ window.CUSTODY_TYPES = {
             vis.forEach(function (t) { var g = typeDef(t).group || ''; if (gOrder.indexOf(g) < 0) gOrder.push(g); });
             vis = vis.slice().sort(function (a, b) { return gOrder.indexOf(typeDef(a).group || '') - gOrder.indexOf(typeDef(b).group || '') || vis.indexOf(a) - vis.indexOf(b); });
             var groups = vis.map(function (t) { return typeDef(t).group || ''; }), multiGroup = gOrder.length > 1;
+            if (cfg.tabAction) { var ta = cfg.tabAction(tab); $c.find('.tab-action').html(ta).toggle(!!ta); }
             $c.find('.type-tabs').html((single ? '' : btn('', 'fa-th-large', 'الكل')) + vis.map(function (t, i) {
                 return (multiGroup && (i === 0 || groups[i] !== groups[i - 1]) ? '<span class="tab-group">' + esc(groups[i] || 'أخرى') + '</span>' : '') + btn(t, typeDef(t).icon, typeDef(t).plural);
             }).join(''));
@@ -3989,23 +3983,26 @@ window.CUSTODY_TYPES = {
         var check = canEdit() ? '<th><input type="checkbox" class="check-all"></th>' : '';
         current = listView({
             title: 'الأصول', icon: 'fa-cubes', action: 'items.list', tabs: true,
-            actions: canEdit() ? '<button class="btn btn-success btn-action" data-act="assign"><i class="fa fa-share"></i> تسليم عهدة</button> ' + activeKeys().map(function (t) {
-                return '<button class="btn btn-primary btn-action" data-act="item-edit" data-type="' + t + '"><i class="fa fa-plus"></i> إضافة ' + esc(typeDef(t).label) + '</button>';
-            }).join(' ') : '',
+            actions: canEdit() ? '<button class="btn btn-success btn-action" data-act="assign"><i class="fa fa-share"></i> تسليم عهدة</button>' : '',
+            // زرار «إضافة <الصنف>» بيظهر تحت الفلاتر لما تفتح تبويب الصنف نفسه، مش زرار لكل صنف فوق
+            tabAction: function (t) {
+                return canEdit() && t ? '<button class="btn btn-primary btn-action" data-act="item-edit" data-type="' + t + '"><i class="fa fa-plus"></i> إضافة ' + esc(typeDef(t).label) + '</button>' : '';
+            },
+            // الظاهر فلترين بس: الموظف والإدارة. والباقي فلتر لكل عمود من أعمدة الجدول جوه «المزيد من الفلاتر»
             filters:
-                fToggle('kind', 'العهدة', [['', 'الكل', 'all'], ['custody', 'مع موظفين', 'on'], ['org', 'لا يوجد (ملكية المؤسسة)', 'off']], ''),
+                fText('holder', 'الموظف', 'اسم الموظف أو كوده') +
+                fSelect('department', 'الإدارة', options(S.lookups.departments, '', 'كل الإدارات')),
             moreFilters:
                 fText('code', 'كود الأصل', 'مثال: LT-00012', true) +
                 fText('item', 'الصنف', 'الماركة أو الموديل أو أي مواصفة') +
                 fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true) +
-                fSelect('status', 'الحالة', options(S.meta.statuses, '', 'كل الحالات')) +
-                fText('holder', 'الموظف', 'اسم الموظف أو كوده') +
-                fSelect('department', 'القسم', options(S.lookups.departments, '', 'كل الأقسام')) +
-                fText('doc', 'رقم السند', 'سند التسليم أو المرتجع', true) +
-                ackToggle() +
-                fSelect('location', 'المكان / المخزن', options(S.lookups.locations, '', 'كل الأماكن')) +
                 lifeToggle() +
-                fDates('تاريخ التسليم'),
+                fSelect('condition', 'الحالة الفنية', options(S.meta.conditions, '', 'كل الحالات الفنية')) +
+                fSelect('status', 'الحالة', options(S.meta.statuses, '', 'كل الحالات')) +
+                fDates('تاريخ التسليم') +
+                fText('doc', 'سند التسليم', 'رقم السند', true) +
+                ackToggle() +
+                fToggle('kind', 'العهدة', [['', 'الكل', 'all'], ['custody', 'مع موظفين', 'on'], ['org', 'لا يوجد (ملكية المؤسسة)', 'off']], ''),
             toolbar: (canEdit() ? '<button class="btn btn-warning btn-sm btn-action" data-act="return-selected"><i class="fa fa-undo"></i> مرتجع المحدد</button> ' +
                 '<button class="btn btn-primary btn-sm btn-action" data-act="transfer-selected"><i class="fa fa-random"></i> نقل المحدد لموظف آخر</button> ' : '') +
                 '<button class="btn btn-success btn-sm btn-action" data-export="items"><i class="fa fa-file-excel-o"></i> Excel</button>',
@@ -4035,27 +4032,6 @@ window.CUSTODY_TYPES = {
             },
             init: function ($c) {
                 $c.on('change', '.check-all', function () { $c.find('.row-check:not(:disabled)').prop('checked', this.checked); });
-                // مسار الحالة: عدد الأصول في كل حالة، وبالضغط بيفلتر الجدول
-                $c.find('.page-head').after('<div class="status-path"></div>');
-                var drawPath = function () {
-                    api('items.status_counts', null, 'GET', true).then(function (n) {
-                        var cur = $c.find('form.filters [name=status]').val() || '';
-                        var step = function (s) {
-                            var x = STATUS_STYLE[s];
-                            return '<a class="sp-step ' + x[0] + (cur === s ? ' active' : '') + '" href="#" data-sp="' + esc(s) + '"><i class="fa ' + x[1] + '"></i><b>' + (n[s] || 0) + '</b><span>' + esc(s) + '</span></a>';
-                        };
-                        $c.find('.status-path').html('<div class="sp-main">' + step(ST.store) + '<i class="fa fa-arrow-left sp-arrow"></i>' + step(ST.sign) +
-                            '<i class="fa fa-arrow-left sp-arrow"></i>' + step(ST.service) +
-                            '<i class="fa fa-exchange sp-arrow"></i>' + step(ST.maint) + '</div><div class="sp-end"><span class="info-label">بالمرتجع يعود إلى المخزن، أو:</span>' + step(ST.scrap) + step(ST.lost) + '</div>');
-                    });
-                };
-                drawPath();
-                $c.on('click', '.sp-step[data-sp]', function (e) {
-                    e.preventDefault();
-                    var s = $(this).data('sp'), $s = $c.find('form.filters [name=status]');
-                    $s.val($s.val() === s ? '' : s).trigger('change');
-                });
-                $c.on('change', 'form.filters [name=status]', function () { setTimeout(drawPath); });
             }
         });
     };
@@ -4166,7 +4142,7 @@ window.CUSTODY_TYPES = {
                 return '<button type="button" class="' + (c === t.color ? 'active' : '') + '" data-color="' + c + '" style="background:' + c + '"></button>';
             }).join('') + '</div>') +
             fg(4, 'الحالة', '<div class="checkbox"><label><input type="checkbox" name="active"' + (t.active ? ' checked' : '') + '> مفعّل (يظهر في الإضافة والتسليم)</label></div>') +
-            fg(4, 'العمر الافتراضي المعتاد', lifeInput(t.life_months) + '<small class="info-label">للإهلاك والتنبيه قبل انتهائه. يمكن تغيير عمر أي صنف من نموذج الصنف</small>') +
+            fg(4, 'العمر الافتراضي المعتاد', lifeInput(t.life_months) + '<small class="info-label">للتنبيه قبل انتهائه. يمكن تغيير عمر أي صنف من نموذج الصنف</small>') +
             '<div class="col-xs-12"><div class="vs-group-label"><i class="fa fa-list"></i> الحقول (البيانات التي تُسجَّل لكل صنف من هذا النوع)</div>' +
             (t.items_count ? '<div class="alert alert-warning small">عليه ' + t.items_count + ' صنف مسجل. تغيير اسم الحقل أو ترتيبه آمن. حذف حقل أو تغيير نوعه يُخفي بياناته القديمة من الشاشات، لكنه لا يحذفها.</div>' : '') +
             '<div class="table-scroll"><table class="table table-bordered table-condensed type-fields"><thead><tr><th></th><th>اسم الحقل</th><th>النوع والاختيارات</th>' +
@@ -4747,7 +4723,7 @@ window.CUSTODY_TYPES = {
         });
     }
 
-    // ------------------------------------------------------------ الإهلاك (العمر الافتراضي)
+    // ------------------------------------------------------------ العمر الافتراضي (الوقت المتبقي بس، من غير حساب قيمة)
     function lifeText(m) {
         m = +m; if (!m) return '';
         var y = Math.floor(m / 12), r = m % 12;
@@ -4760,7 +4736,7 @@ window.CUSTODY_TYPES = {
         var t = d >= 60 ? lifeText(Math.round(d / 30.44)) : d === 1 ? 'يوم' : d === 2 ? 'يومين' : d + (d <= 10 ? ' أيام' : ' يوم');
         return +days > 0 ? 'باقي ' + t : 'انتهى منذ ' + t;
     }
-    // خلية الإهلاك في الجداول: شريط المستهلك من العمر + الباقي + القيمة الدفترية
+    // خلية العمر الافتراضي في الجداول: شريط اللي عدّى من العمر + الوقت المتبقي
     function lifeCell(i) {
         if (!i.life_months) return '<span class="info-label">-</span>';
         var cls = i.life_state === 'expired' ? 'expired' : i.life_state === 'soon' ? 'soon' : 'ok';
@@ -4768,7 +4744,7 @@ window.CUSTODY_TYPES = {
         return '<div class="life-cell ' + cls + '" title="العمر الافتراضي ' + esc(lifeText(i.life_months)) + (i.life_from_type ? ' (المعتاد للنوع)' : '') + ' — ينتهي <bdi>' + esc(i.life_end) + '</bdi>">' +
             '<div class="life-bar"><span style="width:' + i.life_pct + '%"></span></div>' +
             '<small>' + (cls.indexOf('expired') === 0 ? '<i class="fa fa-exclamation-circle"></i> ' : cls.indexOf('soon') === 0 ? '<i class="fa fa-clock-o"></i> ' : '') + esc(lifeLeftText(i.life_days_left)) + '</small>' +
-            (i.book_value !== null && i.book_value !== undefined ? '<small class="info-label">القيمة الحالية ' + money(i.book_value) + '</small>' : '') + '</div>';
+            '</div>';
     }
     function nItems(n) { return n >= 3 && n <= 10 ? 'أصناف' : 'صنف'; }
     function lifeToggle() {
@@ -4784,10 +4760,9 @@ window.CUSTODY_TYPES = {
             }).join('');
             var info = [['الكود', i.code], ['تاريخ الشراء', i.purchase_date], ['القيمة', i.value !== null ? money(i.value) : ''], ['المكان', i.location], ['الحالة الفنية', i.item_condition]]
                 .filter(function (x) { return x[1]; }).map(function (x) { return '<span><span class="info-label">' + x[0] + ':</span> ' + esc(x[1]) + '</span>'; }).join('');
-            var life = i.life_months ? '<div class="life-box ' + i.life_state + (i.life_alert ? ' alert-on' : '') + '"><div class="vs-group-label"><i class="fa fa-hourglass-half"></i> الإهلاك والعمر الافتراضي</div>' +
+            var life = i.life_months ? '<div class="life-box ' + i.life_state + (i.life_alert ? ' alert-on' : '') + '"><div class="vs-group-label"><i class="fa fa-hourglass-half"></i> العمر الافتراضي</div>' +
                 '<div class="emp-info">' + [['العمر الافتراضي', lifeText(i.life_months) + (i.life_from_type ? ' (المعتاد للنوع)' : '')], ['يبدأ من', '<bdi>' + esc(i.life_start) + '</bdi>' + (i.purchase_date ? '' : ' <small>(تاريخ الإضافة)</small>')],
-                    ['ينتهي في', '<bdi>' + esc(i.life_end) + '</bdi>'], ['المستهلك', i.life_pct + '%'], ['المتبقي', esc(lifeLeftText(i.life_days_left))]]
-                    .concat(i.book_value !== null ? [['القيمة الدفترية الحالية', money(i.book_value)], ['الإهلاك الشهري', money(i.monthly_depreciation)]] : [])
+                    ['ينتهي في', '<bdi>' + esc(i.life_end) + '</bdi>']]
                     .map(function (x) { return '<span><span class="info-label">' + x[0] + ':</span> ' + (x[0] === 'العمر الافتراضي' ? esc(x[1]) : x[1]) + '</span>'; }).join('') +
                 '</div>' + lifeCell(i) + '</div>' : '';
             var linked = d.linked_by ? '<p><span class="info-label"><i class="fa ' + typeDef(d.linked_by.type).icon + '"></i> مرتبطة بالجهاز:</span> <a href="#" data-act="item" data-id="' + d.linked_by.id + '">' +
@@ -5101,7 +5076,7 @@ window.CUSTODY_TYPES = {
     // ------------------------------------------------------------ "عهدتي": صفحة الموظف (العهدة اللي معاه وطلبات الصيانة)
 
     function maintLabel(st, txt) {
-        var cls = { 'new': 'warning', in_progress: 'primary', done: 'success', rejected: 'danger' }[st] || 'default';
+        var cls = { 'new': 'primary', in_progress: 'primary', done: 'success', rejected: 'danger' }[st] || 'default';
         return '<span class="label label-' + cls + '">' + esc(txt || S.meta.maint_statuses[st] || st) + '</span>';
     }
 
@@ -5174,7 +5149,7 @@ window.CUSTODY_TYPES = {
         current = listView({
             title: 'طلبات الصيانة', icon: 'fa-wrench', action: 'maint.list',
             filters:
-                fToggle('status', 'حالة الطلب', [['open', 'المفتوحة', 'on'], ['new', 'جديد', 'off'], ['in_progress', 'جاري التنفيذ', 'on'], ['done', 'تم الإصلاح', 'on'], ['rejected', 'مرفوض', 'off'], ['', 'الكل', 'all']], 'open') +
+                fToggle('status', 'حالة الطلب', [['open', 'جاري الصيانة', 'on'], ['closed', 'تمت الصيانة', 'off'], ['', 'الكل', 'all']], 'open') +
                 fToggle('priority', 'الأولوية', [['', 'الكل', 'all'], ['عاجل', 'العاجل فقط', 'off']], '') +
                 fToggle('late', 'المتأخر عن المدة المتوقعة', [['', 'الكل', 'all'], ['1', 'المتأخر فقط', 'off']], '') +
                 fText('emp', 'الموظف', 'اسم الموظف أو كوده') +

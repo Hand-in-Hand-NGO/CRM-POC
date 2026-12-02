@@ -404,6 +404,7 @@
                     : (cfg.tabs ? '<div class="spec-filters-wrap"></div>' : '')) + '<div class="filter-actions"><button class="btn btn-success btn-action" type="submit"><span class="glyphicon glyphicon-search"></span> بحث</button>' +
                 ' <button class="btn btn-danger btn-action" type="reset"><i class="fa fa-times"></i> مسح الكل</button></div></form></div></div>';
         }
+        if (cfg.tabAction) html += '<div class="tab-action"></div>';
         html += '<div class="box box-table"><div class="table-toolbar"><span class="records"></span><span class="toolbar-extra">' + (cfg.toolbar || '') + '</span></div>' +
             '<div class="table-scroll"><table class="table table-bordered table-hover data-table"><thead><tr></tr></thead><tbody></tbody></table></div>' +
             '<div class="pager-wrap"></div></div>';
@@ -435,6 +436,7 @@
             vis.forEach(function (t) { var g = typeDef(t).group || ''; if (gOrder.indexOf(g) < 0) gOrder.push(g); });
             vis = vis.slice().sort(function (a, b) { return gOrder.indexOf(typeDef(a).group || '') - gOrder.indexOf(typeDef(b).group || '') || vis.indexOf(a) - vis.indexOf(b); });
             var groups = vis.map(function (t) { return typeDef(t).group || ''; }), multiGroup = gOrder.length > 1;
+            if (cfg.tabAction) { var ta = cfg.tabAction(tab); $c.find('.tab-action').html(ta).toggle(!!ta); }
             $c.find('.type-tabs').html((single ? '' : btn('', 'fa-th-large', 'الكل')) + vis.map(function (t, i) {
                 return (multiGroup && (i === 0 || groups[i] !== groups[i - 1]) ? '<span class="tab-group">' + esc(groups[i] || 'أخرى') + '</span>' : '') + btn(t, typeDef(t).icon, typeDef(t).plural);
             }).join(''));
@@ -665,23 +667,26 @@
         var check = canEdit() ? '<th><input type="checkbox" class="check-all"></th>' : '';
         current = listView({
             title: 'الأصول', icon: 'fa-cubes', action: 'items.list', tabs: true,
-            actions: canEdit() ? '<button class="btn btn-success btn-action" data-act="assign"><i class="fa fa-share"></i> تسليم عهدة</button> ' + activeKeys().map(function (t) {
-                return '<button class="btn btn-primary btn-action" data-act="item-edit" data-type="' + t + '"><i class="fa fa-plus"></i> إضافة ' + esc(typeDef(t).label) + '</button>';
-            }).join(' ') : '',
+            actions: canEdit() ? '<button class="btn btn-success btn-action" data-act="assign"><i class="fa fa-share"></i> تسليم عهدة</button>' : '',
+            // زرار «إضافة <الصنف>» بيظهر تحت الفلاتر لما تفتح تبويب الصنف نفسه، مش زرار لكل صنف فوق
+            tabAction: function (t) {
+                return canEdit() && t ? '<button class="btn btn-primary btn-action" data-act="item-edit" data-type="' + t + '"><i class="fa fa-plus"></i> إضافة ' + esc(typeDef(t).label) + '</button>' : '';
+            },
+            // الظاهر فلترين بس: الموظف والإدارة. والباقي فلتر لكل عمود من أعمدة الجدول جوه «المزيد من الفلاتر»
             filters:
-                fToggle('kind', 'العهدة', [['', 'الكل', 'all'], ['custody', 'مع موظفين', 'on'], ['org', 'لا يوجد (ملكية المؤسسة)', 'off']], ''),
+                fText('holder', 'الموظف', 'اسم الموظف أو كوده') +
+                fSelect('department', 'الإدارة', options(S.lookups.departments, '', 'كل الإدارات')),
             moreFilters:
                 fText('code', 'كود الأصل', 'مثال: LT-00012', true) +
                 fText('item', 'الصنف', 'الماركة أو الموديل أو أي مواصفة') +
                 fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true) +
-                fSelect('status', 'الحالة', options(S.meta.statuses, '', 'كل الحالات')) +
-                fText('holder', 'الموظف', 'اسم الموظف أو كوده') +
-                fSelect('department', 'القسم', options(S.lookups.departments, '', 'كل الأقسام')) +
-                fText('doc', 'رقم السند', 'سند التسليم أو المرتجع', true) +
-                ackToggle() +
-                fSelect('location', 'المكان / المخزن', options(S.lookups.locations, '', 'كل الأماكن')) +
                 lifeToggle() +
-                fDates('تاريخ التسليم'),
+                fSelect('condition', 'الحالة الفنية', options(S.meta.conditions, '', 'كل الحالات الفنية')) +
+                fSelect('status', 'الحالة', options(S.meta.statuses, '', 'كل الحالات')) +
+                fDates('تاريخ التسليم') +
+                fText('doc', 'سند التسليم', 'رقم السند', true) +
+                ackToggle() +
+                fToggle('kind', 'العهدة', [['', 'الكل', 'all'], ['custody', 'مع موظفين', 'on'], ['org', 'لا يوجد (ملكية المؤسسة)', 'off']], ''),
             toolbar: (canEdit() ? '<button class="btn btn-warning btn-sm btn-action" data-act="return-selected"><i class="fa fa-undo"></i> مرتجع المحدد</button> ' +
                 '<button class="btn btn-primary btn-sm btn-action" data-act="transfer-selected"><i class="fa fa-random"></i> نقل المحدد لموظف آخر</button> ' : '') +
                 '<button class="btn btn-success btn-sm btn-action" data-export="items"><i class="fa fa-file-excel-o"></i> Excel</button>',
@@ -711,27 +716,6 @@
             },
             init: function ($c) {
                 $c.on('change', '.check-all', function () { $c.find('.row-check:not(:disabled)').prop('checked', this.checked); });
-                // مسار الحالة: عدد الأصول في كل حالة، وبالضغط بيفلتر الجدول
-                $c.find('.page-head').after('<div class="status-path"></div>');
-                var drawPath = function () {
-                    api('items.status_counts', null, 'GET', true).then(function (n) {
-                        var cur = $c.find('form.filters [name=status]').val() || '';
-                        var step = function (s) {
-                            var x = STATUS_STYLE[s];
-                            return '<a class="sp-step ' + x[0] + (cur === s ? ' active' : '') + '" href="#" data-sp="' + esc(s) + '"><i class="fa ' + x[1] + '"></i><b>' + (n[s] || 0) + '</b><span>' + esc(s) + '</span></a>';
-                        };
-                        $c.find('.status-path').html('<div class="sp-main">' + step(ST.store) + '<i class="fa fa-arrow-left sp-arrow"></i>' + step(ST.sign) +
-                            '<i class="fa fa-arrow-left sp-arrow"></i>' + step(ST.service) +
-                            '<i class="fa fa-exchange sp-arrow"></i>' + step(ST.maint) + '</div><div class="sp-end"><span class="info-label">بالمرتجع يعود إلى المخزن، أو:</span>' + step(ST.scrap) + step(ST.lost) + '</div>');
-                    });
-                };
-                drawPath();
-                $c.on('click', '.sp-step[data-sp]', function (e) {
-                    e.preventDefault();
-                    var s = $(this).data('sp'), $s = $c.find('form.filters [name=status]');
-                    $s.val($s.val() === s ? '' : s).trigger('change');
-                });
-                $c.on('change', 'form.filters [name=status]', function () { setTimeout(drawPath); });
             }
         });
     };
@@ -842,7 +826,7 @@
                 return '<button type="button" class="' + (c === t.color ? 'active' : '') + '" data-color="' + c + '" style="background:' + c + '"></button>';
             }).join('') + '</div>') +
             fg(4, 'الحالة', '<div class="checkbox"><label><input type="checkbox" name="active"' + (t.active ? ' checked' : '') + '> مفعّل (يظهر في الإضافة والتسليم)</label></div>') +
-            fg(4, 'العمر الافتراضي المعتاد', lifeInput(t.life_months) + '<small class="info-label">للإهلاك والتنبيه قبل انتهائه. يمكن تغيير عمر أي صنف من نموذج الصنف</small>') +
+            fg(4, 'العمر الافتراضي المعتاد', lifeInput(t.life_months) + '<small class="info-label">للتنبيه قبل انتهائه. يمكن تغيير عمر أي صنف من نموذج الصنف</small>') +
             '<div class="col-xs-12"><div class="vs-group-label"><i class="fa fa-list"></i> الحقول (البيانات التي تُسجَّل لكل صنف من هذا النوع)</div>' +
             (t.items_count ? '<div class="alert alert-warning small">عليه ' + t.items_count + ' صنف مسجل. تغيير اسم الحقل أو ترتيبه آمن. حذف حقل أو تغيير نوعه يُخفي بياناته القديمة من الشاشات، لكنه لا يحذفها.</div>' : '') +
             '<div class="table-scroll"><table class="table table-bordered table-condensed type-fields"><thead><tr><th></th><th>اسم الحقل</th><th>النوع والاختيارات</th>' +
@@ -1423,7 +1407,7 @@
         });
     }
 
-    // ------------------------------------------------------------ الإهلاك (العمر الافتراضي)
+    // ------------------------------------------------------------ العمر الافتراضي (الوقت المتبقي بس، من غير حساب قيمة)
     function lifeText(m) {
         m = +m; if (!m) return '';
         var y = Math.floor(m / 12), r = m % 12;
@@ -1436,7 +1420,7 @@
         var t = d >= 60 ? lifeText(Math.round(d / 30.44)) : d === 1 ? 'يوم' : d === 2 ? 'يومين' : d + (d <= 10 ? ' أيام' : ' يوم');
         return +days > 0 ? 'باقي ' + t : 'انتهى منذ ' + t;
     }
-    // خلية الإهلاك في الجداول: شريط المستهلك من العمر + الباقي + القيمة الدفترية
+    // خلية العمر الافتراضي في الجداول: شريط اللي عدّى من العمر + الوقت المتبقي
     function lifeCell(i) {
         if (!i.life_months) return '<span class="info-label">-</span>';
         var cls = i.life_state === 'expired' ? 'expired' : i.life_state === 'soon' ? 'soon' : 'ok';
@@ -1444,7 +1428,7 @@
         return '<div class="life-cell ' + cls + '" title="العمر الافتراضي ' + esc(lifeText(i.life_months)) + (i.life_from_type ? ' (المعتاد للنوع)' : '') + ' — ينتهي <bdi>' + esc(i.life_end) + '</bdi>">' +
             '<div class="life-bar"><span style="width:' + i.life_pct + '%"></span></div>' +
             '<small>' + (cls.indexOf('expired') === 0 ? '<i class="fa fa-exclamation-circle"></i> ' : cls.indexOf('soon') === 0 ? '<i class="fa fa-clock-o"></i> ' : '') + esc(lifeLeftText(i.life_days_left)) + '</small>' +
-            (i.book_value !== null && i.book_value !== undefined ? '<small class="info-label">القيمة الحالية ' + money(i.book_value) + '</small>' : '') + '</div>';
+            '</div>';
     }
     function nItems(n) { return n >= 3 && n <= 10 ? 'أصناف' : 'صنف'; }
     function lifeToggle() {
@@ -1460,10 +1444,9 @@
             }).join('');
             var info = [['الكود', i.code], ['تاريخ الشراء', i.purchase_date], ['القيمة', i.value !== null ? money(i.value) : ''], ['المكان', i.location], ['الحالة الفنية', i.item_condition]]
                 .filter(function (x) { return x[1]; }).map(function (x) { return '<span><span class="info-label">' + x[0] + ':</span> ' + esc(x[1]) + '</span>'; }).join('');
-            var life = i.life_months ? '<div class="life-box ' + i.life_state + (i.life_alert ? ' alert-on' : '') + '"><div class="vs-group-label"><i class="fa fa-hourglass-half"></i> الإهلاك والعمر الافتراضي</div>' +
+            var life = i.life_months ? '<div class="life-box ' + i.life_state + (i.life_alert ? ' alert-on' : '') + '"><div class="vs-group-label"><i class="fa fa-hourglass-half"></i> العمر الافتراضي</div>' +
                 '<div class="emp-info">' + [['العمر الافتراضي', lifeText(i.life_months) + (i.life_from_type ? ' (المعتاد للنوع)' : '')], ['يبدأ من', '<bdi>' + esc(i.life_start) + '</bdi>' + (i.purchase_date ? '' : ' <small>(تاريخ الإضافة)</small>')],
-                    ['ينتهي في', '<bdi>' + esc(i.life_end) + '</bdi>'], ['المستهلك', i.life_pct + '%'], ['المتبقي', esc(lifeLeftText(i.life_days_left))]]
-                    .concat(i.book_value !== null ? [['القيمة الدفترية الحالية', money(i.book_value)], ['الإهلاك الشهري', money(i.monthly_depreciation)]] : [])
+                    ['ينتهي في', '<bdi>' + esc(i.life_end) + '</bdi>']]
                     .map(function (x) { return '<span><span class="info-label">' + x[0] + ':</span> ' + (x[0] === 'العمر الافتراضي' ? esc(x[1]) : x[1]) + '</span>'; }).join('') +
                 '</div>' + lifeCell(i) + '</div>' : '';
             var linked = d.linked_by ? '<p><span class="info-label"><i class="fa ' + typeDef(d.linked_by.type).icon + '"></i> مرتبطة بالجهاز:</span> <a href="#" data-act="item" data-id="' + d.linked_by.id + '">' +
@@ -1777,7 +1760,7 @@
     // ------------------------------------------------------------ "عهدتي": صفحة الموظف (العهدة اللي معاه وطلبات الصيانة)
 
     function maintLabel(st, txt) {
-        var cls = { 'new': 'warning', in_progress: 'primary', done: 'success', rejected: 'danger' }[st] || 'default';
+        var cls = { 'new': 'primary', in_progress: 'primary', done: 'success', rejected: 'danger' }[st] || 'default';
         return '<span class="label label-' + cls + '">' + esc(txt || S.meta.maint_statuses[st] || st) + '</span>';
     }
 
@@ -1850,7 +1833,7 @@
         current = listView({
             title: 'طلبات الصيانة', icon: 'fa-wrench', action: 'maint.list',
             filters:
-                fToggle('status', 'حالة الطلب', [['open', 'المفتوحة', 'on'], ['new', 'جديد', 'off'], ['in_progress', 'جاري التنفيذ', 'on'], ['done', 'تم الإصلاح', 'on'], ['rejected', 'مرفوض', 'off'], ['', 'الكل', 'all']], 'open') +
+                fToggle('status', 'حالة الطلب', [['open', 'جاري الصيانة', 'on'], ['closed', 'تمت الصيانة', 'off'], ['', 'الكل', 'all']], 'open') +
                 fToggle('priority', 'الأولوية', [['', 'الكل', 'all'], ['عاجل', 'العاجل فقط', 'off']], '') +
                 fToggle('late', 'المتأخر عن المدة المتوقعة', [['', 'الكل', 'all'], ['1', 'المتأخر فقط', 'off']], '') +
                 fText('emp', 'الموظف', 'اسم الموظف أو كوده') +

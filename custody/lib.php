@@ -74,7 +74,8 @@ function perms_available()
 
 const SECTIONS = ['system' => 'نظام الأصول', 'hr' => 'نظام الـ HR', 'users' => 'المستخدمين', 'portal' => 'عهدتي'];
 // حالات طلب الصيانة
-const MAINT_STATUSES = ['new' => 'جديد', 'in_progress' => 'جاري التنفيذ', 'done' => 'تم الإصلاح', 'rejected' => 'مرفوض'];
+// حالة الطلب للمستخدم حالتين بس: «جاري الصيانة» (لسه مفتوح، سواء اتحدد العطل أو لأ) و«تمت الصيانة». والمرفوض بيتقفل باسمه
+const MAINT_STATUSES = ['new' => 'جاري الصيانة', 'in_progress' => 'جاري الصيانة', 'done' => 'تمت الصيانة', 'rejected' => 'مرفوض'];
 
 function cfg($key)
 {
@@ -916,14 +917,14 @@ function type_field_check(array $f, $v)
     return [$v, null];
 }
 
-// الإهلاك بالقسط الثابت: العمر الافتراضي من تاريخ الشراء (أو تاريخ الإضافة)، والقيمة الدفترية بتقل بالتساوي لحد الصفر.
+// العمر الافتراضي من تاريخ الشراء (أو تاريخ الإضافة)، والوقت المتبقي منه بس (من غير حساب قيمة دفترية).
 // الحالة: none (مفيش عمر محدد) / ok / soon (قرب يخلص) / expired (خلص). المكهن والمفقود مايتعملهمش تنبيه
 function life_info(array $row)
 {
     $typeLife = (int)(asset_types()[$row['type']]['life_months'] ?? 0);
     $life = (int)($row['useful_life_months'] ?? 0) ?: $typeLife;
     $out = ['life_months' => $life ?: null, 'life_from_type' => !(int)($row['useful_life_months'] ?? 0) && $typeLife > 0, 'life_state' => 'none',
-        'life_start' => null, 'life_end' => null, 'life_days_left' => null, 'life_pct' => null, 'book_value' => null, 'monthly_depreciation' => null, 'life_alert' => false];
+        'life_start' => null, 'life_end' => null, 'life_days_left' => null, 'life_pct' => null, 'life_alert' => false];
     if (!$life) {
         return $out;
     }
@@ -934,10 +935,8 @@ function life_info(array $row)
     $pct = $t1 > $t0 ? min(1, max(0, ($now - $t0) / ($t1 - $t0))) : 1;
     $daysLeft = (int)round(($t1 - $now) / 86400);
     $state = $daysLeft <= 0 ? 'expired' : ($now >= strtotime(date('Y-m-d', $t1) . ' -' . (int)cfg('life_warn_months') . ' months') ? 'soon' : 'ok');
-    $value = $row['value'] !== null && $row['value'] !== '' ? (float)$row['value'] : null;
     return array_merge($out, [
         'life_state' => $state, 'life_start' => $start, 'life_end' => date('Y-m-d', $t1), 'life_days_left' => $daysLeft, 'life_pct' => round($pct * 100),
-        'book_value' => $value === null ? null : round($value * (1 - $pct), 2), 'monthly_depreciation' => $value === null ? null : round($value / $life, 2),
         'life_alert' => in_array($state, ['soon', 'expired'], true) && !in_array($row['status'], [ST_SCRAP, ST_LOST], true),
     ]);
 }

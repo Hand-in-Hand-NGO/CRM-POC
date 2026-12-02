@@ -93,6 +93,8 @@ function maint_list()
     $st = in_str('status', 16);
     if ($st === 'open') {
         $where[] = "m.status IN ('new', 'in_progress')";
+    } elseif ($st === 'closed') {
+        $where[] = "m.status IN ('done', 'rejected')";
     } elseif (isset(MAINT_STATUSES[$st])) {
         $where[] = 'm.status = ?';
         $params[] = $st;

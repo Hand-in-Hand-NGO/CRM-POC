@@ -44,7 +44,7 @@
     var DEPT_COLORS = ['#0093e9', '#31c860', '#ff6a00', '#7b5ea7', '#f96a74', '#13a8a8', '#c99a06', '#5a6b7b', '#e91e63', '#3f51b5'];
     var SECTIONS = { system: 'نظام الأصول', hr: 'نظام الـ HR', users: 'المستخدمين', portal: 'عهدتي' };
     var HR_SUBPERMS = ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export', 'hr_settings'];
-    var MAINT_STATUSES = { 'new': 'جديد', in_progress: 'جاري التنفيذ', done: 'تم الإصلاح', rejected: 'مرفوض' };
+    var MAINT_STATUSES = { 'new': 'جاري الصيانة', in_progress: 'جاري الصيانة', done: 'تمت الصيانة', rejected: 'مرفوض' };
     // نسخة من غير فلوس في الـ HR (نفس 'hr_money' => false): صلاحيات الفلوس مش موجودة لأي حد
     var HR_MONEY = false, HR_MONEY_PERMS = ['hr_salary', 'hr_settings'];
     function permsAvailable() { var o = {}; Object.keys(PERMS).forEach(function (k) { if (HR_MONEY || HR_MONEY_PERMS.indexOf(k) < 0) o[k] = PERMS[k]; }); return o; }
@@ -445,21 +445,19 @@
         }).sort(function (a, b) { return a.name.localeCompare(b.name, 'ar'); });
     }
 
-    // نفس life_info في lib.php: الإهلاك بالقسط الثابت والتنبيه قبل نهاية العمر الافتراضي
+    // نفس life_info في lib.php: الوقت المتبقي من العمر الافتراضي والتنبيه قبل نهاية العمر الافتراضي
     var LIFE_WARN_MONTHS = 3;
     function addMonths(ds, n) { var a = ds.split('-'); var d = new Date(+a[0], +a[1] - 1 + n, +a[2]); return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2) + '-' + pad(d.getDate(), 2); }
     function dayNum(ds) { var a = ds.split('-'); return Date.UTC(+a[0], +a[1] - 1, +a[2]) / 864e5; }
     function lifeInfo(i) {
         var typeLife = +((TYPES[i.type] || {}).life_months || 0), life = +(i.useful_life_months || 0) || typeLife;
         var out = { life_months: life || null, life_from_type: !+(i.useful_life_months || 0) && typeLife > 0, life_state: 'none', life_start: null, life_end: null,
-            life_days_left: null, life_pct: null, book_value: null, monthly_depreciation: null, life_alert: false };
+            life_days_left: null, life_pct: null, life_alert: false };
         if (!life) return out;
         var start = i.purchase_date || String(i.created_at).slice(0, 10), end = addMonths(start, life), t = dayNum(today());
         var t0 = dayNum(start), t1 = dayNum(end), pct = t1 > t0 ? Math.min(1, Math.max(0, (t - t0) / (t1 - t0))) : 1, left = Math.round(t1 - t);
         var state = left <= 0 ? 'expired' : (t >= dayNum(addMonths(end, -LIFE_WARN_MONTHS)) ? 'soon' : 'ok');
-        var v = i.value === null || i.value === undefined || i.value === '' ? null : +i.value;
         return $.extend(out, { life_state: state, life_start: start, life_end: end, life_days_left: left, life_pct: Math.round(pct * 100),
-            book_value: v === null ? null : Math.round(v * (1 - pct) * 100) / 100, monthly_depreciation: v === null ? null : Math.round(v / life * 100) / 100,
             life_alert: (state === 'soon' || state === 'expired') && [ST_SCRAP, ST_LOST].indexOf(i.status) < 0 });
     }
 
@@ -482,6 +480,7 @@
             if (p.kind === 'custody' && ASSIGNED.indexOf(r.status) < 0) return false;
             if (p.status && r.status !== p.status) return false;
             if (p.location && r.location !== p.location) return false;
+            if (p.condition && r.item_condition !== p.condition) return false;
             if (p.department && r.holder_department !== p.department) return false;
             if (p.ack && (!r.custody_id || !ackOk(r.out_ack_at, r._out_paper, p.ack))) return false;
             if (p.from && (!r.assigned_at || r.assigned_at < p.from)) return false;
@@ -845,8 +844,8 @@
             csv('custody-' + today() + '.csv', ['رقم سند التسليم', 'كود الموظف', 'الموظف', 'القسم', 'كود الأصل', 'الصنف'].concat(specHeads, ['القيمة', 'تاريخ التسليم', 'الحالة عند التسليم', 'توقيع الموظف', 'تاريخ المرتجع', 'الحالة عند المرتجع', 'رقم سند المرتجع', 'حالة العهدة الحالية']),
                 specFilter(custodyRows(p), p).map(function (r) { return [r.out_doc_no, r.employee_code, r.employee_name, r.department, r.code, r.item_name].concat(specCells(r), [r.value, r.assigned_at, r.condition_out, ackText(r.out_ack_at, r.out_paper_on), r.returned_at, r.condition_in, r.in_doc_no, r.item_status]); }));
         } else if (p.what === 'items') {
-            csv('items-' + today() + '.csv', ['كود الأصل', 'الصنف'].concat(specHeads, ['تاريخ الشراء', 'القيمة', 'العمر الافتراضي (شهور)', 'نهاية العمر الافتراضي', 'حالة الإهلاك', 'القيمة الدفترية الحالية', 'الحالة الفنية', 'الحالة', 'العهدة', 'تاريخ التسليم', 'سند التسليم', 'المكان', 'ملاحظات']),
-                specFilter(itemRows(p), p).map(function (r) { return [r.code, r.name].concat(specCells(r), [r.purchase_date, r.value, r.life_months, r.life_end, { ok: 'سليم', soon: 'قارب على الانتهاء', expired: 'انتهى', none: '' }[r.life_state], r.book_value, r.item_condition, r.status, r.holder_name ? r.holder_name + (r.holder_department ? ' — ' + r.holder_department : '') : 'لا يوجد (ملكية المؤسسة)', r.assigned_at, r.out_doc_no, r.location, r.notes]); }));
+            csv('items-' + today() + '.csv', ['كود الأصل', 'الصنف'].concat(specHeads, ['تاريخ الشراء', 'القيمة', 'العمر الافتراضي (شهور)', 'نهاية العمر الافتراضي', 'حالة العمر الافتراضي', 'الحالة الفنية', 'الحالة', 'العهدة', 'تاريخ التسليم', 'سند التسليم', 'المكان', 'ملاحظات']),
+                specFilter(itemRows(p), p).map(function (r) { return [r.code, r.name].concat(specCells(r), [r.purchase_date, r.value, r.life_months, r.life_end, { ok: 'سليم', soon: 'قارب على الانتهاء', expired: 'انتهى', none: '' }[r.life_state], r.item_condition, r.status, r.holder_name ? r.holder_name + (r.holder_department ? ' — ' + r.holder_department : '') : 'لا يوجد (ملكية المؤسسة)', r.assigned_at, r.out_doc_no, r.location, r.notes]); }));
         } else {
             csv('employees-' + today() + '.csv', ['الكود', 'الاسم', 'الرقم القومي', 'القسم', 'الوظيفة', 'الفرع', 'الموبايل', 'البريد', 'الحالة', 'عدد أصناف العهدة', 'قيمة العهدة'],
                 employeeRows(p).map(function (r) { return [r.code, r.name, r.national_id, r.department, r.job_title, r.branch, r.phone, r.email, +r.active ? 'نشط' : 'موقوف', r.active_count, r.active_value]; }));
@@ -1164,6 +1163,7 @@
         var st = str(p.status, 16);
         return maintRows(function (m) {
             if (st === 'open' && !(m.status === 'new' || m.status === 'in_progress')) return false;
+            if (st === 'closed' && !(m.status === 'done' || m.status === 'rejected')) return false;
             if (MAINT_STATUSES[st] && m.status !== st) return false;
             if (p.priority === 'عاجل' && m.priority !== 'عاجل') return false;
             var e = byId('employees', m.employee_id), it = byId('items', m.item_id);
