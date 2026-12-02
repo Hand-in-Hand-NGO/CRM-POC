@@ -1025,7 +1025,7 @@ function hr_export_csv()
     $rows = array_map(function ($e) use ($deptNames, $mgrs, $names, $state, $money) {
         $c = $e['contract'];
         $row = [$e['code'], $e['name'], $deptNames[$e['dept_id']] ?? '', $e['title'], $e['is_manager'] ? 'نعم' : '', isset($mgrs[$e['id']]) ? ($names[$mgrs[$e['id']]] ?? '') : '',
-            $e['hire_date'], $state[$c['state']] ?? '', $c['end_date'], $c['count'] ? $c['renewals'] : '', $e['hr_status'], $e['username'] ?? '', $e['eval_pct'],
+            $e['hire_date'], $state[$c['state']] ?? '', $c['end_date'], $c['count'] ? $c['renewals'] : '', $e['hr_status'], $e['username'] ?? '',
             implode('، ', array_map(function ($i) { return $i['code'] . ' (' . $i['status'] . ')'; }, $e['items'])), $e['phone'], $e['national_id']];
         if ($money) {
             $row = array_merge($row, [$e['salary'], $e['social'], $e['health'], $e['incentives_month'], $e['bonus'], $e['total']]);
@@ -1033,7 +1033,7 @@ function hr_export_csv()
         return $row;
     }, $list);
     $heads = ['الكود', 'الموظف', 'الإدارة', 'المسمى الوظيفي', 'مدير الإدارة', 'المدير المباشر', 'تاريخ التعيين', 'حالة العقد', 'نهاية العقد', 'مرات التجديد', 'الحالة', 'حساب الدخول',
-        'تقييم السنة %', 'العهدة', 'الموبايل', 'الرقم القومي'];
+        'العهدة', 'الموبايل', 'الرقم القومي'];
     if ($money) {
         $heads = array_merge($heads, ['المرتب', 'تأمين اجتماعي', 'تأمين صحي', 'حوافز الشهر', 'البونس السنوي', 'التكلفة الشهرية']);
     }

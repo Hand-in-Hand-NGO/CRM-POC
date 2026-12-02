@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v30';
+    var KEY = 'custody-demo-v31';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -13,10 +13,10 @@
     // نفس ROLES و PERMS و SECTIONS في lib.php
     // أربع صلاحيات ثابتة (نفس ROLES و ROLE_PERMS في lib.php)
     var ROLES = { admin: 'HR (كل الصلاحيات)', manager: 'مدير', it: 'IT', employee: 'موظف' };
-    var ROLE_PERMS = { manager: ['team', 'hr_view', 'hr_rate', 'self'], it: ['system', 'edit', 'maint', 'self'], employee: ['self'] };
+    var ROLE_PERMS = { manager: ['team', 'hr_view', 'self'], it: ['system', 'edit', 'maint', 'self'], employee: ['self'] };
     var ROLE_DESC = {
         admin: 'يرى ويعمل كل شيء في النظام: الأصول، والـ HR، والمستخدمين، والإعدادات',
-        manager: 'يرى أصوله وعهده وعهد من تحته، وملفاتهم في الـ HR (بدون مرتبات)، ويقيّم فريقه',
+        manager: 'يرى أصوله وعهده وعهد من تحته، وملفاتهم في الـ HR (بدون مرتبات)',
         it: 'يسلّم العهد ويستلم المرتجع وينقلها، ويرفع الإقرارات، ويضيف الأصول ويعدّلها، ويتابع طلبات الصيانة',
         employee: 'يرى عهدته فقط من «عهدتي»، ويوقّع على الإقرارات، ويطلب الصيانة'
     };
@@ -89,7 +89,7 @@
         // الـ IT: بيسلّم العهد ويرفع الإقرارات ويتابع الصيانة
         db.users.push({ id: 2, username: 'store', name: 'مسؤول العهد', role: 'it', active: 1, must_change: 0, last_login: null, created_at: now(), password: 'store1234' });
         db.users.push({ id: 5, username: 'it', name: 'مسؤول IT', role: 'it', active: 1, must_change: 0, last_login: null, created_at: now(), password: 'it123456' });
-        // مدير العمليات: بيشوف أصول وعهد وملفات اللي تحته، وبيقيّم فريقه
+        // مدير العمليات: بيشوف أصول وعهد وملفات اللي تحته
         db.users.push({ id: 10, username: 'basem', name: 'باسم رمزي', role: 'manager', employee_id: 10, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'basem123' });
         // موظفين: «عهدتي» بس
         db.users.push({ id: 6, username: 'ahmed', name: 'أحمد محمد عبد الله', role: 'employee', employee_id: 1, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'ahmed123' });
@@ -824,12 +824,12 @@
             var org = A['hr.org'](), root = org.depts.filter(function (d) { return d.parent_id === null; })[0], dept = +p.dept || root.id, ids = hrSubtree(dept);
             var list = (p.status === 'inactive' ? org.former : p.status === 'all' ? org.employees.concat(org.former) : org.employees).filter(function (e) { return ids.indexOf(e.dept_id) >= 0; });
             var mg = hrDirectManagers(), st = { none: 'لا يوجد عقد', open: 'غير محدد المدة', ok: 'ساري', soon: 'قارب على الانتهاء', expired: 'منتهٍ' }, money = hrCan('hr_salary');
-            var heads = ['الكود', 'الموظف', 'الإدارة', 'المسمى الوظيفي', 'مدير الإدارة', 'المدير المباشر', 'تاريخ التعيين', 'حالة العقد', 'نهاية العقد', 'مرات التجديد', 'الحالة', 'حساب الدخول', 'تقييم السنة %', 'العهدة', 'الموبايل', 'الرقم القومي'];
+            var heads = ['الكود', 'الموظف', 'الإدارة', 'المسمى الوظيفي', 'مدير الإدارة', 'المدير المباشر', 'تاريخ التعيين', 'حالة العقد', 'نهاية العقد', 'مرات التجديد', 'الحالة', 'حساب الدخول', 'العهدة', 'الموبايل', 'الرقم القومي'];
             if (money) heads = heads.concat(['المرتب', 'تأمين اجتماعي', 'تأمين صحي', 'حوافز الشهر', 'البونس السنوي', 'التكلفة الشهرية']);
             log('تصدير موظفين Excel', null, null, hrDeptRow(dept).name + ' — ' + list.length + ' موظف');
             return csv('employees-hr-' + today() + '.csv', heads, list.map(function (e) {
                 var c = e.contract, m = mg[e.id] ? byId('employees', mg[e.id]) : null, d = hrDeptRow(e.dept_id);
-                var row = [e.code, e.name, d ? d.name : '', e.title, e.is_manager ? 'نعم' : '', m ? m.name : '', e.hire_date, st[c.state], c.end_date, c.count ? c.renewals : '', e.hr_status, e.username || '', e.eval_pct,
+                var row = [e.code, e.name, d ? d.name : '', e.title, e.is_manager ? 'نعم' : '', m ? m.name : '', e.hire_date, st[c.state], c.end_date, c.count ? c.renewals : '', e.hr_status, e.username || '',
                     e.items.map(function (i) { return i.code + ' (' + i.status + ')'; }).join('، '), e.phone, e.national_id];
                 return money ? row.concat([e.salary, e.social, e.health, e.incentives_month, e.bonus, e.total]) : row;
             }));
