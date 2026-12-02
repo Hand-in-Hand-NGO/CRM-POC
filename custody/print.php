@@ -1,6 +1,86 @@
 <?php
 // طباعة: سند تسليم/مرتجع (?h=ID) أو بيان عهدة موظف / إخلاء طرف (?emp=ID)
 require __DIR__ . '/lib.php';
+// طلب شراء (?pr=ID): صاحب الطلب ومديره والإدارة يقدروا يطبعوه علشان يتمضي ورقيًا
+if (!empty($_GET['pr'])) {
+    require __DIR__ . '/hr.php';
+    require __DIR__ . '/purchase.php';
+    if (!current_user() || !can('buy')) {
+        header('Location: index.php');
+        exit;
+    }
+    mark_activity();
+    $rows = pr_rows('r.id = ?', [(int)$_GET['pr']]);
+    if (!$rows || !pr_can_see($rows[0])) {
+        http_response_code(404);
+        exit('الطلب غير موجود');
+    }
+    $r = $rows[0];
+    $money = function ($v) { return $v === null ? '-' : number_format((float)$v, 2); };
+    page_head('طلب شراء ' . $r['req_no']);
+    ?>
+<body class="print-page">
+<div class="print-actions no-print">
+    <button class="btn btn-primary btn-action" onclick="window.print()"><i class="fa fa-print"></i> طباعة</button>
+    <button class="btn btn-default btn-action" onclick="window.close()"><i class="fa fa-times"></i> إغلاق</button>
+</div>
+<div class="sheet">
+    <div class="sheet-head">
+        <div>
+            <div class="sheet-org"><?= h(cfg('org_name')) ?></div>
+            <div class="info-label"><?= h(cfg('app_name')) ?></div>
+        </div>
+        <h2>طلب شراء</h2>
+        <div class="sheet-meta">
+            <div><span class="info-label">رقم الطلب:</span> <b><?= h($r['req_no']) ?></b></div>
+            <div><span class="info-label">التاريخ:</span> <span class="d"><?= h(substr($r['created_at'], 0, 10)) ?></span></div>
+            <div><span class="info-label">الحالة:</span> <?= h($r['status_label']) ?></div>
+        </div>
+    </div>
+    <table class="table table-bordered sheet-info">
+        <tr>
+            <td><span class="info-label">مقدم الطلب:</span> <b><?= h($r['employee_name'] ?: $r['user_name']) ?></b></td>
+            <td><span class="info-label">الكود:</span> <?= h($r['employee_code'] ?: '-') ?></td>
+            <td><span class="info-label">الإدارة:</span> <?= h($r['department'] ?: '-') ?></td>
+        </tr>
+        <tr>
+            <td><span class="info-label">الوظيفة:</span> <?= h($r['job_title'] ?: '-') ?></td>
+            <td><span class="info-label">مطلوب قبل:</span> <span class="d"><?= h($r['needed_by'] ?: '-') ?></span></td>
+            <td><?php if ($r['maint_id']): ?><span class="info-label">مرتبط بطلب الصيانة:</span> #<?= (int)$r['maint_id'] ?> — <?= h($r['maint_item_code'] . ' ' . $r['maint_item_name']) ?><?php else: ?>&nbsp;<?php endif; ?></td>
+        </tr>
+    </table>
+    <p><span class="info-label">الغرض من الطلب:</span> <?= nl2br(h($r['purpose'])) ?></p>
+    <table class="table table-bordered table-condensed sheet-items">
+        <thead><tr><th>#</th><th>الصنف المطلوب</th><th>الكمية</th><th>الوحدة</th><th>السعر التقديري</th><th>الإجمالي التقديري</th><th>ملاحظات</th></tr></thead>
+        <tbody>
+        <?php foreach ($r['items'] as $n => $it): ?>
+            <tr>
+                <td><?= $n + 1 ?></td><td><?= h($it['description']) ?></td><td><?= h(rtrim(rtrim(number_format($it['qty'], 2, '.', ''), '0'), '.')) ?></td><td><?= h($it['unit'] ?: '-') ?></td>
+                <td><?= $money($it['est_price']) ?></td><td><?= $it['est_price'] === null ? '-' : $money($it['qty'] * $it['est_price']) ?></td><td><?= h($it['notes'] ?: '') ?></td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+        <tfoot><tr><th colspan="5">الإجمالي التقديري (<?= count($r['items']) ?> صنف)</th><th><?= $r['total'] ? $money($r['total']) : '-' ?></th><th></th></tr></tfoot>
+    </table>
+    <?php if ($r['manager_at'] || $r['done_at'] || $r['rejected_at']): ?>
+    <table class="table table-bordered table-condensed">
+        <?php if ($r['manager_at']): ?><tr><td class="info-label" style="width:28%">موافقة المدير المباشر</td><td><?= h($r['manager_user_name']) ?> — <span class="d"><?= h(substr($r['manager_at'], 0, 10)) ?></span><?= $r['manager_note'] ? ' — ' . h($r['manager_note']) : '' ?></td></tr><?php endif; ?>
+        <?php if ($r['done_at']): ?><tr><td class="info-label">التنفيذ</td><td><?= h($r['done_by_name']) ?> — <span class="d"><?= h(substr($r['done_at'], 0, 10)) ?></span><?= $r['done_note'] ? ' — ' . h($r['done_note']) : '' ?></td></tr><?php endif; ?>
+        <?php if ($r['rejected_at']): ?><tr><td class="info-label">الرفض</td><td><?= h($r['rejected_by_name']) ?> — <span class="d"><?= h(substr($r['rejected_at'], 0, 10)) ?></span> — <?= h($r['reject_reason']) ?></td></tr><?php endif; ?>
+    </table>
+    <?php endif; ?>
+    <div class="sheet-signs">
+        <div><div class="info-label">مقدم الطلب</div><div class="sig-line"></div><div><?= h($r['employee_name'] ?: $r['user_name']) ?></div></div>
+        <div><div class="info-label">المدير المباشر</div><div class="sig-line"></div><div><?= h($r['manager_user_name'] ?: implode(' / ', $r['managers'])) ?></div></div>
+        <div><div class="info-label">اعتماد الإدارة</div><div class="sig-line"></div></div>
+        <div><div class="info-label">المشتريات (التنفيذ)</div><div class="sig-line"></div><div><?= h($r['done_by_name'] ?: '') ?></div></div>
+    </div>
+</div>
+</body>
+</html>
+<?php
+    exit;
+}
 if (!current_user() || !can('view')) {
     header('Location: index.php');
     exit;

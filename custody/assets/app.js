@@ -87,12 +87,13 @@
     var VIEW_ACCESS = { dashboard: ['system', 'system'], custody: ['system', ['system', 'team']], 
         data: ['system', 'excel'], users: ['users', 'users'], log: ['users', 'log'], types: ['system', 'settings'], maintenance: ['system', 'maint'], mycustody: ['portal', 'self'],
         hrorg: ['hr', 'hr_view'], hrhire: ['hr', 'hr_hire'], hrleave: ['hr', 'hr_leave'], hrsetup: ['hr', ['hr_structure', 'hr_place', 'hr_settings', 'hr_leave']], hrprofile: ['hr', 'hr_view'],
-        hrpositions: ['hr', 'hr_hire'] };
+        hrpositions: ['hr', 'hr_hire'], purchases: ['purchase', 'buy'] };
     var SECTION_INFO = {
         system: { icon: 'fa-briefcase', color: '#0093e9', home: 'dashboard', desc: 'كل أصول المؤسسة، والعهد مع الموظفين (تسليم ومرتجع)، ولوحة المتابعة، وإعدادات الأصناف' },
         users: { icon: 'fa-user-secret', color: '#7b5ea7', home: 'users', desc: 'إضافة المستخدمين وتحديد صلاحيات كل مستخدم، وسجل العمليات' },
         portal: { icon: 'fa-id-badge', color: '#31c860', home: 'mycustody', desc: 'العهدة التي معك، والتوقيع على السندات، وطلبات الصيانة' },
-        hr: { icon: 'fa-sitemap', color: '#f96a74', home: 'hrorg', desc: 'كل الموظفين: الهيكل التنظيمي والتسكين، والتعيين وإخلاء الطرف، وملف الموظف والعقود' }
+        hr: { icon: 'fa-sitemap', color: '#f96a74', home: 'hrorg', desc: 'كل الموظفين: الهيكل التنظيمي والتسكين، والتعيين وإخلاء الطرف، وملف الموظف والعقود' },
+        purchase: { icon: 'fa-shopping-cart', color: '#ff6a00', home: 'purchases', desc: 'تقديم طلبات الشراء ومتابعتها، وموافقة المدير المباشر، وتنفيذ الإدارة، وطباعة الطلب للتوقيع' }
     };
     // "عهدتي" محتاجة الحساب يكون مربوط بموظف
     function canView(v) {
@@ -102,7 +103,7 @@
     }
     // الأقسام اللي المستخدم يقدر يدخلها، وأول صفحة مسموحة في كل قسم
     function mySections() {
-        return ['portal', 'system', 'hr', 'users'].map(function (sec) {
+        return ['portal', 'system', 'purchase', 'hr', 'users'].map(function (sec) {
             var views = Object.keys(VIEW_ACCESS).filter(function (v) { return VIEW_ACCESS[v][0] === sec && canView(v); });
             if (!views.length) return null;
             return { key: sec, first: views.indexOf(SECTION_INFO[sec].home) >= 0 ? SECTION_INFO[sec].home : views[0] };
@@ -1766,9 +1767,20 @@
 
     // عدد أيام الصيانة: من يوم الطلب لحد رجوع الجهاز للموظف، ولو مفتوح لحد النهارده
     function daysText(n) { return +n === 0 ? 'نفس اليوم' : +n === 1 ? 'يوم واحد' : +n === 2 ? 'يومين' : n + (n <= 10 ? ' أيام' : ' يوم'); }
-    function maintDaysCell(r) {
-        return (r.is_open ? '<b>' + daysText(r.days) + '</b><br><small class="info-label">ما زال يعمل</small>' : '<b>' + daysText(r.days) + '</b><br><small class="info-label">' + (r.status === 'done' ? 'سُلّم ' + dt((r.closed_at || '').slice(0, 10)) : 'أُغلق') + '</small>') +
+    // تاريخ تقديم الطلب، وتحته عدد أيام الصيانة (من يوم الطلب لحد النهارده أو لحد ما الجهاز رجع)
+    function maintDateCell(r, withTime) {
+        return dt(withTime ? r.created_at.slice(0, 16) : r.created_at.slice(0, 10)) + '<br><small class="info-label">' +
+            (r.is_open ? 'منذ ' + daysText(r.days) : (r.status === 'done' ? 'استغرقت ' + daysText(r.days) : 'أُغلق بعد ' + daysText(r.days))) + '</small>' +
             (r.late ? ' <span class="label label-danger">متأخر</span>' : '');
+    }
+    // رد الـ IT: التشخيص وما تم، ورسالته للموظف، وطلبات الشراء (قطع الغيار) المرتبطة
+    function maintReplyCell(r) {
+        var txt = [r.fault, r.response].filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+        return (txt.length ? txt.map(esc).join('<br>') : '<span class="info-label">لم يُحدَّد بعد</span>') +
+            (r.handled_by_name && txt.length ? '<br><small class="info-label">' + esc(r.handled_by_name) + '</small>' : '') +
+            (r.purchases && r.purchases.length ? '<div class="maint-prs">' + r.purchases.map(function (p) {
+                return '<a href="#" data-pr="' + p.id + '"><i class="fa fa-shopping-cart"></i> ' + esc(p.req_no) + '</a> ' + prLabel(p.status, p.status_label);
+            }).join('<br>') + '</div>' : '');
     }
     function maintPlanCell(r) {
         return r.expected_days ? daysText(r.expected_days) + '<br><small class="info-label">حتى ' + dt(r.expected_end) + '</small>' : '<span class="info-label">لم يُحدَّد بعد</span>';
@@ -1800,12 +1812,10 @@
                         : '<button class="btn btn-danger btn-sm btn-action" data-maint="' + it.id + '"><i class="fa fa-wrench"></i> طلب صيانة</button>') + '</div></div>';
             }).join('') + '</div>' : '<div class="box-table empty">لا توجد أصناف في عهدتك حاليًا</div>';
             html += '<div class="vs-chart-card my-requests"><div class="vs-group-label"><i class="fa fa-wrench"></i> طلبات الصيانة الخاصة بي</div>' +
-                (d.requests.length ? '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>التاريخ</th><th>الصنف</th><th>المشكلة</th><th>العطل</th><th>مدة الصيانة المتوقعة</th><th>عدد أيام الصيانة</th><th>الحالة</th><th>رد الصيانة</th></tr></thead><tbody>' +
+                (d.requests.length ? '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>تاريخ الطلب</th><th>الصنف</th><th>المشكلة</th><th>رد الـ IT</th><th>مدة الصيانة المتوقعة</th><th>الحالة</th></tr></thead><tbody>' +
                     d.requests.map(function (r) {
-                        return '<tr><td class="nowrap">' + dt(r.created_at.slice(0, 10)) + '</td><td>' + esc(r.item_name) + '<br><small class="info-label" dir="ltr">' + esc(r.code) + '</small></td><td class="details-cell">' + esc(r.problem) +
-                            '</td><td class="details-cell">' + (r.fault ? esc(r.fault) : '<span class="info-label">لم يُحدَّد بعد</span>') +
-                            '</td><td class="nowrap">' + maintPlanCell(r) + '</td><td class="nowrap">' + maintDaysCell(r) + '</td><td>' + maintLabel(r.status, r.status_label) + '</td><td class="details-cell">' +
-                            (r.response ? esc(r.response) + '<br><small class="info-label">' + esc(r.handled_by_name || '') + (r.updated_at ? ' — ' + dt(r.updated_at.slice(0, 10)) : '') + '</small>' : '<span class="info-label">لم يُحدَّد بعد</span>') + '</td></tr>';
+                        return '<tr><td class="nowrap">' + maintDateCell(r) + '</td><td>' + esc(r.item_name) + '<br><small class="info-label" dir="ltr">' + esc(r.code) + '</small></td><td class="details-cell">' + esc(r.problem) +
+                            '</td><td class="details-cell">' + maintReplyCell(r) + '</td><td class="nowrap">' + maintPlanCell(r) + '</td><td>' + maintLabel(r.status, r.status_label) + '</td></tr>';
                     }).join('') + '</tbody></table></div>' : '<div class="info-label">لا توجد طلبات صيانة.</div>') + '</div>';
             var $c = $('#content').off().html(html);
             $c.on('click', '[data-maint]', function () {
@@ -1835,19 +1845,19 @@
                 fText('emp', 'الموظف', 'اسم الموظف أو كوده') +
                 fText('code', 'كود الأصل', 'مثال: LT-00012', true) +
                 fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true),
-            head: '<th>#</th><th>تاريخ الطلب</th><th>الموظف</th><th>الصنف</th><th>المشكلة (من الموظف)</th><th>العطل</th><th>مدة الصيانة المتوقعة</th><th>عدد أيام الصيانة</th><th>الحالة</th><th>إجراءات</th>',
+            head: '<th>#</th><th>تاريخ الطلب</th><th>الموظف</th><th>الصنف</th><th>المشكلة (من الموظف)</th><th>رد الـ IT</th><th>مدة الصيانة المتوقعة</th><th>الحالة</th><th>إجراءات</th>',
             row: function (r) {
                 var acts = '';
-                if (r.status === 'new') acts = '<button class="btn btn-primary btn-xs" data-mop="diagnose" data-id="' + r.id + '"><i class="fa fa-stethoscope"></i> تحديد العطل والمدة</button> <button class="btn btn-default btn-xs" data-mop="reject" data-id="' + r.id + '"><i class="fa fa-ban"></i> رفض</button>';
-                else if (r.status === 'in_progress') acts = '<button class="btn btn-success btn-xs" data-mop="finish" data-id="' + r.id + '"><i class="fa fa-check-circle"></i> تم إنهاء الصيانة</button> <button class="btn btn-default btn-xs" data-mop="diagnose" data-id="' + r.id + '"><i class="fa fa-pencil"></i> تعديل العطل والمدة</button>';
-                return '<tr class="' + (r.status === 'new' ? 'row-maint' : r.late ? 'row-late' : '') + '"><td>' + r.id + '</td><td class="nowrap">' + dt(r.created_at.slice(0, 16)) + '</td>' +
+                if (r.status === 'new') acts = '<button class="btn btn-primary btn-xs" data-mop="diagnose" data-id="' + r.id + '"><i class="fa fa-stethoscope"></i> الرد ومدة الصيانة</button> <button class="btn btn-default btn-xs" data-mop="reject" data-id="' + r.id + '"><i class="fa fa-ban"></i> رفض</button>';
+                else if (r.status === 'in_progress') acts = '<button class="btn btn-success btn-xs" data-mop="finish" data-id="' + r.id + '"><i class="fa fa-check-circle"></i> تم إنهاء الصيانة</button> <button class="btn btn-default btn-xs" data-mop="diagnose" data-id="' + r.id + '"><i class="fa fa-pencil"></i> تعديل الرد والمدة</button>';
+                return '<tr class="' + (r.status === 'new' ? 'row-maint' : r.late ? 'row-late' : '') + '"><td>' + r.id + '</td><td class="nowrap">' + maintDateCell(r, true) + '</td>' +
                     '<td>' + esc(r.employee_name) + '<br><small class="info-label">' + esc(r.department || '') + '</small></td>' +
                     '<td>' + esc(r.code) + '<br><small>' + esc(r.item_name) + '</small><br><small class="info-label" dir="ltr">' + esc(r.serial_no || '') + '</small></td>' +
                     '<td class="details-cell">' + esc(r.problem) + '</td>' +
-                    '<td class="details-cell">' + (r.fault ? esc(r.fault) : '<span class="info-label">لم يُحدَّد بعد</span>') + (r.response ? '<br><small class="info-label">للموظف: ' + esc(r.response) + '</small>' : '') + '</td>' +
-                    '<td class="nowrap">' + maintPlanCell(r) + '</td><td class="nowrap">' + maintDaysCell(r) + '</td>' +
-                    '<td>' + maintLabel(r.status, r.status_label) + (r.handled_by_name ? '<br><small class="info-label">' + esc(r.handled_by_name) + '</small>' : '') + '</td>' +
-                    '<td class="nowrap">' + acts + '</td></tr>';
+                    '<td class="details-cell">' + maintReplyCell(r) + '</td>' +
+                    '<td class="nowrap">' + maintPlanCell(r) + '</td>' +
+                    '<td>' + maintLabel(r.status, r.status_label) + '</td>' +
+                    '<td class="nowrap">' + acts + (r.is_open && has('buy') ? '<br><button class="btn btn-warning btn-xs" data-mop="purchase" data-id="' + r.id + '" style="margin-top:4px"><i class="fa fa-shopping-cart"></i> طلب شراء قطع غيار</button>' : '') + '</td></tr>';
             }
         });
         var view = current;
@@ -1855,19 +1865,20 @@
         newCount();
         $('#content').on('click', '[data-mop]', function () {
             var op = $(this).data('mop'), r = view.rows().filter(function (x) { return +x.id === +$(this).data('id'); }.bind(this))[0];
+            if (op === 'purchase') { prForm({ maint: r, done: function () { view.reload(); } }); return; }
             var head = '<p><b>' + esc(r.employee_name) + '</b> — ' + esc(r.item_name) + ' <span dir="ltr" class="info-label">' + esc(r.code) + (r.serial_no ? ' — ' + esc(r.serial_no) : '') + '</span></p>' +
                 '<div class="alert alert-warning small"><b>المشكلة من الموظف:</b> ' + esc(r.problem) + ' <span class="info-label">(من ' + daysText(r.days) + ')</span></div>';
             var body, title, btn;
             if (op === 'diagnose') {
-                title = '<i class="fa fa-stethoscope"></i> تحديد العطل ومدة الصيانة';
+                title = '<i class="fa fa-stethoscope"></i> رد الـ IT ومدة الصيانة';
                 btn = '<button class="btn btn-primary btn-action" id="btnSave"><i class="fa fa-check"></i> حفظ</button>';
-                body = head + '<form id="mForm"><div class="form-group"><label>العطل *</label><textarea class="form-control" name="fault" rows="3" required minlength="3" maxlength="1000" placeholder="مثال: القرص الصلب به قطاعات تالفة ويحتاج إلى تغيير">' + esc(r.fault || '') + '</textarea></div>' +
+                body = head + '<form id="mForm"><div class="form-group"><label>رد الـ IT (التشخيص وما سيتم) *</label><textarea class="form-control" name="fault" rows="3" required minlength="3" maxlength="1000" placeholder="مثال: القرص الصلب به قطاعات تالفة ويحتاج إلى تغيير">' + esc(r.fault || '') + '</textarea></div>' +
                     '<div class="form-group"><label>مدة الصيانة المتوقعة *</label><div class="filter-inline"><input class="form-control" type="number" name="expected_days" min="1" max="365" required value="' + esc(r.expected_days || '') + '" style="max-width:120px"> <span>يوم</span></div></div>' +
                     '<div class="form-group"><label>رسالة للموظف (اختياري)</label><textarea class="form-control" name="response" rows="2" maxlength="1000" placeholder="مثال: سنستلم الجهاز اليوم ونعيده إليك خلال يومين">' + esc(r.response || '') + '</textarea></div></form>';
             } else if (op === 'finish') {
                 title = '<i class="fa fa-check-circle"></i> تم إنهاء الصيانة';
                 btn = '<button class="btn btn-success btn-action" id="btnSave"><i class="fa fa-check"></i> إنهاء الصيانة وقفل الطلب</button>';
-                body = head + '<div class="alert alert-info small"><b>العطل:</b> ' + esc(r.fault || '') + ' · <b>المدة المتوقعة:</b> ' + daysText(r.expected_days) + ' · <b>أيام الصيانة حتى اليوم:</b> ' + daysText(r.days) + '</div>' +
+                body = head + '<div class="alert alert-info small"><b>رد الـ IT:</b> ' + esc(r.fault || '') + ' · <b>المدة المتوقعة:</b> ' + daysText(r.expected_days) + ' · <b>أيام الصيانة حتى اليوم:</b> ' + daysText(r.days) + '</div>' +
                     '<form id="mForm"><div class="form-group"><label>ما تم إنجازه / رسالة للموظف (اختياري)</label><textarea class="form-control" name="response" rows="3" maxlength="1000" placeholder="مثال: تم تغيير القرص الصلب بـ SSD وسُلّم الجهاز للموظف"></textarea></div>' +
                     '<small class="info-label">بإنهاء الصيانة يُغلق الطلب، ويُعتبر أن الجهاز عاد للموظف اليوم.</small></form>';
             } else {
@@ -1882,11 +1893,163 @@
                 var v = formData($f), $b = $(this).prop('disabled', true);
                 api('maint.update', $.extend({ id: r.id, op: op }, v)).then(function () {
                     $m.modal('hide');
-                    toast(op === 'finish' ? 'أُغلق الطلب، واستغرقت الصيانة ' + daysText(r.days) : op === 'reject' ? 'رُفض الطلب' : 'حُفظ العطل ومدة الصيانة');
+                    toast(op === 'finish' ? 'أُغلق الطلب، واستغرقت الصيانة ' + daysText(r.days) : op === 'reject' ? 'رُفض الطلب' : 'حُفظ الرد ومدة الصيانة');
                     view.reload(); newCount();
                 }).always(function () { $b.prop('disabled', false); });
             });
         });
+    };
+
+    // ------------------------------------------------------------ طلبات الشراء
+    // الموظف بيقدّم ← مديره المباشر بيوافق ← الإدارة بتنفّذ. والـ IT يقدر يطلب قطع غيار من طلب الصيانة نفسه
+    function prLabel(st, txt) {
+        var cls = { manager: 'warning', admin: 'primary', done: 'success', rejected: 'danger', cancelled: 'default' }[st] || 'default';
+        return '<span class="label label-' + cls + '">' + esc(txt || (S.meta.pr_statuses || {})[st] || st) + '</span>';
+    }
+    function qtyText(q) { return String(Math.round(+q * 100) / 100); }
+    function prItemsText(r) {
+        return r.items.map(function (i) { return esc(i.description) + ' <small class="info-label">(' + qtyText(i.qty) + (i.unit ? ' ' + esc(i.unit) : '') + ')</small>'; }).join('<br>');
+    }
+    // سطر حالة الطلب: مين وافق أو نفّذ أو رفض
+    function prTrail(r) {
+        if (r.status === 'manager') return r.managers.length ? '<small class="info-label">عند: ' + esc(r.managers.join(' / ')) + '</small>' : '';
+        if (r.status === 'rejected') return '<small class="info-label">' + esc(r.rejected_by_name || '') + ': ' + esc(r.reject_reason || '') + '</small>';
+        if (r.status === 'done') return '<small class="info-label">' + esc(r.done_by_name || '') + ' — ' + dt((r.done_at || '').slice(0, 10)) + '</small>';
+        if (r.status === 'admin' && r.manager_user_name) return '<small class="info-label">وافق: ' + esc(r.manager_user_name) + '</small>';
+        return '';
+    }
+    function setPrBadge(n) { $('.pr-badge').text(n || '').toggle(!!n); }
+    // العدد اللي مستني المستخدم: موافقته كمدير، أو تنفيذه كإدارة
+    function prBadgeRefresh() {
+        if (!canView('purchases')) return;
+        api('pr.list', { status: 'open' }, 'GET', true).then(function (l) {
+            setPrBadge(l.filter(function (r) { return r.can_approve || r.can_execute; }).length);
+        });
+    }
+
+    function prItemRow(i) {
+        i = i || {};
+        return '<tr class="pr-item"><td><input class="form-control input-sm" name="description" maxlength="500" value="' + esc(i.description || '') + '" placeholder="مثال: بطارية لاب توب Dell Latitude 5420"></td>' +
+            '<td><input class="form-control input-sm" type="number" name="qty" min="0.01" step="any" dir="ltr" value="' + esc(i.qty || 1) + '"></td>' +
+            '<td><input class="form-control input-sm" name="unit" maxlength="40" value="' + esc(i.unit || '') + '" placeholder="قطعة"></td>' +
+            '<td><input class="form-control input-sm" type="number" name="est_price" min="0" step="any" dir="ltr" value="' + esc(i.est_price === null || i.est_price === undefined ? '' : i.est_price) + '"></td>' +
+            '<td><input class="form-control input-sm" name="notes" maxlength="500" value="' + esc(i.notes || '') + '"></td>' +
+            '<td><button type="button" class="btn btn-default btn-xs pr-del" title="حذف السطر"><i class="fa fa-trash"></i></button></td></tr>';
+    }
+    // نموذج طلب شراء جديد. opts.maint = طلب الصيانة اللي الطلب مرتبط بيه (قطع غيار)
+    function prForm(opts) {
+        opts = opts || {};
+        var m = opts.maint;
+        var body = '<form id="prForm">' +
+            (m ? '<div class="alert alert-info small"><i class="fa fa-wrench"></i> مرتبط بطلب الصيانة <b>#' + m.id + '</b> — ' + esc(m.code) + ' ' + esc(m.item_name) + ' (' + esc(m.employee_name) + ')</div>' : '') +
+            '<div class="row"><div class="col-sm-8 form-group"><label>الغرض من الطلب *</label><textarea class="form-control" name="purpose" rows="2" required minlength="3" maxlength="2000" placeholder="لماذا تحتاج هذه الأصناف؟">' +
+            esc(m ? 'قطع غيار لصيانة الجهاز ' + m.code + ' — ' + m.item_name + (m.fault ? ': ' + m.fault : '') : '') + '</textarea></div>' +
+            '<div class="col-sm-4 form-group"><label>مطلوب قبل (اختياري)</label><input class="form-control" type="date" name="needed_by"></div></div>' +
+            '<label>الأصناف المطلوبة *</label><div class="table-scroll"><table class="table table-bordered table-condensed pr-items"><thead><tr><th>الصنف (الوصف)</th><th style="width:90px">الكمية</th><th style="width:100px">الوحدة</th><th style="width:120px">السعر التقديري</th><th>ملاحظات</th><th></th></tr></thead><tbody>' +
+            prItemRow() + '</tbody></table></div>' +
+            '<button type="button" class="btn btn-default btn-sm btn-action" id="prAddRow"><i class="fa fa-plus"></i> إضافة صنف</button>' +
+            '<p class="info-label small" style="margin-top:10px">' + (S.user.employee_id ? 'يُرسَل الطلب إلى مديرك المباشر للموافقة، ثم إلى الإدارة للتنفيذ. يمكنك طباعته بعد التقديم للتوقيع.' : 'حسابك غير مرتبط بموظف، لذلك يُرسَل الطلب إلى الإدارة مباشرة.') + '</p></form>';
+        var $m = modal('<i class="fa fa-shopping-cart"></i> طلب شراء جديد', body,
+            '<button class="btn btn-success btn-action" id="btnSave"><i class="fa fa-paper-plane"></i> تقديم الطلب</button><button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>', 'modal-lg');
+        $m.find('#prAddRow').on('click', function () { $m.find('.pr-items tbody').append(prItemRow()); $m.find('.pr-items tbody tr:last input:first').focus(); });
+        $m.find('.pr-items').on('click', '.pr-del', function () { if ($m.find('.pr-item').length > 1) $(this).closest('tr').remove(); else $(this).closest('tr').find('input').val(''); });
+        $m.find('#btnSave').on('click', function () {
+            var $f = $m.find('#prForm');
+            if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
+            var items = $m.find('.pr-item').map(function () {
+                var o = {}; $(this).find('input').each(function () { o[this.name] = this.value; }); return o;
+            }).get().filter(function (i) { return $.trim(i.description); });
+            if (!items.length) { toast('أضف صنفًا واحدًا على الأقل', 'danger'); return; }
+            var $b = $(this).prop('disabled', true);
+            api('pr.save', { purpose: $f.find('[name=purpose]').val(), needed_by: $f.find('[name=needed_by]').val(), items: items, maint_id: m ? m.id : null }).then(function (d) {
+                $m.modal('hide');
+                toast('قُدِّم طلب الشراء ' + d.req_no + (d.status === 'manager' ? ' وأُرسل لمديرك المباشر' : ' وأُرسل للإدارة'));
+                prBadgeRefresh();
+                if (opts.done) opts.done(d); else if (current && current.reload) current.reload();
+                prView(d.id);
+            }).always(function () { $b.prop('disabled', false); });
+        });
+    }
+    // تفاصيل الطلب: الأصناف ومسار الموافقة، وأزرار الإجراء المتاحة
+    function prView(id) {
+        api('pr.get', { id: id }, 'GET').then(function (r) {
+            var step = function (done, icon, title, sub) { return '<li class="' + (done ? 'done' : '') + '"><i class="fa ' + icon + '"></i> <b>' + title + '</b>' + (sub ? '<br><small class="info-label">' + sub + '</small>' : '') + '</li>'; };
+            var trail = '<ul class="pr-steps">' + step(true, 'fa-paper-plane', 'تقديم الطلب', esc(r.employee_name || r.user_name) + ' — ' + dt(r.created_at.slice(0, 16))) +
+                (r.status === 'cancelled' ? step(true, 'fa-times', 'أُلغي الطلب', '') :
+                    step(!!r.manager_at, 'fa-user', 'موافقة المدير المباشر', r.manager_at ? esc(r.manager_user_name) + ' — ' + dt(r.manager_at.slice(0, 16)) + (r.manager_note ? ': ' + esc(r.manager_note) : '')
+                        : r.status === 'manager' ? 'بانتظار: ' + esc(r.managers.join(' / ')) : (r.rejected_stage === 'manager' ? '' : 'لا يوجد مدير مباشر، أُحيل للإدارة مباشرة')) +
+                    (r.status === 'rejected' ? step(true, 'fa-ban', 'رُفض الطلب', esc(r.rejected_by_name || '') + ' — ' + dt((r.rejected_at || '').slice(0, 16)) + ': ' + esc(r.reject_reason || '')) :
+                        step(!!r.done_at, 'fa-check-circle', 'التنفيذ (الإدارة)', r.done_at ? esc(r.done_by_name) + ' — ' + dt(r.done_at.slice(0, 16)) + (r.done_note ? ': ' + esc(r.done_note) : '') : ''))) + '</ul>';
+            var body = '<div class="emp-info"><span><span class="info-label">رقم الطلب:</span> <b>' + esc(r.req_no) + '</b></span><span><span class="info-label">مقدم الطلب:</span> ' + esc(r.employee_name || r.user_name) +
+                (r.department ? ' — ' + esc(r.department) : '') + '</span>' + (r.needed_by ? '<span><span class="info-label">مطلوب قبل:</span> ' + dt(r.needed_by) + '</span>' : '') + prLabel(r.status, r.status_label) + '</div>' +
+                (r.maint_id ? '<p><span class="info-label"><i class="fa fa-wrench"></i> مرتبط بطلب الصيانة:</span> #' + r.maint_id + ' — ' + esc(r.maint_item_code || '') + ' ' + esc(r.maint_item_name || '') + '</p>' : '') +
+                '<p><span class="info-label">الغرض من الطلب:</span> ' + esc(r.purpose) + '</p>' +
+                '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>#</th><th>الصنف</th><th>الكمية</th><th>الوحدة</th><th>السعر التقديري</th><th>الإجمالي</th><th>ملاحظات</th></tr></thead><tbody>' +
+                r.items.map(function (i, n) {
+                    return '<tr><td>' + (n + 1) + '</td><td>' + esc(i.description) + '</td><td>' + qtyText(i.qty) + '</td><td>' + esc(i.unit || '-') + '</td><td>' + (i.est_price === null ? '-' : money(i.est_price)) + '</td><td>' +
+                        (i.est_price === null ? '-' : money(i.qty * i.est_price)) + '</td><td>' + esc(i.notes || '') + '</td></tr>';
+                }).join('') + '</tbody>' + (r.total ? '<tfoot><tr><th colspan="5">الإجمالي التقديري</th><th>' + money(r.total) + '</th><th></th></tr></tfoot>' : '') + '</table></div>' + trail;
+            var btns = (r.can_approve ? '<button class="btn btn-success btn-action" data-pr-op="approve" data-id="' + r.id + '"><i class="fa fa-check"></i> موافقة</button> ' : '') +
+                (r.can_execute ? '<button class="btn btn-success btn-action" data-pr-op="done" data-id="' + r.id + '"><i class="fa fa-check-circle"></i> تم التنفيذ</button> ' : '') +
+                (r.can_approve || r.can_execute ? '<button class="btn btn-danger btn-action" data-pr-op="reject" data-id="' + r.id + '"><i class="fa fa-ban"></i> رفض</button> ' : '') +
+                (r.can_cancel ? '<button class="btn btn-default btn-action" data-pr-op="cancel" data-id="' + r.id + '"><i class="fa fa-times"></i> إلغاء الطلب</button> ' : '') +
+                '<button class="btn btn-primary btn-action" data-act="print-pr" data-id="' + r.id + '"><i class="fa fa-print"></i> طباعة للتوقيع</button> <button class="btn btn-default btn-action" data-dismiss="modal">إغلاق</button>';
+            modal('<i class="fa fa-shopping-cart"></i> طلب شراء ' + esc(r.req_no), body, btns, 'modal-lg');
+        });
+    }
+    // موافقة / رفض / تنفيذ / إلغاء
+    $(document).on('click', '[data-pr-op]', function () {
+        var op = $(this).data('pr-op'), id = $(this).data('id');
+        var cfg = {
+            approve: ['<i class="fa fa-check"></i> الموافقة على طلب الشراء', 'ملاحظة (اختياري)', false, 'success', 'موافقة وإرسال للإدارة', 'تمت الموافقة، وأُرسل الطلب للإدارة'],
+            done: ['<i class="fa fa-check-circle"></i> تنفيذ طلب الشراء', 'ما تم (اختياري): المورد، رقم الفاتورة، التكلفة الفعلية', false, 'success', 'تم التنفيذ', 'سُجِّل تنفيذ الطلب'],
+            reject: ['<i class="fa fa-ban"></i> رفض طلب الشراء', 'سبب الرفض *', true, 'danger', 'رفض الطلب', 'رُفض الطلب'],
+            cancel: ['<i class="fa fa-times"></i> إلغاء طلب الشراء', 'سبب الإلغاء (اختياري)', false, 'danger', 'إلغاء الطلب', 'أُلغي الطلب']
+        }[op];
+        var $m = modal(cfg[0], '<form id="prOpForm"><div class="form-group"><label>' + cfg[1] + '</label><textarea class="form-control" name="note" rows="3" maxlength="1000"' + (cfg[2] ? ' required minlength="3"' : '') + '></textarea></div></form>',
+            '<button class="btn btn-' + cfg[3] + ' btn-action" id="btnSave">' + cfg[4] + '</button><button class="btn btn-default btn-action" data-dismiss="modal">رجوع</button>');
+        $m.find('#btnSave').on('click', function () {
+            var $f = $m.find('#prOpForm');
+            if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
+            var $b = $(this).prop('disabled', true);
+            api('pr.action', { id: id, op: op, note: $f.find('[name=note]').val() }).then(function () {
+                $m.modal('hide'); toast(cfg[5]); prBadgeRefresh();
+                if (current && current.reload) current.reload();
+            }).always(function () { $b.prop('disabled', false); });
+        });
+    });
+    $(document).on('click', '[data-pr]', function (e) { e.preventDefault(); prView($(this).data('pr')); });
+
+    views.purchases = function () {
+        var approver = isAdmin() || has('purchase') || has('team');
+        current = listView({
+            title: 'طلبات الشراء', icon: 'fa-shopping-cart', action: 'pr.list',
+            actions: '<button class="btn btn-success btn-action" id="prNew"><i class="fa fa-plus"></i> طلب شراء جديد</button>',
+            filters:
+                fToggle('status', 'حالة الطلب', [['open', 'المفتوحة', 'on'], ['manager', 'بانتظار موافقة المدير', 'off'], ['admin', 'بانتظار التنفيذ', 'on'], ['done', 'تم التنفيذ', 'on'], ['rejected', 'مرفوض', 'off'], ['', 'الكل', 'all']], 'open') +
+                (approver ? fToggle('mine', 'الطلبات', [['', 'الكل', 'all'], ['appr', 'بانتظار موافقتي', 'off'], ['1', 'طلباتي أنا', 'on']], '') : ''),
+            moreFilters:
+                fText('q', 'بحث', 'رقم الطلب أو اسم الموظف أو الصنف') +
+                fDates('تاريخ الطلب'),
+            head: '<th>رقم الطلب</th><th>التاريخ</th><th>مقدم الطلب</th><th>الأصناف المطلوبة</th><th>الغرض</th><th>الإجمالي التقديري</th><th>الحالة</th><th>إجراءات</th>',
+            row: function (r) {
+                return '<tr class="' + (r.can_approve || r.can_execute ? 'row-maint' : '') + '"><td class="key"><a href="#" data-pr="' + r.id + '">' + esc(r.req_no) + '</a>' +
+                    (r.maint_id ? '<br><small class="info-label"><i class="fa fa-wrench"></i> صيانة #' + r.maint_id + '</small>' : '') + '</td>' +
+                    '<td class="nowrap">' + dt(r.created_at.slice(0, 10)) + (r.needed_by ? '<br><small class="info-label">مطلوب قبل ' + dt(r.needed_by) + '</small>' : '') + '</td>' +
+                    '<td>' + esc(r.employee_name || r.user_name) + '<br><small class="info-label">' + esc(r.department || '') + '</small></td>' +
+                    '<td class="details-cell">' + prItemsText(r) + '</td><td class="details-cell">' + esc(r.purpose) + '</td>' +
+                    '<td>' + (r.total ? money(r.total) : '<span class="info-label">-</span>') + '</td>' +
+                    '<td>' + prLabel(r.status, r.status_label) + '<br>' + prTrail(r) + '</td>' +
+                    '<td class="nowrap"><button class="btn btn-default btn-xs" data-pr="' + r.id + '"><i class="fa fa-eye"></i> عرض</button> ' +
+                    (r.can_approve ? '<button class="btn btn-success btn-xs" data-pr-op="approve" data-id="' + r.id + '"><i class="fa fa-check"></i> موافقة</button> ' : '') +
+                    (r.can_execute ? '<button class="btn btn-success btn-xs" data-pr-op="done" data-id="' + r.id + '"><i class="fa fa-check-circle"></i> تم التنفيذ</button> ' : '') +
+                    '<button class="btn btn-primary btn-xs" data-act="print-pr" data-id="' + r.id + '" title="طباعة للتوقيع"><i class="fa fa-print"></i></button></td></tr>';
+            },
+            init: function ($c) {
+                $c.on('click', '#prNew', function () { prForm(); });
+            }
+        });
+        prBadgeRefresh();
     };
 
     // ------------------------------------------------------------ الشاشة الرئيسية بعد الدخول: أيقونة لكل قسم مسموح للمستخدم
@@ -2588,6 +2751,7 @@
                 api('handovers.get', { id: id }, 'GET').then(function (h) { scanDialog(h, !!$t.data('replace')); });
                 break;
             case 'print-emp': openPrint('print.php?emp=' + id); break;
+            case 'print-pr': openPrint('print.php?pr=' + id); break;
             case 'employee': employeeCard(id); break;
             case 'item': itemCard(id); break;
             case 'item-edit': itemForm(id, $t.data('type')); break;
@@ -2852,6 +3016,7 @@
             return $.when(has('system') ? loadLookups() : $.when(), syncVersion().then(function (v) { SYNC.v = v; }, function () { return $.when(); })).then(function () {
                 route();
                 if (canView('maintenance')) api('maint.list', { status: 'new' }, 'GET', true).then(function (l) { setMaintBadge(l.length); });
+                prBadgeRefresh();
                 if (+S.user.must_change && !S.impersonator) passwordDialog(true);
             });
         });

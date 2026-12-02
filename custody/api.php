@@ -5,6 +5,7 @@ require __DIR__ . '/dataio.php';
 require __DIR__ . '/types.php';
 require __DIR__ . '/portal.php';
 require __DIR__ . '/hr.php';
+require __DIR__ . '/purchase.php';
 
 class ApiError extends Exception
 {
@@ -930,6 +931,7 @@ function handle($action)
                 'hr_money' => hr_money(),
                 'sections' => SECTIONS,
                 'maint_statuses' => MAINT_STATUSES,
+                'pr_statuses' => PR_STATUSES,
                 'today' => today(),
                 'life_warn_months' => (int)cfg('life_warn_months'),
                 'types' => asset_types(),
@@ -1474,6 +1476,16 @@ function handle($action)
         case 'maint.list':
             return maint_list();
 
+        // ---------- طلبات الشراء
+        case 'pr.list':
+            return pr_list();
+        case 'pr.get':
+            return pr_get();
+        case 'pr.save':
+            return pr_save();
+        case 'pr.action':
+            return pr_action();
+
         case 'maint.update':
             return maint_update();
 
@@ -1626,7 +1638,7 @@ try {
             fail('انتهت صلاحية الصفحة، أعد تحميلها', 419);
         }
     } elseif (!in_array($action, ['auth.me', 'auth.session', 'dashboard', 'lookups', 'employees.list', 'employees.get', 'items.list', 'items.get', 'items.status_counts',
-        'custody.list', 'handovers.list', 'handovers.get', 'users.list', 'log.list', 'export', 'items.ref_options', 'types.list', 'my.custody', 'maint.list', 'users.employee_options', 'hr.org', 'hr.profile', 'hr.user_options', 'hr.file', 'handovers.scan_file', 'sync.version',
+        'custody.list', 'handovers.list', 'handovers.get', 'users.list', 'log.list', 'export', 'items.ref_options', 'types.list', 'my.custody', 'maint.list', 'pr.list', 'pr.get', 'users.employee_options', 'hr.org', 'hr.profile', 'hr.user_options', 'hr.file', 'handovers.scan_file', 'sync.version',
         'data.export', 'data.template', 'data.import_report'], true)) {
         fail('طريقة الطلب غير مسموحة', 405);
     }

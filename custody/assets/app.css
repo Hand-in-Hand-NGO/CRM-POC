@@ -594,3 +594,10 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 
 /* زرار «إضافة <الصنف>» تحت الفلاتر في تبويب الصنف */
 .tab-action { margin: -4px 0 12px; }
+/* طلبات الشراء: مسار الموافقة في تفاصيل الطلب */
+.pr-steps { list-style: none; padding: 0; margin: 14px 0 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.pr-steps li { flex: 1 1 180px; border: 1px solid var(--vs-border, #e2e5ea); border-radius: 10px; padding: 8px 10px; color: var(--vs-text-dim); }
+.pr-steps li.done { border-color: #31c860; color: var(--vs-text); background: #f3fbf5; }
+.pr-steps li .fa { color: #b5bcc6; } .pr-steps li.done .fa { color: #31c860; }
+.pr-items td { vertical-align: middle !important; }
+.maint-prs { margin-top: 6px; font-size: 12px; }

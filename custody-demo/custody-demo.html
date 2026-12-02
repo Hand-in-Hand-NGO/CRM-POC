@@ -914,6 +914,13 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 
 /* زرار «إضافة <الصنف>» تحت الفلاتر في تبويب الصنف */
 .tab-action { margin: -4px 0 12px; }
+/* طلبات الشراء: مسار الموافقة في تفاصيل الطلب */
+.pr-steps { list-style: none; padding: 0; margin: 14px 0 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.pr-steps li { flex: 1 1 180px; border: 1px solid var(--vs-border, #e2e5ea); border-radius: 10px; padding: 8px 10px; color: var(--vs-text-dim); }
+.pr-steps li.done { border-color: #31c860; color: var(--vs-text); background: #f3fbf5; }
+.pr-steps li .fa { color: #b5bcc6; } .pr-steps li.done .fa { color: #31c860; }
+.pr-items td { vertical-align: middle !important; }
+.maint-prs { margin-top: 6px; font-size: 12px; }
 
 .demo-badge{background:#ff6a00;color:#fff;border-radius:10px;padding:2px 10px;font-size:11px;font-weight:700;margin-left:6px}
 </style>
@@ -965,6 +972,7 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
             <li data-view="maintenance" data-section="system"><a href="#maintenance"><i class="fa fa-wrench"></i> <span>طلبات الصيانة</span> <span class="badge maint-badge" style="display:none"></span></a></li>
             <li data-view="data" data-section="system"><a href="#data"><i class="fa fa-file-excel-o"></i> <span>استيراد وتصدير Excel</span></a></li>
             <li data-view="types" data-section="system"><a href="#types"><i class="fa fa-sliders"></i> <span>إعدادات الأصناف</span></a></li>
+            <li data-view="purchases" data-section="purchase"><a href="#purchases"><i class="fa fa-shopping-cart"></i> <span>طلبات الشراء</span> <span class="badge pr-badge" style="display:none"></span></a></li>
             <li data-view="hrorg" data-section="hr"><a href="#hrorg"><i class="fa fa-sitemap"></i> <span>الهيكل التنظيمي</span></a></li>
             <li data-view="hrhire" data-section="hr"><a href="#hrhire"><i class="fa fa-user-plus"></i> <span>تعيين موظف</span></a></li>
             <li data-view="hrpositions" data-section="hr"><a href="#hrpositions"><i class="fa fa-plus-square-o"></i> <span>الوظائف جاري التعيين</span></a></li>
@@ -1551,7 +1559,7 @@ window.CUSTODY_TYPES = {
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v32';
+    var KEY = 'custody-demo-v33';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -1563,12 +1571,12 @@ window.CUSTODY_TYPES = {
     // نفس ROLES و PERMS و SECTIONS في lib.php
     // أربع صلاحيات ثابتة (نفس ROLES و ROLE_PERMS في lib.php)
     var ROLES = { admin: 'HR (كل الصلاحيات)', manager: 'مدير', it: 'IT', employee: 'موظف' };
-    var ROLE_PERMS = { manager: ['team', 'hr_view', 'self'], it: ['system', 'edit', 'maint', 'self'], employee: ['self'] };
+    var ROLE_PERMS = { manager: ['team', 'hr_view', 'self', 'buy'], it: ['system', 'edit', 'maint', 'self', 'buy'], employee: ['self', 'buy'] };
     var ROLE_DESC = {
-        admin: 'يرى ويعمل كل شيء في النظام: الأصول، والـ HR، والمستخدمين، والإعدادات',
-        manager: 'يرى أصوله وعهده وعهد من تحته، وملفاتهم في الـ HR (بدون مرتبات)',
-        it: 'يسلّم العهد ويستلم المرتجع وينقلها، ويرفع الإقرارات، ويضيف الأصول ويعدّلها، ويتابع طلبات الصيانة',
-        employee: 'يرى عهدته فقط من «عهدتي»، ويوقّع على الإقرارات، ويطلب الصيانة'
+        admin: 'يرى ويعمل كل شيء في النظام: الأصول، والـ HR، والمستخدمين، والإعدادات، وينفّذ طلبات الشراء',
+        manager: 'يرى أصوله وعهده وعهد من تحته، وملفاتهم في الـ HR (بدون مرتبات)، ويوافق على طلبات الشراء لمن تحته',
+        it: 'يسلّم العهد ويستلم المرتجع وينقلها، ويرفع الإقرارات، ويضيف الأصول ويعدّلها، ويتابع طلبات الصيانة ويطلب قطع الغيار',
+        employee: 'يرى عهدته فقط من «عهدتي»، ويوقّع على الإقرارات، ويطلب الصيانة، ويقدّم طلبات الشراء'
     };
     var PERMS = {
         system: { section: 'system', label: 'الدخول على نظام الأصول (لوحة المتابعة، الأصول، الأصناف) — مشاهدة' },
@@ -1580,6 +1588,8 @@ window.CUSTODY_TYPES = {
         log: { section: 'users', label: 'سجل العمليات' },
         settings: { section: 'system', label: 'إعدادات الأصناف وحقولها (ضمن نظام الأصول)' },
         maint: { section: 'system', label: 'طلبات الصيانة (IT): تحديد العطل ومدة الصيانة وإنهاء الطلب' },
+        buy: { section: 'purchase', label: 'طلبات الشراء: يقدّم طلب شراء ويتابع طلباته، والمدير يوافق على طلبات من تحته' },
+        purchase: { section: 'purchase', label: 'تنفيذ طلبات الشراء (الإدارة): يرى كل الطلبات وينفّذها أو يرفضها' },
         self: { section: 'portal', label: 'عهدتي: يطّلع على العهدة التي معه ويطلب الصيانة (يجب أن يكون الحساب مرتبطًا بموظف)' },
         hr_view: { section: 'hr', label: 'الدخول على نظام الـ HR: الهيكل التنظيمي والموظفين وعهدهم — مشاهدة' },
         hr_salary: { section: 'hr', label: 'عرض المرتبات والتأمينات وتعديلها' },
@@ -1592,7 +1602,8 @@ window.CUSTODY_TYPES = {
         hr_settings: { section: 'hr', label: 'إعدادات التأمينات' }
     };
     var DEPT_COLORS = ['#0093e9', '#31c860', '#ff6a00', '#7b5ea7', '#f96a74', '#13a8a8', '#c99a06', '#5a6b7b', '#e91e63', '#3f51b5'];
-    var SECTIONS = { system: 'نظام الأصول', hr: 'نظام الـ HR', users: 'المستخدمين', portal: 'عهدتي' };
+    var SECTIONS = { system: 'نظام الأصول', hr: 'نظام الـ HR', users: 'المستخدمين', portal: 'عهدتي', purchase: 'طلبات الشراء' };
+    var PR_STATUSES = { manager: 'بانتظار موافقة المدير', admin: 'بانتظار التنفيذ', done: 'تم التنفيذ', rejected: 'مرفوض', cancelled: 'ملغى' };
     var HR_SUBPERMS = ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export', 'hr_settings'];
     var MAINT_STATUSES = { 'new': 'جاري الصيانة', in_progress: 'جاري الصيانة', done: 'تمت الصيانة', rejected: 'مرفوض' };
     // نسخة من غير فلوس في الـ HR (نفس 'hr_money' => false): صلاحيات الفلوس مش موجودة لأي حد
@@ -1645,6 +1656,7 @@ window.CUSTODY_TYPES = {
         db.seq.users = 10;
         db.users.forEach(function (u) { u.email = u.role === 'admin' && u.id === 1 ? '' : u.username + '@handinhand-eg.com'; });
         db.maint = []; db.seq.maint = 0;
+        db.pr = []; db.seq.pr = 0;
         db.sess = { uid: 1, imp: null, imp_started: null, ended: null };
         db.scans = []; db.seq.scans = 0;
         [['E001', 'أحمد محمد عبد الله', 'الهندسة', 'مهندس تركيب', 'القاهرة', '01012345678'],
@@ -1756,6 +1768,20 @@ window.CUSTODY_TYPES = {
         var c8 = DB.custody.filter(function (c) { return c.item_id === 8 && !c.in_handover_id; })[0];
         DB.maint.push({ id: nextId('maint'), item_id: 8, employee_id: 6, custody_id: c8.id, requested_by: null, problem: 'نظام ويندوز يعيد التشغيل تلقائيًا', status: 'in_progress', response: 'استلمنا الجهاز، وسنسلّمه بعد إعادة التثبيت', fault: 'نظام ويندوز تالف ويحتاج إلى إعادة تثبيت', expected_days: 2, started_at: today(-4) + ' 12:00:00', handled_by: 5, created_at: today(-5) + ' 09:30:00', updated_at: today(-4) + ' 12:00:00', closed_at: null });
         byId('items', 8).status = ST_MAINT;
+        // طلبات شراء تجريبية: واحد مستني المدير، وواحد مستني التنفيذ، وواحد اتنفّذ، وطلب قطع غيار من الـ IT على طلب صيانة
+        var prAdd = function (uid, purpose, items, days, maintId) {
+            var u = byId('users', uid), id = nextId('pr'), emp = u.employee_id || null;
+            DB.pr.push({ id: id, req_no: 'PR-' + today().slice(0, 4) + '-' + pad(id, 5), employee_id: emp, user_id: uid, maint_id: maintId || null, purpose: purpose, needed_by: null,
+                status: prManagersOf(emp).length ? 'manager' : 'admin', items: items, created_at: today(-days) + ' 10:15:00', updated_at: today(-days) + ' 10:15:00' });
+            return DB.pr[DB.pr.length - 1];
+        };
+        prAdd(7, 'أدوات مكتبية لفريق الزيارات', [{ description: 'ورق تصوير A4', qty: 5, unit: 'رزمة', est_price: 180, notes: '' }, { description: 'أقلام جاف أزرق', qty: 2, unit: 'علبة', est_price: 60, notes: '' }], 1);
+        var pr2 = prAdd(8, 'سماعة رأس للرد على مكالمات العملاء', [{ description: 'سماعة رأس USB بميكروفون', qty: 1, unit: 'قطعة', est_price: 650, notes: 'يفضّل نوع مريح للاستخدام الطويل' }], 3);
+        if (pr2.status === 'manager') { pr2.status = 'admin'; pr2.manager_user_id = 10; pr2.manager_at = today(-2) + ' 12:00:00'; pr2.manager_note = 'موافق'; }
+        var pr3 = prAdd(6, 'حقيبة لاب توب بدل التالفة', [{ description: 'حقيبة لاب توب 15.6 بوصة', qty: 1, unit: 'قطعة', est_price: 450, notes: '' }], 9);
+        $.extend(pr3, { status: 'done', manager_user_id: 10, manager_at: today(-8) + ' 09:30:00', done_by: 1, done_at: today(-6) + ' 14:00:00', done_note: 'تم الشراء وتسليمها للموظف' });
+        var m8 = DB.maint.filter(function (m) { return m.item_id === 8; })[0];
+        if (m8) prAdd(5, 'قطع غيار لصيانة الجهاز: نظام ويندوز يعيد التشغيل تلقائيًا', [{ description: 'قرص SSD سعة 512 جيجا', qty: 1, unit: 'قطعة', est_price: 2200, notes: 'بدل القرص التالف' }], 1, m8.id);
         DB.log = [];
         log('إنشاء البيانات التجريبية', null, null, '');
         save();
@@ -2068,7 +2094,7 @@ window.CUSTODY_TYPES = {
     }
     A['auth.me'] = function () {
         var u = sessUser(), imp = u && DB.sess.imp ? byId('users', DB.sess.imp) : null;
-        return { user: u ? { id: u.id, username: u.username, name: u.name, role: u.role, perms: userPerms(u), employee_id: u.employee_id || null, must_change: 0 } : null, perms: permsAvailable(), hr_money: HR_MONEY, sections: SECTIONS, maint_statuses: MAINT_STATUSES,
+        return { user: u ? { id: u.id, username: u.username, name: u.name, role: u.role, perms: userPerms(u), employee_id: u.employee_id || null, must_change: 0 } : null, perms: permsAvailable(), hr_money: HR_MONEY, sections: SECTIONS, maint_statuses: MAINT_STATUSES, pr_statuses: PR_STATUSES,
             impersonator: imp ? { id: imp.id, name: imp.name } : null, csrf: 'demo', session: sessionInfo(),
             app_name: 'الأصول الإلكترونية', org_name: 'Hand in Hand', statuses: STATUSES, manual_statuses: MANUAL, conditions: CONDITIONS, roles: ROLES, role_desc: ROLE_DESC, today: today(), life_warn_months: LIFE_WARN_MONTHS, types: TYPES, scan_limits: SCAN_LIMITS,
             active_types: Object.keys(activeTypes()), used_types: Object.keys(TYPES).filter(function (t) { return activeTypes()[t] || DB.items.some(function (i) { return i.type === t; }); }) };
@@ -2717,7 +2743,7 @@ window.CUSTODY_TYPES = {
             if (MAINT_STATUSES[st] && m.status !== st) return false;
             var e = byId('employees', m.employee_id), it = byId('items', m.item_id);
             return likeOk(p, 'emp', [e.name, e.code]) && likeOk(p, 'code', [it.code]) && likeOk(p, 'serial', [it.serial_no]);
-        }).filter(function (r) { return p.late !== '1' || r.late; });
+        }).filter(function (r) { return p.late !== '1' || r.late; }).map(function (r) { r.purchases = prByMaint(r.id); return r; });
     };
     // نفس maint_update في portal.php: diagnose / finish / reject
     A['maint.update'] = function (p) {
@@ -3099,6 +3125,81 @@ window.CUSTODY_TYPES = {
     }
     function hrDirectManagers() { var s = hrManagerSets(), o = {}; Object.keys(s).forEach(function (k) { o[k] = s[k][0]; }); return o; }
 
+    // ------------------------------------------------------------ طلبات الشراء (نفس purchase.php)
+    function prManagersOf(empId) { return empId ? (hrManagerSets()[empId] || []) : []; }
+    function prScopeIds() {
+        if (hrCan('purchase')) return null;
+        var u = sessUser(), ids = u.employee_id ? [u.employee_id] : [], d = teamDeptIds() || [];
+        DB.employees.forEach(function (e) { if (d.indexOf(e.dept_id) >= 0 && ids.indexOf(e.id) < 0) ids.push(e.id); });
+        return ids;
+    }
+    function prCanSee(r) { var ids = prScopeIds(); return ids === null || r.user_id === sessUser().id || (r.employee_id && ids.indexOf(r.employee_id) >= 0); }
+    function prRow(r) {
+        var e = r.employee_id ? byId('employees', r.employee_id) : null, u = sessUser(), me = u.employee_id, m = r.maint_id ? byId('maint', r.maint_id) : null, it = m ? byId('items', m.item_id) : null;
+        var mgrs = prManagersOf(r.employee_id);
+        var isMgr = !!me && mgrs.indexOf(me) >= 0;
+        var items = (r.items || []).map(function (i) { return $.extend({}, i); });
+        return $.extend({}, r, { items: items, employee_name: e ? e.name : null, employee_code: e ? e.code : null, department: e ? e.department : null, job_title: e ? e.job_title : null,
+            user_name: userName(r.user_id), manager_user_name: userName(r.manager_user_id), done_by_name: userName(r.done_by), rejected_by_name: userName(r.rejected_by),
+            maint_item_code: it ? it.code : null, maint_item_name: it ? it.name : null, status_label: PR_STATUSES[r.status],
+            total: items.reduce(function (a, i) { return a + (i.est_price === null || i.est_price === '' || i.est_price === undefined ? 0 : i.qty * i.est_price); }, 0),
+            managers: mgrs.map(function (id) { return (byId('employees', id) || {}).name || ''; }),
+            can_approve: r.status === 'manager' && (isMgr || hrCan('purchase')), can_execute: r.status === 'admin' && hrCan('purchase'),
+            can_cancel: r.user_id === u.id && r.status === 'manager' });
+    }
+    function prSorted(list) { var o = { manager: 0, admin: 1 }; return list.sort(function (a, b) { return ((o[a.status] !== undefined ? o[a.status] : 2) - (o[b.status] !== undefined ? o[b.status] : 2)) || b.id - a.id; }); }
+    A['pr.list'] = function (p) {
+        var st = str(p.status, 16), q = str(p.q).toLowerCase(), uid = sessUser().id;
+        var rows = prSorted((DB.pr || []).filter(prCanSee).filter(function (r) {
+            if (st === 'open' && r.status !== 'manager' && r.status !== 'admin') return false;
+            if (PR_STATUSES[st] && r.status !== st) return false;
+            if (p.mine === '1' && r.user_id !== uid) return false;
+            if (p.from && r.created_at.slice(0, 10) < p.from) return false;
+            if (p.to && r.created_at.slice(0, 10) > p.to) return false;
+            return true;
+        }).slice()).map(prRow);
+        if (q) rows = rows.filter(function (r) { return [r.req_no, r.employee_name, r.user_name, r.purpose].concat(r.items.map(function (i) { return i.description; })).join(' ').toLowerCase().indexOf(q) >= 0; });
+        if (p.mine === 'appr') rows = rows.filter(function (r) { return r.can_approve; });
+        return rows;
+    };
+    function prFind(id) { var r = (DB.pr || []).filter(function (x) { return x.id === +id; })[0]; if (!r || !prCanSee(r)) fail('الطلب غير موجود', 404); return r; }
+    A['pr.get'] = function (p) { return prRow(prFind(p.id)); };
+    A['pr.save'] = function (p) {
+        var u = sessUser(), purpose = str(p.purpose, 2000);
+        if (purpose.length < 3) fail('اكتب سبب الطلب أو الغرض منه');
+        var items = (p.items || []).map(function (i) {
+            var d = str(i.description, 500); if (!d) return null;
+            var q = +i.qty || 1; if (q <= 0 || q > 100000) fail('الكمية غير صحيحة في: ' + d);
+            var pr = i.est_price === '' || i.est_price === null || i.est_price === undefined ? null : +i.est_price;
+            if (pr !== null && (isNaN(pr) || pr < 0)) fail('السعر التقديري غير صحيح في: ' + d);
+            return { description: d, qty: q, unit: str(i.unit, 40), est_price: pr, notes: str(i.notes, 500) };
+        }).filter(Boolean);
+        if (!items.length) fail('أضف صنفًا واحدًا على الأقل في الطلب');
+        var maintId = +p.maint_id || null;
+        if (maintId) { if (!hrCan('maint')) fail('ليست لديك صلاحية لهذا الإجراء', 403); if (!byId('maint', maintId)) fail('طلب الصيانة غير موجود'); }
+        var emp = u.employee_id || null, status = prManagersOf(emp).length ? 'manager' : 'admin', id = nextId('pr');
+        var no = 'PR-' + today().slice(0, 4) + '-' + pad(id, 5);
+        DB.pr = DB.pr || [];
+        DB.pr.push({ id: id, req_no: no, employee_id: emp, user_id: u.id, maint_id: maintId, purpose: purpose, needed_by: str(p.needed_by, 10) || null, status: status, items: items, created_at: now(), updated_at: now() });
+        log('طلب شراء', 'purchase', id, no + ' — ' + items.length + ' صنف' + (maintId ? ' (صيانة #' + maintId + ')' : '') + (status === 'admin' ? ' — أُحيل للإدارة مباشرة' : ''));
+        return { id: id, req_no: no, status: status };
+    };
+    A['pr.action'] = function (p) {
+        var raw = prFind(p.id), r = prRow(raw), op = str(p.op, 16), note = str(p.note, 1000), u = sessUser(), msg;
+        if (op === 'approve') { if (!r.can_approve) fail('لا يمكنك اعتماد هذا الطلب'); $.extend(raw, { status: 'admin', manager_user_id: u.id, manager_at: now(), manager_note: note }); msg = 'موافقة المدير على طلب شراء'; }
+        else if (op === 'reject') {
+            if (!r.can_approve && !r.can_execute) fail('لا يمكنك رفض هذا الطلب');
+            if (note.length < 3) fail('اكتب سبب الرفض');
+            $.extend(raw, { status: 'rejected', rejected_by: u.id, rejected_at: now(), reject_reason: note, rejected_stage: raw.status }); msg = 'رفض طلب شراء';
+        } else if (op === 'done') { if (!r.can_execute) fail('لا يمكنك تنفيذ هذا الطلب'); $.extend(raw, { status: 'done', done_by: u.id, done_at: now(), done_note: note }); msg = 'تنفيذ طلب شراء'; }
+        else if (op === 'cancel') { if (!r.can_cancel) fail('لا يمكن إلغاء الطلب بعد موافقة المدير'); raw.status = 'cancelled'; msg = 'إلغاء طلب شراء'; }
+        else fail('إجراء غير معروف');
+        raw.updated_at = now();
+        log(msg, 'purchase', raw.id, raw.req_no + (note ? ' — ' + note : ''));
+        return { ok: true };
+    };
+    function prByMaint(mid) { return (DB.pr || []).filter(function (r) { return r.maint_id === mid; }).map(function (r) { return { id: r.id, req_no: r.req_no, status: r.status, status_label: PR_STATUSES[r.status] }; }); }
+
     // صلاحيات نفس need() في api.php
     var PUBLIC = { 'auth.me': 1, 'auth.session': 1, 'auth.login': 1, 'auth.logout': 1, 'auth.stop_impersonation': 1 };
     // الصلاحية المطلوبة لكل إجراء (اللي مش موجود هنا = الدخول على نظام الأصول)
@@ -3109,6 +3210,7 @@ window.CUSTODY_TYPES = {
         'employees.save': 'hr_place', 'items.save': 'edit', 'custody.assign': 'edit', 'custody.return': 'edit', 'custody.transfer': 'edit',
         'hr.org': 'hr_view', 'hr.dept_save': 'hr_structure', 'hr.dept_delete': 'hr_structure', 'hr.place': 'hr_place', 'hr.rates_save': 'hr_settings', 'hr.hire': 'hr_hire', 'hr.position_save': 'hr_hire', 'hr.reasons_save': 'hr_leave', 'hr.position_delete': 'hr_hire',
         'hr.leave_start': 'hr_leave', 'hr.leave_cancel': 'hr_leave', 'hr.offboard_check': 'hr_leave', 'hr.certify': 'hr_leave',
+        'pr.list': 'buy', 'pr.get': 'buy', 'pr.save': 'buy', 'pr.action': 'buy',
         'hr.profile': 'hr_view', 'hr.user_options': 'hr_view', 'hr.link_user': 'hr_place', 'hr.contract_save': 'hr_docs', 'hr.contract_delete': 'hr_docs', 'hr.doc_upload': 'hr_docs', 'hr.doc_delete': 'hr_docs', 'handovers.paper_upload': 'edit' };
     function need(action) {
         if (PUBLIC[action]) return;
@@ -3253,7 +3355,31 @@ window.CUSTODY_TYPES = {
     }
     function money2(v) { return Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 
+    // طباعة طلب شراء (نفس print.php?pr=)
+    function prPrintHtml(id) {
+        var e = esc, r = prRow(prFind(id)), m2 = function (v) { return v === null || v === undefined || v === '' ? '-' : money2(v); };
+        var who = r.employee_name || r.user_name;
+        return '<div class="print-actions no-print"><button class="btn btn-primary btn-action" onclick="window.print()"><i class="fa fa-print"></i> طباعة</button> <button class="btn btn-default btn-action" onclick="window.close()"><i class="fa fa-times"></i> إغلاق</button></div>' +
+            '<div class="sheet"><div class="sheet-head"><div><div class="sheet-org">Hand in Hand</div><div class="info-label">الأصول الإلكترونية</div></div><h2>طلب شراء</h2><div class="sheet-meta">' +
+            '<div><span class="info-label">رقم الطلب:</span> <b>' + e(r.req_no) + '</b></div><div><span class="info-label">التاريخ:</span> <span class="d">' + e(r.created_at.slice(0, 10)) + '</span></div><div><span class="info-label">الحالة:</span> ' + e(r.status_label) + '</div></div></div>' +
+            '<table class="table table-bordered sheet-info"><tr><td><span class="info-label">مقدم الطلب:</span> <b>' + e(who) + '</b></td><td><span class="info-label">الكود:</span> ' + e(r.employee_code || '-') + '</td><td><span class="info-label">الإدارة:</span> ' + e(r.department || '-') + '</td></tr>' +
+            '<tr><td><span class="info-label">الوظيفة:</span> ' + e(r.job_title || '-') + '</td><td><span class="info-label">مطلوب قبل:</span> <span class="d">' + e(r.needed_by || '-') + '</span></td><td>' +
+            (r.maint_id ? '<span class="info-label">مرتبط بطلب الصيانة:</span> #' + r.maint_id + ' — ' + e((r.maint_item_code || '') + ' ' + (r.maint_item_name || '')) : '&nbsp;') + '</td></tr></table>' +
+            '<p><span class="info-label">الغرض من الطلب:</span> ' + e(r.purpose).replace(/\n/g, '<br>') + '</p>' +
+            '<table class="table table-bordered table-condensed sheet-items"><thead><tr><th>#</th><th>الصنف المطلوب</th><th>الكمية</th><th>الوحدة</th><th>السعر التقديري</th><th>الإجمالي التقديري</th><th>ملاحظات</th></tr></thead><tbody>' +
+            r.items.map(function (i, n) { return '<tr><td>' + (n + 1) + '</td><td>' + e(i.description) + '</td><td>' + (Math.round(i.qty * 100) / 100) + '</td><td>' + e(i.unit || '-') + '</td><td>' + m2(i.est_price) + '</td><td>' + (i.est_price === null || i.est_price === '' ? '-' : m2(i.qty * i.est_price)) + '</td><td>' + e(i.notes || '') + '</td></tr>'; }).join('') +
+            '</tbody><tfoot><tr><th colspan="5">الإجمالي التقديري (' + r.items.length + ' صنف)</th><th>' + (r.total ? m2(r.total) : '-') + '</th><th></th></tr></tfoot></table>' +
+            (r.manager_at || r.done_at || r.rejected_at ? '<table class="table table-bordered table-condensed">' +
+                (r.manager_at ? '<tr><td class="info-label" style="width:28%">موافقة المدير المباشر</td><td>' + e(r.manager_user_name) + ' — <span class="d">' + r.manager_at.slice(0, 10) + '</span>' + (r.manager_note ? ' — ' + e(r.manager_note) : '') + '</td></tr>' : '') +
+                (r.done_at ? '<tr><td class="info-label">التنفيذ</td><td>' + e(r.done_by_name) + ' — <span class="d">' + r.done_at.slice(0, 10) + '</span>' + (r.done_note ? ' — ' + e(r.done_note) : '') + '</td></tr>' : '') +
+                (r.rejected_at ? '<tr><td class="info-label">الرفض</td><td>' + e(r.rejected_by_name) + ' — <span class="d">' + r.rejected_at.slice(0, 10) + '</span> — ' + e(r.reject_reason) + '</td></tr>' : '') + '</table>' : '') +
+            '<div class="sheet-signs"><div><div class="info-label">مقدم الطلب</div><div class="sig-line"></div><div>' + e(who) + '</div></div>' +
+            '<div><div class="info-label">المدير المباشر</div><div class="sig-line"></div><div>' + e(r.manager_user_name || r.managers.join(' / ')) + '</div></div>' +
+            '<div><div class="info-label">اعتماد الإدارة</div><div class="sig-line"></div></div>' +
+            '<div><div class="info-label">المشتريات (التنفيذ)</div><div class="sig-line"></div><div>' + e(r.done_by_name || '') + '</div></div></div></div>';
+    }
     function printHtml(p) {
+        if (p.pr) return prPrintHtml(p.pr);
         var e = esc, h = null, emp, items, title;
         if (p.h) { h = handoverView(+p.h, true); emp = byId('employees', h.employee_id); items = h.items; title = h.type === 'out' ? 'سند تسليم عهدة' : 'سند مرتجع عهدة'; }
         else {
@@ -3402,12 +3528,13 @@ window.CUSTODY_TYPES = {
     var VIEW_ACCESS = { dashboard: ['system', 'system'], custody: ['system', ['system', 'team']], 
         data: ['system', 'excel'], users: ['users', 'users'], log: ['users', 'log'], types: ['system', 'settings'], maintenance: ['system', 'maint'], mycustody: ['portal', 'self'],
         hrorg: ['hr', 'hr_view'], hrhire: ['hr', 'hr_hire'], hrleave: ['hr', 'hr_leave'], hrsetup: ['hr', ['hr_structure', 'hr_place', 'hr_settings', 'hr_leave']], hrprofile: ['hr', 'hr_view'],
-        hrpositions: ['hr', 'hr_hire'] };
+        hrpositions: ['hr', 'hr_hire'], purchases: ['purchase', 'buy'] };
     var SECTION_INFO = {
         system: { icon: 'fa-briefcase', color: '#0093e9', home: 'dashboard', desc: 'كل أصول المؤسسة، والعهد مع الموظفين (تسليم ومرتجع)، ولوحة المتابعة، وإعدادات الأصناف' },
         users: { icon: 'fa-user-secret', color: '#7b5ea7', home: 'users', desc: 'إضافة المستخدمين وتحديد صلاحيات كل مستخدم، وسجل العمليات' },
         portal: { icon: 'fa-id-badge', color: '#31c860', home: 'mycustody', desc: 'العهدة التي معك، والتوقيع على السندات، وطلبات الصيانة' },
-        hr: { icon: 'fa-sitemap', color: '#f96a74', home: 'hrorg', desc: 'كل الموظفين: الهيكل التنظيمي والتسكين، والتعيين وإخلاء الطرف، وملف الموظف والعقود' }
+        hr: { icon: 'fa-sitemap', color: '#f96a74', home: 'hrorg', desc: 'كل الموظفين: الهيكل التنظيمي والتسكين، والتعيين وإخلاء الطرف، وملف الموظف والعقود' },
+        purchase: { icon: 'fa-shopping-cart', color: '#ff6a00', home: 'purchases', desc: 'تقديم طلبات الشراء ومتابعتها، وموافقة المدير المباشر، وتنفيذ الإدارة، وطباعة الطلب للتوقيع' }
     };
     // "عهدتي" محتاجة الحساب يكون مربوط بموظف
     function canView(v) {
@@ -3417,7 +3544,7 @@ window.CUSTODY_TYPES = {
     }
     // الأقسام اللي المستخدم يقدر يدخلها، وأول صفحة مسموحة في كل قسم
     function mySections() {
-        return ['portal', 'system', 'hr', 'users'].map(function (sec) {
+        return ['portal', 'system', 'purchase', 'hr', 'users'].map(function (sec) {
             var views = Object.keys(VIEW_ACCESS).filter(function (v) { return VIEW_ACCESS[v][0] === sec && canView(v); });
             if (!views.length) return null;
             return { key: sec, first: views.indexOf(SECTION_INFO[sec].home) >= 0 ? SECTION_INFO[sec].home : views[0] };
@@ -5081,9 +5208,20 @@ window.CUSTODY_TYPES = {
 
     // عدد أيام الصيانة: من يوم الطلب لحد رجوع الجهاز للموظف، ولو مفتوح لحد النهارده
     function daysText(n) { return +n === 0 ? 'نفس اليوم' : +n === 1 ? 'يوم واحد' : +n === 2 ? 'يومين' : n + (n <= 10 ? ' أيام' : ' يوم'); }
-    function maintDaysCell(r) {
-        return (r.is_open ? '<b>' + daysText(r.days) + '</b><br><small class="info-label">ما زال يعمل</small>' : '<b>' + daysText(r.days) + '</b><br><small class="info-label">' + (r.status === 'done' ? 'سُلّم ' + dt((r.closed_at || '').slice(0, 10)) : 'أُغلق') + '</small>') +
+    // تاريخ تقديم الطلب، وتحته عدد أيام الصيانة (من يوم الطلب لحد النهارده أو لحد ما الجهاز رجع)
+    function maintDateCell(r, withTime) {
+        return dt(withTime ? r.created_at.slice(0, 16) : r.created_at.slice(0, 10)) + '<br><small class="info-label">' +
+            (r.is_open ? 'منذ ' + daysText(r.days) : (r.status === 'done' ? 'استغرقت ' + daysText(r.days) : 'أُغلق بعد ' + daysText(r.days))) + '</small>' +
             (r.late ? ' <span class="label label-danger">متأخر</span>' : '');
+    }
+    // رد الـ IT: التشخيص وما تم، ورسالته للموظف، وطلبات الشراء (قطع الغيار) المرتبطة
+    function maintReplyCell(r) {
+        var txt = [r.fault, r.response].filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+        return (txt.length ? txt.map(esc).join('<br>') : '<span class="info-label">لم يُحدَّد بعد</span>') +
+            (r.handled_by_name && txt.length ? '<br><small class="info-label">' + esc(r.handled_by_name) + '</small>' : '') +
+            (r.purchases && r.purchases.length ? '<div class="maint-prs">' + r.purchases.map(function (p) {
+                return '<a href="#" data-pr="' + p.id + '"><i class="fa fa-shopping-cart"></i> ' + esc(p.req_no) + '</a> ' + prLabel(p.status, p.status_label);
+            }).join('<br>') + '</div>' : '');
     }
     function maintPlanCell(r) {
         return r.expected_days ? daysText(r.expected_days) + '<br><small class="info-label">حتى ' + dt(r.expected_end) + '</small>' : '<span class="info-label">لم يُحدَّد بعد</span>';
@@ -5115,12 +5253,10 @@ window.CUSTODY_TYPES = {
                         : '<button class="btn btn-danger btn-sm btn-action" data-maint="' + it.id + '"><i class="fa fa-wrench"></i> طلب صيانة</button>') + '</div></div>';
             }).join('') + '</div>' : '<div class="box-table empty">لا توجد أصناف في عهدتك حاليًا</div>';
             html += '<div class="vs-chart-card my-requests"><div class="vs-group-label"><i class="fa fa-wrench"></i> طلبات الصيانة الخاصة بي</div>' +
-                (d.requests.length ? '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>التاريخ</th><th>الصنف</th><th>المشكلة</th><th>العطل</th><th>مدة الصيانة المتوقعة</th><th>عدد أيام الصيانة</th><th>الحالة</th><th>رد الصيانة</th></tr></thead><tbody>' +
+                (d.requests.length ? '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>تاريخ الطلب</th><th>الصنف</th><th>المشكلة</th><th>رد الـ IT</th><th>مدة الصيانة المتوقعة</th><th>الحالة</th></tr></thead><tbody>' +
                     d.requests.map(function (r) {
-                        return '<tr><td class="nowrap">' + dt(r.created_at.slice(0, 10)) + '</td><td>' + esc(r.item_name) + '<br><small class="info-label" dir="ltr">' + esc(r.code) + '</small></td><td class="details-cell">' + esc(r.problem) +
-                            '</td><td class="details-cell">' + (r.fault ? esc(r.fault) : '<span class="info-label">لم يُحدَّد بعد</span>') +
-                            '</td><td class="nowrap">' + maintPlanCell(r) + '</td><td class="nowrap">' + maintDaysCell(r) + '</td><td>' + maintLabel(r.status, r.status_label) + '</td><td class="details-cell">' +
-                            (r.response ? esc(r.response) + '<br><small class="info-label">' + esc(r.handled_by_name || '') + (r.updated_at ? ' — ' + dt(r.updated_at.slice(0, 10)) : '') + '</small>' : '<span class="info-label">لم يُحدَّد بعد</span>') + '</td></tr>';
+                        return '<tr><td class="nowrap">' + maintDateCell(r) + '</td><td>' + esc(r.item_name) + '<br><small class="info-label" dir="ltr">' + esc(r.code) + '</small></td><td class="details-cell">' + esc(r.problem) +
+                            '</td><td class="details-cell">' + maintReplyCell(r) + '</td><td class="nowrap">' + maintPlanCell(r) + '</td><td>' + maintLabel(r.status, r.status_label) + '</td></tr>';
                     }).join('') + '</tbody></table></div>' : '<div class="info-label">لا توجد طلبات صيانة.</div>') + '</div>';
             var $c = $('#content').off().html(html);
             $c.on('click', '[data-maint]', function () {
@@ -5150,19 +5286,19 @@ window.CUSTODY_TYPES = {
                 fText('emp', 'الموظف', 'اسم الموظف أو كوده') +
                 fText('code', 'كود الأصل', 'مثال: LT-00012', true) +
                 fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true),
-            head: '<th>#</th><th>تاريخ الطلب</th><th>الموظف</th><th>الصنف</th><th>المشكلة (من الموظف)</th><th>العطل</th><th>مدة الصيانة المتوقعة</th><th>عدد أيام الصيانة</th><th>الحالة</th><th>إجراءات</th>',
+            head: '<th>#</th><th>تاريخ الطلب</th><th>الموظف</th><th>الصنف</th><th>المشكلة (من الموظف)</th><th>رد الـ IT</th><th>مدة الصيانة المتوقعة</th><th>الحالة</th><th>إجراءات</th>',
             row: function (r) {
                 var acts = '';
-                if (r.status === 'new') acts = '<button class="btn btn-primary btn-xs" data-mop="diagnose" data-id="' + r.id + '"><i class="fa fa-stethoscope"></i> تحديد العطل والمدة</button> <button class="btn btn-default btn-xs" data-mop="reject" data-id="' + r.id + '"><i class="fa fa-ban"></i> رفض</button>';
-                else if (r.status === 'in_progress') acts = '<button class="btn btn-success btn-xs" data-mop="finish" data-id="' + r.id + '"><i class="fa fa-check-circle"></i> تم إنهاء الصيانة</button> <button class="btn btn-default btn-xs" data-mop="diagnose" data-id="' + r.id + '"><i class="fa fa-pencil"></i> تعديل العطل والمدة</button>';
-                return '<tr class="' + (r.status === 'new' ? 'row-maint' : r.late ? 'row-late' : '') + '"><td>' + r.id + '</td><td class="nowrap">' + dt(r.created_at.slice(0, 16)) + '</td>' +
+                if (r.status === 'new') acts = '<button class="btn btn-primary btn-xs" data-mop="diagnose" data-id="' + r.id + '"><i class="fa fa-stethoscope"></i> الرد ومدة الصيانة</button> <button class="btn btn-default btn-xs" data-mop="reject" data-id="' + r.id + '"><i class="fa fa-ban"></i> رفض</button>';
+                else if (r.status === 'in_progress') acts = '<button class="btn btn-success btn-xs" data-mop="finish" data-id="' + r.id + '"><i class="fa fa-check-circle"></i> تم إنهاء الصيانة</button> <button class="btn btn-default btn-xs" data-mop="diagnose" data-id="' + r.id + '"><i class="fa fa-pencil"></i> تعديل الرد والمدة</button>';
+                return '<tr class="' + (r.status === 'new' ? 'row-maint' : r.late ? 'row-late' : '') + '"><td>' + r.id + '</td><td class="nowrap">' + maintDateCell(r, true) + '</td>' +
                     '<td>' + esc(r.employee_name) + '<br><small class="info-label">' + esc(r.department || '') + '</small></td>' +
                     '<td>' + esc(r.code) + '<br><small>' + esc(r.item_name) + '</small><br><small class="info-label" dir="ltr">' + esc(r.serial_no || '') + '</small></td>' +
                     '<td class="details-cell">' + esc(r.problem) + '</td>' +
-                    '<td class="details-cell">' + (r.fault ? esc(r.fault) : '<span class="info-label">لم يُحدَّد بعد</span>') + (r.response ? '<br><small class="info-label">للموظف: ' + esc(r.response) + '</small>' : '') + '</td>' +
-                    '<td class="nowrap">' + maintPlanCell(r) + '</td><td class="nowrap">' + maintDaysCell(r) + '</td>' +
-                    '<td>' + maintLabel(r.status, r.status_label) + (r.handled_by_name ? '<br><small class="info-label">' + esc(r.handled_by_name) + '</small>' : '') + '</td>' +
-                    '<td class="nowrap">' + acts + '</td></tr>';
+                    '<td class="details-cell">' + maintReplyCell(r) + '</td>' +
+                    '<td class="nowrap">' + maintPlanCell(r) + '</td>' +
+                    '<td>' + maintLabel(r.status, r.status_label) + '</td>' +
+                    '<td class="nowrap">' + acts + (r.is_open && has('buy') ? '<br><button class="btn btn-warning btn-xs" data-mop="purchase" data-id="' + r.id + '" style="margin-top:4px"><i class="fa fa-shopping-cart"></i> طلب شراء قطع غيار</button>' : '') + '</td></tr>';
             }
         });
         var view = current;
@@ -5170,19 +5306,20 @@ window.CUSTODY_TYPES = {
         newCount();
         $('#content').on('click', '[data-mop]', function () {
             var op = $(this).data('mop'), r = view.rows().filter(function (x) { return +x.id === +$(this).data('id'); }.bind(this))[0];
+            if (op === 'purchase') { prForm({ maint: r, done: function () { view.reload(); } }); return; }
             var head = '<p><b>' + esc(r.employee_name) + '</b> — ' + esc(r.item_name) + ' <span dir="ltr" class="info-label">' + esc(r.code) + (r.serial_no ? ' — ' + esc(r.serial_no) : '') + '</span></p>' +
                 '<div class="alert alert-warning small"><b>المشكلة من الموظف:</b> ' + esc(r.problem) + ' <span class="info-label">(من ' + daysText(r.days) + ')</span></div>';
             var body, title, btn;
             if (op === 'diagnose') {
-                title = '<i class="fa fa-stethoscope"></i> تحديد العطل ومدة الصيانة';
+                title = '<i class="fa fa-stethoscope"></i> رد الـ IT ومدة الصيانة';
                 btn = '<button class="btn btn-primary btn-action" id="btnSave"><i class="fa fa-check"></i> حفظ</button>';
-                body = head + '<form id="mForm"><div class="form-group"><label>العطل *</label><textarea class="form-control" name="fault" rows="3" required minlength="3" maxlength="1000" placeholder="مثال: القرص الصلب به قطاعات تالفة ويحتاج إلى تغيير">' + esc(r.fault || '') + '</textarea></div>' +
+                body = head + '<form id="mForm"><div class="form-group"><label>رد الـ IT (التشخيص وما سيتم) *</label><textarea class="form-control" name="fault" rows="3" required minlength="3" maxlength="1000" placeholder="مثال: القرص الصلب به قطاعات تالفة ويحتاج إلى تغيير">' + esc(r.fault || '') + '</textarea></div>' +
                     '<div class="form-group"><label>مدة الصيانة المتوقعة *</label><div class="filter-inline"><input class="form-control" type="number" name="expected_days" min="1" max="365" required value="' + esc(r.expected_days || '') + '" style="max-width:120px"> <span>يوم</span></div></div>' +
                     '<div class="form-group"><label>رسالة للموظف (اختياري)</label><textarea class="form-control" name="response" rows="2" maxlength="1000" placeholder="مثال: سنستلم الجهاز اليوم ونعيده إليك خلال يومين">' + esc(r.response || '') + '</textarea></div></form>';
             } else if (op === 'finish') {
                 title = '<i class="fa fa-check-circle"></i> تم إنهاء الصيانة';
                 btn = '<button class="btn btn-success btn-action" id="btnSave"><i class="fa fa-check"></i> إنهاء الصيانة وقفل الطلب</button>';
-                body = head + '<div class="alert alert-info small"><b>العطل:</b> ' + esc(r.fault || '') + ' · <b>المدة المتوقعة:</b> ' + daysText(r.expected_days) + ' · <b>أيام الصيانة حتى اليوم:</b> ' + daysText(r.days) + '</div>' +
+                body = head + '<div class="alert alert-info small"><b>رد الـ IT:</b> ' + esc(r.fault || '') + ' · <b>المدة المتوقعة:</b> ' + daysText(r.expected_days) + ' · <b>أيام الصيانة حتى اليوم:</b> ' + daysText(r.days) + '</div>' +
                     '<form id="mForm"><div class="form-group"><label>ما تم إنجازه / رسالة للموظف (اختياري)</label><textarea class="form-control" name="response" rows="3" maxlength="1000" placeholder="مثال: تم تغيير القرص الصلب بـ SSD وسُلّم الجهاز للموظف"></textarea></div>' +
                     '<small class="info-label">بإنهاء الصيانة يُغلق الطلب، ويُعتبر أن الجهاز عاد للموظف اليوم.</small></form>';
             } else {
@@ -5197,11 +5334,163 @@ window.CUSTODY_TYPES = {
                 var v = formData($f), $b = $(this).prop('disabled', true);
                 api('maint.update', $.extend({ id: r.id, op: op }, v)).then(function () {
                     $m.modal('hide');
-                    toast(op === 'finish' ? 'أُغلق الطلب، واستغرقت الصيانة ' + daysText(r.days) : op === 'reject' ? 'رُفض الطلب' : 'حُفظ العطل ومدة الصيانة');
+                    toast(op === 'finish' ? 'أُغلق الطلب، واستغرقت الصيانة ' + daysText(r.days) : op === 'reject' ? 'رُفض الطلب' : 'حُفظ الرد ومدة الصيانة');
                     view.reload(); newCount();
                 }).always(function () { $b.prop('disabled', false); });
             });
         });
+    };
+
+    // ------------------------------------------------------------ طلبات الشراء
+    // الموظف بيقدّم ← مديره المباشر بيوافق ← الإدارة بتنفّذ. والـ IT يقدر يطلب قطع غيار من طلب الصيانة نفسه
+    function prLabel(st, txt) {
+        var cls = { manager: 'warning', admin: 'primary', done: 'success', rejected: 'danger', cancelled: 'default' }[st] || 'default';
+        return '<span class="label label-' + cls + '">' + esc(txt || (S.meta.pr_statuses || {})[st] || st) + '</span>';
+    }
+    function qtyText(q) { return String(Math.round(+q * 100) / 100); }
+    function prItemsText(r) {
+        return r.items.map(function (i) { return esc(i.description) + ' <small class="info-label">(' + qtyText(i.qty) + (i.unit ? ' ' + esc(i.unit) : '') + ')</small>'; }).join('<br>');
+    }
+    // سطر حالة الطلب: مين وافق أو نفّذ أو رفض
+    function prTrail(r) {
+        if (r.status === 'manager') return r.managers.length ? '<small class="info-label">عند: ' + esc(r.managers.join(' / ')) + '</small>' : '';
+        if (r.status === 'rejected') return '<small class="info-label">' + esc(r.rejected_by_name || '') + ': ' + esc(r.reject_reason || '') + '</small>';
+        if (r.status === 'done') return '<small class="info-label">' + esc(r.done_by_name || '') + ' — ' + dt((r.done_at || '').slice(0, 10)) + '</small>';
+        if (r.status === 'admin' && r.manager_user_name) return '<small class="info-label">وافق: ' + esc(r.manager_user_name) + '</small>';
+        return '';
+    }
+    function setPrBadge(n) { $('.pr-badge').text(n || '').toggle(!!n); }
+    // العدد اللي مستني المستخدم: موافقته كمدير، أو تنفيذه كإدارة
+    function prBadgeRefresh() {
+        if (!canView('purchases')) return;
+        api('pr.list', { status: 'open' }, 'GET', true).then(function (l) {
+            setPrBadge(l.filter(function (r) { return r.can_approve || r.can_execute; }).length);
+        });
+    }
+
+    function prItemRow(i) {
+        i = i || {};
+        return '<tr class="pr-item"><td><input class="form-control input-sm" name="description" maxlength="500" value="' + esc(i.description || '') + '" placeholder="مثال: بطارية لاب توب Dell Latitude 5420"></td>' +
+            '<td><input class="form-control input-sm" type="number" name="qty" min="0.01" step="any" dir="ltr" value="' + esc(i.qty || 1) + '"></td>' +
+            '<td><input class="form-control input-sm" name="unit" maxlength="40" value="' + esc(i.unit || '') + '" placeholder="قطعة"></td>' +
+            '<td><input class="form-control input-sm" type="number" name="est_price" min="0" step="any" dir="ltr" value="' + esc(i.est_price === null || i.est_price === undefined ? '' : i.est_price) + '"></td>' +
+            '<td><input class="form-control input-sm" name="notes" maxlength="500" value="' + esc(i.notes || '') + '"></td>' +
+            '<td><button type="button" class="btn btn-default btn-xs pr-del" title="حذف السطر"><i class="fa fa-trash"></i></button></td></tr>';
+    }
+    // نموذج طلب شراء جديد. opts.maint = طلب الصيانة اللي الطلب مرتبط بيه (قطع غيار)
+    function prForm(opts) {
+        opts = opts || {};
+        var m = opts.maint;
+        var body = '<form id="prForm">' +
+            (m ? '<div class="alert alert-info small"><i class="fa fa-wrench"></i> مرتبط بطلب الصيانة <b>#' + m.id + '</b> — ' + esc(m.code) + ' ' + esc(m.item_name) + ' (' + esc(m.employee_name) + ')</div>' : '') +
+            '<div class="row"><div class="col-sm-8 form-group"><label>الغرض من الطلب *</label><textarea class="form-control" name="purpose" rows="2" required minlength="3" maxlength="2000" placeholder="لماذا تحتاج هذه الأصناف؟">' +
+            esc(m ? 'قطع غيار لصيانة الجهاز ' + m.code + ' — ' + m.item_name + (m.fault ? ': ' + m.fault : '') : '') + '</textarea></div>' +
+            '<div class="col-sm-4 form-group"><label>مطلوب قبل (اختياري)</label><input class="form-control" type="date" name="needed_by"></div></div>' +
+            '<label>الأصناف المطلوبة *</label><div class="table-scroll"><table class="table table-bordered table-condensed pr-items"><thead><tr><th>الصنف (الوصف)</th><th style="width:90px">الكمية</th><th style="width:100px">الوحدة</th><th style="width:120px">السعر التقديري</th><th>ملاحظات</th><th></th></tr></thead><tbody>' +
+            prItemRow() + '</tbody></table></div>' +
+            '<button type="button" class="btn btn-default btn-sm btn-action" id="prAddRow"><i class="fa fa-plus"></i> إضافة صنف</button>' +
+            '<p class="info-label small" style="margin-top:10px">' + (S.user.employee_id ? 'يُرسَل الطلب إلى مديرك المباشر للموافقة، ثم إلى الإدارة للتنفيذ. يمكنك طباعته بعد التقديم للتوقيع.' : 'حسابك غير مرتبط بموظف، لذلك يُرسَل الطلب إلى الإدارة مباشرة.') + '</p></form>';
+        var $m = modal('<i class="fa fa-shopping-cart"></i> طلب شراء جديد', body,
+            '<button class="btn btn-success btn-action" id="btnSave"><i class="fa fa-paper-plane"></i> تقديم الطلب</button><button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>', 'modal-lg');
+        $m.find('#prAddRow').on('click', function () { $m.find('.pr-items tbody').append(prItemRow()); $m.find('.pr-items tbody tr:last input:first').focus(); });
+        $m.find('.pr-items').on('click', '.pr-del', function () { if ($m.find('.pr-item').length > 1) $(this).closest('tr').remove(); else $(this).closest('tr').find('input').val(''); });
+        $m.find('#btnSave').on('click', function () {
+            var $f = $m.find('#prForm');
+            if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
+            var items = $m.find('.pr-item').map(function () {
+                var o = {}; $(this).find('input').each(function () { o[this.name] = this.value; }); return o;
+            }).get().filter(function (i) { return $.trim(i.description); });
+            if (!items.length) { toast('أضف صنفًا واحدًا على الأقل', 'danger'); return; }
+            var $b = $(this).prop('disabled', true);
+            api('pr.save', { purpose: $f.find('[name=purpose]').val(), needed_by: $f.find('[name=needed_by]').val(), items: items, maint_id: m ? m.id : null }).then(function (d) {
+                $m.modal('hide');
+                toast('قُدِّم طلب الشراء ' + d.req_no + (d.status === 'manager' ? ' وأُرسل لمديرك المباشر' : ' وأُرسل للإدارة'));
+                prBadgeRefresh();
+                if (opts.done) opts.done(d); else if (current && current.reload) current.reload();
+                prView(d.id);
+            }).always(function () { $b.prop('disabled', false); });
+        });
+    }
+    // تفاصيل الطلب: الأصناف ومسار الموافقة، وأزرار الإجراء المتاحة
+    function prView(id) {
+        api('pr.get', { id: id }, 'GET').then(function (r) {
+            var step = function (done, icon, title, sub) { return '<li class="' + (done ? 'done' : '') + '"><i class="fa ' + icon + '"></i> <b>' + title + '</b>' + (sub ? '<br><small class="info-label">' + sub + '</small>' : '') + '</li>'; };
+            var trail = '<ul class="pr-steps">' + step(true, 'fa-paper-plane', 'تقديم الطلب', esc(r.employee_name || r.user_name) + ' — ' + dt(r.created_at.slice(0, 16))) +
+                (r.status === 'cancelled' ? step(true, 'fa-times', 'أُلغي الطلب', '') :
+                    step(!!r.manager_at, 'fa-user', 'موافقة المدير المباشر', r.manager_at ? esc(r.manager_user_name) + ' — ' + dt(r.manager_at.slice(0, 16)) + (r.manager_note ? ': ' + esc(r.manager_note) : '')
+                        : r.status === 'manager' ? 'بانتظار: ' + esc(r.managers.join(' / ')) : (r.rejected_stage === 'manager' ? '' : 'لا يوجد مدير مباشر، أُحيل للإدارة مباشرة')) +
+                    (r.status === 'rejected' ? step(true, 'fa-ban', 'رُفض الطلب', esc(r.rejected_by_name || '') + ' — ' + dt((r.rejected_at || '').slice(0, 16)) + ': ' + esc(r.reject_reason || '')) :
+                        step(!!r.done_at, 'fa-check-circle', 'التنفيذ (الإدارة)', r.done_at ? esc(r.done_by_name) + ' — ' + dt(r.done_at.slice(0, 16)) + (r.done_note ? ': ' + esc(r.done_note) : '') : ''))) + '</ul>';
+            var body = '<div class="emp-info"><span><span class="info-label">رقم الطلب:</span> <b>' + esc(r.req_no) + '</b></span><span><span class="info-label">مقدم الطلب:</span> ' + esc(r.employee_name || r.user_name) +
+                (r.department ? ' — ' + esc(r.department) : '') + '</span>' + (r.needed_by ? '<span><span class="info-label">مطلوب قبل:</span> ' + dt(r.needed_by) + '</span>' : '') + prLabel(r.status, r.status_label) + '</div>' +
+                (r.maint_id ? '<p><span class="info-label"><i class="fa fa-wrench"></i> مرتبط بطلب الصيانة:</span> #' + r.maint_id + ' — ' + esc(r.maint_item_code || '') + ' ' + esc(r.maint_item_name || '') + '</p>' : '') +
+                '<p><span class="info-label">الغرض من الطلب:</span> ' + esc(r.purpose) + '</p>' +
+                '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>#</th><th>الصنف</th><th>الكمية</th><th>الوحدة</th><th>السعر التقديري</th><th>الإجمالي</th><th>ملاحظات</th></tr></thead><tbody>' +
+                r.items.map(function (i, n) {
+                    return '<tr><td>' + (n + 1) + '</td><td>' + esc(i.description) + '</td><td>' + qtyText(i.qty) + '</td><td>' + esc(i.unit || '-') + '</td><td>' + (i.est_price === null ? '-' : money(i.est_price)) + '</td><td>' +
+                        (i.est_price === null ? '-' : money(i.qty * i.est_price)) + '</td><td>' + esc(i.notes || '') + '</td></tr>';
+                }).join('') + '</tbody>' + (r.total ? '<tfoot><tr><th colspan="5">الإجمالي التقديري</th><th>' + money(r.total) + '</th><th></th></tr></tfoot>' : '') + '</table></div>' + trail;
+            var btns = (r.can_approve ? '<button class="btn btn-success btn-action" data-pr-op="approve" data-id="' + r.id + '"><i class="fa fa-check"></i> موافقة</button> ' : '') +
+                (r.can_execute ? '<button class="btn btn-success btn-action" data-pr-op="done" data-id="' + r.id + '"><i class="fa fa-check-circle"></i> تم التنفيذ</button> ' : '') +
+                (r.can_approve || r.can_execute ? '<button class="btn btn-danger btn-action" data-pr-op="reject" data-id="' + r.id + '"><i class="fa fa-ban"></i> رفض</button> ' : '') +
+                (r.can_cancel ? '<button class="btn btn-default btn-action" data-pr-op="cancel" data-id="' + r.id + '"><i class="fa fa-times"></i> إلغاء الطلب</button> ' : '') +
+                '<button class="btn btn-primary btn-action" data-act="print-pr" data-id="' + r.id + '"><i class="fa fa-print"></i> طباعة للتوقيع</button> <button class="btn btn-default btn-action" data-dismiss="modal">إغلاق</button>';
+            modal('<i class="fa fa-shopping-cart"></i> طلب شراء ' + esc(r.req_no), body, btns, 'modal-lg');
+        });
+    }
+    // موافقة / رفض / تنفيذ / إلغاء
+    $(document).on('click', '[data-pr-op]', function () {
+        var op = $(this).data('pr-op'), id = $(this).data('id');
+        var cfg = {
+            approve: ['<i class="fa fa-check"></i> الموافقة على طلب الشراء', 'ملاحظة (اختياري)', false, 'success', 'موافقة وإرسال للإدارة', 'تمت الموافقة، وأُرسل الطلب للإدارة'],
+            done: ['<i class="fa fa-check-circle"></i> تنفيذ طلب الشراء', 'ما تم (اختياري): المورد، رقم الفاتورة، التكلفة الفعلية', false, 'success', 'تم التنفيذ', 'سُجِّل تنفيذ الطلب'],
+            reject: ['<i class="fa fa-ban"></i> رفض طلب الشراء', 'سبب الرفض *', true, 'danger', 'رفض الطلب', 'رُفض الطلب'],
+            cancel: ['<i class="fa fa-times"></i> إلغاء طلب الشراء', 'سبب الإلغاء (اختياري)', false, 'danger', 'إلغاء الطلب', 'أُلغي الطلب']
+        }[op];
+        var $m = modal(cfg[0], '<form id="prOpForm"><div class="form-group"><label>' + cfg[1] + '</label><textarea class="form-control" name="note" rows="3" maxlength="1000"' + (cfg[2] ? ' required minlength="3"' : '') + '></textarea></div></form>',
+            '<button class="btn btn-' + cfg[3] + ' btn-action" id="btnSave">' + cfg[4] + '</button><button class="btn btn-default btn-action" data-dismiss="modal">رجوع</button>');
+        $m.find('#btnSave').on('click', function () {
+            var $f = $m.find('#prOpForm');
+            if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
+            var $b = $(this).prop('disabled', true);
+            api('pr.action', { id: id, op: op, note: $f.find('[name=note]').val() }).then(function () {
+                $m.modal('hide'); toast(cfg[5]); prBadgeRefresh();
+                if (current && current.reload) current.reload();
+            }).always(function () { $b.prop('disabled', false); });
+        });
+    });
+    $(document).on('click', '[data-pr]', function (e) { e.preventDefault(); prView($(this).data('pr')); });
+
+    views.purchases = function () {
+        var approver = isAdmin() || has('purchase') || has('team');
+        current = listView({
+            title: 'طلبات الشراء', icon: 'fa-shopping-cart', action: 'pr.list',
+            actions: '<button class="btn btn-success btn-action" id="prNew"><i class="fa fa-plus"></i> طلب شراء جديد</button>',
+            filters:
+                fToggle('status', 'حالة الطلب', [['open', 'المفتوحة', 'on'], ['manager', 'بانتظار موافقة المدير', 'off'], ['admin', 'بانتظار التنفيذ', 'on'], ['done', 'تم التنفيذ', 'on'], ['rejected', 'مرفوض', 'off'], ['', 'الكل', 'all']], 'open') +
+                (approver ? fToggle('mine', 'الطلبات', [['', 'الكل', 'all'], ['appr', 'بانتظار موافقتي', 'off'], ['1', 'طلباتي أنا', 'on']], '') : ''),
+            moreFilters:
+                fText('q', 'بحث', 'رقم الطلب أو اسم الموظف أو الصنف') +
+                fDates('تاريخ الطلب'),
+            head: '<th>رقم الطلب</th><th>التاريخ</th><th>مقدم الطلب</th><th>الأصناف المطلوبة</th><th>الغرض</th><th>الإجمالي التقديري</th><th>الحالة</th><th>إجراءات</th>',
+            row: function (r) {
+                return '<tr class="' + (r.can_approve || r.can_execute ? 'row-maint' : '') + '"><td class="key"><a href="#" data-pr="' + r.id + '">' + esc(r.req_no) + '</a>' +
+                    (r.maint_id ? '<br><small class="info-label"><i class="fa fa-wrench"></i> صيانة #' + r.maint_id + '</small>' : '') + '</td>' +
+                    '<td class="nowrap">' + dt(r.created_at.slice(0, 10)) + (r.needed_by ? '<br><small class="info-label">مطلوب قبل ' + dt(r.needed_by) + '</small>' : '') + '</td>' +
+                    '<td>' + esc(r.employee_name || r.user_name) + '<br><small class="info-label">' + esc(r.department || '') + '</small></td>' +
+                    '<td class="details-cell">' + prItemsText(r) + '</td><td class="details-cell">' + esc(r.purpose) + '</td>' +
+                    '<td>' + (r.total ? money(r.total) : '<span class="info-label">-</span>') + '</td>' +
+                    '<td>' + prLabel(r.status, r.status_label) + '<br>' + prTrail(r) + '</td>' +
+                    '<td class="nowrap"><button class="btn btn-default btn-xs" data-pr="' + r.id + '"><i class="fa fa-eye"></i> عرض</button> ' +
+                    (r.can_approve ? '<button class="btn btn-success btn-xs" data-pr-op="approve" data-id="' + r.id + '"><i class="fa fa-check"></i> موافقة</button> ' : '') +
+                    (r.can_execute ? '<button class="btn btn-success btn-xs" data-pr-op="done" data-id="' + r.id + '"><i class="fa fa-check-circle"></i> تم التنفيذ</button> ' : '') +
+                    '<button class="btn btn-primary btn-xs" data-act="print-pr" data-id="' + r.id + '" title="طباعة للتوقيع"><i class="fa fa-print"></i></button></td></tr>';
+            },
+            init: function ($c) {
+                $c.on('click', '#prNew', function () { prForm(); });
+            }
+        });
+        prBadgeRefresh();
     };
 
     // ------------------------------------------------------------ الشاشة الرئيسية بعد الدخول: أيقونة لكل قسم مسموح للمستخدم
@@ -5903,6 +6192,7 @@ window.CUSTODY_TYPES = {
                 api('handovers.get', { id: id }, 'GET').then(function (h) { scanDialog(h, !!$t.data('replace')); });
                 break;
             case 'print-emp': openPrint('print.php?emp=' + id); break;
+            case 'print-pr': openPrint('print.php?pr=' + id); break;
             case 'employee': employeeCard(id); break;
             case 'item': itemCard(id); break;
             case 'item-edit': itemForm(id, $t.data('type')); break;
@@ -6167,6 +6457,7 @@ window.CUSTODY_TYPES = {
             return $.when(has('system') ? loadLookups() : $.when(), syncVersion().then(function (v) { SYNC.v = v; }, function () { return $.when(); })).then(function () {
                 route();
                 if (canView('maintenance')) api('maint.list', { status: 'new' }, 'GET', true).then(function (l) { setMaintBadge(l.length); });
+                prBadgeRefresh();
                 if (+S.user.must_change && !S.impersonator) passwordDialog(true);
             });
         });

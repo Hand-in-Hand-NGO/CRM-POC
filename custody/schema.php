@@ -254,6 +254,41 @@ return [
         closed_at VARCHAR(19)
     ){TBL}",
 
+    // طلبات الشراء: الموظف ← موافقة مديره المباشر ← تنفيذ الإدارة. ممكن تتربط بطلب صيانة (قطع غيار)
+    "CREATE TABLE IF NOT EXISTS purchase_requests (
+        id {PK},
+        req_no VARCHAR(20) NOT NULL,
+        employee_id INT,
+        user_id INT NOT NULL,
+        maint_id INT,
+        purpose TEXT NOT NULL,
+        needed_by VARCHAR(10),
+        status VARCHAR(16) NOT NULL DEFAULT 'manager',
+        manager_user_id INT,
+        manager_at VARCHAR(19),
+        manager_note TEXT,
+        done_by INT,
+        done_at VARCHAR(19),
+        done_note TEXT,
+        rejected_by INT,
+        rejected_at VARCHAR(19),
+        reject_reason TEXT,
+        rejected_stage VARCHAR(16),
+        created_at VARCHAR(19) NOT NULL,
+        updated_at VARCHAR(19)
+    ){TBL}",
+    "CREATE TABLE IF NOT EXISTS purchase_request_items (
+        id {PK},
+        request_id INT NOT NULL,
+        description VARCHAR(500) NOT NULL,
+        qty DECIMAL(12,2) NOT NULL DEFAULT 1,
+        unit VARCHAR(40),
+        est_price DECIMAL(14,2),
+        notes VARCHAR(500)
+    ){TBL}",
+    "CREATE INDEX idx_pr_status ON purchase_requests (status)",
+    "CREATE INDEX idx_pr_emp ON purchase_requests (employee_id)",
+    "CREATE INDEX idx_pr_items ON purchase_request_items (request_id)",
     "CREATE INDEX idx_custody_emp ON custody (employee_id)",
     "CREATE UNIQUE INDEX idx_users_employee ON users (employee_id)",
     "CREATE INDEX idx_maint_status ON maintenance_requests (status)",

@@ -106,6 +106,12 @@ function maint_list()
             return $r['late'];
         }));
     }
+    // طلبات الشراء (قطع الغيار) المرتبطة بكل طلب صيانة
+    $prs = pr_by_maint(array_column($rows, 'id'));
+    foreach ($rows as &$r) {
+        $r['purchases'] = $prs[(int)$r['id']] ?? [];
+    }
+    unset($r);
     return $rows;
 }
 

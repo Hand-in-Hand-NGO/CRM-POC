@@ -24,15 +24,15 @@ const ITEM_CONDITIONS = ['جديد', 'جيد', 'مستعمل', 'يحتاج صي�
 // employee = الموظف: يرى بياناته هو فقط (عهدتي)
 const ROLES = ['admin' => 'HR (كل الصلاحيات)', 'manager' => 'مدير', 'it' => 'IT', 'employee' => 'موظف'];
 const ROLE_PERMS = [
-    'manager' => ['team', 'hr_view', 'self'],  // تقييم الموظفين متوقف حاليًا
-    'it' => ['system', 'edit', 'maint', 'self'],
-    'employee' => ['self'],
+    'manager' => ['team', 'hr_view', 'self', 'buy'],  // تقييم الموظفين متوقف حاليًا
+    'it' => ['system', 'edit', 'maint', 'self', 'buy'],
+    'employee' => ['self', 'buy'],
 ];
 const ROLE_DESC = [
-    'admin' => 'يرى ويعمل كل شيء في النظام: الأصول، والـ HR، والمستخدمين، والإعدادات',
-    'manager' => 'يرى أصوله وعهده وعهد من تحته، وملفاتهم في الـ HR (بدون مرتبات)',
-    'it' => 'يسلّم العهد ويستلم المرتجع وينقلها، ويرفع الإقرارات، ويضيف الأصول ويعدّلها، ويتابع طلبات الصيانة',
-    'employee' => 'يرى عهدته فقط من «عهدتي»، ويوقّع على الإقرارات، ويطلب الصيانة',
+    'admin' => 'يرى ويعمل كل شيء في النظام: الأصول، والـ HR، والمستخدمين، والإعدادات، وينفّذ طلبات الشراء',
+    'manager' => 'يرى أصوله وعهده وعهد من تحته، وملفاتهم في الـ HR (بدون مرتبات)، ويوافق على طلبات الشراء لمن تحته',
+    'it' => 'يسلّم العهد ويستلم المرتجع وينقلها، ويرفع الإقرارات، ويضيف الأصول ويعدّلها، ويتابع طلبات الصيانة ويطلب قطع الغيار',
+    'employee' => 'يرى عهدته فقط من «عهدتي»، ويوقّع على الإقرارات، ويطلب الصيانة، ويقدّم طلبات الشراء',
 ];
 // الصلاحيات، متقسمة على الأقسام اللي بتظهر في الشاشة الرئيسية بعد الدخول
 const PERMS = [
@@ -45,6 +45,8 @@ const PERMS = [
     'log' => ['section' => 'users', 'label' => 'سجل العمليات'],
     'settings' => ['section' => 'system', 'label' => 'إعدادات الأصناف وحقولها (ضمن نظام الأصول)'],
     'maint' => ['section' => 'system', 'label' => 'طلبات الصيانة (IT): تحديد العطل ومدة الصيانة وإنهاء الطلب'],
+    'buy' => ['section' => 'purchase', 'label' => 'طلبات الشراء: يقدّم طلب شراء ويتابع طلباته، والمدير يوافق على طلبات من تحته'],
+    'purchase' => ['section' => 'purchase', 'label' => 'تنفيذ طلبات الشراء (الإدارة): يرى كل الطلبات وينفّذها أو يرفضها'],
     'self' => ['section' => 'portal', 'label' => 'عهدتي: يطّلع على العهدة التي معه ويطلب الصيانة (يجب أن يكون الحساب مرتبطًا بموظف)'],
     'hr_view' => ['section' => 'hr', 'label' => 'الدخول على نظام الـ HR: الهيكل التنظيمي والموظفين وعهدهم — مشاهدة'],
     'hr_salary' => ['section' => 'hr', 'label' => 'عرض المرتبات والتأمينات وتعديلها'],
@@ -72,7 +74,7 @@ function perms_available()
     return hr_money() ? PERMS : array_diff_key(PERMS, array_flip(HR_MONEY_PERMS));
 }
 
-const SECTIONS = ['system' => 'نظام الأصول', 'hr' => 'نظام الـ HR', 'users' => 'المستخدمين', 'portal' => 'عهدتي'];
+const SECTIONS = ['system' => 'نظام الأصول', 'hr' => 'نظام الـ HR', 'users' => 'المستخدمين', 'portal' => 'عهدتي', 'purchase' => 'طلبات الشراء'];
 // حالات طلب الصيانة
 // حالة الطلب للمستخدم حالتين بس: «جاري الصيانة» (لسه مفتوح، سواء اتحدد العطل أو لأ) و«تمت الصيانة». والمرفوض بيتقفل باسمه
 const MAINT_STATUSES = ['new' => 'جاري الصيانة', 'in_progress' => 'جاري الصيانة', 'done' => 'تمت الصيانة', 'rejected' => 'مرفوض'];
@@ -125,7 +127,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 25;
+const SCHEMA_VERSION = 26;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -381,6 +383,22 @@ function install_schema(PDO $pdo, $driver)
             $pk = $driver === 'mysql' ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
             $pdo->exec("CREATE TABLE IF NOT EXISTS positions (id $pk, dept_id INT NOT NULL, title VARCHAR(190) NOT NULL, is_manager INT NOT NULL DEFAULT 0,
                 notes TEXT, created_by INT, created_at VARCHAR(19) NOT NULL)");
+        }
+        if ($v < 26) {
+            // الإصدار 26: طلبات الشراء (بنفس تعريف schema.php)
+            $pk = $driver === 'mysql' ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+            $tbl = $driver === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+            foreach (require __DIR__ . '/schema.php' as $sql) {
+                if (preg_match('/purchase_request|idx_pr_/', $sql)) {
+                    try {
+                        $pdo->exec(str_replace(['{PK}', '{TBL}'], [$pk, $tbl], $sql));
+                    } catch (PDOException $e) {
+                        if (!preg_match('/^CREATE (UNIQUE )?INDEX/i', $sql)) {
+                            throw $e;
+                        }
+                    }
+                }
+            }
         }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;
