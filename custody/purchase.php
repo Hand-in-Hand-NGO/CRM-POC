@@ -14,12 +14,13 @@ const PR_STATUSES = [
     'rejected' => 'مرفوض',
     'cancelled' => 'ملغى',
 ];
-// أسماء مرحلة التنفيذ في استرداد المصروفات
+// أسماء مرحلة التنفيذ: طلب الشراء بيشتريه مدير المشتريات، والمصروفات بيصرفها مسؤول الصرف
+const PR_EXEC_STATUSES = ['exec' => 'بانتظار الشراء', 'done' => 'تم الشراء'];
 const EC_STATUSES = ['exec' => 'بانتظار الصرف', 'done' => 'تم الصرف'];
 
 function pr_status_label($kind, $st)
 {
-    return ($kind === 'expense' ? (EC_STATUSES[$st] ?? null) : null) ?? (PR_STATUSES[$st] ?? $st);
+    return ($kind === 'expense' ? EC_STATUSES : PR_EXEC_STATUSES)[$st] ?? (PR_STATUSES[$st] ?? $st);
 }
 
 // إعدادات اللجنة: الأعضاء، ومسؤولي تنفيذ طلبات الشراء، ومسؤولي صرف المصروفات (ids مستخدمين)

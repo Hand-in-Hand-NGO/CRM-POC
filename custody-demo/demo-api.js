@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v35';
+    var KEY = 'custody-demo-v36';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -33,7 +33,7 @@
         settings: { section: 'system', label: 'إعدادات الأصناف وحقولها (ضمن نظام الأصول)' },
         maint: { section: 'system', label: 'طلبات الصيانة (IT): تحديد العطل ومدة الصيانة وإنهاء الطلب' },
         buy: { section: 'finance', label: 'المشتريات والمصروفات: يقدّم طلب شراء أو استرداد مصروفات ويتابع طلباته، والمدير يوافق على طلبات من تحته' },
-        self: { section: 'portal', label: 'عهدتي: يطّلع على العهدة التي معه ويطلب الصيانة (يجب أن يكون الحساب مرتبطًا بموظف)' },
+        self: { section: 'system', label: 'عهدتي: يطّلع على العهدة التي معه ويطلب الصيانة (يجب أن يكون الحساب مرتبطًا بموظف)' },
         hr_view: { section: 'hr', label: 'الدخول على نظام الـ HR: الهيكل التنظيمي والموظفين وعهدهم — مشاهدة' },
         hr_salary: { section: 'hr', label: 'عرض المرتبات والتأمينات وتعديلها' },
         hr_structure: { section: 'hr', label: 'تعديل الهيكل: إضافة وتعديل ونقل الإدارات ومديريها' },
@@ -45,11 +45,12 @@
         hr_settings: { section: 'hr', label: 'إعدادات التأمينات' }
     };
     var DEPT_COLORS = ['#0093e9', '#31c860', '#ff6a00', '#7b5ea7', '#f96a74', '#13a8a8', '#c99a06', '#5a6b7b', '#e91e63', '#3f51b5'];
-    var SECTIONS = { system: 'نظام الأصول', hr: 'نظام الـ HR', finance: 'المشتريات والمصروفات', users: 'المستخدمين', portal: 'عهدتي' };
+    var SECTIONS = { system: 'نظام الأصول', hr: 'نظام الـ HR', finance: 'المشتريات والمصروفات', users: 'المستخدمين' };
     var PR_KINDS = { purchase: 'طلب شراء', expense: 'استرداد مصروفات' };
     var PR_STATUSES = { manager: 'بانتظار موافقة المدير', committee: 'بانتظار موافقة اللجنة', exec: 'بانتظار التنفيذ', done: 'تم التنفيذ', rejected: 'مرفوض', cancelled: 'ملغى' };
     var EC_STATUSES = { exec: 'بانتظار الصرف', done: 'تم الصرف' };
-    function prStatusLabel(kind, st) { return (kind === 'expense' && EC_STATUSES[st]) || PR_STATUSES[st] || st; }
+    var PR_EXEC_STATUSES = { exec: 'بانتظار الشراء', done: 'تم الشراء' };
+    function prStatusLabel(kind, st) { return (kind === 'expense' ? EC_STATUSES : PR_EXEC_STATUSES)[st] || PR_STATUSES[st] || st; }
     var HR_SUBPERMS = ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export', 'hr_settings'];
     var MAINT_STATUSES = { 'new': 'جاري الصيانة', in_progress: 'جاري الصيانة', done: 'تمت الصيانة', rejected: 'مرفوض' };
     // نسخة من غير فلوس في الـ HR (نفس 'hr_money' => false): صلاحيات الفلوس مش موجودة لأي حد
@@ -88,7 +89,7 @@
                     { key: 'model', label: 'الموديل / الوصف' }, { key: 'serial_no', label: 'رقم الملصق', ltr: true },
                     { key: 'material', label: 'الخامة', options: ['خشب', 'معدن', 'جلد', 'قماش', 'بلاستيك'] }, { key: 'color', label: 'اللون' }],
                 summary: ['material', 'color'], columns: ['piece', 'material'], filters: ['piece'] } }]) };
-        db.users.push({ id: 1, username: 'admin', name: 'مدير النظام', role: 'admin', active: 1, must_change: 0, last_login: now(), created_at: now(), password: 'admin123' });
+        db.users.push({ id: 1, username: 'youssef', name: 'يوسف', role: 'admin', active: 1, must_change: 0, last_login: now(), created_at: now(), password: 'admin123' });
         db.users.push({ id: 4, username: 'nermeen', name: 'نرمين', role: 'admin', employee_id: 9, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hrm12345' });
         // الـ IT: بيسلّم العهد ويرفع الإقرارات ويتابع الصيانة
         db.users.push({ id: 2, username: 'store', name: 'مسؤول العهد', role: 'it', active: 1, must_change: 0, last_login: null, created_at: now(), password: 'store1234' });
@@ -99,12 +100,16 @@
         db.users.push({ id: 6, username: 'ahmed', name: 'أحمد محمد عبد الله', role: 'employee', employee_id: 1, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'ahmed123' });
         db.users.push({ id: 7, username: 'sara', name: 'سارة إبراهيم', role: 'employee', employee_id: 4, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'sara1234' });
         db.users.push({ id: 8, username: 'hany', name: 'هاني مجدي', role: 'employee', employee_id: 11, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hany1234' });
-        // المدير التنفيذي (كل الصلاحيات)، ومدير المشتريات والمحاسب: أعضاء اللجنة ومنفّذين من «إعدادات اللجنة»
-        db.users.push({ id: 11, username: 'hattab', name: 'محمد حطب', role: 'ceo', employee_id: 8, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'ceo12345' });
-        db.users.push({ id: 12, username: 'maher', name: 'أحمد ماهر', role: 'employee', active: 1, must_change: 0, last_login: null, created_at: now(), password: 'maher123' });
+        // محمد حطب (COO) وأحمد ماهر (مدير المالية) أعضاء اللجنة مع نرمين، والمحاسب بيصرف المصروفات (من «إعدادات اللجنة»)
+        db.users.push({ id: 11, username: 'hattab', name: 'محمد حطب (COO)', role: 'manager', employee_id: 8, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'ceo12345' });
+        db.users.push({ id: 12, username: 'maher', name: 'أحمد ماهر (مدير المالية)', role: 'employee', active: 1, must_change: 0, last_login: null, created_at: now(), password: 'maher123' });
         db.users.push({ id: 13, username: 'acc', name: 'محاسب الجمعية', role: 'employee', active: 1, must_change: 0, last_login: null, created_at: now(), password: 'acc12345' });
-        db.fin_committee = { members: [4, 11, 12], purchase_exec: [12], expense_exec: [13] };
-        db.seq.users = 13;
+        // أدمن تاني (كل الصلاحيات)، ومدير المشتريات اللي بيسجّل «تم الشراء» بعد موافقة اللجنة
+        db.users.push({ id: 14, username: 'yahia', name: 'يحيى', role: 'admin', active: 1, must_change: 0, last_login: null, created_at: now(), password: 'yahia123' });
+        db.users.push({ id: 15, username: 'alaa', name: 'علاء (مدير المشتريات)', role: 'employee', active: 1, must_change: 0, last_login: null, created_at: now(), password: 'alaa1234' });
+        // اللجنة: نرمين (HR)، ومحمد حطب (COO)، وأحمد ماهر (مدير المالية)
+        db.fin_committee = { members: [4, 11, 12], purchase_exec: [15], expense_exec: [13] };
+        db.seq.users = 15;
         db.users.forEach(function (u) { u.email = u.role === 'admin' && u.id === 1 ? '' : u.username + '@handinhand-eg.com'; });
         db.maint = []; db.seq.maint = 0;
         db.pr = []; db.seq.pr = 0;
@@ -130,7 +135,7 @@
             [8, 'خدمة العملاء', 1], [9, 'الاستقبال', 2], [10, 'الموارد البشرية', 1]].map(function (d) { return { id: d[0], name: d[1], parent_id: d[2] }; });
         db.seq.depts = 10;
         db.hr_rates = { social: 18.75, health: 4 };
-        [['محمد حطب', 'المدير التنفيذي', 'الإدارة العليا'], ['نرمين', 'مدير الموارد البشرية', 'الموارد البشرية'], ['باسم رمزي', 'مدير العمليات', 'العمليات'], ['هاني مجدي', 'موظف استقبال', 'الاستقبال']].forEach(function (x, i) {
+        [['محمد حطب', 'مدير العمليات (COO)', 'الإدارة العليا'], ['نرمين', 'مدير الموارد البشرية', 'الموارد البشرية'], ['باسم رمزي', 'مدير العمليات', 'العمليات'], ['هاني مجدي', 'موظف استقبال', 'الاستقبال']].forEach(function (x, i) {
             db.employees.push({ id: 8 + i, code: 'E00' + (8 + i), name: x[0], national_id: '', department: x[2], job_title: x[1], branch: 'القاهرة', phone: '', email: '', active: 1, notes: '', created_at: now() });
         });
         db.seq.employees = 11;
@@ -234,7 +239,7 @@
         var pr2 = prAdd('purchase', 8, 'سماعة رأس للرد على مكالمات العملاء', [it('سماعة رأس USB بميكروفون', 1, 'قطعة', 650, 'يفضّل نوع مريح للاستخدام الطويل')], 3);
         $.extend(pr2, { status: 'committee', manager_user_id: 10, manager_at: today(-2) + ' 12:00:00', manager_note: 'موافق' }); vote(pr2, 12);
         var pr3 = prAdd('purchase', 6, 'حقيبة لاب توب بدل التالفة', [it('حقيبة لاب توب 15.6 بوصة', 1, 'قطعة', 450)], 9);
-        $.extend(pr3, { status: 'done', manager_user_id: 10, manager_at: today(-8) + ' 09:30:00', done_by: 12, done_at: today(-6) + ' 14:00:00', done_note: 'تم الشراء وتسليمها للموظف' }); vote(pr3, 4); vote(pr3, 11); vote(pr3, 12);
+        $.extend(pr3, { status: 'done', manager_user_id: 10, manager_at: today(-8) + ' 09:30:00', done_by: 15, done_at: today(-6) + ' 14:00:00', done_note: 'تم الشراء وتسليمها للموظف' }); vote(pr3, 4); vote(pr3, 11); vote(pr3, 12);
         var m8 = DB.maint.filter(function (m) { return m.item_id === 8; })[0];
         if (m8) prAdd('purchase', 5, 'قطع غيار لصيانة الجهاز: نظام ويندوز يعيد التشغيل تلقائيًا', [it('قرص SSD سعة 512 جيجا', 1, 'قطعة', 2200, 'بدل القرص التالف')], 1, m8.id);
         var ec1 = prAdd('expense', 7, 'مواصلات زيارات العملاء خلال الأسبوع', [ex('تاكسي لزيارة عميل بالجيزة', 150, 4), ex('مواصلات لزيارة عميل بمدينة نصر', 90, 3, 'إيصال رقم 2231')], 2);
