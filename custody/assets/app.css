@@ -564,3 +564,4 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .org-person.vacancy .op-av { background: #fff; color: #c99a06; border: 1px dashed #c99a06; font-size: 13px; }
 .org-person .op-vac, .org-staff .os-vac small { color: #b7791f !important; font-weight: 700; }
 .org-staff .os-vac { border: 1px dashed #e8c77a; background: #fffaf0; margin-top: 3px; }
+.item-chip .chip-st { color: var(--vs-text-dim); font-size: 11px; }

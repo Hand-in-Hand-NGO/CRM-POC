@@ -2002,8 +2002,9 @@
             { salary: 0, social: 0, health: 0, inc: 0, bonus: 0, total: 0, annual: 0 });
     }
     function hrChip(i) {
-        var x = STATUS_STYLE[i.status] || ['st-lost'];
-        return '<span class="item-chip" title="' + esc(i.name + ' — ' + i.status + (+i.pending_return ? ' (مرتجع)' : '')) + '"><i class="st-dot ' + x[0] + '"></i><code dir="ltr">' + esc(i.code) + '</code>' + esc(String(i.name).split(' ').slice(0, 2).join(' ')) + '</span>';
+        // الصنف وحالته مكتوبة بين قوسين (من غير ألوان)
+        var st = +i.pending_return ? 'مرتجع جاري التوقيع' : i.status;
+        return '<span class="item-chip" title="' + esc(i.name) + '"><code dir="ltr">' + esc(i.code) + '</code>' + esc(String(i.name).split(' ').slice(0, 2).join(' ')) + ' <small class="chip-st">(' + esc(st) + ')</small></span>';
     }
     function hrDeptOptions(selected, placeholder, exclude) {
         var out = placeholder !== undefined ? '<option value="">' + esc(placeholder) + '</option>' : '', list = S.hr ? S.hr.depts : (S.lookups.dept_tree || []);
@@ -2129,9 +2130,9 @@
             (has('hr_export') ? '<button type="button" class="btn btn-success btn-sm btn-action" data-hr-export="1"><i class="fa fa-file-excel-o"></i> Excel</button> ' : '') +
             (has('hr_hire') ? '<a class="btn btn-success btn-sm btn-action" href="#hrhire" data-hr-hire-dept="' + d.id + '"><i class="fa fa-user-plus"></i> تعيين في هذه الإدارة</a>' : '') + '</span></div>' +
             '<div class="table-scroll"><table class="table table-bordered data-table"><thead><tr><th>الموظف</th><th>المسمى الوظيفي</th><th>المدير المباشر</th>' + (sal ? '<th>المرتب</th><th>التأمينات</th><th>حوافز الشهر</th><th>البونس السنوي</th><th>التكلفة الشهرية</th>' : '') +
-            '<th>تاريخ التعيين</th><th>العقد</th><th>الحالة</th><th>العهدة (لون = حالة العهدة)</th></tr></thead><tbody>' + (rows || '<tr><td colspan="' + cols + '" class="empty">' + (show === 'inactive' ? 'لا يوجد موظفون غير نشطين في هذه الإدارة' : 'لا يوجد موظفون في هذه الإدارة بعد') + '</td></tr>') + '</tbody>' +
+            '<th>تاريخ التعيين</th><th>العقد</th><th>الحالة</th><th>العهدة</th></tr></thead><tbody>' + (rows || '<tr><td colspan="' + cols + '" class="empty">' + (show === 'inactive' ? 'لا يوجد موظفون غير نشطين في هذه الإدارة' : 'لا يوجد موظفون في هذه الإدارة بعد') + '</td></tr>') + '</tbody>' +
             (sal && people.length && show === 'active' ? '<tfoot><tr><th colspan="3">الإجمالي</th><th>' + hrNum(t.salary) + '</th><th>' + hrNum(t.social + t.health) + '</th><th>' + hrNum(t.inc) + '</th><th>' + hrNum(t.bonus) + '</th><th>' + hrNum(t.total) + ' ج.م</th><th colspan="4"></th></tr></tfoot>' : '') + '</table></div>' +
-            '<div class="hr-legend">' + Object.keys(STATUS_STYLE).map(function (s) { return '<span class="item-chip"><i class="st-dot ' + STATUS_STYLE[s][0] + '"></i>' + s + '</span>'; }).join('') +
+            '<div class="hr-legend">' +
             (sal ? '<span class="info-label">التأمين بنسبة ' + S.hr.rates.social + '% اجتماعي و' + S.hr.rates.health + '% صحي من المرتب (* = مبلغ متحدد للموظف). البونس السنوي = المرتب × ' + monthsText(S.hr.bonus_months) + ' × نسبة التقييم، و«تقديري» = لم يُقيَّم بعد. التكلفة الشهرية = المرتب + التأمينات + حوافز الشهر + نصيب الشهر من البونس.</span>' : '') + '</div></div>';
         $('#content').html(html);
         if (S.hrOpenAfter) { var id = S.hrOpenAfter; S.hrOpenAfter = null; if (hrEmp(id)) hrEmpCard(id); }
