@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v29';
+    var KEY = 'custody-demo-v30';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -1258,7 +1258,7 @@
     A['hr.org'] = function () {
         var cust = hrCustody(), scope = teamDeptIds();
         var depts = DB.depts.filter(function (d) { return !scope || scope.indexOf(d.id) >= 0; }).map(function (d) { return { id: d.id, name: d.name, color: d.color || null, parent_id: scope && scope.indexOf(d.parent_id) < 0 ? null : d.parent_id }; });
-        return { depts: depts, colors: DEPT_COLORS,
+        return { depts: depts, colors: DEPT_COLORS, scoped: !!scope,
             positions: (DB.positions || []).filter(function (x) { return !scope || scope.indexOf(x.dept_id) >= 0; }).slice().sort(function (a, b) { return b.is_manager - a.is_manager || a.id - b.id; }),
             warn_days: HR_WARN_DAYS,
             employees: DB.employees.filter(function (e) { return +e.active && (!scope || scope.indexOf(e.dept_id) >= 0); }).map(function (e) { return hrRowFull(e, cust); }).sort(function (a, b) { return b.is_manager - a.is_manager || a.name.localeCompare(b.name, 'ar'); }),

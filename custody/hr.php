@@ -204,6 +204,7 @@ function hr_org()
             return ['id' => (int)$d['id'], 'name' => $d['name'], 'parent_id' => $d['parent_id'] !== null ? (int)$d['parent_id'] : null, 'color' => $d['color'] ?: null];
         }, $depts),
         'colors' => DEPT_COLORS,
+        'scoped' => $scope !== null,
         // الوظائف اللي جاري التعيين عليها (في نطاق المدير بس لو مدير)
         'positions' => array_values(array_map(function ($p) {
             return ['id' => (int)$p['id'], 'dept_id' => (int)$p['dept_id'], 'title' => $p['title'], 'is_manager' => (int)$p['is_manager'], 'notes' => (string)$p['notes'], 'created_at' => $p['created_at']];

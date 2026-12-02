@@ -565,3 +565,9 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .org-person .op-vac, .org-staff .os-vac small { color: #b7791f !important; font-weight: 700; }
 .org-staff .os-vac { border: 1px dashed #e8c77a; background: #fffaf0; margin-top: 3px; }
 .item-chip .chip-st { color: var(--vs-text-dim); font-size: 11px; }
+/* أعلى الشجرة: المؤسسة نفسها */
+.org-node.org-top { width: 240px; background: linear-gradient(135deg, #0093e9, #13a8a8); color: #fff; border: 0; text-align: center; align-items: center; }
+.org-node.org-top .dn { font-size: 14px; }
+.org-node.org-top .dn .fa { color: #fff; }
+.org-node.org-top .org-sub { font-size: 11px; opacity: .9; }
+.org-node.org-top.sel { box-shadow: 0 0 0 3px #cfe8fa; }

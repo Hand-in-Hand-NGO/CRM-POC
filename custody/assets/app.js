@@ -87,7 +87,7 @@
     var VIEW_ACCESS = { dashboard: ['system', 'system'], custody: ['system', ['system', 'team']], 
         data: ['system', 'excel'], users: ['users', 'users'], log: ['users', 'log'], types: ['system', 'settings'], maintenance: ['system', 'maint'], mycustody: ['portal', 'self'],
         hrorg: ['hr', 'hr_view'], hrhire: ['hr', 'hr_hire'], hrleave: ['hr', 'hr_leave'], hrsetup: ['hr', ['hr_structure', 'hr_place', 'hr_settings']], hrprofile: ['hr', 'hr_view'],
-        hrpositions: ['hr', 'hr_hire'], hrformer: ['hr', 'hr_leave'], hrrate: ['hr', ['hr_rate', 'hr_rate_all', 'hr_incentives']], hrincentives: ['hr', 'hr_incentives'] };
+        hrpositions: ['hr', 'hr_hire'], hrrate: ['hr', ['hr_rate', 'hr_rate_all', 'hr_incentives']], hrincentives: ['hr', 'hr_incentives'] };
     var SECTION_INFO = {
         system: { icon: 'fa-briefcase', color: '#0093e9', home: 'dashboard', desc: 'كل أصول المؤسسة، والعهد مع الموظفين (تسليم ومرتجع)، ولوحة المتابعة، وإعدادات الأصناف' },
         users: { icon: 'fa-user-secret', color: '#7b5ea7', home: 'users', desc: 'إضافة المستخدمين وتحديد صلاحيات كل مستخدم، وسجل العمليات' },
@@ -2018,9 +2018,9 @@
         })(kidsOf(null), 0);
         return out;
     }
-    function hrLoad() { return api('hr.org', null, 'GET').then(function (d) { S.hr = d; setFormerBadge(); return d; }); }
-    // عدد الموظفين اللي تم إخلاء طرفهم جنب اسم القائمة في الشريط الجانبي
-    function setFormerBadge() { var n = S.hr ? (S.hr.former || []).length : 0; $('.former-badge').text(n || '').toggle(!!n); }
+    function hrLoad() { return api('hr.org', null, 'GET').then(function (d) { S.hr = d; return d; }); }
+    // أعلى الشجرة هو المؤسسة نفسها (إلا لو المدير شايف إدارته بس)، والضغط عليه بيعرض كل موظفي المؤسسة
+    function hrIsOrg(d) { return d && !d.parent_id && !S.hr.scoped; }
     function hrView(draw) {
         var load = function () { return hrLoad().then(function () { if ($.contains(document, $c[0])) draw(); }); };
         var $c = $('#content').html('<div class="empty"><i class="fa fa-spinner fa-spin"></i></div>');
@@ -2058,6 +2058,8 @@
     function hrColorStyle(c) { return c ? ' style="--dc:' + c + ';--dl:' + hrTint(c, 0.9) + '"' : ''; }
     // الشجرة: الإدارة في مربع، وتحتها مديرها في مربع لوحده، وتحت المدير موظفين الإدارة والأقسام اللي تحتها
     function hrNode(d) {
+        if (hrIsOrg(d)) return '<button type="button" class="org-node root org-top' + (S.hrSel === d.id ? ' sel' : '') + '" data-hr-dept="' + d.id + '" title="كل موظفي المؤسسة">' +
+            '<span class="dn"><i class="fa fa-university"></i> ' + esc(S.meta.org_name || d.name) + '</span><span class="org-sub">المؤسسة — اضغط لعرض كل الموظفين</span></button>';
         var c = hrColor(d);
         return '<button type="button" class="org-node' + (d.parent_id ? '' : ' root') + (c ? ' colored' : '') + (S.hrSel === d.id ? ' sel' : '') + '" data-hr-dept="' + d.id + '"' + hrColorStyle(c) + '>' +
             '<span class="dn"><i class="fa fa-building-o"></i> ' + esc(d.name) + '</span></button>';
@@ -2122,10 +2124,10 @@
         // الموظفين اللي لسه ماتسكنوش بيظهروا تحت أعلى الشجرة
         var people = src.filter(function (e) { return ids.indexOf(e.dept_id) >= 0; }), t = hrCost(people);
         var showBtn = function (v, txt, cls) { return '<button type="button" class="btn btn-sm btn-' + (show === v ? cls : 'default') + '" data-hr-show="' + v + '">' + txt + '</button>'; };
-        html += '<div class="box box-table"><div class="table-toolbar"><span class="records"><b>' + esc(d.name) + '</b> — ' + people.length + ' موظف ' +
+        html += '<div class="box box-table"><div class="table-toolbar"><span class="records"><b>' + esc(hrIsOrg(d) ? 'كل موظفي المؤسسة' : d.name) + '</b> — ' + people.length + ' موظف ' +
             '<span class="btn-group hr-show">' + showBtn('active', 'نشط', 'success') + showBtn('inactive', 'غير نشط', 'danger') + showBtn('all', 'الكل', 'primary') + '</span></span><span class="toolbar-extra">' +
             (has('hr_export') ? '<button type="button" class="btn btn-success btn-sm btn-action" data-hr-export="1"><i class="fa fa-file-excel-o"></i> Excel</button> ' : '') +
-            (has('hr_hire') ? '<a class="btn btn-success btn-sm btn-action" href="#hrhire" data-hr-hire-dept="' + d.id + '"><i class="fa fa-user-plus"></i> تعيين في هذه الإدارة</a>' : '') + '</span></div>' +
+            (has('hr_hire') ? '<a class="btn btn-success btn-sm btn-action" href="#hrhire" data-hr-hire-dept="' + d.id + '"><i class="fa fa-user-plus"></i> ' + (hrIsOrg(d) ? 'تعيين موظف' : 'تعيين في هذه الإدارة') + '</a>' : '') + '</span></div>' +
             '<div class="table-scroll"><table class="table table-bordered data-table"><thead><tr><th>الموظف</th><th>المسمى الوظيفي</th><th>المدير المباشر</th>' + (sal ? '<th>المرتب</th><th>التأمينات</th><th>حوافز الشهر</th><th>البونس السنوي</th><th>التكلفة الشهرية</th>' : '') +
             '<th>تاريخ التعيين</th><th>العقد</th><th>الحالة</th><th>العهدة</th></tr></thead><tbody>' + (rows || '<tr><td colspan="' + cols + '" class="empty">' + (show === 'inactive' ? 'لا يوجد موظفون غير نشطين في هذه الإدارة' : 'لا يوجد موظفون في هذه الإدارة بعد') + '</td></tr>') + '</tbody>' +
             (sal && people.length && show === 'active' ? '<tfoot><tr><th colspan="3">الإجمالي</th><th>' + hrNum(t.salary) + '</th><th>' + hrNum(t.social + t.health) + '</th><th>' + hrNum(t.inc) + '</th><th>' + hrNum(t.bonus) + '</th><th>' + hrNum(t.total) + ' ج.م</th><th colspan="4"></th></tr></tfoot>' : '') + '</table></div>' +
@@ -2524,23 +2526,6 @@
             }).join('') : '<tr><td colspan="6" class="empty">لا توجد وظائف جاري التعيين عليها</td></tr>') + '</tbody></table></div></div>';
         $('#content').html(html);
     }
-
-    // ---------- الموظفين اللي تم إخلاء طرفهم (تركوا العمل)
-    views.hrformer = function () {
-        hrView(function () {
-            var list = S.hr.former || [];
-            $('#content').html('<div class="page-head"><h3><i class="fa fa-archive"></i> تم إخلاء طرفهم <span class="badge">' + list.length + '</span></h3><div class="page-actions">' +
-                (has('hr_export') ? '<button class="btn btn-success btn-sm btn-action" id="formerXls"><i class="fa fa-file-excel-o"></i> Excel</button>' : '') + '</div></div>' +
-                '<div class="box box-table"><div class="table-scroll"><table class="table table-bordered data-table"><thead><tr><th>الموظف</th><th>الإدارة</th><th>المسمى الوظيفي</th><th>سبب إنهاء الخدمة</th><th>آخر يوم عمل</th><th>رقم شهادة إخلاء الطرف</th></tr></thead><tbody>' +
-                (list.length ? list.map(function (e) {
-                    var o = e.offboard || {};
-                    return '<tr><td><a href="#" data-hr-emp="' + e.id + '"><b>' + esc(e.name) + '</b></a></td><td>' + esc(hrDeptName(e.dept_id)) + '</td><td>' + esc(e.title || '-') + '</td><td>' + esc(o.reason || e.hr_status || '-') + '</td>' +
-                        '<td>' + (o.last_day ? '<bdi>' + esc(o.last_day) + '</bdi>' : '-') + '</td><td dir="ltr">' + esc(o.cert_no || '-') + '</td></tr>';
-                }).join('') : '<tr><td colspan="6" class="empty">لا يوجد موظفون تم إخلاء طرفهم</td></tr>') + '</tbody></table></div></div>');
-        });
-        $('#content').on('click', '[data-hr-emp]', function (e) { e.preventDefault(); hrEmpCard(+$(this).data('hr-emp')); })
-            .on('click', '#formerXls', function () { downloadExport('hr', { dept: hrRoot().id, status: 'inactive' }); });
-    };
 
     // ---------- إنهاء الخدمة وإخلاء الطرف
     views.hrleave = function () {
