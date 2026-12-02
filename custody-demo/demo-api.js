@@ -618,8 +618,9 @@
         var by = {}; DB.items.forEach(function (i) { by[i.status] = (by[i.status] || 0) + 1; });
         var active = DB.custody.filter(function (c) { return !c.in_handover_id; });
         var types = {}; DB.items.forEach(function (i) {
-            var t = types[i.type] = types[i.type] || { type: i.type, name: TYPES[i.type].label, total: 0, assigned: 0, available: 0 };
-            t.total++; if (ASSIGNED.indexOf(i.status) >= 0) t.assigned++; if (i.status === ST_STORE) t.available++;
+            var t = types[i.type] = types[i.type] || { type: i.type, name: TYPES[i.type].label, total: 0, assigned: 0, available: 0, service: 0, store: 0, sign: 0, maint: 0, out: 0 };
+            t.total++; if (i.status === ST_SERVICE || i.status === ST_MAINT) t.assigned++; if (i.status === ST_STORE) t.available++;
+            if (i.status === ST_SERVICE) t.service++; else if (i.status === ST_STORE) t.store++; else if (i.status === ST_SIGN) t.sign++; else if (i.status === ST_MAINT) t.maint++; else t.out++;
         });
         var deps = {}; active.forEach(function (c) { var e = byId('employees', c.employee_id), n = e.department || 'بدون قسم'; deps[n] = deps[n] || { name: n, n: 0, value: 0 }; deps[n].n++; deps[n].value += +byId('items', c.item_id).value || 0; });
         var srt = function (k) { return function (a, b) { return b[k] - a[k]; }; };
@@ -761,6 +762,16 @@
         var n = {}; STATUSES.forEach(function (s) { n[s] = 0; });
         if (teamEmployeeIds()) { itemRows({}).forEach(function (i) { n[i.status]++; }); return n; }
         DB.items.forEach(function (i) { n[i.status] = (n[i.status] || 0) + 1; }); return n;
+    };
+    // نفس items.set_status: صنف مش مع موظف: المخزن ↔ هالك / مفقودة
+    A['items.set_status'] = function (p) {
+        var it = byId('items', p.id), to = str(p.status, 32), note = str(p.notes, 500);
+        if (!it) fail('الصنف غير موجود', 404);
+        if (MANUAL.indexOf(it.status) < 0) fail('هذا الصنف مع موظف: غيّر حالته بسند مرتجع');
+        if (MANUAL.indexOf(to) < 0 || to === it.status) fail('الحالة غير صحيحة');
+        if (it.status === ST_LOST && !isSuper(sessUser().role)) fail('الصنف المفقود يعيده مدير النظام فقط');
+        log('تغيير حالة صنف', 'item', it.id, it.code + ' ' + it.name + ': ' + it.status + ' ← ' + to + (note ? ' — ' + note : ''));
+        it.status = to; return { ok: true };
     };
     A['items.restore'] = function (p) {
         var it = byId('items', p.id); if (!it || it.status !== ST_LOST) fail('هذا الصنف ليس مفقودًا، حدّث الصفحة');
@@ -1721,7 +1732,7 @@
     // صلاحيات نفس need() في api.php
     var PUBLIC = { 'auth.me': 1, 'auth.session': 1, 'auth.login': 1, 'auth.logout': 1, 'auth.stop_impersonation': 1 };
     // الصلاحية المطلوبة لكل إجراء (اللي مش موجود هنا = الدخول على نظام الأصول)
-    var NEED = { 'lookups': 'viewteam', 'items.list': 'viewteam', 'items.get': 'viewteam', 'items.status_counts': 'viewteam', 'employees.get': 'viewteam', 'handovers.get': 'viewteam', 'sync.version': 'login', 'auth.change_password': 'login', 'auth.impersonate': 'admin', 'items.restore': 'admin', 'my.custody': 'self', 'my.maintenance_add': 'self',
+    var NEED = { 'lookups': 'viewteam', 'items.list': 'viewteam', 'items.get': 'viewteam', 'items.status_counts': 'viewteam', 'employees.get': 'viewteam', 'handovers.get': 'viewteam', 'sync.version': 'login', 'auth.change_password': 'login', 'auth.impersonate': 'admin', 'items.restore': 'admin', 'items.set_status': 'edit', 'my.custody': 'self', 'my.maintenance_add': 'self',
         'maint.list': 'maint', 'maint.update': 'maint', 'users.employee_options': 'users',
         'users.list': 'users', 'users.save': 'users', 'users.set_active': 'users', 'users.delete': 'users', 'log.list': 'log', 'types.list': 'settings', 'types.save': 'settings', 'types.delete': 'settings', 'types.reorder': 'settings',
         'employees.delete': 'hr_place', 'items.delete': 'delete', 'data.import_preview': 'excel', 'data.import_commit': 'excel',

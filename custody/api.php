@@ -1063,7 +1063,7 @@ function handle($action)
                 })(),
                 'maint_new' => (int)q_val("SELECT COUNT(*) FROM maintenance_requests WHERE status = 'new'"),
                 'maint_open' => (int)q_val("SELECT COUNT(*) FROM maintenance_requests WHERE status IN ('new', 'in_progress')"),
-                // كل نوع: كام صنف جوه العمر الافتراضي وكام انتهى عمره (يحتاج تجديد أو إحلال)، من غير الهالك والمفقود
+                // كل نوع: كام صنف داخل العمر الافتراضي وكام خارجه، من غير الهالك والمفقود
                 'by_life' => (function () {
                     $t = [];
                     foreach (q_all('SELECT id, type, purchase_date, created_at, value, status, useful_life_months FROM items WHERE status NOT IN (?, ?)', [ST_SCRAP, ST_LOST]) as $r) {
@@ -1076,11 +1076,17 @@ function handle($action)
                     return $t;
                 })(),
                 'pending_ack' => (int)q_val("SELECT COUNT(*) FROM handovers h WHERE h.type = 'out' AND " . ack_filter_sql('pending', 'h')),
+                // كل نوع: العدد في كل حالة (في الخدمة، في المخزن، جاري التوقيع، جاري الصيانة، هالك ومفقود)
                 'by_type' => array_map(function ($r) {
-                    return ['type' => $r['type'], 'name' => type_label($r['type']), 'total' => (int)$r['total'], 'assigned' => (int)$r['assigned'], 'available' => (int)$r['available']];
+                    return ['type' => $r['type'], 'name' => type_label($r['type']), 'total' => (int)$r['total'], 'service' => (int)$r['service'], 'store' => (int)$r['store'],
+                        'sign' => (int)$r['sign'], 'maint' => (int)$r['maint'], 'out' => (int)$r['out_n'],
+                        'assigned' => (int)$r['service'] + (int)$r['maint'], 'available' => (int)$r['store']];
                 }, q_all("SELECT type, COUNT(*) AS total,
-                        SUM(CASE WHEN status IN ('" . ST_SERVICE . "', '" . ST_MAINT . "') THEN 1 ELSE 0 END) AS assigned,
-                        SUM(CASE WHEN status = '" . ST_STORE . "' THEN 1 ELSE 0 END) AS available
+                        SUM(CASE WHEN status = '" . ST_SERVICE . "' THEN 1 ELSE 0 END) AS service,
+                        SUM(CASE WHEN status = '" . ST_STORE . "' THEN 1 ELSE 0 END) AS store,
+                        SUM(CASE WHEN status = '" . ST_SIGN . "' THEN 1 ELSE 0 END) AS sign,
+                        SUM(CASE WHEN status = '" . ST_MAINT . "' THEN 1 ELSE 0 END) AS maint,
+                        SUM(CASE WHEN status IN ('" . ST_SCRAP . "', '" . ST_LOST . "') THEN 1 ELSE 0 END) AS out_n
                     FROM items GROUP BY type ORDER BY total DESC")),
                 'by_department' => q_all("SELECT COALESCE(NULLIF(e.department, ''), 'بدون قسم') AS name, COUNT(*) AS n, COALESCE(SUM(i.value),0) AS value
                     FROM custody c JOIN employees e ON e.id = c.employee_id JOIN items i ON i.id = c.item_id
@@ -1197,6 +1203,30 @@ function handle($action)
                 $n[$r['status']] = (int)$r['n'];
             }
             return $n;
+
+        // تغيير حالة صنف مش مع موظف من صفحة الأصول: المخزن ↔ هالك / مفقودة
+        // (التسليم والمرتجع بيتعملوا بسند، والمفقودة بيرجّعها مدير النظام بس)
+        case 'items.set_status':
+            need('edit');
+            $id = in_int('id');
+            $to = in_str('status', 32);
+            $it = q_one('SELECT id, code, name, status FROM items WHERE id = ?', [$id]);
+            if (!$it) {
+                fail('الصنف غير موجود', 404);
+            }
+            if (!in_array($it['status'], MANUAL_STATUSES, true)) {
+                fail('هذا الصنف مع موظف: غيّر حالته بسند مرتجع');
+            }
+            if (!in_array($to, MANUAL_STATUSES, true) || $to === $it['status']) {
+                fail('الحالة غير صحيحة');
+            }
+            if ($it['status'] === ST_LOST && !can('admin')) {
+                fail('الصنف المفقود يعيده مدير النظام فقط');
+            }
+            $note = in_str('notes', 500);
+            update('items', $id, ['status' => $to]);
+            log_activity('تغيير حالة صنف', 'item', $id, $it['code'] . ' ' . $it['name'] . ': ' . $it['status'] . ' ← ' . $to . ($note !== '' ? ' — ' . $note : ''));
+            return ['ok' => true];
 
         case 'items.restore':
             // إرجاع صنف مفقود للمخزن: لمدير النظام بس

@@ -615,8 +615,10 @@
         return api('dashboard', null, 'GET', !!background).then(function (d) {
             if (background && current) return;
             var st = d.by_status;
-            var kpi = function (num, lbl, icon, href, preset) {
-                return '<a class="vs-kpi' + (num ? '' : ' zero') + '" href="' + (href || '#') + '"' + (preset ? " data-preset='" + esc(JSON.stringify(preset)) + "'" : '') + '><span class="num">' + esc(num) + '</span><span class="lbl"><i class="fa ' + icon + '"></i> ' + esc(lbl) + '</span></a>';
+            // كل كارت بلون ثابت (نفس ألوان الحالات في صفحة الأصول)
+            var kpi = function (num, lbl, icon, href, preset, color) {
+                return '<a class="vs-kpi kpi-c' + (num && num !== '0' ? '' : ' zero') + '" style="--kc:' + color + '" href="' + (href || '#') + '"' + (preset ? " data-preset='" + esc(JSON.stringify(preset)) + "'" : '') + '>' +
+                    '<span class="kpi-ico"><i class="fa ' + icon + '"></i></span><span class="num">' + esc(num) + '</span><span class="lbl">' + esc(lbl) + '</span></a>';
             };
             var html = '<div class="page-head"><h3><i class="fa fa-dashboard"></i> لوحة المتابعة</h3><div class="page-actions">' +
                 (canEdit() ? '<button class="btn btn-primary btn-action" data-act="assign"><i class="fa fa-plus"></i> تسليم عهدة جديدة</button>' : '') + '</div></div>';
@@ -624,30 +626,36 @@
             setMaintBadge(d.maint_new);
             var lifeExp = d.by_life.reduce(function (a, r) { return a + r.expired; }, 0);
             html += '<div class="vs-kpi-grid kpi-6">' +
-                kpi(d.items_total, 'إجمالي الأصول', 'fa-cubes', '#custody', {}) +
+                kpi(d.items_total, 'إجمالي الأصول', 'fa-cubes', '#custody', {}, DASH_C.total) +
                 // في الخدمة وجاري التوقيع في بوكس واحد: الاتنين مع الموظفين، والفرق إن الإقرار الموقّع لسه مارفعش
                 (function () {
                     var sv = st[ST.service] || 0, sg = st[ST.sign] || 0, part = function (n, lbl, icon, status) {
-                        return '<a href="#custody" data-preset=\'' + esc(JSON.stringify({ status: status })) + '\'><i class="fa ' + icon + '"></i> <b>' + n + '</b> ' + lbl + '</a>';
+                        return '<a href="#custody" style="--kc:' + (status === ST.service ? DASH_C.service : DASH_C.sign) + '" data-preset=\'' + esc(JSON.stringify({ status: status })) + '\'><i class="fa ' + icon + '"></i> <b>' + n + '</b> ' + lbl + '</a>';
                     };
-                    return '<div class="vs-kpi kpi-split' + (sv + sg ? '' : ' zero') + '"><span class="num">' + (sv + sg) + '</span><span class="lbl"><i class="fa fa-user"></i> مع الموظفين</span>' +
+                    return '<div class="vs-kpi kpi-c kpi-split' + (sv + sg ? '' : ' zero') + '" style="--kc:' + DASH_C.service + '"><span class="kpi-ico"><i class="fa fa-user"></i></span><span class="num">' + (sv + sg) + '</span><span class="lbl">مع الموظفين</span>' +
                         '<span class="kpi-parts">' + part(sv, 'في الخدمة', 'fa-check', ST.service) + part(sg, 'جاري التوقيع', 'fa-pencil', ST.sign) + '</span></div>';
                 })() +
-                kpi(st[ST.store] || 0, 'في المخزن', 'fa-archive', '#custody', { status: ST.store }) +
-                kpi(st[ST.maint] || 0, 'جاري الصيانة', 'fa-wrench', '#custody', { status: ST.maint }) +
-                kpi((st[ST.scrap] || 0) + (st[ST.lost] || 0), 'هالك / مفقودة', 'fa-exclamation-triangle', '#custody', {}) +
-                kpi(d.maint_open, 'طلبات صيانة مفتوحة', 'fa-ticket', has('maint') ? '#maintenance' : '#', has('maint') ? { status: 'open' } : null) +
-                kpi(lifeExp, 'انتهى عمرها الافتراضي', 'fa-hourglass-end', '#custody', { life: 'expired' }) +
-                kpi(money(d.assets_value), 'قيمة الأصول', 'fa-money', '#custody', {}) +
+                kpi(st[ST.store] || 0, 'في المخزن', 'fa-archive', '#custody', { status: ST.store }, DASH_C.store) +
+                kpi(st[ST.maint] || 0, 'جاري الصيانة', 'fa-wrench', '#custody', { status: ST.maint }, DASH_C.maint) +
+                kpi((st[ST.scrap] || 0) + (st[ST.lost] || 0), 'هالك / مفقودة', 'fa-exclamation-triangle', '#custody', {}, DASH_C.out) +
+                kpi(d.maint_open, 'طلبات صيانة مفتوحة', 'fa-ticket', has('maint') ? '#maintenance' : '#', has('maint') ? { status: 'open' } : null, DASH_C.maint) +
+                kpi(lifeExp, 'خارج العمر الافتراضي', 'fa-hourglass-end', '#custody', { life: 'expired' }, DASH_C.lifeOut) +
+                kpi(money(d.assets_value), 'قيمة الأصول', 'fa-money', '#custody', {}, DASH_C.value) +
                 '</div>';
             html += '<div class="dash-grid three">';
-            if (dashTypes.length > 1) html += '<div class="vs-chart-card"><div class="vs-group-label">الأصناف حسب النوع</div>' + barTable(d.by_type.map(function (c) {
-                return { name: c.name, value: +c.total, part: +c.assigned, note: c.assigned + ' في الخدمة · ' + c.available + ' في المخزن' };
-            })) + '</div>';
-            // العمر الافتراضي لكل نوع: الجزء الأخضر جوه العمر، والباقي انتهى عمره ويحتاج تجديد أو إحلال
-            html += '<div class="vs-chart-card"><div class="vs-group-label">العمر الافتراضي حسب النوع</div>' + barTable(d.by_life.filter(function (c) { return c.within + c.expired; }).map(function (c) {
-                return { name: c.name, value: c.within + c.expired, part: c.within, note: c.within + ' ضمن العمر · ' + c.expired + ' يحتاج إلى تجديد أو إحلال' };
-            }), 'expired') + '</div>';
+            // الأصناف حسب النوع: كل حالة بلونها (في الخدمة، في المخزن، والباقي)
+            if (dashTypes.length > 1) html += '<div class="vs-chart-card"><div class="vs-group-label">الأصناف حسب النوع</div>' +
+                stackLegend([['في الخدمة', DASH_C.service], ['في المخزن', DASH_C.store], ['جاري التوقيع / الصيانة', DASH_C.other]]) +
+                stackTable(d.by_type.map(function (c) {
+                    return { name: c.name, segs: [[+c.service, DASH_C.service], [+c.store, DASH_C.store], [(+c.sign || 0) + (+c.maint || 0), DASH_C.other]],
+                        note: c.service + ' في الخدمة · ' + c.store + ' في المخزن' + ((+c.sign || 0) + (+c.maint || 0) ? ' · ' + ((+c.sign || 0) + (+c.maint || 0)) + ' أخرى' : '') };
+                })) + '</div>';
+            // العمر الافتراضي لكل نوع: داخل العمر الافتراضي / خارجه
+            html += '<div class="vs-chart-card"><div class="vs-group-label">العمر الافتراضي حسب النوع</div>' +
+                stackLegend([['داخل العمر الافتراضي', DASH_C.lifeIn], ['خارج العمر الافتراضي', DASH_C.lifeOut]]) +
+                stackTable(d.by_life.filter(function (c) { return c.within + c.expired; }).map(function (c) {
+                    return { name: c.name, segs: [[c.within, DASH_C.lifeIn], [c.expired, DASH_C.lifeOut]], note: c.within + ' داخل العمر · ' + c.expired + ' خارج العمر' };
+                })) + '</div>';
             html += '<div class="vs-chart-card"><div class="vs-group-label">الأصول حسب القسم</div>' + barTable(d.by_department.map(function (c) {
                 return { name: c.name, value: +c.n, note: c.n + ' صنف — ' + money(c.value) };
             })) + '</div>';
@@ -656,7 +664,24 @@
         });
     };
 
-    // rest = لون الجزء الباقي من الشريط (مثلًا 'expired' أحمر فاتح للي انتهى عمره)
+    // ألوان لوحة المتابعة (نفس ألوان الحالات في صفحة الأصول)
+    var DASH_C = { total: '#1d2733', service: '#2fa84f', store: '#0093e9', sign: '#7b5ea7', maint: '#f39c12', out: '#c0392b', other: '#b8c0cc',
+        lifeIn: '#2fa84f', lifeOut: '#c0392b', value: '#13a8a8' };
+    // شريط مقسوم: كل جزء بلونه، والعرض بالنسبة لأكبر إجمالي
+    function stackTable(list) {
+        if (!list.length) return '<div class="vs-chart-empty">لا توجد بيانات</div>';
+        var tot = function (r) { return r.segs.reduce(function (a, x) { return a + x[0]; }, 0); };
+        var max = Math.max.apply(null, list.map(tot)) || 1;
+        return '<div class="bars">' + list.map(function (r) {
+            return '<div class="bar-row"><div class="bar-name">' + esc(r.name) + '</div><div class="vs-bar-track stack-track">' + r.segs.filter(function (x) { return x[0] > 0; }).map(function (x) {
+                return '<span style="width:' + (x[0] / max * 100) + '%;background:' + x[1] + '" title="' + x[0] + '"></span>';
+            }).join('') + '</div><div class="bar-note">' + esc(r.note) + '</div></div>';
+        }).join('') + '</div>';
+    }
+    function stackLegend(items) {
+        return '<div class="stack-legend">' + items.map(function (x) { return '<span><i style="background:' + x[1] + '"></i> ' + esc(x[0]) + '</span>'; }).join('') + '</div>';
+    }
+    // rest = لون الجزء الباقي من الشريط
     function barTable(list, rest) {
         if (!list.length) return '<div class="vs-chart-empty">لا توجد بيانات</div>';
         var max = Math.max.apply(null, list.map(function (r) { return r.value; })) || 1;
@@ -665,6 +690,48 @@
             return '<div class="bar-row"><div class="bar-name">' + esc(r.name) + '</div><div class="vs-bar-track"><div class="vs-bar-fill bar-total' + (rest ? ' ' + rest : '') + '" style="width:' + w + '%"></div>' + (pw !== null ? '<div class="vs-bar-fill ok bar-part" style="width:' + pw + '%"></div>' : '') +
                 '</div><div class="bar-note">' + esc(r.note) + '</div></div>';
         }).join('') + '</div>';
+    }
+
+    // الحالات اللي الصنف ممكن يتنقل لها من صفحة الأصول:
+    // اللي في المخزن: تسليم لموظف (بسند تسليم)، أو هالك / مفقودة. الهالك: يرجع المخزن. المفقودة: يرجّعها مدير النظام.
+    // اللي مع موظف (في الخدمة): مرتجع للمخزن أو هالك أو مفقودة (بسند مرتجع للصنف ده لوحده).
+    // جاري التوقيع، وجاري الصيانة، والمرتجع اللي مستني توقيع: مفيش تغيير لحد ما المرحلة تخلص
+    function statusTargets(i) {
+        if (!canEdit()) return [];
+        var held = !!i.holder_id;
+        if (held) return i.status === ST.service && !+i.pending_return ? [ST.store, ST.scrap, ST.lost] : [];
+        if (i.status === ST.store) return [ST.service, ST.scrap, ST.lost];
+        if (i.status === ST.scrap) return [ST.store];
+        if (i.status === ST.lost) return isAdmin() ? [ST.store] : [];
+        return [];
+    }
+    function statusPicker(i) {
+        var t = statusTargets(i), held = !!i.holder_id;
+        if (!t.length) return '';
+        var label = function (s) {
+            if (s === ST.service) return 'تسليم لموظف…';
+            if (held) return s === ST.store ? 'مرتجع للمخزن…' : 'مرتجع بحالة «' + s + '»…';
+            return s;
+        };
+        return '<select class="form-control input-sm st-select" data-id="' + i.id + '" title="تغيير الحالة"><option value="">تغيير الحالة…</option>' +
+            t.map(function (s) { return '<option value="' + esc(s) + '">' + esc(label(s)) + '</option>'; }).join('') + '</select>';
+    }
+    function changeStatus(i, to) {
+        if (to === ST.service) { assignDialog({ item: i.id }); return; }
+        // مع موظف: سند مرتجع للصنف ده لوحده، والحالة بعد توقيع المرتجع متحددة مسبقًا
+        if (i.holder_id) {
+            returnDialog([$.extend({}, i, { id: i.custody_id, item_id: i.id, item_name: i.name, item_status: i.status, employee_id: i.holder_id, employee_name: i.holder_name, preset_status: to })], false);
+            return;
+        }
+        var $m = modal('<i class="fa fa-exchange"></i> تغيير حالة الصنف', '<p>' + esc(i.code) + ' — ' + esc(i.name) + ': ' + statusLabel(i.status) + ' <i class="fa fa-arrow-left"></i> ' + statusLabel(to) + '</p>' +
+            '<form id="stForm"><div class="form-group"><label>ملاحظة (اختياري)</label><input class="form-control" name="notes" maxlength="500" placeholder="' + (to === ST.store ? 'مثال: تم إصلاحه' : 'مثال: كسر في الشاشة / فُقد أثناء النقل') + '"></div></form>',
+            '<button class="btn btn-primary btn-action" id="stSave"><i class="fa fa-check"></i> تغيير الحالة</button><button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>', 'modal-sm');
+        $m.find('#stSave').on('click', function () {
+            var $b = $(this).prop('disabled', true);
+            api('items.set_status', { id: i.id, status: to, notes: $m.find('[name=notes]').val() }).then(function () {
+                $m.modal('hide'); toast('أصبحت حالة ' + i.code + ': ' + to); refresh();
+            }).always(function () { $b.prop('disabled', false); });
+        });
     }
 
     // صفحة الأصول: كل أصول المؤسسة في جدول واحد. اللي اتسلّم لموظف بيبان معاه سند التسليم والتوقيع واسم الموظف في عمود «العهدة»،
@@ -702,7 +769,7 @@
             },
             row: function (i, t) {
                 var held = !!i.holder_id, open = held && !+i.pending_return, lost = i.status === ST.lost, inMaint = i.status === ST.maint;
-                var st = held ? custodyStatusCell($.extend({}, i, { item_status: i.status })) : statusLabel(i.status);
+                var st = (held ? custodyStatusCell($.extend({}, i, { item_status: i.status })) : statusLabel(i.status)) + statusPicker(i);
                 return '<tr class="' + (lost ? 'row-lost' : i.life_alert ? 'row-life-' + i.life_state : '') + '">' +
                     (canEdit() ? '<td>' + (open ? '<input type="checkbox" class="row-check" value="' + i.custody_id + '" data-emp="' + i.holder_id + '"' + (inMaint ? ' disabled title="الجهاز قيد الصيانة، ولا يمكن إرجاعه أو نقله حتى ينتهي قسم الـ IT"' : '') + '>' : '') + '</td>' : '') +
                     '<td class="key"><a href="#" data-act="item" data-id="' + i.id + '">' + esc(i.code) + '</a></td>' +
@@ -718,10 +785,20 @@
                     (lost ? (isAdmin() ? '<button class="btn btn-default btn-xs" data-act="item-restore" data-id="' + i.id + '" data-code="' + esc(i.code) + '"><i class="fa fa-undo"></i> إرجاع للمخزن</button>' : '') :
                         (canEdit() ? '<button class="btn btn-primary btn-xs" data-act="item-edit" data-id="' + i.id + '"><i class="fa fa-pencil"></i> تعديل</button> ' : '') +
                         (canEdit() && i.status === ST.store ? '<button class="btn btn-success btn-xs" data-act="assign" data-item="' + i.id + '"><i class="fa fa-share"></i> تسليم</button> ' : '') +
+                        (statusTargets(i).indexOf(ST.scrap) >= 0 ? '<button class="btn btn-danger btn-xs" data-st-to="' + esc(ST.scrap) + '" data-id="' + i.id + '"><i class="fa fa-chain-broken"></i> هالك</button> ' : '') +
+                        (statusTargets(i).indexOf(ST.lost) >= 0 ? '<button class="btn btn-default btn-xs" data-st-to="' + esc(ST.lost) + '" data-id="' + i.id + '"><i class="fa fa-question-circle"></i> مفقود</button> ' : '') +
                         (canDelete() && !held ? '<button class="btn btn-danger btn-xs" data-act="item-delete" data-id="' + i.id + '"><i class="fa fa-trash"></i></button>' : '')) + '</td></tr>';
             },
             init: function ($c) {
                 $c.on('change', '.check-all', function () { $c.find('.row-check:not(:disabled)').prop('checked', this.checked); });
+                // تغيير الحالة من قائمة الصف أو من زرار هالك / مفقود
+                var rowOf = function (id) { return current.rows().filter(function (r) { return +r.id === +id; })[0]; };
+                $c.on('change', '.st-select', function () {
+                    var to = this.value, r = rowOf($(this).data('id'));
+                    this.value = '';
+                    if (r && to) changeStatus(r, to);
+                });
+                $c.on('click', '[data-st-to]', function () { var r = rowOf($(this).data('id')); if (r) changeStatus(r, $(this).data('st-to')); });
             }
         });
     };
@@ -1336,7 +1413,7 @@
             rows.map(function (r) {
                 return '<tr data-id="' + r.id + '">' + typeTd(r) + '<td>' + esc(r.code) + '</td><td>' + esc(r.item_name) + (r.accessories_text ? '<br><small class="info-label">الملحقات: ' + esc(r.accessories_text) + '</small>' : '') +
                     '</td><td dir="ltr">' + esc(r.serial_no || '-') + '</td><td><select class="form-control input-sm l-cond">' + options(S.meta.conditions, r.condition_out || 'جيد') + '</select></td>' +
-                    (transfer ? '' : '<td><select class="form-control input-sm l-status">' + options(S.meta.manual_statuses, ST.store) + '</select></td>') +
+                    (transfer ? '' : '<td><select class="form-control input-sm l-status">' + options(S.meta.manual_statuses, r.preset_status || ST.store) + '</select></td>') +
                     '<td><input class="form-control input-sm l-notes"></td></tr>';
             }).join('') + '</tbody></table></div>' +
             '<div class="form-group"><label>ملاحظات السند</label><textarea class="form-control" name="notes" rows="2"></textarea></div></form>';
@@ -1438,7 +1515,7 @@
     }
     function nItems(n) { return n >= 3 && n <= 10 ? 'أصناف' : 'صنف'; }
     function lifeToggle() {
-        return fToggle('life', 'العمر الافتراضي', [['', 'الكل', 'all'], ['alert', 'يحتاج إلى تجديد', 'off'], ['soon', 'قارب على الانتهاء', 'on'], ['expired', 'انتهى', 'off'], ['none', 'بدون عمر محدد', 'all']], '');
+        return fToggle('life', 'العمر الافتراضي', [['', 'الكل', 'all'], ['alert', 'قارب على الانتهاء أو خارجه', 'off'], ['soon', 'قارب على الانتهاء', 'on'], ['expired', 'انتهى', 'off'], ['none', 'بدون عمر محدد', 'all']], '');
     }
 
     function itemCard(id) {

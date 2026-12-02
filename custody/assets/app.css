@@ -630,3 +630,20 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 /* الطلب اللي اتقدّم حالًا بيلمع في الجدول */
 .row-flash > td { animation: rowFlash 2.5s ease 1; }
 @keyframes rowFlash { 0%, 40% { background: #fff3c4; } 100% { background: transparent; } }
+/* قائمة تغيير الحالة في صفحة الأصول */
+.st-select { margin-top: 5px; min-width: 130px; height: 26px; padding: 2px 6px; font-size: 12px; }
+/* كروت لوحة المتابعة الملوّنة: كل كارت بلونه (--kc) */
+.vs-kpi.kpi-c { position: relative; border-top: 4px solid var(--kc); background: linear-gradient(180deg, color-mix(in srgb, var(--kc) 9%, #fff), #fff 70%); }
+.vs-kpi.kpi-c .num { color: var(--kc); font-size: 30px; font-weight: 800; line-height: 1.1; }
+.vs-kpi.kpi-c .lbl { color: #3d4652; font-weight: 600; }
+.vs-kpi.kpi-c .kpi-ico { position: absolute; left: 14px; top: 14px; width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: color-mix(in srgb, var(--kc) 15%, #fff); color: var(--kc); font-size: 17px; }
+.vs-kpi.kpi-c.zero .num { color: #a3abb6; }
+.vs-kpi.kpi-c.kpi-split .kpi-ico { display: none; }
+.kpi-split .kpi-parts a { border-color: color-mix(in srgb, var(--kc) 35%, #fff); }
+.kpi-split .kpi-parts a b, .kpi-split .kpi-parts a .fa { color: var(--kc); }
+/* الشريط المقسوم ومفتاح الألوان */
+.stack-track { display: flex; overflow: hidden; background: #eef1f5; }
+.stack-track > span { display: block; height: 100%; }
+.stack-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11.5px; color: #5b6573; margin: -2px 0 10px; }
+.stack-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; margin-left: 4px; }
