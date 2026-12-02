@@ -1053,6 +1053,19 @@ function handle($action)
                     return $n;
                 })(),
                 'maint_new' => (int)q_val("SELECT COUNT(*) FROM maintenance_requests WHERE status = 'new'"),
+                'maint_open' => (int)q_val("SELECT COUNT(*) FROM maintenance_requests WHERE status IN ('new', 'in_progress')"),
+                // كل نوع: كام صنف جوه العمر الافتراضي وكام انتهى عمره (يحتاج تجديد أو إحلال)، من غير الهالك والمفقود
+                'by_life' => (function () {
+                    $t = [];
+                    foreach (q_all('SELECT id, type, purchase_date, created_at, value, status, useful_life_months FROM items WHERE status NOT IN (?, ?)', [ST_SCRAP, ST_LOST]) as $r) {
+                        $l = life_info($r);
+                        $k = $l['life_state'] === 'expired' ? 'expired' : ($l['life_state'] === 'none' ? 'none' : 'within');
+                        $t[$r['type']] = $t[$r['type']] ?? ['type' => $r['type'], 'name' => type_label($r['type']), 'within' => 0, 'expired' => 0, 'none' => 0];
+                        $t[$r['type']][$k]++;
+                    }
+                    usort($t, function ($a, $b) { return $b['expired'] - $a['expired'] ?: ($b['within'] + $b['expired']) - ($a['within'] + $a['expired']); });
+                    return $t;
+                })(),
                 'pending_ack' => (int)q_val("SELECT COUNT(*) FROM handovers h WHERE h.type = 'out' AND " . ack_filter_sql('pending', 'h')),
                 'by_type' => array_map(function ($r) {
                     return ['type' => $r['type'], 'name' => type_label($r['type']), 'total' => (int)$r['total'], 'assigned' => (int)$r['assigned'], 'available' => (int)$r['available']];
@@ -1063,9 +1076,6 @@ function handle($action)
                 'by_department' => q_all("SELECT COALESCE(NULLIF(e.department, ''), 'بدون قسم') AS name, COUNT(*) AS n, COALESCE(SUM(i.value),0) AS value
                     FROM custody c JOIN employees e ON e.id = c.employee_id JOIN items i ON i.id = c.item_id
                     WHERE c.in_handover_id IS NULL GROUP BY e.department ORDER BY n DESC"),
-                'recent' => q_all("SELECT h.id, h.doc_no, h.type, h.doc_date, h.ack_at, h.paper_signed_on, e.name AS employee_name,
-                        (SELECT COUNT(*) FROM custody c WHERE c.out_handover_id = h.id OR c.in_handover_id = h.id) AS items_count
-                    FROM handovers h JOIN employees e ON e.id = h.employee_id ORDER BY h.id DESC LIMIT 10"),
             ];
 
         // ---------- lookups

@@ -613,13 +613,8 @@
             var html = '<div class="page-head"><h3><i class="fa fa-dashboard"></i> لوحة المتابعة</h3><div class="page-actions">' +
                 (canEdit() ? '<button class="btn btn-primary btn-action" data-act="assign"><i class="fa fa-plus"></i> تسليم عهدة جديدة</button>' : '') + '</div></div>';
             var dashTypes = typeKeys().filter(function (t) { return activeKeys().indexOf(t) >= 0 || d.by_type.some(function (x) { return x.type === t && x.total > 0; }); });
-            if (d.maint_new && has('maint')) html += '<a class="maint-alert" href="#maintenance" data-preset=\'' + esc(JSON.stringify({ status: 'new' })) + '\'><i class="fa fa-wrench"></i> يوجد <b>' + d.maint_new +
-                '</b> طلب صيانة جديد من الموظفين بانتظار ردك <span class="btn btn-warning btn-xs btn-action">عرض الطلبات</span></a>';
             setMaintBadge(d.maint_new);
-            if (d.life && (d.life.soon || d.life.expired)) html += '<a class="maint-alert life-alert" href="#custody" data-preset=\'' + esc(JSON.stringify({ life: 'alert' })) + '\'><i class="fa fa-hourglass-end"></i> <span>' +
-                (d.life.expired ? '<b>' + d.life.expired + '</b> ' + nItems(d.life.expired) + ' انتهى عمره الافتراضي' : '') + (d.life.expired && d.life.soon ? ' و' : '') +
-                (d.life.soon ? '<b>' + d.life.soon + '</b> ' + nItems(d.life.soon) + ' سينتهي عمره الافتراضي خلال ' + esc(lifeText(S.meta.life_warn_months)) : '') + ' — تحتاج إلى تجديد أو إحلال</span>' +
-                '<span class="btn btn-danger btn-xs btn-action">عرض الأصناف</span></a>';
+            var lifeExp = d.by_life.reduce(function (a, r) { return a + r.expired; }, 0);
             html += '<div class="vs-kpi-grid kpi-6">' +
                 kpi(d.items_total, 'إجمالي الأصول', 'fa-cubes', '#custody', {}) +
                 // في الخدمة وجاري التوقيع في بوكس واحد: الاتنين مع الموظفين، والفرق إن الإقرار الموقّع لسه مارفعش
@@ -633,32 +628,33 @@
                 kpi(st[ST.store] || 0, 'في المخزن', 'fa-archive', '#custody', { status: ST.store }) +
                 kpi(st[ST.maint] || 0, 'جاري الصيانة', 'fa-wrench', '#custody', { status: ST.maint }) +
                 kpi((st[ST.scrap] || 0) + (st[ST.lost] || 0), 'هالك / مفقودة', 'fa-exclamation-triangle', '#custody', {}) +
+                kpi(d.maint_open, 'طلبات صيانة مفتوحة', 'fa-ticket', has('maint') ? '#maintenance' : '#', has('maint') ? { status: 'open' } : null) +
+                kpi(lifeExp, 'انتهى عمرها الافتراضي', 'fa-hourglass-end', '#custody', { life: 'expired' }) +
                 kpi(money(d.assets_value), 'قيمة الأصول', 'fa-money', '#custody', {}) +
                 '</div>';
-            html += '<div class="dash-grid' + (dashTypes.length > 1 ? '' : ' single') + '">';
+            html += '<div class="dash-grid three">';
             if (dashTypes.length > 1) html += '<div class="vs-chart-card"><div class="vs-group-label">الأصناف حسب النوع</div>' + barTable(d.by_type.map(function (c) {
                 return { name: c.name, value: +c.total, part: +c.assigned, note: c.assigned + ' في الخدمة · ' + c.available + ' في المخزن' };
             })) + '</div>';
-            html += '<div class="vs-chart-card"><div class="vs-group-label">العهد القائمة حسب القسم</div>' + barTable(d.by_department.map(function (c) {
+            // العمر الافتراضي لكل نوع: الجزء الأخضر جوه العمر، والباقي انتهى عمره ويحتاج تجديد أو إحلال
+            html += '<div class="vs-chart-card"><div class="vs-group-label">العمر الافتراضي حسب النوع</div>' + barTable(d.by_life.filter(function (c) { return c.within + c.expired; }).map(function (c) {
+                return { name: c.name, value: c.within + c.expired, part: c.within, note: c.within + ' ضمن العمر · ' + c.expired + ' يحتاج إلى تجديد أو إحلال' };
+            }), 'expired') + '</div>';
+            html += '<div class="vs-chart-card"><div class="vs-group-label">الأصول حسب القسم</div>' + barTable(d.by_department.map(function (c) {
                 return { name: c.name, value: +c.n, note: c.n + ' صنف — ' + money(c.value) };
             })) + '</div>';
             html += '</div>';
-            html += '<div class="vs-chart-card"><div class="vs-group-label">آخر السندات</div><div class="table-scroll"><table class="table table-bordered table-condensed">' +
-                '<thead><tr><th>رقم السند</th><th>النوع</th><th>الموظف</th><th>التاريخ</th><th>عدد الأصناف</th><th>التوقيع</th><th></th></tr></thead><tbody>' +
-                (d.recent.length ? d.recent.map(function (h) {
-                    return '<tr class="' + (h.type === 'out' ? 'row-new' : 'row-maint') + '"><td class="key">' + esc(h.doc_no) + '</td><td>' + (h.type === 'out' ? 'تسليم' : 'مرتجع') + '</td><td>' + esc(h.employee_name) +
-                        '</td><td>' + esc(h.doc_date) + '</td><td>' + h.items_count + '</td><td>' + ackLabel(h.ack_at, h.paper_signed_on) + '</td><td><button class="btn btn-default btn-xs" data-act="handover" data-id="' + h.id + '"><i class="fa fa-eye"></i> عرض</button></td></tr>';
-                }).join('') : '<tr><td colspan="7" class="empty">لا توجد سندات بعد</td></tr>') + '</tbody></table></div></div>';
             $('#content').html(html);
         });
     };
 
-    function barTable(list) {
+    // rest = لون الجزء الباقي من الشريط (مثلًا 'expired' أحمر فاتح للي انتهى عمره)
+    function barTable(list, rest) {
         if (!list.length) return '<div class="vs-chart-empty">لا توجد بيانات</div>';
         var max = Math.max.apply(null, list.map(function (r) { return r.value; })) || 1;
         return '<div class="bars">' + list.map(function (r) {
             var w = Math.round(r.value / max * 100), pw = r.part !== undefined ? Math.round(r.part / max * 100) : null;
-            return '<div class="bar-row"><div class="bar-name">' + esc(r.name) + '</div><div class="vs-bar-track"><div class="vs-bar-fill bar-total" style="width:' + w + '%"></div>' + (pw !== null ? '<div class="vs-bar-fill ok bar-part" style="width:' + pw + '%"></div>' : '') +
+            return '<div class="bar-row"><div class="bar-name">' + esc(r.name) + '</div><div class="vs-bar-track"><div class="vs-bar-fill bar-total' + (rest ? ' ' + rest : '') + '" style="width:' + w + '%"></div>' + (pw !== null ? '<div class="vs-bar-fill ok bar-part" style="width:' + pw + '%"></div>' : '') +
                 '</div><div class="bar-note">' + esc(r.note) + '</div></div>';
         }).join('') + '</div>';
     }

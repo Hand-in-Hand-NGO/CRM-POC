@@ -580,13 +580,20 @@
             items_total: DB.items.length, by_status: by,
             assets_value: DB.items.filter(function (i) { return i.status !== ST_SCRAP && i.status !== ST_LOST; }).reduce(function (s, i) { return s + (+i.value || 0); }, 0),
             maint_new: DB.maint.filter(function (m) { return m.status === 'new'; }).length,
+            maint_open: DB.maint.filter(function (m) { return m.status === 'new' || m.status === 'in_progress'; }).length,
+            by_life: (function () {
+                var t = {};
+                DB.items.forEach(function (i) {
+                    if (i.status === ST_SCRAP || i.status === ST_LOST) return;
+                    var st = lifeInfo(i).life_state, k = st === 'expired' ? 'expired' : st === 'none' ? 'none' : 'within';
+                    t[i.type] = t[i.type] || { type: i.type, name: TYPES[i.type].label, within: 0, expired: 0, none: 0 }; t[i.type][k]++;
+                });
+                return Object.keys(t).map(function (k) { return t[k]; }).sort(function (a, b) { return b.expired - a.expired || (b.within + b.expired) - (a.within + a.expired); });
+            })(),
             life: DB.items.reduce(function (n, i) { var l = lifeInfo(i); if (l.life_alert) n[l.life_state]++; return n; }, { soon: 0, expired: 0 }),
             pending_ack: DB.handovers.filter(function (h) { return h.type === 'out' && ackOk(h.ack_at, h.paper_scan_id, 'pending'); }).length,
             by_type: Object.keys(types).map(function (k) { return types[k]; }).sort(srt('total')),
-            by_department: Object.keys(deps).map(function (k) { return deps[k]; }).sort(srt('n')),
-            recent: DB.handovers.slice().reverse().slice(0, 10).map(function (h) {
-                return { id: h.id, doc_no: h.doc_no, type: h.type, doc_date: h.doc_date, ack_at: h.ack_at, paper_signed_on: h.paper_signed_on, employee_name: byId('employees', h.employee_id).name, items_count: handoverItems(h).length };
-            })
+            by_department: Object.keys(deps).map(function (k) { return deps[k]; }).sort(srt('n'))
         };
     };
 

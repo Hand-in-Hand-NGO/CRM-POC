@@ -385,7 +385,7 @@ select.form-control { padding-top: 2px; padding-bottom: 2px; }
 .pager-wrap .pagination { margin: 10px 0 0; }
 
 /* ---------- dashboard ---------- */
-.vs-kpi-grid.kpi-6 { grid-template-columns: repeat(4, 1fr); grid-auto-flow: row dense; }
+.vs-kpi-grid.kpi-6 { grid-template-columns: repeat(5, 1fr); grid-auto-flow: row dense; }
 .vs-kpi-grid.kpi-6 > .vs-kpi:last-child { grid-column: span 2; }  /* قيمة الأصول عريضة علشان الصفين يتقفلوا */
 a.vs-kpi { color: var(--vs-text); text-decoration: none; transition: border-color .15s; }
 a.vs-kpi:hover { border-color: var(--vs-accent); }
@@ -406,6 +406,11 @@ a.vs-kpi:hover { border-color: var(--vs-accent); }
 .bar-row .vs-bar-track { position: relative; margin: 0; height: 10px; }
 .bar-row .vs-bar-fill { position: absolute; top: 0; right: 0; }
 .bar-row .bar-total { background: #c3e0f9; }
+.bar-row .bar-total.expired { background: #f7b9b9; }
+/* لوحة المتابعة: 3 كروت جنب بعض، والملاحظة تحت الشريط */
+.dash-grid.three { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.dash-grid.three .bar-row { grid-template-columns: 90px 1fr; row-gap: 2px; }
+.dash-grid.three .bar-note { grid-column: 2; font-size: 11px; }
 
 /* ---------- dialogs ---------- */
 .modal-header .close { float: left; }
@@ -2133,13 +2138,20 @@ window.CUSTODY_TYPES = {
             items_total: DB.items.length, by_status: by,
             assets_value: DB.items.filter(function (i) { return i.status !== ST_SCRAP && i.status !== ST_LOST; }).reduce(function (s, i) { return s + (+i.value || 0); }, 0),
             maint_new: DB.maint.filter(function (m) { return m.status === 'new'; }).length,
+            maint_open: DB.maint.filter(function (m) { return m.status === 'new' || m.status === 'in_progress'; }).length,
+            by_life: (function () {
+                var t = {};
+                DB.items.forEach(function (i) {
+                    if (i.status === ST_SCRAP || i.status === ST_LOST) return;
+                    var st = lifeInfo(i).life_state, k = st === 'expired' ? 'expired' : st === 'none' ? 'none' : 'within';
+                    t[i.type] = t[i.type] || { type: i.type, name: TYPES[i.type].label, within: 0, expired: 0, none: 0 }; t[i.type][k]++;
+                });
+                return Object.keys(t).map(function (k) { return t[k]; }).sort(function (a, b) { return b.expired - a.expired || (b.within + b.expired) - (a.within + a.expired); });
+            })(),
             life: DB.items.reduce(function (n, i) { var l = lifeInfo(i); if (l.life_alert) n[l.life_state]++; return n; }, { soon: 0, expired: 0 }),
             pending_ack: DB.handovers.filter(function (h) { return h.type === 'out' && ackOk(h.ack_at, h.paper_scan_id, 'pending'); }).length,
             by_type: Object.keys(types).map(function (k) { return types[k]; }).sort(srt('total')),
-            by_department: Object.keys(deps).map(function (k) { return deps[k]; }).sort(srt('n')),
-            recent: DB.handovers.slice().reverse().slice(0, 10).map(function (h) {
-                return { id: h.id, doc_no: h.doc_no, type: h.type, doc_date: h.doc_date, ack_at: h.ack_at, paper_signed_on: h.paper_signed_on, employee_name: byId('employees', h.employee_id).name, items_count: handoverItems(h).length };
-            })
+            by_department: Object.keys(deps).map(function (k) { return deps[k]; }).sort(srt('n'))
         };
     };
 
@@ -3925,13 +3937,8 @@ window.CUSTODY_TYPES = {
             var html = '<div class="page-head"><h3><i class="fa fa-dashboard"></i> لوحة المتابعة</h3><div class="page-actions">' +
                 (canEdit() ? '<button class="btn btn-primary btn-action" data-act="assign"><i class="fa fa-plus"></i> تسليم عهدة جديدة</button>' : '') + '</div></div>';
             var dashTypes = typeKeys().filter(function (t) { return activeKeys().indexOf(t) >= 0 || d.by_type.some(function (x) { return x.type === t && x.total > 0; }); });
-            if (d.maint_new && has('maint')) html += '<a class="maint-alert" href="#maintenance" data-preset=\'' + esc(JSON.stringify({ status: 'new' })) + '\'><i class="fa fa-wrench"></i> يوجد <b>' + d.maint_new +
-                '</b> طلب صيانة جديد من الموظفين بانتظار ردك <span class="btn btn-warning btn-xs btn-action">عرض الطلبات</span></a>';
             setMaintBadge(d.maint_new);
-            if (d.life && (d.life.soon || d.life.expired)) html += '<a class="maint-alert life-alert" href="#custody" data-preset=\'' + esc(JSON.stringify({ life: 'alert' })) + '\'><i class="fa fa-hourglass-end"></i> <span>' +
-                (d.life.expired ? '<b>' + d.life.expired + '</b> ' + nItems(d.life.expired) + ' انتهى عمره الافتراضي' : '') + (d.life.expired && d.life.soon ? ' و' : '') +
-                (d.life.soon ? '<b>' + d.life.soon + '</b> ' + nItems(d.life.soon) + ' سينتهي عمره الافتراضي خلال ' + esc(lifeText(S.meta.life_warn_months)) : '') + ' — تحتاج إلى تجديد أو إحلال</span>' +
-                '<span class="btn btn-danger btn-xs btn-action">عرض الأصناف</span></a>';
+            var lifeExp = d.by_life.reduce(function (a, r) { return a + r.expired; }, 0);
             html += '<div class="vs-kpi-grid kpi-6">' +
                 kpi(d.items_total, 'إجمالي الأصول', 'fa-cubes', '#custody', {}) +
                 // في الخدمة وجاري التوقيع في بوكس واحد: الاتنين مع الموظفين، والفرق إن الإقرار الموقّع لسه مارفعش
@@ -3945,32 +3952,33 @@ window.CUSTODY_TYPES = {
                 kpi(st[ST.store] || 0, 'في المخزن', 'fa-archive', '#custody', { status: ST.store }) +
                 kpi(st[ST.maint] || 0, 'جاري الصيانة', 'fa-wrench', '#custody', { status: ST.maint }) +
                 kpi((st[ST.scrap] || 0) + (st[ST.lost] || 0), 'هالك / مفقودة', 'fa-exclamation-triangle', '#custody', {}) +
+                kpi(d.maint_open, 'طلبات صيانة مفتوحة', 'fa-ticket', has('maint') ? '#maintenance' : '#', has('maint') ? { status: 'open' } : null) +
+                kpi(lifeExp, 'انتهى عمرها الافتراضي', 'fa-hourglass-end', '#custody', { life: 'expired' }) +
                 kpi(money(d.assets_value), 'قيمة الأصول', 'fa-money', '#custody', {}) +
                 '</div>';
-            html += '<div class="dash-grid' + (dashTypes.length > 1 ? '' : ' single') + '">';
+            html += '<div class="dash-grid three">';
             if (dashTypes.length > 1) html += '<div class="vs-chart-card"><div class="vs-group-label">الأصناف حسب النوع</div>' + barTable(d.by_type.map(function (c) {
                 return { name: c.name, value: +c.total, part: +c.assigned, note: c.assigned + ' في الخدمة · ' + c.available + ' في المخزن' };
             })) + '</div>';
-            html += '<div class="vs-chart-card"><div class="vs-group-label">العهد القائمة حسب القسم</div>' + barTable(d.by_department.map(function (c) {
+            // العمر الافتراضي لكل نوع: الجزء الأخضر جوه العمر، والباقي انتهى عمره ويحتاج تجديد أو إحلال
+            html += '<div class="vs-chart-card"><div class="vs-group-label">العمر الافتراضي حسب النوع</div>' + barTable(d.by_life.filter(function (c) { return c.within + c.expired; }).map(function (c) {
+                return { name: c.name, value: c.within + c.expired, part: c.within, note: c.within + ' ضمن العمر · ' + c.expired + ' يحتاج إلى تجديد أو إحلال' };
+            }), 'expired') + '</div>';
+            html += '<div class="vs-chart-card"><div class="vs-group-label">الأصول حسب القسم</div>' + barTable(d.by_department.map(function (c) {
                 return { name: c.name, value: +c.n, note: c.n + ' صنف — ' + money(c.value) };
             })) + '</div>';
             html += '</div>';
-            html += '<div class="vs-chart-card"><div class="vs-group-label">آخر السندات</div><div class="table-scroll"><table class="table table-bordered table-condensed">' +
-                '<thead><tr><th>رقم السند</th><th>النوع</th><th>الموظف</th><th>التاريخ</th><th>عدد الأصناف</th><th>التوقيع</th><th></th></tr></thead><tbody>' +
-                (d.recent.length ? d.recent.map(function (h) {
-                    return '<tr class="' + (h.type === 'out' ? 'row-new' : 'row-maint') + '"><td class="key">' + esc(h.doc_no) + '</td><td>' + (h.type === 'out' ? 'تسليم' : 'مرتجع') + '</td><td>' + esc(h.employee_name) +
-                        '</td><td>' + esc(h.doc_date) + '</td><td>' + h.items_count + '</td><td>' + ackLabel(h.ack_at, h.paper_signed_on) + '</td><td><button class="btn btn-default btn-xs" data-act="handover" data-id="' + h.id + '"><i class="fa fa-eye"></i> عرض</button></td></tr>';
-                }).join('') : '<tr><td colspan="7" class="empty">لا توجد سندات بعد</td></tr>') + '</tbody></table></div></div>';
             $('#content').html(html);
         });
     };
 
-    function barTable(list) {
+    // rest = لون الجزء الباقي من الشريط (مثلًا 'expired' أحمر فاتح للي انتهى عمره)
+    function barTable(list, rest) {
         if (!list.length) return '<div class="vs-chart-empty">لا توجد بيانات</div>';
         var max = Math.max.apply(null, list.map(function (r) { return r.value; })) || 1;
         return '<div class="bars">' + list.map(function (r) {
             var w = Math.round(r.value / max * 100), pw = r.part !== undefined ? Math.round(r.part / max * 100) : null;
-            return '<div class="bar-row"><div class="bar-name">' + esc(r.name) + '</div><div class="vs-bar-track"><div class="vs-bar-fill bar-total" style="width:' + w + '%"></div>' + (pw !== null ? '<div class="vs-bar-fill ok bar-part" style="width:' + pw + '%"></div>' : '') +
+            return '<div class="bar-row"><div class="bar-name">' + esc(r.name) + '</div><div class="vs-bar-track"><div class="vs-bar-fill bar-total' + (rest ? ' ' + rest : '') + '" style="width:' + w + '%"></div>' + (pw !== null ? '<div class="vs-bar-fill ok bar-part" style="width:' + pw + '%"></div>' : '') +
                 '</div><div class="bar-note">' + esc(r.note) + '</div></div>';
         }).join('') + '</div>';
     }
