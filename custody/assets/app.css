@@ -534,3 +534,16 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .org-staff a span { display: block; font-size: 12px; font-weight: 600; }
 .org-staff a small { display: block; font-size: 10.5px; color: #8a9099; }
 .org-staff .os-more { font-size: 11px; color: #8a9099; padding: 2px 4px; }
+/* عدد الموظفين على الخط النازل من المدير */
+.org-tree ul.has-count { padding-top: 44px; }
+.org-tree ul.has-count::before { height: 44px; }
+.org-tree ul.has-count > li::before, .org-tree ul.has-count > li::after { top: 0; }
+.org-tree ul.has-count > li { margin-top: 0; }
+.org-count { position: absolute; top: 9px; left: 50%; transform: translateX(-50%); direction: rtl; z-index: 1; background: #fff; border: 1px solid #b9c3cf; border-radius: 999px; padding: 0 9px; font-size: 11px; line-height: 18px; color: #4a5260; white-space: nowrap; }
+.org-tree ul.has-count > li:only-of-type::before, .org-tree ul.has-count > li:only-of-type::after { display: none; }
+.org-tree ul.has-count > li:only-of-type { padding-top: 0; }
+.org-tree ul.has-count > li:first-of-type::before, .org-tree ul.has-count > li:last-of-type::after { border: 0 none; }
+.org-tree ul.has-count > li:last-of-type::before { border-right: 2px solid #b9c3cf; border-radius: 0 6px 0 0; }
+.org-tree ul.has-count > li:first-of-type::after { border-radius: 6px 0 0 0; }
+.org-tree ul.has-count > li:not(:first-of-type)::before { border-top: 2px solid #b9c3cf; }
+.org-tree ul.has-count > li:not(:last-of-type)::after { border-top: 2px solid #b9c3cf; border-left: 2px solid #b9c3cf; }
