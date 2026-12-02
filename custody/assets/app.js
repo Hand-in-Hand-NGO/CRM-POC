@@ -2086,7 +2086,6 @@
             '<div class="vs-kpi-grid hr-kpis">' + k(placed.length, 'الموظفين') + k(S.hr.depts.length, 'إدارة وقسم') +
             (sal ? k(hrNum(c.salary), 'إجمالي المرتبات (ج.م)') + k(hrNum(c.social + c.health), 'التأمين الاجتماعي والصحي (ج.م)') + k(hrNum(c.inc), 'حوافز الشهر (ج.م)', has('hr_incentives') ? '#hrincentives' : '') +
                 k(hrNum(c.bonus), 'البونس السنوي (ج.م)', has('hr_incentives') || has('hr_rate') ? '#hrrate' : '') + k(hrNum(c.total), 'إجمالي التكلفة الشهرية (ج.م)') + k(hrNum(c.annual), 'التكلفة السنوية (ج.م)') : '') +
-            k(placed.filter(function (e) { return e.items.length; }).length, 'موظف لديه عهدة') +
             k(S.hr.employees.filter(function (e) { return !e.dept_id; }).length, 'موظف لم يُسكَّن بعد', has('hr_place') ? '#hrsetup' : '') +
             k(S.hr.employees.filter(function (e) { return e.hr_status === 'إخلاء طرف'; }).length, 'في إخلاء طرف', has('hr_leave') ? '#hrleave' : '') + '</div>' +
             '<div class="box"><div class="org-scroll"><div class="org-tree"><ul>' + hrBranch(hrRoot()) + '</ul></div></div></div>';
