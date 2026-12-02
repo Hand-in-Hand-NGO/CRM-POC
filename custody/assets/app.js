@@ -2059,10 +2059,11 @@
     // الشجرة: الإدارة في مربع، وتحتها مديرها في مربع لوحده، وتحت المدير موظفين الإدارة والأقسام اللي تحتها
     function hrNode(d) {
         if (hrIsOrg(d)) return '<button type="button" class="org-node root org-top' + (S.hrSel === d.id ? ' sel' : '') + '" data-hr-dept="' + d.id + '" title="كل موظفي المؤسسة">' +
-            '<span class="dn"><i class="fa fa-university"></i> ' + esc(S.meta.org_name || d.name) + '</span><span class="org-sub">المؤسسة — اضغط لعرض كل الموظفين</span></button>';
+            '<span class="dn"><i class="fa fa-university"></i> ' + esc(S.meta.org_name || d.name) + '</span><span class="org-sub">' + (S.hrSel === d.id ? '<i class="fa fa-check-circle"></i> معروض: كل الموظفين' : '<i class="fa fa-filter"></i> اضغط لعرض كل الموظفين') + '</span></button>';
         var c = hrColor(d);
-        return '<button type="button" class="org-node' + (d.parent_id ? '' : ' root') + (c ? ' colored' : '') + (S.hrSel === d.id ? ' sel' : '') + '" data-hr-dept="' + d.id + '"' + hrColorStyle(c) + '>' +
-            '<span class="dn"><i class="fa fa-building-o"></i> ' + esc(d.name) + '</span></button>';
+        var on = S.hrSel === d.id;
+        return '<button type="button" class="org-node' + (d.parent_id ? '' : ' root') + (c ? ' colored' : '') + (on ? ' sel' : '') + '" data-hr-dept="' + d.id + '"' + hrColorStyle(c) + ' title="' + (on ? 'معروض في الجدول' : 'اضغط لعرض موظفي ' + esc(d.name)) + '">' +
+            '<span class="dn"><i class="fa fa-building-o"></i> ' + esc(d.name) + '</span><span class="nf"><i class="fa ' + (on ? 'fa-check-circle' : 'fa-filter') + '"></i></span></button>';
     }
     function hrPersonNode(m, c) {
         if (!m) return '<div class="org-person empty"><i class="fa fa-user-o"></i> ليس لها مدير بعد</div>';
@@ -2082,6 +2083,10 @@
     }
     function hrVacancies(deptId, mgr) { return (S.hr.positions || []).filter(function (p) { return p.dept_id === deptId && !!+p.is_manager === !!mgr; }).map(function (p) { return $.extend({ vacancy: true }, p); }); }
     function hrBranch(d) {
+        // الفلتر: الإدارة المختارة وما تحتها بيبقوا واضحين، والباقي باهت (الطريق لفوق بيفضل واضح)
+        var sel = hrSub(S.hrSel), up = [], x = hrDept(S.hrSel);
+        while (x) { up.push(x.id); x = x.parent_id ? hrDept(x.parent_id) : null; }
+        var cls = S.hrSel === hrRoot().id || sel.indexOf(d.id) >= 0 ? '' : (up.indexOf(d.id) >= 0 ? ' class="on-path"' : ' class="dim"');
         var subs = hrKids(d.id).slice().reverse(); // الشجرة متبنية LTR، فبنعكس علشان أول إدارة تبقى على اليمين
         var ms = hrMgrs(d.id).concat(hrVacancies(d.id, true)), mids = ms.filter(function (x) { return !x.vacancy; }).map(function (x) { return x.id; }), m = ms[0], vac = hrVacancies(d.id, false);
         var staff = S.hr.employees.filter(function (e) { return e.dept_id === d.id && mids.indexOf(e.id) < 0; });
@@ -2091,9 +2096,9 @@
         var vn = (S.hr.positions || []).filter(function (x) { return ids.indexOf(x.dept_id) >= 0 && !+x.is_manager; }).length;
         var below = under.length ? '<ul class="has-count"><span class="org-count">' + (n || !vn ? n + ' موظف' : vn + ' جاري التعيين') + '</span>' + under.join('') + '</ul>' : '';
         // أكتر من مدير: الخط النازل من الإدارة عليه عدد المديرين، والمديرين جنب بعض، وتحتهم موظفين الإدارة
-        if (ms.length > 1) return '<li>' + hrNode(d) + '<ul class="has-count"><span class="org-count">' + ms.length + ' مديرين</span><li><div class="org-mgrs">' +
+        if (ms.length > 1) return '<li' + cls + '>' + hrNode(d) + '<ul class="has-count"><span class="org-count">' + ms.length + ' مديرين</span><li><div class="org-mgrs">' +
             ms.slice().reverse().map(function (x) { return hrPersonNode(x, dc); }).join('') + '</div>' + below + '</li></ul></li>';
-        return '<li>' + hrNode(d) + '<ul><li>' + hrPersonNode(m, dc) + below + '</li></ul></li>';
+        return '<li' + cls + '>' + hrNode(d) + '<ul><li>' + hrPersonNode(m, dc) + below + '</li></ul></li>';
     }
     function drawHrOrg() {
         var placed = S.hr.employees.filter(function (e) { return e.dept_id; }), sal = has('hr_salary');
@@ -2104,7 +2109,10 @@
             (has('hr_structure') || has('hr_place') ? '<a class="btn btn-default btn-action" href="#hrsetup"><i class="fa fa-sliders"></i> تعديل الهيكل</a>' : '') + '</div></div>' +
             // فوق الشجرة: عدد الموظفين والإدارات بس
             '<div class="vs-kpi-grid hr-kpis">' + k(placed.length, 'الموظفين') + k(S.hr.depts.length, 'إدارة وقسم') + '</div>' +
-            '<div class="box"><div class="org-scroll"><div class="org-tree"><ul>' + hrBranch(hrRoot()) + '</ul></div></div></div>';
+            '<div class="box org-box"><div class="org-bar"><span class="ob-hint"><i class="fa fa-hand-pointer-o"></i> الشجرة هي الفلتر: اضغط على المؤسسة أو أي إدارة لعرض موظفيها في الجدول بالأسفل</span>' +
+            '<span class="ob-cur">' + (S.hrSel === hrRoot().id ? '<span class="ob-chip all"><i class="fa fa-users"></i> معروض: ' + (hrIsOrg(hrRoot()) ? 'كل موظفي المؤسسة' : esc(hrRoot().name)) + '</span>'
+                : '<span class="ob-chip"><i class="fa fa-filter"></i> معروض: ' + esc(hrDept(S.hrSel).name) + ' وما تحتها</span> <button type="button" class="btn btn-default btn-xs btn-action" data-hr-dept="' + hrRoot().id + '"><i class="fa fa-times"></i> عرض الكل</button>') + '</span></div>' +
+            '<div class="org-scroll"><div class="org-tree"><ul>' + hrBranch(hrRoot()) + '</ul></div></div></div>';
         // موظفين الإدارة المختارة (وكل الأقسام اللي تحتها)
         // نشط / غير نشط / الكل
         var show = S.hrShow || 'active', src = show === 'inactive' ? S.hr.former : show === 'all' ? S.hr.employees.concat(S.hr.former) : S.hr.employees;

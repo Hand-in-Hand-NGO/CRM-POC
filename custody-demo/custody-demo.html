@@ -892,6 +892,30 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .org-node.org-top .org-sub { font-size: 11px; opacity: .9; }
 .org-node.org-top.sel { box-shadow: 0 0 0 3px #cfe8fa; }
 .rs-list { max-width: 520px; margin-bottom: 10px; } .rs-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; } .rs-row .rs-in { flex: 1; }
+/* ---------- شكل الشجرة كفلتر ---------- */
+.org-box { padding-top: 10px; }
+.org-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px 10px; margin-bottom: 8px; border-bottom: 1px solid #eef0f3; }
+.org-bar .ob-hint { color: var(--vs-text-dim); font-size: 12px; }
+.org-bar .ob-hint .fa { color: var(--vs-accent); }
+.ob-chip { display: inline-flex; align-items: center; gap: 6px; background: #eef6fd; color: #0b6fb0; border: 1px solid #cfe3f3; border-radius: 999px; padding: 3px 12px; font-size: 12px; font-weight: 700; }
+.ob-chip.all { background: #effaf2; color: #1f8a46; border-color: #c9ebd3; }
+.org-tree li::before, .org-tree li::after, .org-tree ul ul::before { border-color: #c7d0db !important; }
+.org-node { position: relative; flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; padding: 9px 12px; box-shadow: 0 1px 2px rgba(16, 24, 40, .06); transition: transform .12s, box-shadow .12s, border-color .12s, background .12s; }
+.org-node .dn { flex: 1; }
+.org-node .nf { color: #b3bcc7; font-size: 12px; transition: color .12s; }
+.org-node:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(16, 24, 40, .12); border-color: var(--dc, #0093e9); }
+.org-node:hover .nf { color: var(--dc, #0093e9); }
+.org-node.sel { background: var(--dc, #0093e9) !important; border-color: var(--dc, #0093e9) !important; color: #fff; box-shadow: 0 6px 16px rgba(16, 24, 40, .18); }
+.org-node.sel .dn, .org-node.sel .dn .fa, .org-node.sel .nf { color: #fff !important; }
+.org-node.org-top { flex-direction: column; justify-content: center; padding: 12px 14px; box-shadow: 0 6px 16px rgba(0, 147, 233, .25); }
+.org-node.org-top:hover { transform: translateY(-2px); box-shadow: 0 10px 22px rgba(0, 147, 233, .32); }
+.org-node.org-top.sel { background: linear-gradient(135deg, #0093e9, #13a8a8) !important; box-shadow: 0 0 0 3px #cfe8fa, 0 8px 20px rgba(0, 147, 233, .3); }
+.org-person, .org-staff { box-shadow: 0 1px 2px rgba(16, 24, 40, .05); transition: box-shadow .12s; }
+.org-person:hover { box-shadow: 0 4px 10px rgba(16, 24, 40, .1); }
+.org-tree li.dim > .org-node, .org-tree li.dim > ul { opacity: .38; transition: opacity .15s; }
+.org-tree li.dim:hover > .org-node, .org-tree li.dim:hover > ul { opacity: .8; }
+.org-tree li.on-path > ul > li > .org-person, .org-tree li.on-path > ul > li > .org-mgrs { opacity: .6; }
+.org-tree li.dim li.dim > .org-node, .org-tree li.dim li.dim > ul { opacity: 1; }
 
 .demo-badge{background:#ff6a00;color:#fff;border-radius:10px;padding:2px 10px;font-size:11px;font-weight:700;margin-left:6px}
 </style>
@@ -5436,10 +5460,11 @@ window.CUSTODY_TYPES = {
     // الشجرة: الإدارة في مربع، وتحتها مديرها في مربع لوحده، وتحت المدير موظفين الإدارة والأقسام اللي تحتها
     function hrNode(d) {
         if (hrIsOrg(d)) return '<button type="button" class="org-node root org-top' + (S.hrSel === d.id ? ' sel' : '') + '" data-hr-dept="' + d.id + '" title="كل موظفي المؤسسة">' +
-            '<span class="dn"><i class="fa fa-university"></i> ' + esc(S.meta.org_name || d.name) + '</span><span class="org-sub">المؤسسة — اضغط لعرض كل الموظفين</span></button>';
+            '<span class="dn"><i class="fa fa-university"></i> ' + esc(S.meta.org_name || d.name) + '</span><span class="org-sub">' + (S.hrSel === d.id ? '<i class="fa fa-check-circle"></i> معروض: كل الموظفين' : '<i class="fa fa-filter"></i> اضغط لعرض كل الموظفين') + '</span></button>';
         var c = hrColor(d);
-        return '<button type="button" class="org-node' + (d.parent_id ? '' : ' root') + (c ? ' colored' : '') + (S.hrSel === d.id ? ' sel' : '') + '" data-hr-dept="' + d.id + '"' + hrColorStyle(c) + '>' +
-            '<span class="dn"><i class="fa fa-building-o"></i> ' + esc(d.name) + '</span></button>';
+        var on = S.hrSel === d.id;
+        return '<button type="button" class="org-node' + (d.parent_id ? '' : ' root') + (c ? ' colored' : '') + (on ? ' sel' : '') + '" data-hr-dept="' + d.id + '"' + hrColorStyle(c) + ' title="' + (on ? 'معروض في الجدول' : 'اضغط لعرض موظفي ' + esc(d.name)) + '">' +
+            '<span class="dn"><i class="fa fa-building-o"></i> ' + esc(d.name) + '</span><span class="nf"><i class="fa ' + (on ? 'fa-check-circle' : 'fa-filter') + '"></i></span></button>';
     }
     function hrPersonNode(m, c) {
         if (!m) return '<div class="org-person empty"><i class="fa fa-user-o"></i> ليس لها مدير بعد</div>';
@@ -5459,6 +5484,10 @@ window.CUSTODY_TYPES = {
     }
     function hrVacancies(deptId, mgr) { return (S.hr.positions || []).filter(function (p) { return p.dept_id === deptId && !!+p.is_manager === !!mgr; }).map(function (p) { return $.extend({ vacancy: true }, p); }); }
     function hrBranch(d) {
+        // الفلتر: الإدارة المختارة وما تحتها بيبقوا واضحين، والباقي باهت (الطريق لفوق بيفضل واضح)
+        var sel = hrSub(S.hrSel), up = [], x = hrDept(S.hrSel);
+        while (x) { up.push(x.id); x = x.parent_id ? hrDept(x.parent_id) : null; }
+        var cls = S.hrSel === hrRoot().id || sel.indexOf(d.id) >= 0 ? '' : (up.indexOf(d.id) >= 0 ? ' class="on-path"' : ' class="dim"');
         var subs = hrKids(d.id).slice().reverse(); // الشجرة متبنية LTR، فبنعكس علشان أول إدارة تبقى على اليمين
         var ms = hrMgrs(d.id).concat(hrVacancies(d.id, true)), mids = ms.filter(function (x) { return !x.vacancy; }).map(function (x) { return x.id; }), m = ms[0], vac = hrVacancies(d.id, false);
         var staff = S.hr.employees.filter(function (e) { return e.dept_id === d.id && mids.indexOf(e.id) < 0; });
@@ -5468,9 +5497,9 @@ window.CUSTODY_TYPES = {
         var vn = (S.hr.positions || []).filter(function (x) { return ids.indexOf(x.dept_id) >= 0 && !+x.is_manager; }).length;
         var below = under.length ? '<ul class="has-count"><span class="org-count">' + (n || !vn ? n + ' موظف' : vn + ' جاري التعيين') + '</span>' + under.join('') + '</ul>' : '';
         // أكتر من مدير: الخط النازل من الإدارة عليه عدد المديرين، والمديرين جنب بعض، وتحتهم موظفين الإدارة
-        if (ms.length > 1) return '<li>' + hrNode(d) + '<ul class="has-count"><span class="org-count">' + ms.length + ' مديرين</span><li><div class="org-mgrs">' +
+        if (ms.length > 1) return '<li' + cls + '>' + hrNode(d) + '<ul class="has-count"><span class="org-count">' + ms.length + ' مديرين</span><li><div class="org-mgrs">' +
             ms.slice().reverse().map(function (x) { return hrPersonNode(x, dc); }).join('') + '</div>' + below + '</li></ul></li>';
-        return '<li>' + hrNode(d) + '<ul><li>' + hrPersonNode(m, dc) + below + '</li></ul></li>';
+        return '<li' + cls + '>' + hrNode(d) + '<ul><li>' + hrPersonNode(m, dc) + below + '</li></ul></li>';
     }
     function drawHrOrg() {
         var placed = S.hr.employees.filter(function (e) { return e.dept_id; }), sal = has('hr_salary');
@@ -5481,7 +5510,10 @@ window.CUSTODY_TYPES = {
             (has('hr_structure') || has('hr_place') ? '<a class="btn btn-default btn-action" href="#hrsetup"><i class="fa fa-sliders"></i> تعديل الهيكل</a>' : '') + '</div></div>' +
             // فوق الشجرة: عدد الموظفين والإدارات بس
             '<div class="vs-kpi-grid hr-kpis">' + k(placed.length, 'الموظفين') + k(S.hr.depts.length, 'إدارة وقسم') + '</div>' +
-            '<div class="box"><div class="org-scroll"><div class="org-tree"><ul>' + hrBranch(hrRoot()) + '</ul></div></div></div>';
+            '<div class="box org-box"><div class="org-bar"><span class="ob-hint"><i class="fa fa-hand-pointer-o"></i> الشجرة هي الفلتر: اضغط على المؤسسة أو أي إدارة لعرض موظفيها في الجدول بالأسفل</span>' +
+            '<span class="ob-cur">' + (S.hrSel === hrRoot().id ? '<span class="ob-chip all"><i class="fa fa-users"></i> معروض: ' + (hrIsOrg(hrRoot()) ? 'كل موظفي المؤسسة' : esc(hrRoot().name)) + '</span>'
+                : '<span class="ob-chip"><i class="fa fa-filter"></i> معروض: ' + esc(hrDept(S.hrSel).name) + ' وما تحتها</span> <button type="button" class="btn btn-default btn-xs btn-action" data-hr-dept="' + hrRoot().id + '"><i class="fa fa-times"></i> عرض الكل</button>') + '</span></div>' +
+            '<div class="org-scroll"><div class="org-tree"><ul>' + hrBranch(hrRoot()) + '</ul></div></div></div>';
         // موظفين الإدارة المختارة (وكل الأقسام اللي تحتها)
         // نشط / غير نشط / الكل
         var show = S.hrShow || 'active', src = show === 'inactive' ? S.hr.former : show === 'all' ? S.hr.employees.concat(S.hr.former) : S.hr.employees;
