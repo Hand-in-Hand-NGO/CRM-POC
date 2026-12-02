@@ -112,6 +112,7 @@ return [
         id {PK},
         name VARCHAR(190) NOT NULL,
         parent_id INT,
+        color VARCHAR(16),
         sort INT NOT NULL DEFAULT 0,
         created_at VARCHAR(19) NOT NULL
     ){TBL}",

@@ -60,6 +60,8 @@ const PERMS = [
     'hr_settings' => ['section' => 'hr', 'label' => 'إعدادات التأمينات'],
 ];
 // صلاحيات الفلوس في الـ HR: بتختفي خالص لو 'hr_money' مقفول
+// ألوان الإدارات في شجرة الهيكل التنظيمي
+const DEPT_COLORS = ['#0093e9', '#31c860', '#ff6a00', '#7b5ea7', '#f96a74', '#13a8a8', '#c99a06', '#5a6b7b', '#e91e63', '#3f51b5'];
 const HR_MONEY_PERMS = ['hr_salary', 'hr_incentives', 'hr_settings'];
 
 function hr_money()
@@ -125,7 +127,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 23;
+const SCHEMA_VERSION = 24;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -371,6 +373,10 @@ function install_schema(PDO $pdo, $driver)
                     : ($has(['edit', 'maint', 'excel', 'delete', 'settings']) ? 'it' : ($has(['hr_rate', 'hr_view', 'system']) ? 'manager' : 'employee'));
                 $pdo->prepare('UPDATE users SET role = ?, perms = NULL, titles = NULL WHERE id = ?')->execute([$role, $u['id']]);
             }
+        }
+        if ($v < 24) {
+            // الإصدار 24: لون لكل إدارة في الهيكل التنظيمي (فاضي = لون تلقائي)
+            $pdo->exec('ALTER TABLE departments ADD COLUMN color VARCHAR(16)');
         }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;

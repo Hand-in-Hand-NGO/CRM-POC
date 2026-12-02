@@ -1988,9 +1988,11 @@
     function hrSub(id) { return [id].concat(hrKids(id).reduce(function (a, k) { return a.concat(hrSub(k.id)); }, [])); }
     function hrRoot() { return S.hr.depts.filter(function (d) { return d.parent_id === null; })[0]; }
     function hrEmp(id) { return S.hr.employees.filter(function (e) { return e.id === id; })[0]; }
-    function hrMgr(deptId) { return S.hr.employees.filter(function (e) { return e.dept_id === deptId && +e.is_manager; })[0]; }
+    // الإدارة ممكن يبقى ليها أكتر من مدير. hrMgr = أولهم (للمدير المباشر في الجداول)
+    function hrMgrs(deptId) { return S.hr.employees.filter(function (e) { return e.dept_id === deptId && +e.is_manager; }); }
+    function hrMgr(deptId) { return hrMgrs(deptId)[0]; }
     function hrDirect(e) {
-        var d = e.dept_id && hrDept(e.dept_id), m = d && hrMgr(d.id);
+        var d = e.dept_id && hrDept(e.dept_id), m = d && !+e.is_manager && hrMgr(d.id);
         if (m && m.id !== e.id) return m;
         while (d && d.parent_id) { d = hrDept(d.parent_id); m = d && hrMgr(d.id); if (m && m.id !== e.id) return m; }
         return null;
@@ -2031,29 +2033,48 @@
             .on('click', '[data-hr-export]', function () { downloadExport('hr', { dept: S.hrSel, status: S.hrShow || 'active' }); })
             .on('click', '[data-hr-emp]', function (e) { e.preventDefault(); hrEmpCard(+$(this).data('hr-emp')); });
     };
+    // لون الإدارة في الشجرة: اللي اتحدد لها، أو لون الإدارة اللي فوقها، أو لون تلقائي للإدارات الرئيسية (اللي تحت أعلى الشجرة)
+    function hrColor(d) {
+        if (!d || !d.parent_id) return d && d.color || null;
+        if (d.color) return d.color;
+        var p = hrDept(d.parent_id);
+        if (p && !p.parent_id) { var pal = S.hr.colors || [], i = hrKids(p.id).map(function (x) { return x.id; }).indexOf(d.id); return pal.length ? pal[i % pal.length] : null; }
+        return hrColor(p);
+    }
+    function hrTint(hex, k) {
+        var n = parseInt(String(hex).slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, f = function (c) { return Math.round(c + (255 - c) * k); };
+        return 'rgb(' + f(r) + ',' + f(g) + ',' + f(b) + ')';
+    }
+    function hrColorStyle(c) { return c ? ' style="--dc:' + c + ';--dl:' + hrTint(c, 0.9) + '"' : ''; }
     // الشجرة: الإدارة في مربع، وتحتها مديرها في مربع لوحده، وتحت المدير موظفين الإدارة والأقسام اللي تحتها
     function hrNode(d) {
-        return '<button type="button" class="org-node' + (d.parent_id ? '' : ' root') + (S.hrSel === d.id ? ' sel' : '') + '" data-hr-dept="' + d.id + '">' +
+        var c = hrColor(d);
+        return '<button type="button" class="org-node' + (d.parent_id ? '' : ' root') + (c ? ' colored' : '') + (S.hrSel === d.id ? ' sel' : '') + '" data-hr-dept="' + d.id + '"' + hrColorStyle(c) + '>' +
             '<span class="dn"><i class="fa fa-building-o"></i> ' + esc(d.name) + '</span></button>';
     }
-    function hrPersonNode(m) {
+    function hrPersonNode(m, c) {
         if (!m) return '<div class="org-person empty"><i class="fa fa-user-o"></i> ليس لها مدير بعد</div>';
-        return '<a href="#" class="org-person" data-hr-emp="' + m.id + '"><span class="op-av">' + esc(m.name.trim().charAt(0)) + '</span><span class="op-txt"><b>' + esc(m.name) + '</b>' +
+        return '<a href="#" class="org-person' + (c ? ' colored' : '') + '" data-hr-emp="' + m.id + '"' + hrColorStyle(c) + '><span class="op-av">' + esc(m.name.trim().charAt(0)) + '</span><span class="op-txt"><b>' + esc(m.name) + '</b>' +
             '<small>' + esc(m.title || 'مدير الإدارة') + '</small></span></a>';
     }
-    function hrStaffNode(list) {
+    function hrStaffNode(list, c) {
         var max = 8;
-        return '<div class="org-staff"><div class="os-head"><i class="fa fa-users"></i> الموظفون (' + list.length + ')</div>' + list.slice(0, max).map(function (e) {
+        return '<div class="org-staff' + (c ? ' colored' : '') + '"' + hrColorStyle(c) + '><div class="os-head"><i class="fa fa-users"></i> الموظفون (' + list.length + ')</div>' + list.slice(0, max).map(function (e) {
             return '<a href="#" data-hr-emp="' + e.id + '"><span>' + esc(e.name) + '</span><small>' + esc(e.title || '') + '</small></a>';
         }).join('') + (list.length > max ? '<div class="os-more">+ ' + (list.length - max) + ' آخرين (في الجدول بالأسفل)</div>' : '') + '</div>';
     }
     function hrBranch(d) {
         var subs = hrKids(d.id).slice().reverse(); // الشجرة متبنية LTR، فبنعكس علشان أول إدارة تبقى على اليمين
-        var m = hrMgr(d.id), staff = S.hr.employees.filter(function (e) { return e.dept_id === d.id && (!m || e.id !== m.id); });
-        var under = subs.map(hrBranch).concat(staff.length ? ['<li>' + hrStaffNode(staff) + '</li>'] : []); // الموظفين على اليمين وبعدهم الأقسام
+        var ms = hrMgrs(d.id), mids = ms.map(function (x) { return x.id; }), m = ms[0];
+        var staff = S.hr.employees.filter(function (e) { return e.dept_id === d.id && mids.indexOf(e.id) < 0; });
+        var dc = hrColor(d), under = subs.map(hrBranch).concat(staff.length ? ['<li>' + hrStaffNode(staff, dc) + '</li>'] : []); // الموظفين على اليمين وبعدهم الأقسام
         // عدد الموظفين اللي تحت المدير (في الإدارة وكل الأقسام اللي تحتها) مكتوب على الخط النازل منه
-        var ids = hrSub(d.id), n = S.hr.employees.filter(function (e) { return ids.indexOf(e.dept_id) >= 0 && (!m || e.id !== m.id); }).length;
-        return '<li>' + hrNode(d) + '<ul><li>' + hrPersonNode(m) + (under.length ? '<ul class="has-count"><span class="org-count">' + n + ' موظف</span>' + under.join('') + '</ul>' : '') + '</li></ul></li>';
+        var ids = hrSub(d.id), n = S.hr.employees.filter(function (e) { return ids.indexOf(e.dept_id) >= 0 && mids.indexOf(e.id) < 0; }).length;
+        var below = under.length ? '<ul class="has-count"><span class="org-count">' + n + ' موظف</span>' + under.join('') + '</ul>' : '';
+        // أكتر من مدير: الخط النازل من الإدارة عليه عدد المديرين، والمديرين جنب بعض، وتحتهم موظفين الإدارة
+        if (ms.length > 1) return '<li>' + hrNode(d) + '<ul class="has-count"><span class="org-count">' + ms.length + ' مديرين</span><li><div class="org-mgrs">' +
+            ms.slice().reverse().map(function (x) { return hrPersonNode(x, dc); }).join('') + '</div>' + below + '</li></ul></li>';
+        return '<li>' + hrNode(d) + '<ul><li>' + hrPersonNode(m, dc) + below + '</li></ul></li>';
     }
     function drawHrOrg() {
         var placed = S.hr.employees.filter(function (e) { return e.dept_id; }), sal = has('hr_salary'), c = hrCost(placed);
@@ -2530,8 +2551,14 @@
                 api('hr.dept_save', { name: $('#newDeptName').val(), parent_id: $('#newDeptParent').val() }).then(function () { toast('أُضيفت الإدارة إلى الشجرة'); current.reload(); });
             }).on('change', '[data-dept-row] input, [data-dept-row] select', function () {
                 var $r = $(this).closest('[data-dept-row]'), id = $r.data('dept-row'), focus = this.id;
-                api('hr.dept_save', { id: id, name: $r.find('.d-name').val(), parent_id: $r.find('.d-parent').val() || '', manager_id: $r.find('.d-mgr').val() || 0 })
+                var dd = { id: id, name: $r.find('.d-name').val(), parent_id: $r.find('.d-parent').val() || '' };
+                if ($r.find('.d-mgr').length) dd.manager_id = $r.find('.d-mgr').val() || 0;
+                api('hr.dept_save', dd)
                     .then(function () { loadLookups(); return current.reload(); }, function () { current.reload(); }).then(keepFocus(focus));
+            }).on('click', '[data-dcolor]', function () {
+                var $r = $(this).closest('[data-dept-row]');
+                api('hr.dept_save', { id: $r.data('dept-row'), name: $r.find('.d-name').val(), parent_id: $r.find('.d-parent').val() || '', color: $(this).data('dcolor') })
+                    .then(function () { toast('حُفظ لون الإدارة'); current.reload(); });
             }).on('click', '[data-dept-del]', function () {
                 var id = $(this).data('dept-del');
                 confirmBox('حذف هذه الإدارة من الشجرة؟').then(function () { api('hr.dept_delete', { id: id }).then(function () { toast('حُذفت'); loadLookups(); current.reload(); }); });
@@ -2558,14 +2585,17 @@
                 rows += '<tr data-dept-row="' + d.id + '"><td class="nowrap info-label">' + new Array(depth + 1).join('— ') + '</td>' +
                     '<td><input class="form-control input-sm d-name" id="dn' + d.id + '" value="' + esc(d.name) + '"></td>' +
                     '<td>' + (d.parent_id ? '<select class="form-control input-sm d-parent" id="dp' + d.id + '">' + hrDeptOptions(d.parent_id, undefined, sub) + '</select>' : '<span class="info-label">أعلى الشجرة</span>') + '</td>' +
-                    '<td><select class="form-control input-sm d-mgr" id="dm' + d.id + '"><option value="0">— بدون مدير —</option>' + members.map(function (e) { return '<option value="' + e.id + '"' + (m && m.id === e.id ? ' selected' : '') + '>' + esc(e.name) + '</option>'; }).join('') + '</select></td>' +
+                    '<td>' + (hrMgrs(d.id).length > 1 ? esc(hrMgrs(d.id).map(function (x) { return x.name; }).join('، ')) + '<br><small class="info-label">أكثر من مدير: يُعدَّلون من «تسكين الموظفين»</small>'
+                        : '<select class="form-control input-sm d-mgr" id="dm' + d.id + '"><option value="0">— بدون مدير —</option>' + members.map(function (e) { return '<option value="' + e.id + '"' + (m && m.id === e.id ? ' selected' : '') + '>' + esc(e.name) + '</option>'; }).join('') + '</select>') + '</td>' +
+                    '<td class="dc-pick">' + (S.hr.colors || []).map(function (c) { return '<button type="button" class="dc-sw' + (d.color === c ? ' on' : '') + '" data-dcolor="' + c + '" style="background:' + c + '" title="' + c + '"></button>'; }).join('') +
+                        '<button type="button" class="dc-sw auto' + (d.color ? '' : ' on') + '" data-dcolor="" title="تلقائي">' + (d.color ? '' : '<i class="fa fa-check"></i>') + '</button></td>' +
                     '<td>' + members.length + '</td><td>' + (d.parent_id ? '<button class="btn btn-danger btn-xs" data-dept-del="' + d.id + '"' + (members.length || hrKids(d.id).length ? ' disabled title="تحتها موظفون أو أقسام، انقلهم أولًا"' : '') + '><i class="fa fa-trash"></i></button>' : '') + '</td></tr>';
                 hrKids(d.id).forEach(function (k) { walk(k, depth + 1); });
             })(hrRoot(), 0);
             html += '<div class="row hr-add">' + fg(5, 'اسم الإدارة أو القسم الجديد', '<input class="form-control" id="newDeptName" placeholder="مثال: التسويق">') +
                 fg(5, 'تابعة لـ', '<select class="form-control" id="newDeptParent">' + hrDeptOptions(hrRoot().id) + '</select>') +
                 '<div class="col-sm-2 form-group"><label>&nbsp;</label><button class="btn btn-success btn-block btn-action" id="addDept"><i class="fa fa-plus"></i> إضافة للشجرة</button></div></div>' +
-                '<div class="table-scroll"><table class="table table-bordered table-condensed hr-edit"><thead><tr><th>المستوى</th><th>اسم الإدارة</th><th>تابعة لـ</th><th>مدير الإدارة</th><th>الموظفين</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+                '<div class="table-scroll"><table class="table table-bordered table-condensed hr-edit"><thead><tr><th>المستوى</th><th>اسم الإدارة</th><th>تابعة لـ</th><th>مدير الإدارة</th><th>اللون في الشجرة</th><th>الموظفين</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
                 '<p class="info-label small">يُحفظ أي تغيير ويظهر في الشجرة فورًا. نقل إدارة تحت إدارة أخرى ينقل معها أقسامها وموظفيها. يُختار المدير من موظفي الإدارة نفسها، ومنه يُحدَّد «المدير المباشر» لباقي موظفيها. واسم الإدارة هو نفسه «القسم» في نظام الأصول.</p>';
         }
         if (S.hrTab === 'place') {

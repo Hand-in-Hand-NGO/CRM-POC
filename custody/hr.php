@@ -201,8 +201,9 @@ function hr_org()
     }
     return [
         'depts' => array_map(function ($d) {
-            return ['id' => (int)$d['id'], 'name' => $d['name'], 'parent_id' => $d['parent_id'] !== null ? (int)$d['parent_id'] : null];
+            return ['id' => (int)$d['id'], 'name' => $d['name'], 'parent_id' => $d['parent_id'] !== null ? (int)$d['parent_id'] : null, 'color' => $d['color'] ?: null];
         }, $depts),
+        'colors' => DEPT_COLORS,
         'employees' => array_map($map, $emps),
         // غير النشطين: اللي تركوا العمل أو اتوقفوا
         'former' => array_map($map, $former),
@@ -237,7 +238,12 @@ function hr_dept_save()
         }
     }
     if ($id) {
-        update('departments', $id, ['name' => $name, 'parent_id' => $parent]);
+        $upd = ['name' => $name, 'parent_id' => $parent];
+        // لون الإدارة في الشجرة: من الألوان المتاحة، أو فاضي = تلقائي
+        if (($c = in('color', '__keep')) !== '__keep') {
+            $upd['color'] = in_array($c, DEPT_COLORS, true) ? $c : null;
+        }
+        update('departments', $id, $upd);
         $mgr = in('manager_id', '__keep');
         if ($mgr !== '__keep') {
             $mgr = (int)$mgr;
@@ -308,9 +314,7 @@ function hr_place()
         if ($on && !$deptId) {
             fail('سكّن الموظف في إدارة أولًا قبل جعله مديرًا لها');
         }
-        if ($on) {
-            q('UPDATE employees SET is_manager = 0 WHERE dept_id = ? AND id <> ?', [$deptId, $e['id']]);
-        }
+        // الإدارة ممكن يبقى ليها أكتر من مدير
         $row['is_manager'] = $on;
     }
     // المرتب والتأمينات للي معاه صلاحية عرض المرتبات بس. خانة التأمين الفاضية = بالنسبة من المرتب
@@ -765,29 +769,37 @@ function hr_send_file()
 
 // ---------------------------------------------------------------- التقييم والبونس والحوافز
 // المدير المباشر لكل موظف: مدير إدارته، ولو هو نفسه المدير فمدير الإدارة اللي فوقها (نفس الشجرة)
-function hr_direct_managers()
+// كل المديرين المباشرين لكل موظف (الإدارة ممكن يبقى ليها أكتر من مدير): موظف => [ids]
+function hr_manager_sets()
 {
     $depts = array_column(q_all('SELECT id, parent_id FROM departments'), 'parent_id', 'id');
     $mgr = [];
-    foreach (q_all('SELECT id, dept_id FROM employees WHERE active = 1 AND is_manager = 1 AND dept_id IS NOT NULL') as $m) {
-        $mgr[(int)$m['dept_id']] = (int)$m['id'];
+    foreach (q_all('SELECT id, dept_id FROM employees WHERE active = 1 AND is_manager = 1 AND dept_id IS NOT NULL ORDER BY id') as $m) {
+        $mgr[(int)$m['dept_id']][] = (int)$m['id'];
     }
     $out = [];
-    foreach (q_all('SELECT id, dept_id FROM employees WHERE active = 1 AND dept_id IS NOT NULL') as $e) {
+    foreach (q_all('SELECT id, dept_id, is_manager FROM employees WHERE active = 1 AND dept_id IS NOT NULL') as $e) {
         $d = (int)$e['dept_id'];
-        $found = null;
+        // مدير الإدارة: مديره المباشر هو مدير الإدارة اللي فوقها (مش زميله المدير في نفس الإدارة)
+        if ((int)$e['is_manager']) {
+            $d = (int)($depts[$d] ?? 0);
+        }
         while ($d) {
-            if (isset($mgr[$d]) && $mgr[$d] !== (int)$e['id']) {
-                $found = $mgr[$d];
+            $found = array_values(array_diff($mgr[$d] ?? [], [(int)$e['id']]));
+            if ($found) {
+                $out[(int)$e['id']] = $found;
                 break;
             }
             $d = (int)($depts[$d] ?? 0);
         }
-        if ($found) {
-            $out[(int)$e['id']] = $found;
-        }
     }
     return $out;
+}
+
+// المدير المباشر للعرض (أول مدير لو أكتر من واحد)
+function hr_direct_managers()
+{
+    return array_map(function ($ids) { return $ids[0]; }, hr_manager_sets());
 }
 
 // الموظفين اللي المستخدم الحالي يقدر يقيّمهم: الكل (حوافز وبونس)، أو فريقه المباشر (تقييم فريقي)
@@ -801,7 +813,7 @@ function hr_rateable_ids()
     if (!$me) {
         return [];
     }
-    return array_keys(array_filter(hr_direct_managers(), function ($m) use ($me) { return $m === $me; }));
+    return array_keys(array_filter(hr_manager_sets(), function ($ids) use ($me) { return in_array($me, $ids, true); }));
 }
 
 function hr_rate_list()

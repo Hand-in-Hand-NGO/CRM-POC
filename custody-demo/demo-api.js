@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v26';
+    var KEY = 'custody-demo-v27';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -44,6 +44,7 @@
         hr_rate: { section: 'hr', label: 'تقييم فريقي: يقيّم مدير الإدارة الموظفين التابعين له (يجب أن يكون الحساب مرتبطًا بالموظف المدير)' },
         hr_settings: { section: 'hr', label: 'إعدادات التأمينات' }
     };
+    var DEPT_COLORS = ['#0093e9', '#31c860', '#ff6a00', '#7b5ea7', '#f96a74', '#13a8a8', '#c99a06', '#5a6b7b', '#e91e63', '#3f51b5'];
     var SECTIONS = { system: 'نظام الأصول', hr: 'نظام الـ HR', users: 'المستخدمين', portal: 'عهدتي' };
     var HR_SUBPERMS = ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export', 'hr_settings'];
     var MAINT_STATUSES = { 'new': 'جديد', in_progress: 'جاري التنفيذ', done: 'تم الإصلاح', rejected: 'مرفوض' };
@@ -834,458 +835,6 @@
                 DB.users.map(function (u) { var e = u.employee_id ? byId('employees', u.employee_id) : null; return [u.username, u.name, u.email || '', ROLES[u.role] || u.role, ROLE_DESC[u.role] || '', e ? e.name : '', +u.active ? 'نشط' : 'موقوف', u.last_login || '']; }));
         }
         var def = TYPES[p.type];
-        if (!def || !def.filters) return rows;
-        var conds = [];
-        def.fields.forEach(function (f) {
-            if (def.filters.indexOf(f.key) < 0) return;
-            var k = f.key, kind = fieldKind(f), a = str(p['sf_' + k]), from = str(p['sf_' + k + '__from'], 32), to = str(p['sf_' + k + '__to'], 32);
-            if (kind === 'number' || kind === 'date') { if (from || to) conds.push([k, kind, from, to]); }
-            else if (a) conds.push([k, kind, a]);
-        });
-        return rows.filter(function (r) {
-            return conds.every(function (c) {
-                var v = r.specs[c[0]]; if (v === undefined || v === null) v = '';
-                if (c[1] === 'checks') return [].concat(v).indexOf(c[2]) >= 0;
-                if (c[1] === 'list') return String(v) === c[2];
-                if (c[1] === 'number' || c[1] === 'date') {
-                    if (v === '') return false;
-                    var num = c[1] === 'number';
-                    return !(c[2] && (num ? +v < +c[2] : String(v) < c[2])) && !(c[3] && (num ? +v > +c[3] : String(v) > c[3]));
-                }
-                return String(v).toLowerCase().indexOf(c[2].toLowerCase()) >= 0;
-            });
-        });
-    }
-
-    function custodyRows(p) {
-        return custodyRowsAll(p).filter(function (r) { return STATUSES.indexOf(p.item_status) < 0 || r.item_status === p.item_status; });
-    }
-    function custodyRowsAll(p) {
-        var state = p.state || 'active', q = str(p.q);
-        return DB.custody.slice().reverse().map(function (c) {
-            var it = byId('items', c.item_id), e = byId('employees', c.employee_id), ho = byId('handovers', c.out_handover_id), hi = c.in_handover_id ? byId('handovers', c.in_handover_id) : null;
-            return decorate($.extend({}, c, itemFields(it), { item_name: it.name,
-                employee_name: e.name, employee_code: e.code, department: e.department, out_doc_no: ho.doc_no, out_ack_at: ho.ack_at, out_token: ho.token,
-                out_paper_on: ho.paper_signed_on, _out_paper: ho.paper_scan_id, in_doc_no: hi ? hi.doc_no : null, in_ack_at: hi ? hi.ack_at : null, in_paper_on: hi ? hi.paper_signed_on : null, pending_return: pendingReturn(c) ? 1 : 0 }));
-        }).filter(function (r) {
-            if (state === 'active' && r.in_handover_id && !r.pending_return) return false;
-            if (state === 'returned' && (!r.in_handover_id || r.pending_return)) return false;
-            if (p.employee_id && r.employee_id !== +p.employee_id) return false;
-            if (p.department && r.department !== p.department) return false;
-            if (TYPES[p.type] && r.type !== p.type) return false;
-            if (!ackOk(r.out_ack_at, r._out_paper, p.ack)) return false;
-            if (p.from && r.assigned_at < p.from) return false;
-            if (p.to && r.assigned_at > p.to) return false;
-            if (q && ![r.item_name, r.code, r.serial_no, JSON.stringify(r.specs), r.employee_name, r.employee_code, r.out_doc_no].some(function (v) { return has(v, q); })) return false;
-            if (!likeOk(p, 'emp', [r.employee_name, r.employee_code]) || !likeOk(p, 'code', [r.code]) || !likeOk(p, 'serial', [r.serial_no]) ||
-                !likeOk(p, 'item', [r.item_name, r.brand, r.model, JSON.stringify(r.specs)]) || !likeOk(p, 'doc', [r.out_doc_no, r.in_doc_no])) return false;
-            return true;
-        });
-    }
-
-    function activeOf(empId) { return DB.custody.filter(function (c) { return c.employee_id === empId && !c.in_handover_id; }); }
-
-    function employeePublic(e) { var c = $.extend({}, e); ['salary', 'social_ins', 'health_ins', 'hr_onboard', 'hr_offboard'].forEach(function (k) { delete c[k]; }); return c; }
-    function employeeRows(p) {
-        var q = str(p.q), a = p.active === undefined ? '1' : p.active;
-        return DB.employees.filter(function (e) {
-            if (q && ![e.name, e.code, e.national_id, e.phone].some(function (v) { return has(v, q); })) return false;
-            if (!likeOk(p, 'name', [e.name]) || !likeOk(p, 'code', [e.code]) || !likeOk(p, 'nid', [e.national_id]) || !likeOk(p, 'phone', [e.phone])) return false;
-            if (p.department && e.department !== p.department) return false;
-            if ((a === '1' || a === '0') && +e.active !== +a) return false;
-            // اللي يقدر يستلم عهدة: متعيّن من الـ HR (له إدارة) وحالته نشط
-            if (p.assignable === '1' && !(e.dept_id && e.hr_status === 'نشط' && +e.active)) return false;
-            return true;
-        }).map(function (e) {
-            var act = activeOf(e.id);
-            return $.extend(employeePublic(e), { active_count: act.length, active_value: act.reduce(function (s, c) { return s + (+byId('items', c.item_id).value || 0); }, 0) });
-        }).sort(function (a, b) { return a.name.localeCompare(b.name, 'ar'); });
-    }
-
-    // نفس life_info في lib.php: الإهلاك بالقسط الثابت والتنبيه قبل نهاية العمر الافتراضي
-    var LIFE_WARN_MONTHS = 3;
-    function addMonths(ds, n) { var a = ds.split('-'); var d = new Date(+a[0], +a[1] - 1 + n, +a[2]); return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2) + '-' + pad(d.getDate(), 2); }
-    function dayNum(ds) { var a = ds.split('-'); return Date.UTC(+a[0], +a[1] - 1, +a[2]) / 864e5; }
-    function lifeInfo(i) {
-        var typeLife = +((TYPES[i.type] || {}).life_months || 0), life = +(i.useful_life_months || 0) || typeLife;
-        var out = { life_months: life || null, life_from_type: !+(i.useful_life_months || 0) && typeLife > 0, life_state: 'none', life_start: null, life_end: null,
-            life_days_left: null, life_pct: null, book_value: null, monthly_depreciation: null, life_alert: false };
-        if (!life) return out;
-        var start = i.purchase_date || String(i.created_at).slice(0, 10), end = addMonths(start, life), t = dayNum(today());
-        var t0 = dayNum(start), t1 = dayNum(end), pct = t1 > t0 ? Math.min(1, Math.max(0, (t - t0) / (t1 - t0))) : 1, left = Math.round(t1 - t);
-        var state = left <= 0 ? 'expired' : (t >= dayNum(addMonths(end, -LIFE_WARN_MONTHS)) ? 'soon' : 'ok');
-        var v = i.value === null || i.value === undefined || i.value === '' ? null : +i.value;
-        return $.extend(out, { life_state: state, life_start: start, life_end: end, life_days_left: left, life_pct: Math.round(pct * 100),
-            book_value: v === null ? null : Math.round(v * (1 - pct) * 100) / 100, monthly_depreciation: v === null ? null : Math.round(v / life * 100) / 100,
-            life_alert: (state === 'soon' || state === 'expired') && [ST_SCRAP, ST_LOST].indexOf(i.status) < 0 });
-    }
-
-    // نفس items_query: كل الأصول، ومع اللي متسلّم لموظف بيانات العهدة (السند والتوقيع والموظف وإدارته)
-    function itemRows(p) {
-        var q = str(p.q), team = teamEmployeeIds();
-        return DB.items.slice().reverse().map(function (i) {
-            var c = DB.custody.filter(function (x) { return x.item_id === i.id && (!x.in_handover_id || pendingReturn(x)); })[0];
-            var e = c ? byId('employees', c.employee_id) : null, ho = c ? byId('handovers', c.out_handover_id) : null, hi = c && c.in_handover_id ? byId('handovers', c.in_handover_id) : null;
-            return $.extend(decorate($.extend({}, i, { holder_id: e ? e.id : null, holder_name: e ? e.name : null, holder_code: e ? e.code : null, holder_department: e ? e.department : null,
-                assigned_at: c ? c.assigned_at : null, custody_id: c ? c.id : null, condition_out: c ? c.condition_out : null, out_handover_id: c ? c.out_handover_id : null,
-                in_handover_id: c ? c.in_handover_id || null : null, return_status: c ? c.return_status || null : null, out_doc_no: ho ? ho.doc_no : null, out_ack_at: ho ? ho.ack_at : null,
-                out_paper_on: ho ? ho.paper_signed_on : null, _out_paper: ho ? ho.paper_scan_id : null, in_doc_no: hi ? hi.doc_no : null, pending_return: c && c.in_handover_id ? 1 : 0 })), lifeInfo(i));
-        }).filter(function (r) {
-            if (q && ![r.name, r.code, r.serial_no, r.brand, r.model, JSON.stringify(r.specs || {})].some(function (v) { return has(v, q); })) return false;
-            if (TYPES[p.type] && r.type !== p.type) return false;
-            if (team && (!r.holder_id || team.indexOf(r.holder_id) < 0)) return false;
-            // ملكية المؤسسة = اللي مش متسلّم لحد، والعهد = اللي مع موظف
-            if (p.kind === 'org' && ASSIGNED.indexOf(r.status) >= 0) return false;
-            if (p.kind === 'custody' && ASSIGNED.indexOf(r.status) < 0) return false;
-            if (p.status && r.status !== p.status) return false;
-            if (p.location && r.location !== p.location) return false;
-            if (p.department && r.holder_department !== p.department) return false;
-            if (p.ack && (!r.custody_id || !ackOk(r.out_ack_at, r._out_paper, p.ack))) return false;
-            if (p.from && (!r.assigned_at || r.assigned_at < p.from)) return false;
-            if (p.to && (!r.assigned_at || r.assigned_at > p.to)) return false;
-            if (!likeOk(p, 'code', [r.code]) || !likeOk(p, 'serial', [r.serial_no]) || !likeOk(p, 'item', [r.name, r.brand, r.model, JSON.stringify(r.specs || {})])) return false;
-            if (str(p.holder) && (!r.holder_id || !likeOk(p, 'holder', [r.holder_name, r.holder_code]))) return false;
-            if (str(p.doc) && (!r.custody_id || !likeOk(p, 'doc', [r.out_doc_no, r.in_doc_no]))) return false;
-            var l = str(p.life);
-            return !l || (l === 'alert' ? r.life_alert : l === 'none' ? r.life_state === 'none' : r.life_state === l && r.life_alert);
-        });
-    }
-
-    function distinct(list, key) {
-        var o = {}; list.forEach(function (x) { if (x[key]) o[x[key]] = 1; });
-        return Object.keys(o).sort(function (a, b) { return a.localeCompare(b, 'ar'); });
-    }
-
-    function csv(name, headers, rows) {
-        var esc = function (v) { v = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-        var text = '﻿' + [headers].concat(rows).map(function (r) { return r.map(esc).join(','); }).join('\r\n');
-        var a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
-        a.download = name; document.body.appendChild(a); a.click(); a.remove();
-    }
-
-    // ------------------------------------------------------------ actions
-    var A = {};
-    // نفس active_types(): "active": false في types.json بيوقف النوع
-    function activeTypes() { var o = {}; Object.keys(TYPES).forEach(function (t) { if (TYPES[t].active !== false) o[t] = TYPES[t]; }); return o; }
-    function sessUser() { var s = DB.sess || {}; var u = s.uid ? byId('users', s.uid) : null; return u && +u.active ? u : null; }
-    function sessionInfo() {
-        var u = sessUser(), ended = (DB.sess || {}).ended;
-        return { idle: SESSION_IDLE, warn: SESSION_WARN, remaining: u ? SESSION_IDLE : 0, ended: u ? null : ended,
-            message: u ? null : (ended === 'logout' ? 'تم تسجيل الخروج. سجّل الدخول مرة أخرى' : 'انتهت الجلسة، سجّل الدخول مرة أخرى') };
-    }
-    A['auth.me'] = function () {
-        var u = sessUser(), imp = u && DB.sess.imp ? byId('users', DB.sess.imp) : null;
-        return { user: u ? { id: u.id, username: u.username, name: u.name, role: u.role, perms: userPerms(u), employee_id: u.employee_id || null, must_change: 0 } : null, perms: permsAvailable(), hr_money: HR_MONEY, sections: SECTIONS, maint_statuses: MAINT_STATUSES,
-            impersonator: imp ? { id: imp.id, name: imp.name } : null, csrf: 'demo', session: sessionInfo(),
-            app_name: 'الأصول الإلكترونية', org_name: 'Hand in Hand', statuses: STATUSES, manual_statuses: MANUAL, conditions: CONDITIONS, roles: ROLES, role_desc: ROLE_DESC, today: today(), life_warn_months: LIFE_WARN_MONTHS, types: TYPES, scan_limits: SCAN_LIMITS,
-            active_types: Object.keys(activeTypes()), used_types: Object.keys(TYPES).filter(function (t) { return activeTypes()[t] || DB.items.some(function (i) { return i.type === t; }); }) };
-    };
-    A['auth.session'] = function () {
-        var u = sessUser();
-        return { user: u ? { id: u.id, role: u.role, perms: userPerms(u) } : null, impersonator: u ? (DB.sess.imp || null) : null, csrf: 'demo', session: sessionInfo() };
-    };
-    A['auth.login'] = function (p) {
-        var u = DB.users.filter(function (x) { return x.username === str(p.username, 64) && +x.active; })[0];
-        if (!u || u.password !== String(p.password || '')) fail('اسم المستخدم أو كلمة المرور غير صحيحة', 401);
-        DB.sess = { uid: u.id, imp: null, imp_started: null, ended: null };
-        u.last_login = now();
-        log('تسجيل دخول', 'user', u.id);
-        return { ok: true };
-    };
-    A['auth.logout'] = function () {
-        if (DB.sess.imp) log('انتهاء الدخول كمستخدم', 'user', DB.sess.uid, 'تسجيل خروج');
-        DB.sess = { uid: null, imp: null, imp_started: null, ended: 'logout' };
-        return { ok: true };
-    };
-    A['auth.impersonate'] = function (p) {
-        if (DB.sess.imp) fail('أنت تستخدم النظام باسم مستخدم آخر بالفعل. عُد لحساب المدير أولًا', 409);
-        var t = byId('users', p.id);
-        if (!t) fail('المستخدم غير موجود', 404);
-        if (t.id === DB.sess.uid) fail('لا يمكنك الدخول بحسابك أنت');
-        if (!+t.active) fail('هذا المستخدم موقوف');
-        log('بدء الدخول كمستخدم', 'user', t.id, t.name + ' (' + t.username + ') — ' + (ROLES[t.role] || t.role));
-        DB.sess = { uid: t.id, imp: DB.sess.uid, imp_started: now(), ended: null };
-        return { ok: true };
-    };
-    A['auth.stop_impersonation'] = function () {
-        if (!DB.sess.imp) fail('لا توجد جلسة دخول كمستخدم', 409);
-        log('انتهاء الدخول كمستخدم', 'user', DB.sess.uid, 'العودة لحساب المدير — من ' + DB.sess.imp_started);
-        DB.sess = { uid: DB.sess.imp, imp: null, imp_started: null, ended: null };
-        return { ok: true };
-    };
-    A['auth.change_password'] = function (p) {
-        if (DB.sess.imp) fail('لا يمكن تغيير كلمة مرور المستخدم أثناء الدخول باسمه', 403);
-        var u = sessUser();
-        if (u.password !== String(p.old_password || '')) fail('كلمة المرور الحالية غير صحيحة');
-        if (String(p.new_password || '').length < 8) fail('كلمة المرور الجديدة يجب ألا تقل عن 8 أحرف');
-        u.password = String(p.new_password); log('تغيير كلمة المرور', 'user', u.id);
-        return { ok: true };
-    };
-    A['sync.version'] = function () { return { v: DB.seq.log + '-' + DB.scans.length + '-' + DB.handovers.filter(function (h) { return h.ack_at; }).length }; };
-
-    A.dashboard = function () {
-        var by = {}; DB.items.forEach(function (i) { by[i.status] = (by[i.status] || 0) + 1; });
-        var active = DB.custody.filter(function (c) { return !c.in_handover_id; });
-        var types = {}; DB.items.forEach(function (i) {
-            var t = types[i.type] = types[i.type] || { type: i.type, name: TYPES[i.type].label, total: 0, assigned: 0, available: 0 };
-            t.total++; if (ASSIGNED.indexOf(i.status) >= 0) t.assigned++; if (i.status === ST_STORE) t.available++;
-        });
-        var deps = {}; active.forEach(function (c) { var e = byId('employees', c.employee_id), n = e.department || 'بدون قسم'; deps[n] = deps[n] || { name: n, n: 0, value: 0 }; deps[n].n++; deps[n].value += +byId('items', c.item_id).value || 0; });
-        var srt = function (k) { return function (a, b) { return b[k] - a[k]; }; };
-        return {
-            items_total: DB.items.length, by_status: by,
-            active_value: active.reduce(function (s, c) { return s + (+byId('items', c.item_id).value || 0); }, 0),
-            employees_with_custody: distinct(active, 'employee_id').length,
-            maint_new: DB.maint.filter(function (m) { return m.status === 'new'; }).length,
-            life: DB.items.reduce(function (n, i) { var l = lifeInfo(i); if (l.life_alert) n[l.life_state]++; return n; }, { soon: 0, expired: 0 }),
-            pending_ack: DB.handovers.filter(function (h) { return h.type === 'out' && ackOk(h.ack_at, h.paper_scan_id, 'pending'); }).length,
-            by_type: Object.keys(types).map(function (k) { return types[k]; }).sort(srt('total')),
-            by_department: Object.keys(deps).map(function (k) { return deps[k]; }).sort(srt('n')),
-            recent: DB.handovers.slice().reverse().slice(0, 10).map(function (h) {
-                return { id: h.id, doc_no: h.doc_no, type: h.type, doc_date: h.doc_date, ack_at: h.ack_at, paper_signed_on: h.paper_signed_on, employee_name: byId('employees', h.employee_id).name, items_count: handoverItems(h).length };
-            })
-        };
-    };
-
-    A.lookups = function () {
-        return { departments: distinct(DB.employees, 'department'), branches: distinct(DB.employees, 'branch'), locations: distinct(DB.items, 'location'),
-            dept_tree: DB.depts.map(function (d) { return { id: d.id, name: d.name, parent_id: d.parent_id }; }) };
-    };
-
-    A['employees.list'] = employeeRows;
-    A['employees.get'] = function (p) {
-        var e = byId('employees', p.id); if (!e) fail('الموظف غير موجود', 404);
-        needTeam(e.id);
-        var rows = custodyRows({ employee_id: e.id, state: 'all' }).sort(function (a, b) { return (!!a.in_handover_id - !!b.in_handover_id) || b.id - a.id; });
-        var acc = DB.users.filter(function (x) { return x.employee_id === e.id; })[0];
-        return { account: acc ? { id: acc.id, username: acc.username, active: acc.active } : null,
-            open_requests: DB.maint.filter(function (m) { return m.employee_id === e.id && (m.status === 'new' || m.status === 'in_progress'); }).length,
-            employee: employeePublic(e), custody: rows, handovers: DB.handovers.filter(function (h) { return h.employee_id === e.id; }).reverse().map(function (h) { return { id: h.id, doc_no: h.doc_no, type: h.type, doc_date: h.doc_date, ack_at: h.ack_at, paper_signed_on: h.paper_signed_on }; }) };
-    };
-    // بيانات الموظفين بقت مسؤولية نظام الـ HR: هنا تعديل بيانات موظف موجود بس، والجديد من «تعيين موظف»
-    A['employees.save'] = function (p) {
-        var id = +p.id || 0;
-        if (!id || !byId('employees', id)) fail('يُعيَّن الموظف الجديد من «تعيين موظف» في نظام الـ HR');
-        var row = { code: str(p.code, 64), name: str(p.name), national_id: str(p.national_id, 32), job_title: str(p.job_title), branch: str(p.branch),
-            phone: str(p.phone, 32), email: str(p.email), notes: str(p.notes, 2000) };
-        if (p.active !== undefined) row.active = +p.active ? 1 : 0;
-        if (!row.name) fail('اسم الموظف مطلوب');
-        // القسم من شجرة الإدارات في نظام الـ HR
-        if (p.dept_id !== undefined) {
-            var dd = +p.dept_id ? hrDeptRow(+p.dept_id) : null;
-            if (+p.dept_id && !dd) fail('القسم غير موجود، حدّث الصفحة');
-            row.dept_id = dd ? dd.id : null; row.department = dd ? dd.name : '';
-            var oldE = id && byId('employees', id); if (oldE && oldE.dept_id !== row.dept_id) row.is_manager = 0;
-        }
-        if (row.code && DB.employees.some(function (e) { return e.code === row.code && e.id !== id; })) fail('كود الموظف مستخدم لموظف آخر');
-        if (id && row.active === 0 && activeOf(id).length) fail('لا يمكن إيقاف موظف لديه عهدة قائمة، نفّذ مرتجعًا للعهدة أولًا');
-        $.extend(byId('employees', id), row); log('تعديل موظف', 'employee', id, row.name);
-        return { id: id };
-    };
-    A['employees.delete'] = function (p) {
-        if (DB.handovers.some(function (h) { return h.employee_id === +p.id; })) fail('لا يمكن حذف موظف له سجل عهد، يمكنك إيقافه بدلًا من ذلك');
-        DB.employees = DB.employees.filter(function (e) { return e.id !== +p.id; }); log('حذف موظف', 'employee', +p.id); return { ok: true };
-    };
-
-    A['items.list'] = itemRows;
-    A['items.get'] = function (p) {
-        var i = byId('items', p.id); if (!i) fail('الصنف غير موجود', 404);
-        if (teamEmployeeIds()) { var hr = itemRows({}).filter(function (r) { return r.id === i.id; })[0]; if (!hr) fail('ليست لديك صلاحية لهذا الإجراء', 403); }
-        return {
-            item: $.extend(decorate(i), lifeInfo(i)),
-            linked_by: (function () { var d = DB.items.filter(function (x) { return x.linked_sim_id === i.id; })[0]; return d ? { id: d.id, code: d.code, name: d.name, type: d.type } : null; })(),
-            history: DB.custody.filter(function (c) { return c.item_id === i.id; }).reverse().map(function (c) {
-                var e = byId('employees', c.employee_id);
-                return $.extend({}, c, { employee_name: e.name, department: e.department, out_doc_no: byId('handovers', c.out_handover_id).doc_no, in_doc_no: c.in_handover_id ? byId('handovers', c.in_handover_id).doc_no : null });
-            })
-        };
-    };
-    // نفس read_type_fields + save_item في api.php
-    function readTypeFields(type, input) {
-        var def = TYPES[type], cols = { brand: '', model: '', serial_no: '' }, specs = {};
-        def.fields.forEach(function (f) {
-            var k = f.key, kind = f.input || 'text', v;
-            if (kind === 'checks') {
-                v = f.options.filter(function (o) { return (input[k] || []).indexOf(o) >= 0; });
-                if (v.length) specs[k] = v;
-                return;
-            }
-            if (kind === 'item_ref') {
-                var refId = +(input[k] || 0), ref = refId ? byId('items', refId) : null;
-                if (refId && (!ref || ref.type !== f.ref_type)) fail(f.label + ': اختر ' + TYPES[f.ref_type].label + ' موجودة في النظام');
-                if (!refId && f.required) fail(f.label + ' مطلوب');
-                cols[f.column] = refId || null;
-                return;
-            }
-            v = str(input[k]);
-            if (v === '') { if (f.required) fail(f.label + ' مطلوب'); return; }
-            if (kind === 'number') { if (isNaN(+v) || +v < 0) fail(f.label + ': أدخل رقمًا صحيحًا'); v = String(Math.round(+v * 100) / 100); }
-            if (f.options && f.options.indexOf(v) < 0) fail(f.label + ': اختر قيمة من القائمة');
-            if (f.pattern && !new RegExp(f.pattern).test(v)) fail(f.pattern_msg || (f.label + ' غير صحيح'));
-            if (k in cols) cols[k] = v; else specs[k] = v;
-        });
-        var name = def.name.map(function (k) { return cols[k] !== undefined ? cols[k] : specs[k]; }).filter(Boolean).join(' ');
-        return { cols: cols, specs: specs, name: ((def.name_prefix || '') + ' ' + name).trim() || def.label };
-    }
-
-    A['items.save'] = function (p) {
-        var id = +p.id || 0, old = id ? byId('items', id) : null;
-        if (id && !old) fail('الصنف غير موجود', 404);
-        var type = old ? old.type : str(p.type, 16);
-        if (!TYPES[type]) fail('اختر نوع الصنف');
-        if (!old && !activeTypes()[type]) fail('نوع «' + TYPES[type].label + '» متوقف حاليًا، ولا يمكن إضافة أصناف جديدة منه');
-        var tf = readTypeFields(type, p.specs || {});
-        var row = $.extend({}, tf.cols, { code: str(p.code, 64), type: type, name: tf.name, specs: tf.specs,
-            purchase_date: str(p.purchase_date, 10) || null, value: p.value === '' || p.value === undefined || p.value === null ? null : Math.round(+p.value * 100) / 100,
-            item_condition: str(p.item_condition, 32) || 'جيد', location: str(p.location), notes: str(p.notes, 2000),
-            useful_life_months: (function () { var m = p.useful_life_months; if (m === '' || m === undefined || m === null || !+m) return null; m = parseInt(m, 10); if (!(m >= 1 && m <= 600)) fail('العمر الافتراضي من شهر إلى 50 سنة'); return m; })() });
-        var st = str(p.status, 32);
-        if (old && old.status === ST_LOST) fail('هذا الصنف مفقود، ولا يمكن تعديله. يجب أن يعيده مدير النظام إلى المخزن أولًا');
-        if (old && ASSIGNED.indexOf(old.status) >= 0) st = old.status;
-        else if (MANUAL.indexOf(st) < 0 && !(old && st === old.status)) st = old ? old.status : ST_STORE;
-        row.status = st;
-        if (row.code && DB.items.some(function (i) { return i.code === row.code && i.id !== id; })) fail('كود الأصل مستخدم لصنف آخر');
-        var dup = row.serial_no && DB.items.filter(function (i) { return i.serial_no === row.serial_no && i.id !== id; })[0];
-        if (dup) fail(TYPES[type].fields.filter(function (f) { return f.key === 'serial_no'; })[0].label + ' مسجل بالفعل للصنف ' + dup.code);
-        var simDup = row.linked_sim_id && DB.items.filter(function (i) { return i.linked_sim_id === row.linked_sim_id && i.id !== id; })[0];
-        if (simDup) fail('هذه الشريحة مرتبطة بالفعل بالجهاز ' + simDup.code + '، ولا يمكن ربطها بأكثر من جهاز');
-        if (id) { if (!row.code) row.code = old.code; $.extend(old, row); log('تعديل صنف', 'item', id, row.code + ' ' + row.name); }
-        else { id = nextId('items'); if (!row.code) row.code = TYPES[type].prefix + '-' + pad(id, 5); DB.items.push($.extend({ id: id, created_at: now() }, row)); log('إضافة صنف', 'item', id, row.code + ' ' + row.name); }
-        return { id: id, code: row.code };
-    };
-    A['items.ref_options'] = function (p) {
-        if (!TYPES[p.type]) fail('نوع غير صحيح');
-        return DB.items.filter(function (s) { return s.type === p.type; }).sort(function (a, b) { return a.code < b.code ? -1 : 1; }).map(function (s) {
-            var d = DB.items.filter(function (x) { return x.linked_sim_id === s.id; })[0];
-            return { id: s.id, code: s.code, serial_no: s.serial_no, brand: s.brand, status: s.status, linked_id: d ? d.id : null, linked_code: d ? d.code : null };
-        });
-    };
-    A['items.status_counts'] = function () {
-        var n = {}; STATUSES.forEach(function (s) { n[s] = 0; });
-        if (teamEmployeeIds()) { itemRows({}).forEach(function (i) { n[i.status]++; }); return n; }
-        DB.items.forEach(function (i) { n[i.status] = (n[i.status] || 0) + 1; }); return n;
-    };
-    A['items.restore'] = function (p) {
-        var it = byId('items', p.id); if (!it || it.status !== ST_LOST) fail('هذا الصنف ليس مفقودًا، حدّث الصفحة');
-        it.status = ST_STORE; log('إرجاع صنف مفقود للمخزن', 'item', it.id, it.code + ' ' + it.name); return { ok: true };
-    };
-    A['items.delete'] = function (p) {
-        if (DB.custody.some(function (c) { return c.item_id === +p.id; })) fail('لا يمكن حذف صنف له سجل تسليم، يمكنك تغيير حالته إلى هالك');
-        if ((byId('items', p.id) || {}).status === ST_LOST) fail('هذا الصنف مفقود، ولا يُتاح عليه أي إجراء سوى أن يعيده مدير النظام إلى المخزن');
-        var dev = DB.items.filter(function (x) { return x.linked_sim_id === +p.id; })[0];
-        if (dev) fail('هذه الشريحة مرتبطة بالجهاز ' + dev.code + '، ألغِ الربط من بيانات الجهاز أولًا');
-        DB.items = DB.items.filter(function (i) { return i.id !== +p.id; }); log('حذف صنف', 'item', +p.id); return { ok: true };
-    };
-
-    A['custody.list'] = custodyRows;
-    A['custody.assign'] = function (p) { return handoverView(assign(+p.employee_id, p.lines || [], p.date || today(), str(p.notes, 1000))); };
-    A['custody.return'] = function (p) { return handoverView(doReturn(p.lines || [], p.date || today(), str(p.notes, 1000))); };
-    A['custody.transfer'] = function (p) {
-        var lines = p.lines || [], date = p.date || today(), notes = ('نقل عهدة. ' + str(p.notes, 1000)).trim();
-        if (!lines.length) fail('اختر صنفًا واحدًا على الأقل');
-        var from = (byId('custody', lines[0].custody_id) || {}).employee_id;
-        if (+p.to_employee_id === from) fail('لا يمكن النقل لنفس الموظف');
-        var to = byId('employees', p.to_employee_id); if (!to || !+to.active) fail('اختر الموظف المستلم');
-        var rid = doReturn(lines, date, notes, true);
-        var aid = assign(to.id, lines.map(function (l) { return { item_id: byId('custody', l.custody_id).item_id, condition: l.condition, notes: l.notes }; }), date, notes);
-        return { 'return': handoverView(rid), assign: handoverView(aid) };
-    };
-
-    A['handovers.list'] = function (p) {
-        var q = str(p.q);
-        return DB.handovers.slice().reverse().filter(function (h) {
-            var e = byId('employees', h.employee_id);
-            if ((p.type === 'out' || p.type === 'in') && h.type !== p.type) return false;
-            if (!ackOk(h.ack_at, h.paper_scan_id, p.ack)) return false;
-            if (p.employee_id && h.employee_id !== +p.employee_id) return false;
-            if (p.from && h.doc_date < p.from) return false;
-            if (p.to && h.doc_date > p.to) return false;
-            if (q && !has(h.doc_no, q) && !has(e.name, q)) return false;
-            if (!likeOk(p, 'doc', [h.doc_no]) || !likeOk(p, 'emp', [e.name, e.code])) return false;
-            return true;
-        }).map(function (h) {
-            var e = byId('employees', h.employee_id);
-            var sc = h.paper_scan_id ? byId('scans', h.paper_scan_id) : null;
-            return { id: h.id, doc_no: h.doc_no, type: h.type, doc_date: h.doc_date, notes: h.notes, ack_at: h.ack_at, ack_name: h.ack_name, created_at: h.created_at,
-                paper_scan_id: h.paper_scan_id, paper_signed_on: h.paper_signed_on, paper_uploaded_at: sc ? sc.uploaded_at : null, paper_by_name: sc ? userName(sc.uploaded_by) : null,
-                employee_name: e.name, department: e.department, created_by_name: userName(h.created_by), items_count: handoverItems(h).length };
-        });
-    };
-    A['handovers.get'] = function (p) { var hv = handoverView(+p.id); needTeam(hv.employee_id); return hv; };
-
-    A['users.list'] = function () { return DB.users.map(function (u) { var c = copy(u), e = u.employee_id ? byId('employees', u.employee_id) : null; delete c.password; c.perms = userPerms(u); c.employee_name = e ? e.name : null; c.employee_code = e ? e.code : null; c.titles = (u.titles || []).slice(); return c; }); };
-    A['users.set_active'] = function (p) {
-        var u = byId('users', p.id), me = sessUser(); if (!u) fail('المستخدم غير موجود', 404);
-        if (u.id === me.id) fail('لا يمكنك إيقاف حسابك');
-        if (u.role === 'admin' && me.role !== 'admin') fail('حسابات مدير النظام لا يعدّلها إلا مدير النظام');
-        u.active = +p.active ? 1 : 0; log(u.active ? 'تفعيل مستخدم' : 'إيقاف مستخدم', 'user', u.id, u.username); return { ok: true };
-    };
-    A['users.delete'] = function (p) {
-        var u = byId('users', p.id), me = sessUser(); if (!u) fail('المستخدم غير موجود', 404);
-        if (u.id === me.id) fail('لا يمكنك حذف حسابك');
-        if (u.role === 'admin' && me.role !== 'admin') fail('حسابات مدير النظام لا يعدّلها إلا مدير النظام');
-        if (u.last_login || DB.log.some(function (l) { return l.user_id === u.id || l.impersonator_id === u.id; })) fail('استُخدم هذا الحساب على النظام وله سجل عمليات، لذا لا يمكن حذفه. أوقفه بدلًا من الحذف');
-        DB.users = DB.users.filter(function (x) { return x.id !== u.id; }); log('حذف مستخدم', 'user', u.id, u.username + ' — ' + u.name); return { ok: true };
-    };
-    A['users.employee_options'] = function () {
-        return DB.employees.filter(function (e) { return +e.active; }).map(function (e) {
-            var u = DB.users.filter(function (x) { return x.employee_id === e.id; })[0];
-            return { id: e.id, name: e.name, code: e.code, department: e.department, user_id: u ? u.id : null, username: u ? u.username : null };
-        });
-    };
-    A['users.save'] = function (p) {
-        var id = +p.id || 0;
-        var row = { username: str(p.username, 64), name: str(p.name), role: str(p.role, 16), active: +p.active ? 1 : 0, email: str(p.email) };
-        if (row.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(row.email)) fail('البريد الإلكتروني غير صحيح');
-        if (!row.username || !row.name) fail('اسم المستخدم والاسم مطلوبان');
-        if (!/^[A-Za-z0-9._-]{3,64}$/.test(row.username)) fail('اسم المستخدم بالإنجليزية فقط (حروف وأرقام . _ -)');
-        if (!ROLES[row.role]) fail('الصلاحية غير صحيحة');
-        if (DB.users.some(function (u) { return u.username === row.username && u.id !== id; })) fail('اسم المستخدم مستخدم بالفعل');
-        var me = sessUser(), old = id ? byId('users', id) : null;
-        if (id && !old) fail('المستخدم غير موجود', 404);
-        if (id === me.id && (!row.active || row.role !== old.role)) fail('لا يمكنك إيقاف حسابك أو تغيير صلاحياتك');
-        var empId = +p.employee_id || null;
-        if (empId) {
-            var emp = byId('employees', empId); if (!emp) fail('الموظف غير موجود');
-            var other = DB.users.filter(function (x) { return x.employee_id === empId && x.id !== id; })[0];
-            if (other) fail('الموظف ' + emp.name + ' له حساب دخول بالفعل (' + other.username + ')');
-        }
-        if ((row.role === 'manager' || row.role === 'employee') && !empId) fail('صلاحية «' + ROLES[row.role] + '» تتطلب ربط الحساب بموظف');
-        row.employee_id = empId; row.perms = null;
-        if (p.password) { if (String(p.password).length < 8) fail('كلمة المرور يجب ألا تقل عن 8 أحرف'); row.must_change = 1; }
-        else if (!id) fail('كلمة المرور مطلوبة للمستخدم الجديد');
-        if (p.password) row.password = String(p.password);
-        if (id) $.extend(byId('users', id), row); else { id = nextId('users'); DB.users.push($.extend({ id: id, created_at: now(), last_login: null }, row)); }
-        log('حفظ مستخدم', 'user', id, row.username); return { id: id };
-    };
-    A['log.list'] = function () { return DB.log.slice(0, 500).map(function (l) { return $.extend({}, l, { user_name: userName(l.user_id), impersonator_name: userName(l.impersonator_id) }); }); };
-    A['data.import_preview'] = function () { fail('استيراد Excel يعمل على الخادم فقط. في النسخة التجريبية يمكنك الاطلاع على شكل الصفحة والخطوات.'); };
-    A['data.import_commit'] = A['data.import_preview'];
-
-    A.export = function (p) {
-        if (p.what === 'hr') {
-            if (!hrCan('hr_export')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
-            var org = A['hr.org'](), root = org.depts.filter(function (d) { return d.parent_id === null; })[0], dept = +p.dept || root.id, ids = hrSubtree(dept);
-            var list = (p.status === 'inactive' ? org.former : p.status === 'all' ? org.employees.concat(org.former) : org.employees).filter(function (e) { return ids.indexOf(e.dept_id) >= 0; });
-            var mg = hrDirectManagers(), st = { none: 'لا يوجد عقد', open: 'غير محدد المدة', ok: 'ساري', soon: 'قارب على الانتهاء', expired: 'منتهٍ' }, money = hrCan('hr_salary');
-            var heads = ['الكود', 'الموظف', 'الإدارة', 'المسمى الوظيفي', 'مدير الإدارة', 'المدير المباشر', 'تاريخ التعيين', 'حالة العقد', 'نهاية العقد', 'مرات التجديد', 'الحالة', 'حساب الدخول', 'تقييم السنة %', 'العهدة', 'الموبايل', 'الرقم القومي'];
-            if (money) heads = heads.concat(['المرتب', 'تأمين اجتماعي', 'تأمين صحي', 'حوافز الشهر', 'البونس السنوي', 'التكلفة الشهرية']);
-            log('تصدير موظفين Excel', null, null, hrDeptRow(dept).name + ' — ' + list.length + ' موظف');
-            return csv('employees-hr-' + today() + '.csv', heads, list.map(function (e) {
-                var c = e.contract, m = mg[e.id] ? byId('employees', mg[e.id]) : null, d = hrDeptRow(e.dept_id);
-                var row = [e.code, e.name, d ? d.name : '', e.title, e.is_manager ? 'نعم' : '', m ? m.name : '', e.hire_date, st[c.state], c.end_date, c.count ? c.renewals : '', e.hr_status, e.username || '', e.eval_pct,
-                    e.items.map(function (i) { return i.code + ' (' + i.status + ')'; }).join('، '), e.phone, e.national_id];
-                return money ? row.concat([e.salary, e.social, e.health, e.incentives_month, e.bonus, e.total]) : row;
-            }));
-        }
-        if (p.what === 'users') {
-            var tname = function (id) { var t = (DB.titles || []).filter(function (x) { return x.id === id; })[0]; return t ? t.name : null; };
-            return csv('users-' + today() + '.csv', ['اسم المستخدم', 'الاسم بالكامل', 'البريد الإلكتروني', 'النوع', 'الوظائف', 'الصلاحيات', 'الموظف المرتبط', 'الحالة', 'آخر دخول'],
-                DB.users.map(function (u) { var e = u.employee_id ? byId('employees', u.employee_id) : null; return [u.username, u.name, u.email || '', u.role === 'admin' ? 'مدير النظام' : 'مستخدم', (u.titles || []).map(tname).filter(Boolean).join('، '),
-                    u.role === 'admin' ? 'كل الصلاحيات' : userPerms(u).map(function (k) { return PERMS[k].label; }).join('، '), e ? e.name : '', +u.active ? 'نشط' : 'موقوف', u.last_login || '']; }));
-        }
-        var def = TYPES[p.type];
         var specHeads = def ? def.fields.map(function (f) { return f.label; }) : ['النوع', serialHeading(A['auth.me']().used_types), 'المواصفات', 'الملحقات'];
         var specCells = function (r) {
             if (!def) return [r.type_label, r.serial_no, r.specs_text, r.accessories_text];
@@ -1704,8 +1253,8 @@
     }
     A['hr.org'] = function () {
         var cust = hrCustody(), scope = teamDeptIds();
-        var depts = DB.depts.filter(function (d) { return !scope || scope.indexOf(d.id) >= 0; }).map(function (d) { return { id: d.id, name: d.name, parent_id: scope && scope.indexOf(d.parent_id) < 0 ? null : d.parent_id }; });
-        return { depts: depts,
+        var depts = DB.depts.filter(function (d) { return !scope || scope.indexOf(d.id) >= 0; }).map(function (d) { return { id: d.id, name: d.name, color: d.color || null, parent_id: scope && scope.indexOf(d.parent_id) < 0 ? null : d.parent_id }; });
+        return { depts: depts, colors: DEPT_COLORS,
             warn_days: HR_WARN_DAYS,
             employees: DB.employees.filter(function (e) { return +e.active && (!scope || scope.indexOf(e.dept_id) >= 0); }).map(function (e) { return hrRowFull(e, cust); }).sort(function (a, b) { return b.is_manager - a.is_manager || a.name.localeCompare(b.name, 'ar'); }),
             former: DB.employees.filter(function (e) { return !scope && !+e.active; }).reverse().map(function (e) { return hrRowFull(e, cust); }),
@@ -1722,6 +1271,7 @@
         }
         if (id) {
             var was = old.name; old.name = name; old.parent_id = parent;
+            if (p.color !== undefined) old.color = DEPT_COLORS.indexOf(p.color) >= 0 ? p.color : null;
             if (p.manager_id !== undefined) {
                 var mgr = +p.manager_id || 0;
                 if (mgr && !DB.employees.some(function (e) { return e.id === mgr && e.dept_id === id && +e.active; })) fail('يجب أن يكون مدير الإدارة من موظفيها');
@@ -1755,7 +1305,6 @@
         if (p.is_manager !== undefined) {
             var on = +p.is_manager ? 1 : 0;
             if (on && !e.dept_id) fail('سكّن الموظف في إدارة أولًا قبل جعله مديرًا لها');
-            if (on) DB.employees.forEach(function (x) { if (x.dept_id === e.dept_id && x.id !== e.id) x.is_manager = 0; });
             e.is_manager = on; what.push(on ? 'مدير الإدارة' : 'ليس مديرًا');
         }
         ['salary', 'social_ins', 'health_ins'].forEach(function (k) {
@@ -1968,20 +1517,24 @@
 
 
     // ------------------------------------------------------------ التقييم والبونس والحوافز (نفس hr.php)
-    function hrDirectManagers() {
+    // كل المديرين المباشرين لكل موظف (الإدارة ممكن يبقى ليها أكتر من مدير)
+    function hrManagerSets() {
         var mgr = {}, out = {};
-        DB.employees.forEach(function (m) { if (+m.active && m.is_manager && m.dept_id) mgr[m.dept_id] = m.id; });
+        DB.employees.slice().sort(function (a, b) { return a.id - b.id; }).forEach(function (m) { if (+m.active && m.is_manager && m.dept_id) (mgr[m.dept_id] = mgr[m.dept_id] || []).push(m.id); });
         DB.employees.forEach(function (e) {
             if (!+e.active || !e.dept_id) return;
             var d = e.dept_id;
-            while (d) { if (mgr[d] && mgr[d] !== e.id) { out[e.id] = mgr[d]; return; } var dd = hrDeptRow(d); d = dd ? dd.parent_id : null; }
+            // مدير الإدارة: مديره المباشر هو مدير الإدارة اللي فوقها
+            if (+e.is_manager) { var pd = hrDeptRow(d); d = pd ? pd.parent_id : null; }
+            while (d) { var f = (mgr[d] || []).filter(function (x) { return x !== e.id; }); if (f.length) { out[e.id] = f; return; } var dd = hrDeptRow(d); d = dd ? dd.parent_id : null; }
         });
         return out;
     }
+    function hrDirectManagers() { var s = hrManagerSets(), o = {}; Object.keys(s).forEach(function (k) { o[k] = s[k][0]; }); return o; }
     function hrRateableIds() {
         if (hrCan('hr_incentives') || hrCan('hr_rate_all')) return null;
-        var me = sessUser().employee_id, m = hrDirectManagers();
-        return me ? Object.keys(m).filter(function (k) { return m[k] === me; }).map(Number) : [];
+        var me = sessUser().employee_id, m = hrManagerSets();
+        return me ? Object.keys(m).filter(function (k) { return m[k].indexOf(me) >= 0; }).map(Number) : [];
     }
     A['hr.rate_list'] = function (p) {
         if (!hrCan('hr_incentives') && !hrCan('hr_rate') && !hrCan('hr_rate_all')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
