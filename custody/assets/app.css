@@ -559,3 +559,8 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .dc-sw { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #cfd5dc; margin: 0 2px; padding: 0; vertical-align: middle; cursor: pointer; }
 .dc-sw.on { box-shadow: 0 0 0 2px #1a1d23; }
 .dc-sw.auto { background: #fff; color: #1a1d23; font-size: 10px; line-height: 14px; }
+/* وظيفة جاري التعيين (لسه مالهاش موظف) */
+.org-person.vacancy { border-style: dashed; background: #fffaf0; }
+.org-person.vacancy .op-av { background: #fff; color: #c99a06; border: 1px dashed #c99a06; font-size: 13px; }
+.org-person .op-vac, .org-staff .os-vac small { color: #b7791f !important; font-weight: 700; }
+.org-staff .os-vac { border: 1px dashed #e8c77a; background: #fffaf0; margin-top: 3px; }

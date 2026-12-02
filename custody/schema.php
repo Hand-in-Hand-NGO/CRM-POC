@@ -117,6 +117,17 @@ return [
         created_at VARCHAR(19) NOT NULL
     ){TBL}",
 
+    // وظيفة جاري التعيين: مكان في الهيكل (إدارة + مسمى) لسه مالوش موظف. بتتشال أول ما حد يتعيّن عليها
+    "CREATE TABLE IF NOT EXISTS positions (
+        id {PK},
+        dept_id INT NOT NULL,
+        title VARCHAR(190) NOT NULL,
+        is_manager INT NOT NULL DEFAULT 0,
+        notes TEXT,
+        created_by INT,
+        created_at VARCHAR(19) NOT NULL
+    ){TBL}",
+
     "CREATE TABLE IF NOT EXISTS categories (
         id {PK},
         name VARCHAR(190) NOT NULL UNIQUE

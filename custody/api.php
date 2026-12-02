@@ -1415,6 +1415,12 @@ function handle($action)
             return hr_rates_save();
         case 'hr.hire':
             return hr_hire();
+
+        case 'hr.position_save':
+            return hr_position_save();
+
+        case 'hr.position_delete':
+            return hr_position_delete();
         case 'hr.leave_start':
             return hr_leave_start();
         case 'hr.leave_cancel':

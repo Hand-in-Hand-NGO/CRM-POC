@@ -127,7 +127,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 24;
+const SCHEMA_VERSION = 25;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -377,6 +377,12 @@ function install_schema(PDO $pdo, $driver)
         if ($v < 24) {
             // الإصدار 24: لون لكل إدارة في الهيكل التنظيمي (فاضي = لون تلقائي)
             $pdo->exec('ALTER TABLE departments ADD COLUMN color VARCHAR(16)');
+        }
+        if ($v < 25) {
+            // الإصدار 25: الوظائف اللي جاري التعيين عليها (وظيفة في الهيكل لسه مالهاش موظف)
+            $pk = $driver === 'mysql' ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+            $pdo->exec("CREATE TABLE IF NOT EXISTS positions (id $pk, dept_id INT NOT NULL, title VARCHAR(190) NOT NULL, is_manager INT NOT NULL DEFAULT 0,
+                notes TEXT, created_by INT, created_at VARCHAR(19) NOT NULL)");
         }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;

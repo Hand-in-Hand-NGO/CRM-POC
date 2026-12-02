@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v27';
+    var KEY = 'custody-demo-v28';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -112,6 +112,10 @@
         });
         db.seq.employees = 7;
         // نظام الـ HR: شجرة الإدارات والتسكين والمرتبات (بيانات تجريبية)
+        // وظائف جاري التعيين عليها (مكان في الهيكل لسه مالوش موظف)
+        db.positions = [{ id: 1, dept_id: 8, title: 'مدير خدمة العملاء', is_manager: 1, notes: '', created_at: now() }, { id: 2, dept_id: 4, title: 'مهندس تركيب', is_manager: 0, notes: '', created_at: now() },
+            { id: 3, dept_id: 4, title: 'مهندس تركيب', is_manager: 0, notes: '', created_at: now() }, { id: 4, dept_id: 10, title: 'أخصائي موارد بشرية', is_manager: 0, notes: '', created_at: now() }];
+        db.seq.positions = 4;
         db.depts = [[1, 'الإدارة العليا', null], [2, 'الإدارة', 1], [3, 'العمليات', 1], [4, 'الهندسة', 3], [5, 'المصنع', 3], [6, 'الصيانة', 3], [7, 'الزيارات', 3],
             [8, 'خدمة العملاء', 1], [9, 'الاستقبال', 2], [10, 'الموارد البشرية', 1]].map(function (d) { return { id: d[0], name: d[1], parent_id: d[2] }; });
         db.seq.depts = 10;
@@ -1255,6 +1259,7 @@
         var cust = hrCustody(), scope = teamDeptIds();
         var depts = DB.depts.filter(function (d) { return !scope || scope.indexOf(d.id) >= 0; }).map(function (d) { return { id: d.id, name: d.name, color: d.color || null, parent_id: scope && scope.indexOf(d.parent_id) < 0 ? null : d.parent_id }; });
         return { depts: depts, colors: DEPT_COLORS,
+            positions: (DB.positions || []).filter(function (x) { return !scope || scope.indexOf(x.dept_id) >= 0; }).slice().sort(function (a, b) { return b.is_manager - a.is_manager || a.id - b.id; }),
             warn_days: HR_WARN_DAYS,
             employees: DB.employees.filter(function (e) { return +e.active && (!scope || scope.indexOf(e.dept_id) >= 0); }).map(function (e) { return hrRowFull(e, cust); }).sort(function (a, b) { return b.is_manager - a.is_manager || a.name.localeCompare(b.name, 'ar'); }),
             former: DB.employees.filter(function (e) { return !scope && !+e.active; }).reverse().map(function (e) { return hrRowFull(e, cust); }),
@@ -1288,6 +1293,7 @@
         if (d.parent_id === null) fail('لا يمكن حذف أعلى الشجرة');
         if (DB.depts.some(function (x) { return x.parent_id === d.id; })) fail('هذه الإدارة تحتها أقسام. انقلها إلى إدارة أخرى أولًا');
         if (DB.employees.some(function (e) { return e.dept_id === d.id && +e.active; })) fail('هذه الإدارة بها موظفون. سكّنهم في إدارة أخرى أولًا');
+        if ((DB.positions || []).some(function (x) { return x.dept_id === d.id; })) fail('هذه الإدارة بها وظائف جاري التعيين عليها. احذفها أو انقلها أولًا');
         DB.employees.forEach(function (e) { if (e.dept_id === d.id) e.dept_id = null; });
         DB.depts = DB.depts.filter(function (x) { return x.id !== d.id; }); log('حذف إدارة', 'department', d.id, d.name);
         return { ok: true };
@@ -1328,17 +1334,37 @@
     A['hr.hire'] = function (p) {
         var name = str(p.name); if (name.length < 5) fail('اكتب اسم الموظف بالكامل');
         var nid = str(p.national_id, 32); if (nid && !/^\d{14}$/.test(nid)) fail('الرقم القومي 14 رقم');
-        var d = hrDeptRow(+p.dept_id); if (!d) fail('اختر الإدارة');
-        var title = str(p.title); if (!title) fail('اكتب المسمى الوظيفي');
+        // التعيين على وظيفة جاري التعيين عليها: الإدارة والمسمى منها
+        var pos = +p.position_id ? (DB.positions || []).filter(function (x) { return x.id === +p.position_id; })[0] : null;
+        if (+p.position_id && !pos) fail('هذه الوظيفة عُيّن عليها موظف بالفعل أو حُذفت، حدّث الصفحة');
+        var d = hrDeptRow(pos ? pos.dept_id : +p.dept_id); if (!d) fail('اختر الإدارة');
+        var title = pos ? pos.title : str(p.title); if (!title) fail('اكتب المسمى الوظيفي');
         var salary = null;
         if (p.salary !== undefined && p.salary !== '' && p.salary !== null) { if (!hrCan('hr_salary')) fail('ليست لديك صلاحية لهذا الإجراء', 403); if (!(+p.salary > 0)) fail('اكتب المرتب الشهري'); salary = Math.round(+p.salary * 100) / 100; }
         var code = str(p.code, 64); if (code && DB.employees.some(function (e) { return e.code === code; })) fail('كود الموظف مستخدم لموظف آخر');
         var hired = str(p.hire_date, 10) || today(), id = nextId('employees');
         DB.employees.push({ id: id, code: code, name: name, national_id: nid, department: d.name, job_title: title, branch: '', phone: str(p.phone, 32), email: '', active: 1, notes: '', created_at: now(),
-            dept_id: d.id, is_manager: 0, salary: salary, social_ins: null, health_ins: null, hire_date: hired, hr_status: 'نشط', hr_onboard: null, hr_offboard: null });
+            dept_id: d.id, is_manager: pos ? pos.is_manager : 0, salary: salary, social_ins: null, health_ins: null, hire_date: hired, hr_status: 'نشط', hr_onboard: null, hr_offboard: null });
+        if (pos) DB.positions = DB.positions.filter(function (x) { return x.id !== pos.id; });
         log('تعيين موظف', 'employee', id, name + ' — ' + title + ' — ' + d.name);
         // تسليم العهدة مش من هنا: بعد التعيين الموظف بيظهر في سيستم الأصول ويستلم من هناك
         return { employee_id: id };
+    };
+    // الوظائف جاري التعيين (نفس hr_position_save / hr_position_delete)
+    A['hr.position_save'] = function (p) {
+        var id = +p.id || 0, d = hrDeptRow(+p.dept_id); if (!d) fail('اختر الإدارة');
+        var title = str(p.title); if (!title) fail('اكتب المسمى الوظيفي');
+        var row = { dept_id: d.id, title: title, is_manager: +p.is_manager ? 1 : 0, notes: str(p.notes, 500) };
+        DB.positions = DB.positions || [];
+        if (id) { var o = DB.positions.filter(function (x) { return x.id === id; })[0]; if (!o) fail('الوظيفة غير موجودة، حدّث الصفحة', 404); $.extend(o, row); log('تعديل وظيفة جاري التعيين', 'department', d.id, title + ' — ' + d.name); return { id: id }; }
+        var n = row.is_manager ? 1 : Math.max(1, Math.min(50, parseInt(p.count, 10) || 1));
+        for (var i = 0; i < n; i++) { id = nextId('positions'); DB.positions.push($.extend({ id: id, created_at: now() }, row)); }
+        log('إضافة وظيفة جاري التعيين', 'department', d.id, title + (n > 1 ? ' × ' + n : '') + (row.is_manager ? ' (مدير الإدارة)' : '') + ' — ' + d.name);
+        return { id: id, count: n };
+    };
+    A['hr.position_delete'] = function (p) {
+        var o = (DB.positions || []).filter(function (x) { return x.id === +p.id; })[0]; if (!o) fail('الوظيفة غير موجودة، حدّث الصفحة', 404);
+        DB.positions = DB.positions.filter(function (x) { return x.id !== o.id; }); log('حذف وظيفة جاري التعيين', 'department', o.dept_id, o.title); return { ok: true };
     };
     A['hr.leave_start'] = function (p) {
         var e = byId('employees', p.employee_id); if (!e || !+e.active || e.hr_status !== 'نشط') fail('هذا الموظف ليس على رأس العمل أو بدأ إخلاء طرفه بالفعل');
@@ -1368,6 +1394,8 @@
         off.returned = DB.custody.filter(function (c) { return c.employee_id === e.id && c.returned_at && c.returned_at >= since; }).map(function (c) { return byId('items', c.item_id).code; });
         off.cert_no = 'EKH-' + year + '-' + pad(DB.employees.filter(function (x) { return x.hr_offboard && x.hr_offboard.cert_no && x.hr_offboard.cert_no.indexOf('EKH-' + year) === 0; }).length + 1, 4);
         off.left_at = now(); off.certified_by = sessUser().name;
+        // مكانه في الهيكل بيبقى وظيفة جاري التعيين عليها (لو اختار كده)
+        if ((p.vacate === undefined || +p.vacate) && e.dept_id) { DB.positions = DB.positions || []; DB.positions.push({ id: nextId('positions'), dept_id: e.dept_id, title: e.job_title || 'بدون مسمى', is_manager: e.is_manager ? 1 : 0, notes: 'بدلًا من ' + e.name, created_at: now() }); }
         e.hr_status = 'ترك العمل'; e.active = 0; e.is_manager = 0;
         DB.users.forEach(function (u) { if (u.employee_id === e.id) u.active = 0; });
         log('شهادة إخلاء طرف', 'employee', e.id, e.name + ' — ' + off.cert_no);
@@ -1600,7 +1628,7 @@
         'users.list': 'users', 'users.save': 'users', 'users.set_active': 'users', 'users.delete': 'users', 'log.list': 'log', 'types.list': 'settings', 'types.save': 'settings', 'types.delete': 'settings', 'types.reorder': 'settings',
         'employees.delete': 'hr_place', 'items.delete': 'delete', 'data.import_preview': 'excel', 'data.import_commit': 'excel',
         'employees.save': 'hr_place', 'items.save': 'edit', 'custody.assign': 'edit', 'custody.return': 'edit', 'custody.transfer': 'edit',
-        'hr.org': 'hr_view', 'hr.dept_save': 'hr_structure', 'hr.dept_delete': 'hr_structure', 'hr.place': 'hr_place', 'hr.rates_save': 'hr_settings', 'hr.hire': 'hr_hire',
+        'hr.org': 'hr_view', 'hr.dept_save': 'hr_structure', 'hr.dept_delete': 'hr_structure', 'hr.place': 'hr_place', 'hr.rates_save': 'hr_settings', 'hr.hire': 'hr_hire', 'hr.position_save': 'hr_hire', 'hr.position_delete': 'hr_hire',
         'hr.leave_start': 'hr_leave', 'hr.leave_cancel': 'hr_leave', 'hr.offboard_check': 'hr_leave', 'hr.certify': 'hr_leave',
         'hr.rate_list': 'login', 'hr.rate_save': 'login', 'hr.incentives_list': 'hr_incentives', 'hr.incentive_add': 'hr_incentives', 'hr.incentive_delete': 'hr_incentives', 'hr.bonus_save': 'hr_settings',
         'hr.profile': 'hr_view', 'hr.user_options': 'hr_view', 'hr.link_user': 'hr_place', 'hr.contract_save': 'hr_docs', 'hr.contract_delete': 'hr_docs', 'hr.doc_upload': 'hr_docs', 'hr.doc_delete': 'hr_docs', 'handovers.paper_upload': 'edit' };

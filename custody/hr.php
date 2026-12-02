@@ -204,6 +204,10 @@ function hr_org()
             return ['id' => (int)$d['id'], 'name' => $d['name'], 'parent_id' => $d['parent_id'] !== null ? (int)$d['parent_id'] : null, 'color' => $d['color'] ?: null];
         }, $depts),
         'colors' => DEPT_COLORS,
+        // الوظائف اللي جاري التعيين عليها (في نطاق المدير بس لو مدير)
+        'positions' => array_values(array_map(function ($p) {
+            return ['id' => (int)$p['id'], 'dept_id' => (int)$p['dept_id'], 'title' => $p['title'], 'is_manager' => (int)$p['is_manager'], 'notes' => (string)$p['notes'], 'created_at' => $p['created_at']];
+        }, array_filter(q_all('SELECT * FROM positions ORDER BY is_manager DESC, id'), function ($p) use ($scope) { return $scope === null || in_array((int)$p['dept_id'], $scope, true); }))),
         'employees' => array_map($map, $emps),
         // غير النشطين: اللي تركوا العمل أو اتوقفوا
         'former' => array_map($map, $former),
@@ -276,6 +280,9 @@ function hr_dept_delete()
     }
     if (q_val('SELECT COUNT(*) FROM employees WHERE dept_id = ? AND active = 1', [$d['id']])) {
         fail('هذه الإدارة بها موظفون. سكّنهم في إدارة أخرى أولًا');
+    }
+    if (q_val('SELECT COUNT(*) FROM positions WHERE dept_id = ?', [$d['id']])) {
+        fail('هذه الإدارة بها وظائف جاري التعيين عليها. احذفها أو انقلها أولًا');
     }
     q('UPDATE employees SET dept_id = NULL WHERE dept_id = ?', [$d['id']]);
     q('DELETE FROM departments WHERE id = ?', [$d['id']]);
@@ -387,11 +394,16 @@ function hr_hire()
     if ($nid !== '' && !preg_match('/^\d{14}$/', $nid)) {
         fail('الرقم القومي 14 رقم');
     }
-    $dept = hr_dept(in_int('dept_id'));
+    // التعيين على وظيفة جاري التعيين عليها: الإدارة والمسمى منها، والوظيفة بتتشال بعد التعيين
+    $pos = in_int('position_id') ? q_one('SELECT * FROM positions WHERE id = ?', [in_int('position_id')]) : null;
+    if (in_int('position_id') && !$pos) {
+        fail('هذه الوظيفة عُيّن عليها موظف بالفعل أو حُذفت، حدّث الصفحة');
+    }
+    $dept = hr_dept($pos ? (int)$pos['dept_id'] : in_int('dept_id'));
     if (!$dept) {
         fail('اختر الإدارة');
     }
-    $title = in_str('title');
+    $title = $pos ? $pos['title'] : in_str('title');
     if ($title === '') {
         fail('اكتب المسمى الوظيفي');
     }
@@ -411,8 +423,11 @@ function hr_hire()
     $id = insert('employees', [
         'code' => in_str('code', 64), 'name' => $name, 'national_id' => $nid, 'phone' => in_str('phone', 32), 'email' => in_str('email'),
         'dept_id' => (int)$dept['id'], 'department' => $dept['name'], 'job_title' => $title, 'salary' => $salary, 'hire_date' => $hired,
-        'hr_status' => 'نشط', 'active' => 1, 'created_at' => now(),
+        'hr_status' => 'نشط', 'active' => 1, 'created_at' => now(), 'is_manager' => $pos ? (int)$pos['is_manager'] : 0,
     ]);
+    if ($pos) {
+        q('DELETE FROM positions WHERE id = ?', [$pos['id']]);
+    }
     // حساب الدخول بيتعمل ويتربط بالموظف من «المستخدمين»
     log_activity('تعيين موظف', 'employee', $id, $name . ' — ' . $title . ' — ' . $dept['name']);
     // تسليم العهدة مش من هنا: بعد التعيين الموظف بيظهر في سيستم الأصول ويستلم من هناك
@@ -497,6 +512,11 @@ function hr_certify()
     $off['certified_by'] = current_user()['name'];
     db()->beginTransaction();
     update('employees', $e['id'], ['hr_status' => 'ترك العمل', 'active' => 0, 'is_manager' => 0, 'hr_offboard' => json_encode($off, JSON_UNESCAPED_UNICODE)]);
+    // مكانه في الهيكل بيبقى وظيفة جاري التعيين عليها (لو اختار كده)
+    if (in('vacate', 1) && $e['dept_id']) {
+        insert('positions', ['dept_id' => (int)$e['dept_id'], 'title' => (string)$e['job_title'] ?: 'بدون مسمى', 'is_manager' => (int)$e['is_manager'],
+            'notes' => 'بدلًا من ' . $e['name'], 'created_by' => current_user()['id'], 'created_at' => now()]);
+    }
     // حساب "عهدتي" بتاعه بيتقفل
     q('UPDATE users SET active = 0 WHERE employee_id = ?', [$e['id']]);
     log_activity('شهادة إخلاء طرف', 'employee', $e['id'], $e['name'] . ' — ' . $off['cert_no']);
@@ -984,4 +1004,50 @@ function hr_export_csv()
     }
     log_activity('تصدير موظفين Excel', null, null, ($deptNames[$dept] ?? '') . ' — ' . count($rows) . ' موظف');
     csv_out('employees-hr-' . today() . '.csv', $heads, $rows);
+}
+
+// ---------------------------------------------------------------- الوظائف اللي جاري التعيين عليها
+// إضافة وظيفة في الهيكل لسه مالهاش موظف (منفصلة عن تعيين موظف). count = عدد الوظائف بنفس المسمى
+function hr_position_save()
+{
+    need('hr_hire');
+    $id = in_int('id');
+    $dept = hr_dept(in_int('dept_id'));
+    if (!$dept) {
+        fail('اختر الإدارة');
+    }
+    $title = in_str('title');
+    if ($title === '') {
+        fail('اكتب المسمى الوظيفي');
+    }
+    $row = ['dept_id' => (int)$dept['id'], 'title' => $title, 'is_manager' => in('is_manager') ? 1 : 0, 'notes' => in_str('notes', 500)];
+    if ($id) {
+        if (!q_val('SELECT id FROM positions WHERE id = ?', [$id])) {
+            fail('الوظيفة غير موجودة، حدّث الصفحة', 404);
+        }
+        update('positions', $id, $row);
+        log_activity('تعديل وظيفة جاري التعيين', 'department', $dept['id'], $title . ' — ' . $dept['name']);
+        return ['id' => $id];
+    }
+    $count = max(1, min(50, (int)in('count', 1)));
+    if ($row['is_manager']) {
+        $count = 1;
+    }
+    for ($i = 0; $i < $count; $i++) {
+        $id = insert('positions', $row + ['created_by' => current_user()['id'], 'created_at' => now()]);
+    }
+    log_activity('إضافة وظيفة جاري التعيين', 'department', $dept['id'], $title . ($count > 1 ? ' × ' . $count : '') . ($row['is_manager'] ? ' (مدير الإدارة)' : '') . ' — ' . $dept['name']);
+    return ['id' => $id, 'count' => $count];
+}
+
+function hr_position_delete()
+{
+    need('hr_hire');
+    $p = q_one('SELECT * FROM positions WHERE id = ?', [in_int('id')]);
+    if (!$p) {
+        fail('الوظيفة غير موجودة، حدّث الصفحة', 404);
+    }
+    q('DELETE FROM positions WHERE id = ?', [$p['id']]);
+    log_activity('حذف وظيفة جاري التعيين', 'department', $p['dept_id'], $p['title']);
+    return ['ok' => true];
 }
