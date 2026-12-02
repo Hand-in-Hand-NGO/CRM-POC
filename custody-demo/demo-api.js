@@ -249,10 +249,20 @@
 
     var DB = null;
     // لو المتصفح مش سامح بالتخزين (زي العرض جوه تطبيق أو iframe محمي) البيانات بتفضل في الذاكرة طول ما الصفحة مفتوحة
+    // كروم بيعتبر كل الملفات المفتوحة من الجهاز موقع واحد بمساحة تخزين صغيرة: نشيل بيانات النسخ التجريبية القديمة علشان المساحة ماتتملاش
+    (function () {
+        try {
+            for (var i = localStorage.length - 1; i >= 0; i--) {
+                var k = localStorage.key(i);
+                if (k && k.indexOf('custody-demo-v') === 0 && k !== KEY && k.indexOf(KEY + '-') !== 0) localStorage.removeItem(k);
+            }
+        } catch (e) { }
+    })();
     var STORAGE_OK = (function () { try { localStorage.setItem('__demo_t', '1'); localStorage.removeItem('__demo_t'); return true; } catch (e) { return false; } })();
-    function load() { var d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) { d = null; } if (d) DB = d; else if (!DB) seed(); rebuildTypes(); }
+    function load() { var d = null; if (STORAGE_OK || !DB) { try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) { d = null; } } if (d && (STORAGE_OK || !DB)) DB = d; else if (!DB) seed(); rebuildTypes(); }
     function rebuildTypes() { TYPES = {}; DB.types.forEach(function (t) { TYPES[t.key] = t.def; }); }
-    function save() { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { /* التخزين غير متاح: تبقى البيانات في الذاكرة */ } }
+    // لو الحفظ فشل (التخزين ممنوع أو المساحة خلصت) بنكمل بالبيانات اللي في الذاكرة ومن غير reload، علشان مفيش حاجة تضيع
+    function save() { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { STORAGE_OK = false; } }
     function nextId(t) { DB.seq[t] = (DB.seq[t] || 0) + 1; return DB.seq[t]; }
     function byId(t, id) { id = +id; for (var i = 0; i < DB[t].length; i++) if (DB[t][i].id === id) return DB[t][i]; return null; }
     function log(action, entity, id, details, anon) {
@@ -1853,8 +1863,8 @@
         },
         reset: function () { try { localStorage.removeItem(KEY); } catch (e) { } DB = null; seed(); location.hash = ''; DEMO.reload(); },
         // إعادة تحميل: لو التخزين شغال بنعمل reload عادي، ولو لأ بندخل النظام من جديد من غير ما الصفحة تتمسح من الذاكرة
-        reload: function () {
-            if (STORAGE_OK) { location.reload(); return; }
+        reload: function (soft) {
+            if (STORAGE_OK && !soft) { location.reload(); return; }
             $('#modal').modal('hide');
             if (window.__appBoot) window.__appBoot().then(function () { $(document).trigger('demo:reloaded'); });
         },
@@ -1864,7 +1874,7 @@
             var u = byId('users', uid); if (!u || !+u.active) return;
             var page = location.hash;
             DB.sess = { uid: u.id, imp: null, imp_started: null, ended: null }; save();
-            location.hash = page; DEMO.reload();
+            location.hash = page; DEMO.reload(true);
         },
         personas: function () {
             load();
