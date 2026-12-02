@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v31';
+    var KEY = 'custody-demo-v32';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -38,10 +38,7 @@
         hr_hire: { section: 'hr', label: 'تعيين موظفين وإجراءات التعيين' },
         hr_leave: { section: 'hr', label: 'إنهاء الخدمة وإخلاء الطرف' },
         hr_docs: { section: 'hr', label: 'ملف الموظف: العقود والأوراق (عرض ورفع)' },
-        hr_incentives: { section: 'hr', label: 'الحوافز الشهرية والبونس: إضافة الحوافز، وتقييم أي موظف (تتطلب عرض المرتبات)' },
         hr_export: { section: 'hr', label: 'تصدير بيانات الموظفين Excel (من الهيكل التنظيمي)' },
-        hr_rate_all: { section: 'hr', label: 'تقييم أي موظف (الـ HR): نسبة التقييم السنوي لكل الموظفين' },
-        hr_rate: { section: 'hr', label: 'تقييم فريقي: يقيّم مدير الإدارة الموظفين التابعين له (يجب أن يكون الحساب مرتبطًا بالموظف المدير)' },
         hr_settings: { section: 'hr', label: 'إعدادات التأمينات' }
     };
     var DEPT_COLORS = ['#0093e9', '#31c860', '#ff6a00', '#7b5ea7', '#f96a74', '#13a8a8', '#c99a06', '#5a6b7b', '#e91e63', '#3f51b5'];
@@ -49,7 +46,7 @@
     var HR_SUBPERMS = ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export', 'hr_settings'];
     var MAINT_STATUSES = { 'new': 'جديد', in_progress: 'جاري التنفيذ', done: 'تم الإصلاح', rejected: 'مرفوض' };
     // نسخة من غير فلوس في الـ HR (نفس 'hr_money' => false): صلاحيات الفلوس مش موجودة لأي حد
-    var HR_MONEY = false, HR_MONEY_PERMS = ['hr_salary', 'hr_incentives', 'hr_settings'];
+    var HR_MONEY = false, HR_MONEY_PERMS = ['hr_salary', 'hr_settings'];
     function permsAvailable() { var o = {}; Object.keys(PERMS).forEach(function (k) { if (HR_MONEY || HR_MONEY_PERMS.indexOf(k) < 0) o[k] = PERMS[k]; }); return o; }
     function userPerms(u) {
         if (u.role === 'admin') return Object.keys(permsAvailable());
@@ -136,15 +133,6 @@
             hr_offboard: { reason: 'استقالة', last_day: today(-60), checks: { account: true, handover: true, settlement: true }, started_at: today(-75) + ' 10:00:00', returned: [], cert_no: 'EKH-' + today().slice(0, 4) + '-0001', left_at: today(-60) + ' 15:00:00' } });
         db.seq.employees = 12;
         db.employees[7].social_ins = 2600;   // مثال: مبلغ تأمين متحدد للموظف بدل النسبة
-        // التقييم السنوي (نسبة البونس) والحوافز الشهرية
-        db.hr_bonus = { months: 2 };
-        var Y = +today().slice(0, 4), M = today().slice(0, 7);
-        db.evals = [[1, Y, 90, 'أداء ممتاز في التركيبات'], [2, Y, 75, ''], [4, Y, 100, 'تجاوزت المستهدف'], [7, Y, 85, ''], [1, Y - 1, 80, ''], [4, Y - 1, 95, '']]
-            .map(function (v, i) { return { id: i + 1, employee_id: v[0], year: v[1], pct: v[2], notes: v[3], rated_by: v[0] === 7 ? 1 : 10, rated_at: (v[1] === Y ? today(-3) : (Y - 1) + '-12-20') + ' 12:00:00' }; });
-        db.seq.evals = db.evals.length;
-        db.incentives = [[4, M, 1500, 'تحقيق مستهدف الزيارات'], [1, M, 1000, 'عمل إضافي في التركيبات'], [6, M, 500, 'تغطية وردية'], [4, addMonths(M + '-01', -1).slice(0, 7), 1200, 'تحقيق المستهدف']]
-            .map(function (v, i) { return { id: i + 1, employee_id: v[0], month: v[1], amount: v[2], reason: v[3], created_by: 4, created_at: today(-2) + ' 10:00:00' }; });
-        db.seq.incentives = db.incentives.length;
         // العقود: أول عقد وتجديداته (عقد قرب يخلص، وعقد خلص، وعقد غير محدد المدة)
         db.emp_contracts = []; db.emp_docs = []; db.seq.emp_contracts = 0; db.seq.emp_docs = 0;
         var C = function (emp, start, end, notes) {
@@ -590,8 +578,7 @@
         var srt = function (k) { return function (a, b) { return b[k] - a[k]; }; };
         return {
             items_total: DB.items.length, by_status: by,
-            active_value: active.reduce(function (s, c) { return s + (+byId('items', c.item_id).value || 0); }, 0),
-            employees_with_custody: distinct(active, 'employee_id').length,
+            assets_value: DB.items.filter(function (i) { return i.status !== ST_SCRAP && i.status !== ST_LOST; }).reduce(function (s, i) { return s + (+i.value || 0); }, 0),
             maint_new: DB.maint.filter(function (m) { return m.status === 'new'; }).length,
             life: DB.items.reduce(function (n, i) { var l = lifeInfo(i); if (l.life_alert) n[l.life_state]++; return n; }, { soon: 0, expired: 0 }),
             pending_ack: DB.handovers.filter(function (h) { return h.type === 'out' && ackOk(h.ack_at, h.paper_scan_id, 'pending'); }).length,
@@ -825,13 +812,13 @@
             var list = (p.status === 'inactive' ? org.former : p.status === 'all' ? org.employees.concat(org.former) : org.employees).filter(function (e) { return ids.indexOf(e.dept_id) >= 0; });
             var mg = hrDirectManagers(), st = { none: 'لا يوجد عقد', open: 'غير محدد المدة', ok: 'ساري', soon: 'قارب على الانتهاء', expired: 'منتهٍ' }, money = hrCan('hr_salary');
             var heads = ['الكود', 'الموظف', 'الإدارة', 'المسمى الوظيفي', 'مدير الإدارة', 'المدير المباشر', 'تاريخ التعيين', 'حالة العقد', 'نهاية العقد', 'مرات التجديد', 'الحالة', 'حساب الدخول', 'العهدة', 'الموبايل', 'الرقم القومي'];
-            if (money) heads = heads.concat(['المرتب', 'تأمين اجتماعي', 'تأمين صحي', 'حوافز الشهر', 'البونس السنوي', 'التكلفة الشهرية']);
+            if (money) heads = heads.concat(['المرتب', 'تأمين اجتماعي', 'تأمين صحي', 'التكلفة الشهرية']);
             log('تصدير موظفين Excel', null, null, hrDeptRow(dept).name + ' — ' + list.length + ' موظف');
             return csv('employees-hr-' + today() + '.csv', heads, list.map(function (e) {
                 var c = e.contract, m = mg[e.id] ? byId('employees', mg[e.id]) : null, d = hrDeptRow(e.dept_id);
                 var row = [e.code, e.name, d ? d.name : '', e.title, e.is_manager ? 'نعم' : '', m ? m.name : '', e.hire_date, st[c.state], c.end_date, c.count ? c.renewals : '', e.hr_status, e.username || '',
                     e.items.map(function (i) { return i.code + ' (' + i.status + ')'; }).join('، '), e.phone, e.national_id];
-                return money ? row.concat([e.salary, e.social, e.health, e.incentives_month, e.bonus, e.total]) : row;
+                return money ? row.concat([e.salary, e.social, e.health, e.total]) : row;
             }));
         }
         if (p.what === 'users') {
@@ -1242,18 +1229,9 @@
     function hrRow(e, cust) {
         var row = { id: e.id, code: e.code, name: e.name, title: e.job_title || '', dept_id: e.dept_id || null, is_manager: e.is_manager ? 1 : 0, hire_date: e.hire_date, hr_status: e.hr_status, active: e.active,
             phone: e.phone, national_id: e.national_id, offboard: e.hr_offboard || {}, items: cust[e.id] || [] };
-        var Yn = +today().slice(0, 4), ev = (DB.evals || []).filter(function (v) { return v.employee_id === e.id && v.year === Yn; })[0];
-        row.eval_pct = ev ? +ev.pct : null;
         if (hrCan('hr_salary')) {
             var r = DB.hr_rates, sal = +e.salary || 0, so = e.social_ins != null ? +e.social_ins : Math.round(sal * r.social) / 100, he = e.health_ins != null ? +e.health_ins : Math.round(sal * r.health) / 100;
-            $.extend(row, { salary: sal, social: so, health: he, social_custom: e.social_ins != null, health_custom: e.health_ins != null, social_ins: e.social_ins != null ? +e.social_ins : null, health_ins: e.health_ins != null ? +e.health_ins : null, total: Math.round((sal + so + he) * 100) / 100 });
-            var Mn = today().slice(0, 7), months = (DB.hr_bonus || {}).months || 2;
-            var inc = (DB.incentives || []).filter(function (i) { return i.employee_id === e.id && i.month === Mn; }).reduce(function (a, i) { return a + (+i.amount); }, 0);
-            var incY = (DB.incentives || []).filter(function (i) { return i.employee_id === e.id && i.month.slice(0, 4) === String(Yn); }).reduce(function (a, i) { return a + (+i.amount); }, 0);
-            var bmax = Math.round(sal * months * 100) / 100, bonus = row.eval_pct === null ? bmax : Math.round(bmax * row.eval_pct) / 100;
-            $.extend(row, { incentives_month: inc, incentives_year: incY, bonus_max: bmax, bonus: bonus, bonus_estimated: row.eval_pct === null, bonus_monthly: Math.round(bonus / 12 * 100) / 100, base_total: row.total });
-            row.total = Math.round((row.total + inc + bonus / 12) * 100) / 100;
-            row.annual_total = Math.round(((sal + so + he) * 12 + incY + bonus) * 100) / 100;
+            $.extend(row, { salary: sal, social: so, health: he, social_custom: e.social_ins != null, health_custom: e.health_ins != null, social_ins: e.social_ins != null ? +e.social_ins : null, health_ins: e.health_ins != null ? +e.health_ins : null, total: Math.round((sal + so + he) * 100) / 100, annual_total: Math.round((sal + so + he) * 12 * 100) / 100 });
         }
         return row;
     }
@@ -1265,7 +1243,7 @@
             warn_days: HR_WARN_DAYS,
             employees: DB.employees.filter(function (e) { return +e.active && (!scope || scope.indexOf(e.dept_id) >= 0); }).map(function (e) { return hrRowFull(e, cust); }).sort(function (a, b) { return b.is_manager - a.is_manager || a.name.localeCompare(b.name, 'ar'); }),
             former: DB.employees.filter(function (e) { return !scope && !+e.active; }).reverse().map(function (e) { return hrRowFull(e, cust); }),
-            rates: hrCan('hr_salary') ? $.extend({}, DB.hr_rates) : null, bonus_months: (DB.hr_bonus || {}).months || 2, month: today().slice(0, 7), year: +today().slice(0, 4), offboard: HR_OFFBOARD, reasons: hrReasons() };
+            rates: hrCan('hr_salary') ? $.extend({}, DB.hr_rates) : null, month: today().slice(0, 7), year: +today().slice(0, 4), offboard: HR_OFFBOARD, reasons: hrReasons() };
     };
     A['hr.dept_save'] = function (p) {
         var id = +p.id || 0, name = String(p.name || '').trim().slice(0, 100), old = id ? hrDeptRow(id) : null, parent = +p.parent_id || null;
@@ -1466,11 +1444,6 @@
             return { id: c.id, item_id: it.id, assigned_at: c.assigned_at, returned_at: c.returned_at || null, out_handover_id: c.out_handover_id, in_handover_id: c.in_handover_id || null, return_status: c.return_status || null,
                 code: it.code, name: it.name, type: it.type, status: it.status, out_doc_no: ho ? ho.doc_no : '', out_signed_on: ho ? ho.paper_signed_on : null, in_doc_no: hi ? hi.doc_no : null, in_signed_on: hi ? hi.paper_signed_on : null, pending_return: pendingReturn(c) ? 1 : 0 };
         }).sort(function (a, b) { return a.assigned_at < b.assigned_at ? 1 : a.assigned_at > b.assigned_at ? -1 : b.id - a.id; });
-        var bm = (DB.hr_bonus || {}).months || 2;
-        row.evaluations = (DB.evals || []).filter(function (v) { return v.employee_id === e.id; }).sort(function (a, b) { return b.year - a.year; }).map(function (v) {
-            var o = { year: v.year, pct: v.pct, notes: v.notes, rated_at: v.rated_at, rated_by_name: userName(v.rated_by) }; if (hrCan('hr_salary')) o.bonus = Math.round((+e.salary || 0) * bm * v.pct) / 100; return o; });
-        if (hrCan('hr_salary')) row.incentives = (DB.incentives || []).filter(function (i) { return i.employee_id === e.id; }).sort(function (a, b) { return a.month < b.month ? 1 : a.month > b.month ? -1 : b.id - a.id; })
-            .map(function (i) { return { id: i.id, month: i.month, amount: i.amount, reason: i.reason, created_at: i.created_at, created_by_name: userName(i.created_by) }; });
         row.log = DB.log.filter(function (l) { return l.entity === 'employee' && l.entity_id === e.id; }).slice(0, 40).map(function (l) { return { created_at: l.created_at, action: l.action, details: l.details, user_name: userName(l.user_id) }; });
         return { employee: row, doc_kinds: HR_DOC_KINDS, required_docs: HR_REQUIRED_DOCS, warn_days: HR_WARN_DAYS };
     };
@@ -1569,66 +1542,6 @@
         return out;
     }
     function hrDirectManagers() { var s = hrManagerSets(), o = {}; Object.keys(s).forEach(function (k) { o[k] = s[k][0]; }); return o; }
-    function hrRateableIds() {
-        if (hrCan('hr_incentives') || hrCan('hr_rate_all')) return null;
-        var me = sessUser().employee_id, m = hrManagerSets();
-        return me ? Object.keys(m).filter(function (k) { return m[k].indexOf(me) >= 0; }).map(Number) : [];
-    }
-    A['hr.rate_list'] = function (p) {
-        if (!hrCan('hr_incentives') && !hrCan('hr_rate') && !hrCan('hr_rate_all')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
-        var year = +p.year || +today().slice(0, 4), ids = hrRateableIds(), mg = hrDirectManagers(), months = (DB.hr_bonus || {}).months || 2, me = sessUser();
-        var rows = DB.employees.filter(function (e) { return +e.active && e.dept_id && e.hr_status !== 'ترك العمل' && (ids === null || ids.indexOf(e.id) >= 0); })
-            .sort(function (a, b) { return a.name.localeCompare(b.name, 'ar'); }).map(function (e) {
-                var v = (DB.evals || []).filter(function (x) { return x.employee_id === e.id && x.year === year; })[0], d = hrDeptRow(e.dept_id), m = mg[e.id] ? byId('employees', mg[e.id]) : null;
-                var row = { id: e.id, name: e.name, title: e.job_title, dept: d ? d.name : '', manager: m ? m.name : '', pct: v ? +v.pct : null, notes: v ? v.notes : '', rated_by_name: v ? userName(v.rated_by) : null, rated_at: v ? v.rated_at : null };
-                if (hrCan('hr_salary')) { row.salary = +e.salary || 0; row.bonus_max = Math.round(row.salary * months * 100) / 100; row.bonus = v ? Math.round(row.bonus_max * v.pct) / 100 : null; }
-                return row;
-            });
-        return { year: year, bonus_months: months, rows: rows, scope: ids === null ? 'all' : 'team', manager_name: ids !== null && me.employee_id ? byId('employees', me.employee_id).name : null, linked: !!me.employee_id };
-    };
-    A['hr.rate_save'] = function (p) {
-        if (!hrCan('hr_incentives') && !hrCan('hr_rate') && !hrCan('hr_rate_all')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
-        var e = byId('employees', p.employee_id); if (!e) fail('الموظف غير موجود', 404);
-        var ids = hrRateableIds(); if (ids !== null && ids.indexOf(e.id) < 0) fail('هذا الموظف ليس من فريقك المباشر، ولا يمكنك تقييمه');
-        var year = +p.year || +today().slice(0, 4), old = (DB.evals || []).filter(function (x) { return x.employee_id === e.id && x.year === year; })[0];
-        if (p.pct === '' || p.pct === null || p.pct === undefined) { DB.evals = DB.evals.filter(function (x) { return x !== old; }); log('حذف تقييم', 'employee', e.id, e.name + ' — ' + year); return { ok: true }; }
-        var pct = +p.pct; if (isNaN(pct) || pct < 0 || pct > 100) fail('التقييم نسبة من 0 إلى 100');
-        pct = Math.round(pct * 100) / 100;
-        var was = old ? old.pct : null;
-        if (old) $.extend(old, { pct: pct, notes: str(p.notes, 1000), rated_by: sessUser().id, rated_at: now() });
-        else DB.evals.push({ id: nextId('evals'), employee_id: e.id, year: year, pct: pct, notes: str(p.notes, 1000), rated_by: sessUser().id, rated_at: now() });
-        log('تقييم موظف', 'employee', e.id, e.name + ' — ' + year + ': ' + pct + '%' + (was !== null ? ' (كان ' + was + '%)' : ''));
-        return { ok: true };
-    };
-    A['hr.incentives_list'] = function (p) {
-        var month = /^\d{4}-\d{2}$/.test(p.month || '') ? p.month : today().slice(0, 7);
-        return { month: month,
-            items: (DB.incentives || []).filter(function (i) { return i.month === month; }).slice().reverse().map(function (i) {
-                var e = byId('employees', i.employee_id), d = e && hrDeptRow(e.dept_id);
-                return { id: i.id, employee_id: i.employee_id, month: i.month, amount: i.amount, reason: i.reason, created_at: i.created_at, employee_name: e ? e.name : '', title: e ? e.job_title : '', dept: d ? d.name : '', created_by_name: userName(i.created_by) };
-            }),
-            employees: DB.employees.filter(function (e) { return +e.active && e.dept_id; }).sort(function (a, b) { return a.name.localeCompare(b.name, 'ar'); }).map(function (e) { var d = hrDeptRow(e.dept_id); return { id: e.id, name: e.name, title: e.job_title, dept: d ? d.name : '' }; }) };
-    };
-    A['hr.incentive_add'] = function (p) {
-        var e = byId('employees', p.employee_id); if (!e || !+e.active) fail('هذا الموظف موقوف أو ترك العمل');
-        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(p.month || '')) fail('اختر الشهر');
-        var amount = +p.amount; if (!(amount > 0)) fail('اكتب مبلغ الحافز');
-        var reason = str(p.reason); if (!reason) fail('اكتب سبب الحافز');
-        var id = nextId('incentives'); DB.incentives.push({ id: id, employee_id: e.id, month: p.month, amount: Math.round(amount * 100) / 100, reason: reason, created_by: sessUser().id, created_at: now() });
-        log('حافز شهري', 'employee', e.id, e.name + ' — ' + p.month + ' — ' + amount + ' ج.م — ' + reason);
-        return { id: id };
-    };
-    A['hr.incentive_delete'] = function (p) {
-        var i = (DB.incentives || []).filter(function (x) { return x.id === +p.id; })[0]; if (!i) fail('الحافز غير موجود', 404);
-        DB.incentives = DB.incentives.filter(function (x) { return x !== i; });
-        log('حذف حافز', 'employee', i.employee_id, byId('employees', i.employee_id).name + ' — ' + i.month + ' — ' + i.amount + ' ج.م');
-        return { ok: true };
-    };
-    A['hr.bonus_save'] = function (p) {
-        var m = +p.months; if (isNaN(m) || m < 0 || m > 24 || p.months === '') fail('عدد شهور البونس من 0 إلى 24');
-        DB.hr_bonus = { months: Math.round(m * 100) / 100 }; log('تعديل البونس السنوي', null, null, DB.hr_bonus.months + ' شهر من المرتب × نسبة التقييم');
-        return { ok: true };
-    };
 
     // صلاحيات نفس need() في api.php
     var PUBLIC = { 'auth.me': 1, 'auth.session': 1, 'auth.login': 1, 'auth.logout': 1, 'auth.stop_impersonation': 1 };
@@ -1640,7 +1553,6 @@
         'employees.save': 'hr_place', 'items.save': 'edit', 'custody.assign': 'edit', 'custody.return': 'edit', 'custody.transfer': 'edit',
         'hr.org': 'hr_view', 'hr.dept_save': 'hr_structure', 'hr.dept_delete': 'hr_structure', 'hr.place': 'hr_place', 'hr.rates_save': 'hr_settings', 'hr.hire': 'hr_hire', 'hr.position_save': 'hr_hire', 'hr.reasons_save': 'hr_leave', 'hr.position_delete': 'hr_hire',
         'hr.leave_start': 'hr_leave', 'hr.leave_cancel': 'hr_leave', 'hr.offboard_check': 'hr_leave', 'hr.certify': 'hr_leave',
-        'hr.rate_list': 'login', 'hr.rate_save': 'login', 'hr.incentives_list': 'hr_incentives', 'hr.incentive_add': 'hr_incentives', 'hr.incentive_delete': 'hr_incentives', 'hr.bonus_save': 'hr_settings',
         'hr.profile': 'hr_view', 'hr.user_options': 'hr_view', 'hr.link_user': 'hr_place', 'hr.contract_save': 'hr_docs', 'hr.contract_delete': 'hr_docs', 'hr.doc_upload': 'hr_docs', 'hr.doc_delete': 'hr_docs', 'handovers.paper_upload': 'edit' };
     function need(action) {
         if (PUBLIC[action]) return;

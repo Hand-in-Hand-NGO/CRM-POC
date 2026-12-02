@@ -66,6 +66,7 @@ select.form-control { padding-top: 2px; padding-bottom: 2px; }
 
 /* ---------- dashboard ---------- */
 .vs-kpi-grid.kpi-6 { grid-template-columns: repeat(4, 1fr); grid-auto-flow: row dense; }
+.vs-kpi-grid.kpi-6 > .vs-kpi:last-child { grid-column: span 2; }  /* قيمة الأصول عريضة علشان الصفين يتقفلوا */
 a.vs-kpi { color: var(--vs-text); text-decoration: none; transition: border-color .15s; }
 a.vs-kpi:hover { border-color: var(--vs-accent); }
 .vs-kpi .lbl .fa { color: var(--vs-text-faint); }

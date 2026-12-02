@@ -1040,8 +1040,8 @@ function handle($action)
             return [
                 'items_total' => array_sum($byStatus),
                 'by_status' => $byStatus,
-                'active_value' => (float)q_val('SELECT COALESCE(SUM(i.value),0) FROM custody c JOIN items i ON i.id = c.item_id WHERE c.in_handover_id IS NULL'),
-                'employees_with_custody' => (int)q_val('SELECT COUNT(DISTINCT employee_id) FROM custody WHERE in_handover_id IS NULL'),
+                // قيمة كل الأصول الموجودة (مع الموظفين أو في المخزن أو الصيانة)، من غير الهالك والمفقود
+                'assets_value' => (float)q_val('SELECT COALESCE(SUM(value),0) FROM items WHERE status NOT IN (?, ?)', [ST_SCRAP, ST_LOST]),
                 'life' => (function () {
                     $n = ['soon' => 0, 'expired' => 0];
                     foreach (q_all('SELECT id, type, purchase_date, created_at, value, status, useful_life_months FROM items') as $r) {
@@ -1432,18 +1432,6 @@ function handle($action)
             return hr_offboard_check();
         case 'hr.certify':
             return hr_certify();
-        case 'hr.rate_list':
-            return hr_rate_list();
-        case 'hr.rate_save':
-            return hr_rate_save();
-        case 'hr.incentives_list':
-            return hr_incentives_list();
-        case 'hr.incentive_add':
-            return hr_incentive_add();
-        case 'hr.incentive_delete':
-            return hr_incentive_delete();
-        case 'hr.bonus_save':
-            return hr_bonus_save();
         case 'hr.profile':
             return hr_profile();
         case 'hr.user_options':
@@ -1624,7 +1612,7 @@ try {
             fail('انتهت صلاحية الصفحة، أعد تحميلها', 419);
         }
     } elseif (!in_array($action, ['auth.me', 'auth.session', 'dashboard', 'lookups', 'employees.list', 'employees.get', 'items.list', 'items.get', 'items.status_counts',
-        'custody.list', 'handovers.list', 'handovers.get', 'users.list', 'log.list', 'export', 'items.ref_options', 'types.list', 'my.custody', 'maint.list', 'users.employee_options', 'hr.org', 'hr.profile', 'hr.rate_list', 'hr.incentives_list', 'hr.user_options', 'hr.file', 'handovers.scan_file', 'sync.version',
+        'custody.list', 'handovers.list', 'handovers.get', 'users.list', 'log.list', 'export', 'items.ref_options', 'types.list', 'my.custody', 'maint.list', 'users.employee_options', 'hr.org', 'hr.profile', 'hr.user_options', 'hr.file', 'handovers.scan_file', 'sync.version',
         'data.export', 'data.template', 'data.import_report'], true)) {
         fail('طريقة الطلب غير مسموحة', 405);
     }

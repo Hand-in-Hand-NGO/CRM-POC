@@ -53,16 +53,13 @@ const PERMS = [
     'hr_hire' => ['section' => 'hr', 'label' => 'تعيين موظفين وإجراءات التعيين'],
     'hr_leave' => ['section' => 'hr', 'label' => 'إنهاء الخدمة وإخلاء الطرف'],
     'hr_docs' => ['section' => 'hr', 'label' => 'ملف الموظف: العقود والأوراق (عرض ورفع)'],
-    'hr_incentives' => ['section' => 'hr', 'label' => 'الحوافز الشهرية والبونس: إضافة الحوافز، وتقييم أي موظف (تتطلب عرض المرتبات)'],
     'hr_export' => ['section' => 'hr', 'label' => 'تصدير بيانات الموظفين Excel (من الهيكل التنظيمي)'],
-    'hr_rate_all' => ['section' => 'hr', 'label' => 'تقييم أي موظف (الـ HR): نسبة التقييم السنوي لكل الموظفين'],
-    'hr_rate' => ['section' => 'hr', 'label' => 'تقييم فريقي: يقيّم مدير الإدارة الموظفين التابعين له (يجب أن يكون الحساب مرتبطًا بالموظف المدير)'],
     'hr_settings' => ['section' => 'hr', 'label' => 'إعدادات التأمينات'],
 ];
 // صلاحيات الفلوس في الـ HR: بتختفي خالص لو 'hr_money' مقفول
 // ألوان الإدارات في شجرة الهيكل التنظيمي
 const DEPT_COLORS = ['#0093e9', '#31c860', '#ff6a00', '#7b5ea7', '#f96a74', '#13a8a8', '#c99a06', '#5a6b7b', '#e91e63', '#3f51b5'];
-const HR_MONEY_PERMS = ['hr_salary', 'hr_incentives', 'hr_settings'];
+const HR_MONEY_PERMS = ['hr_salary', 'hr_settings'];
 
 function hr_money()
 {
@@ -686,10 +683,6 @@ function user_perms(array $u)
     // وصلاحيات الـ HR محتاجة الدخول على نظام الـ HR
     if (!in_array('hr_view', $p, true)) {
         $p = array_values(array_diff($p, ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export', 'hr_settings']));
-    }
-    // الحوافز والبونس فيها مبالغ، فمحتاجة عرض المرتبات. و"تقييم فريقي" لوحدها (المدير ممكن مايشوفش باقي الـ HR)
-    if (!in_array('hr_salary', $p, true)) {
-        $p = array_values(array_diff($p, ['hr_incentives']));
     }
     if (!hr_money()) {
         $p = array_values(array_diff($p, HR_MONEY_PERMS));

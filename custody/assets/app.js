@@ -72,8 +72,8 @@
     }
 
     // الصلاحيات (نفس user_perms و can في lib.php)
-    // نسخة من غير فلوس في الـ HR: صلاحيات المرتبات والحوافز والتأمينات مش موجودة لأي حد، حتى مدير النظام
-    var MONEY_PERMS = ['hr_salary', 'hr_incentives', 'hr_settings'];
+    // نسخة من غير فلوس في الـ HR: صلاحيات المرتبات والتأمينات مش موجودة لأي حد، حتى مدير النظام
+    var MONEY_PERMS = ['hr_salary', 'hr_settings'];
     function has(p) {
         if (!S.user) return false;
         if (MONEY_PERMS.indexOf(p) >= 0 && S.meta && !S.meta.hr_money) return false;
@@ -87,7 +87,7 @@
     var VIEW_ACCESS = { dashboard: ['system', 'system'], custody: ['system', ['system', 'team']], 
         data: ['system', 'excel'], users: ['users', 'users'], log: ['users', 'log'], types: ['system', 'settings'], maintenance: ['system', 'maint'], mycustody: ['portal', 'self'],
         hrorg: ['hr', 'hr_view'], hrhire: ['hr', 'hr_hire'], hrleave: ['hr', 'hr_leave'], hrsetup: ['hr', ['hr_structure', 'hr_place', 'hr_settings', 'hr_leave']], hrprofile: ['hr', 'hr_view'],
-        hrpositions: ['hr', 'hr_hire'], hrincentives: ['hr', 'hr_incentives'] };
+        hrpositions: ['hr', 'hr_hire'] };
     var SECTION_INFO = {
         system: { icon: 'fa-briefcase', color: '#0093e9', home: 'dashboard', desc: 'كل أصول المؤسسة، والعهد مع الموظفين (تسليم ومرتجع)، ولوحة المتابعة، وإعدادات الأصناف' },
         users: { icon: 'fa-user-secret', color: '#7b5ea7', home: 'users', desc: 'إضافة المستخدمين وتحديد صلاحيات كل مستخدم، وسجل العمليات' },
@@ -613,11 +613,6 @@
             var html = '<div class="page-head"><h3><i class="fa fa-dashboard"></i> لوحة المتابعة</h3><div class="page-actions">' +
                 (canEdit() ? '<button class="btn btn-primary btn-action" data-act="assign"><i class="fa fa-plus"></i> تسليم عهدة جديدة</button>' : '') + '</div></div>';
             var dashTypes = typeKeys().filter(function (t) { return activeKeys().indexOf(t) >= 0 || d.by_type.some(function (x) { return x.type === t && x.total > 0; }); });
-            if (dashTypes.length > 1) html += '<div class="type-kpis">' + dashTypes.map(function (t) {
-                var r = d.by_type.filter(function (x) { return x.type === t; })[0] || { total: 0, assigned: 0, available: 0 };
-                return '<a class="type-kpi type-' + t + '" style="border-right-color:' + typeColor(t) + '" href="#custody" data-tab-link="' + t + '"><i class="fa ' + typeDef(t).icon + '" style="color:' + typeColor(t) + '"></i><div><b>' + esc(typeDef(t).plural) + '</b>' +
-                    '<span>' + r.assigned + ' في الخدمة · ' + r.available + ' في المخزن · ' + r.total + ' إجمالي</span></div></a>';
-            }).join('') + '</div>';
             if (d.maint_new && has('maint')) html += '<a class="maint-alert" href="#maintenance" data-preset=\'' + esc(JSON.stringify({ status: 'new' })) + '\'><i class="fa fa-wrench"></i> يوجد <b>' + d.maint_new +
                 '</b> طلب صيانة جديد من الموظفين بانتظار ردك <span class="btn btn-warning btn-xs btn-action">عرض الطلبات</span></a>';
             setMaintBadge(d.maint_new);
@@ -638,8 +633,7 @@
                 kpi(st[ST.store] || 0, 'في المخزن', 'fa-archive', '#custody', { status: ST.store }) +
                 kpi(st[ST.maint] || 0, 'جاري الصيانة', 'fa-wrench', '#custody', { status: ST.maint }) +
                 kpi((st[ST.scrap] || 0) + (st[ST.lost] || 0), 'هالك / مفقودة', 'fa-exclamation-triangle', '#custody', {}) +
-                kpi(d.employees_with_custody, 'موظفين لديهم عهدة', 'fa-users', '#custody', { kind: 'custody' }) +
-                kpi(money(d.active_value), 'قيمة العهد القائمة', 'fa-money', '#custody', { kind: 'custody' }) +
+                kpi(money(d.assets_value), 'قيمة الأصول', 'fa-money', '#custody', {}) +
                 '</div>';
             html += '<div class="dash-grid' + (dashTypes.length > 1 ? '' : ' single') + '">';
             if (dashTypes.length > 1) html += '<div class="vs-chart-card"><div class="vs-group-label">الأصناف حسب النوع</div>' + barTable(d.by_type.map(function (c) {
@@ -1998,8 +1992,8 @@
         return null;
     }
     function hrCost(list) {
-        return list.reduce(function (a, e) { a.salary += +e.salary || 0; a.social += +e.social || 0; a.health += +e.health || 0; a.inc += +e.incentives_month || 0; a.bonus += +e.bonus || 0; a.total += +e.total || 0; a.annual += +e.annual_total || 0; return a; },
-            { salary: 0, social: 0, health: 0, inc: 0, bonus: 0, total: 0, annual: 0 });
+        return list.reduce(function (a, e) { a.salary += +e.salary || 0; a.social += +e.social || 0; a.health += +e.health || 0; a.total += +e.total || 0; a.annual += +e.annual_total || 0; return a; },
+            { salary: 0, social: 0, health: 0, total: 0, annual: 0 });
     }
     function hrChip(i) {
         // الصنف وحالته مكتوبة بين قوسين (من غير ألوان)
@@ -2106,7 +2100,7 @@
         var k = function (n, l, href) { return '<a class="vs-kpi' + (n ? '' : ' zero') + '" href="' + (href || '#hrorg') + '"><span class="num">' + n + '</span><span class="lbl">' + l + '</span></a>'; };
         var html = '<div class="page-head"><h3><i class="fa fa-sitemap"></i> الهيكل التنظيمي</h3><div class="page-actions">' +
             (has('hr_hire') ? '<a class="btn btn-success btn-action" href="#hrhire"><i class="fa fa-user-plus"></i> تعيين موظف</a> <a class="btn btn-primary btn-action" href="#hrpositions"><i class="fa fa-plus-square-o"></i> إضافة وظيفة</a> ' : '') +
-            (has('hr_structure') || has('hr_place') ? '<a class="btn btn-default btn-action" href="#hrsetup"><i class="fa fa-sliders"></i> تعديل الهيكل</a>' : '') + '</div></div>' +
+            '</div></div>' +
             // فوق الشجرة: عدد الموظفين والإدارات بس
             '<div class="vs-kpi-grid hr-kpis">' + k(placed.length, 'الموظفين') + k(S.hr.depts.length, 'إدارة وقسم') + '</div>' +
             '<div class="box org-box"><div class="org-bar"><span class="ob-hint"><i class="fa fa-hand-pointer-o"></i> الشجرة هي الفلتر: اضغط على المؤسسة أو أي إدارة لعرض موظفيها في الجدول بالأسفل</span>' +
@@ -2124,7 +2118,7 @@
                 var dm = hrDirect(e);
                 return '<tr class="' + (+e.active ? (+e.is_manager ? 'hr-mgr' : '') : 'row-returned') + '"><td><a href="#" data-hr-emp="' + e.id + '"><b>' + esc(e.name) + '</b></a>' + (+e.is_manager ? ' <small class="info-label">(مدير)</small>' : '') + '</td><td>' + esc(e.title || '-') + '</td><td>' + (dm ? esc(dm.name) : '-') + '</td>' +
                     (sal ? '<td>' + money(e.salary) + '</td><td><b>' + hrNum(e.social + e.health) + '</b><br><small class="info-label">اجتماعي ' + hrNum(e.social) + (e.social_custom ? '*' : '') + ' · صحي ' + hrNum(e.health) + (e.health_custom ? '*' : '') + '</small></td>' +
-                        '<td>' + (e.incentives_month ? hrNum(e.incentives_month) : '<span class="info-label">-</span>') + '</td><td class="nowrap">' + bonusCell(e) + '</td><td><b>' + hrNum(e.total) + '</b> ج.م</td>' : '') +
+                        '<td><b>' + hrNum(e.total) + '</b> ج.م</td>' : '') +
                     '<td>' + dt(e.hire_date || '') + '</td><td>' + contractPill(e.contract) + '</td><td>' + hrPill(+e.active ? e.hr_status : (e.hr_status === 'ترك العمل' ? 'ترك العمل' : 'موقوف')) +
                     ((e.offboard || {}).cert_no ? '<br><small class="info-label">' + esc(e.offboard.reason || '') + ' — <span dir="ltr">' + esc(e.offboard.cert_no) + '</span></small>' : '') + '</td><td><div class="items-chips">' + (e.items.length ? e.items.map(hrChip).join('') : '<span class="info-label">لا توجد عهدة</span>') + '</div></td></tr>';
             }).join('');
@@ -2136,11 +2130,11 @@
             '<span class="btn-group hr-show">' + showBtn('active', 'نشط', 'success') + showBtn('inactive', 'غير نشط', 'danger') + showBtn('all', 'الكل', 'primary') + '</span></span><span class="toolbar-extra">' +
             (has('hr_export') ? '<button type="button" class="btn btn-success btn-sm btn-action" data-hr-export="1"><i class="fa fa-file-excel-o"></i> Excel</button> ' : '') +
             (has('hr_hire') ? '<a class="btn btn-success btn-sm btn-action" href="#hrhire" data-hr-hire-dept="' + d.id + '"><i class="fa fa-user-plus"></i> ' + (hrIsOrg(d) ? 'تعيين موظف' : 'تعيين في هذه الإدارة') + '</a>' : '') + '</span></div>' +
-            '<div class="table-scroll"><table class="table table-bordered data-table"><thead><tr><th>الموظف</th><th>المسمى الوظيفي</th><th>المدير المباشر</th>' + (sal ? '<th>المرتب</th><th>التأمينات</th><th>حوافز الشهر</th><th>البونس السنوي</th><th>التكلفة الشهرية</th>' : '') +
+            '<div class="table-scroll"><table class="table table-bordered data-table"><thead><tr><th>الموظف</th><th>المسمى الوظيفي</th><th>المدير المباشر</th>' + (sal ? '<th>المرتب</th><th>التأمينات</th><th>التكلفة الشهرية</th>' : '') +
             '<th>تاريخ التعيين</th><th>العقد</th><th>الحالة</th><th>العهدة</th></tr></thead><tbody>' + (rows || '<tr><td colspan="' + cols + '" class="empty">' + (show === 'inactive' ? 'لا يوجد موظفون غير نشطين في هذه الإدارة' : 'لا يوجد موظفون في هذه الإدارة بعد') + '</td></tr>') + '</tbody>' +
-            (sal && people.length && show === 'active' ? '<tfoot><tr><th colspan="3">الإجمالي</th><th>' + hrNum(t.salary) + '</th><th>' + hrNum(t.social + t.health) + '</th><th>' + hrNum(t.inc) + '</th><th>' + hrNum(t.bonus) + '</th><th>' + hrNum(t.total) + ' ج.م</th><th colspan="4"></th></tr></tfoot>' : '') + '</table></div>' +
+            (sal && people.length && show === 'active' ? '<tfoot><tr><th colspan="3">الإجمالي</th><th>' + hrNum(t.salary) + '</th><th>' + hrNum(t.social + t.health) + '</th><th>' + hrNum(t.total) + ' ج.م</th><th colspan="4"></th></tr></tfoot>' : '') + '</table></div>' +
             '<div class="hr-legend">' +
-            (sal ? '<span class="info-label">التأمين بنسبة ' + S.hr.rates.social + '% اجتماعي و' + S.hr.rates.health + '% صحي من المرتب (* = مبلغ متحدد للموظف). البونس السنوي = المرتب × ' + monthsText(S.hr.bonus_months) + ' × نسبة التقييم، و«تقديري» = لم يُقيَّم بعد. التكلفة الشهرية = المرتب + التأمينات + حوافز الشهر + نصيب الشهر من البونس.</span>' : '') + '</div></div>';
+            (sal ? '<span class="info-label">التأمين بنسبة ' + S.hr.rates.social + '% اجتماعي و' + S.hr.rates.health + '% صحي من المرتب (* = مبلغ متحدد للموظف). التكلفة الشهرية = المرتب + التأمينات.</span>' : '') + '</div></div>';
         $('#content').html(html);
         if (S.hrOpenAfter) { var id = S.hrOpenAfter; S.hrOpenAfter = null; if (hrEmp(id)) hrEmpCard(id); }
     }
@@ -2155,52 +2149,6 @@
             : i.status === ST.maint ? 'مع الـ IT في الصيانة' : link(i.out_handover_id, 'سند التسليم');
         return '<div class="hr-item"><div>' + typeBadge(i) + ' <b>' + esc(i.name) + '</b> <code dir="ltr">' + esc(i.code) + '</code></div><div>' + statusLabel(i.status) + ' <small class="info-label">' + note + '</small></div></div>';
     }
-    // ---------- التقييم والبونس والحوافز
-    function pctBadge(p) {
-        if (p === null || p === undefined) return '<span class="label label-default">لم يُقيَّم</span>';
-        var cls = p >= 90 ? 'success' : p >= 70 ? 'info' : p >= 50 ? 'warning' : 'danger';
-        return '<span class="label label-' + cls + '">' + (+p) + '%</span>';
-    }
-    function monthsText(m) { m = Math.round(m * 100) / 100; return m === 1 ? 'شهر' : m === 2 ? 'شهرين' : m + ' شهر'; }
-    function bonusCell(e) {
-        return hrNum(e.bonus) + ' <small>' + (e.bonus_estimated ? '<span class="info-label" title="لم يُقيَّم بعد، ويُحتسب كاملًا حتى التقييم">تقديري</span>' : pctBadge(e.eval_pct)) + '</small>';
-    }
-
-    views.hrincentives = function () {
-        var $c = $('#content').html('<div class="empty"><i class="fa fa-spinner fa-spin"></i></div>');
-        S.incMonth = S.incMonth || S.meta.today.slice(0, 7);
-        var load = function () { return api('hr.incentives_list', { month: S.incMonth }, 'GET').then(function (d) { S.inc = d; if ($.contains(document, $c[0])) draw(); }); };
-        current = { reload: load };
-        function draw() {
-            var d = S.inc, total = d.items.reduce(function (s, i) { return s + (+i.amount); }, 0), people = {};
-            d.items.forEach(function (i) { people[i.employee_id] = 1; });
-            $c.html('<div class="page-head"><h3><i class="fa fa-gift"></i> الحوافز الشهرية</h3><div class="page-actions"><label class="info-label">الشهر <input class="form-control input-sm" type="month" id="incMonth" value="' + esc(d.month) + '" style="display:inline-block;width:auto"></label></div></div>' +
-                '<div class="vs-kpi-grid hr-kpis"><div class="vs-kpi"><span class="num">' + hrNum(total) + '</span><span class="lbl">إجمالي حوافز الشهر (ج.م)</span></div><div class="vs-kpi"><span class="num">' + Object.keys(people).length + '</span><span class="lbl">موظف حصل على حافز</span></div><div class="vs-kpi"><span class="num">' + d.items.length + '</span><span class="lbl">حافز متسجل</span></div></div>' +
-                '<div class="box"><div class="vs-group-label">إضافة حافز لشهر ' + esc(d.month) + '</div><div class="row hr-add">' +
-                fg(4, 'الموظف', '<select class="form-control" id="incEmp">' + d.employees.map(function (e) { return '<option value="' + e.id + '">' + esc(e.name) + ' — ' + esc(e.dept || '') + '</option>'; }).join('') + '</select>') +
-                fg(2, 'المبلغ (ج.م)', '<input class="form-control" type="number" min="1" step="50" dir="ltr" id="incAmount">') +
-                fg(5, 'السبب', '<input class="form-control" id="incReason" placeholder="مثال: تحقيق المستهدف / عمل إضافي">') +
-                '<div class="col-sm-1 form-group"><label>&nbsp;</label><button class="btn btn-success btn-block btn-action" id="incAdd" title="إضافة"><i class="fa fa-plus"></i></button></div></div>' +
-                '<p class="info-label small">تدخل الحوافز في تكلفة الموظف في شهرها، وتظهر في الهيكل التنظيمي وفي ملف الموظف.</p></div>' +
-                '<div class="box box-table"><div class="table-scroll"><table class="table table-bordered data-table"><thead><tr><th>الموظف</th><th>الإدارة</th><th>المبلغ</th><th>السبب</th><th>أضافه</th><th></th></tr></thead><tbody>' +
-                (d.items.length ? d.items.map(function (i) {
-                    return '<tr><td><a href="#" data-hr-emp="' + i.employee_id + '">' + esc(i.employee_name) + '</a></td><td>' + esc(i.dept || '-') + '</td><td><b>' + hrNum(i.amount) + '</b> ج.م</td><td>' + esc(i.reason || '') + '</td>' +
-                        '<td><small>' + esc(i.created_by_name || '') + '<br>' + dt(i.created_at) + '</small></td><td><button class="btn btn-danger btn-xs" data-inc-del="' + i.id + '"><i class="fa fa-trash"></i></button></td></tr>';
-                }).join('') : '<tr><td colspan="6" class="empty">لا توجد حوافز في هذا الشهر</td></tr>') + '</tbody>' +
-                (d.items.length ? '<tfoot><tr><th colspan="2">الإجمالي</th><th>' + hrNum(total) + ' ج.م</th><th colspan="3"></th></tr></tfoot>' : '') + '</table></div></div>');
-        }
-        $c.on('change', '#incMonth', function () { if (this.value) { S.incMonth = this.value; load(); } })
-            .on('click', '#incAdd', function () {
-                var $b = $(this).prop('disabled', true);
-                api('hr.incentive_add', { employee_id: $('#incEmp').val(), month: S.incMonth, amount: $('#incAmount').val(), reason: $('#incReason').val() })
-                    .then(function () { toast('أُضيف الحافز'); load(); }).always(function () { $b.prop('disabled', false); });
-            }).on('click', '[data-inc-del]', function () {
-                var id = $(this).data('inc-del');
-                confirmBox('حذف الحافز ده؟').then(function () { api('hr.incentive_delete', { id: id }).then(function () { toast('حُذف الحافز'); load(); }); });
-            }).on('click', '[data-hr-emp]', function (e) { e.preventDefault(); hrEmpCard(+$(this).data('hr-emp')); });
-        load();
-    };
-
     // ---------- بروفايل الموظف: البيانات، العقود، الأوراق، العهدة، السجل
     function hrFileUrl(kind, id) { return 'api.php?action=hr.file&kind=' + kind + '&id=' + id; }
     function contractPill(c) {
@@ -2263,10 +2211,6 @@
             }).on('click', '[data-doc-del]', function () {
                 var id = $(this).data('doc-del');
                 confirmBox('حذف المستند ده؟').then(function () { api('hr.doc_delete', { id: id }).then(function () { toast('حُذف المستند'); current.reload(); }); });
-            }).on('click', '#pIncAdd', function () {
-                var $b = $(this).prop('disabled', true);
-                api('hr.incentive_add', { employee_id: S.hrProfileId, month: $('#pIncMonth').val(), amount: $('#pIncAmount').val(), reason: $('#pIncReason').val() })
-                    .then(function () { toast('أُضيف الحافز'); current.reload(); }).always(function () { $b.prop('disabled', false); });
             }).on('click', '[data-doc-kind]', function () { S.hrProfileTab = 'docs'; S.hrDocKind = $(this).data('doc-kind'); drawProfile(); $('#docFile').focus(); });
     };
 
@@ -2285,7 +2229,7 @@
             tile(contractPill(c), 'العقد الحالي' + (c.start_date ? ' (من <bdi>' + esc(c.start_date) + '</bdi>)' : '')) +
             tile(c.count ? c.renewals : '-', c.count ? 'مرات تجديد العقد (' + c.count + ' عقد)' : 'لا توجد عقود بعد') +
             tile(e.items.length, 'عهدة معه') + (e.docs ? tile((P.required_docs.length - missing.length) + ' / ' + P.required_docs.length, 'الأوراق الأساسية') : '') + '</div></div>';
-        var tabs = [['info', 'البيانات', 'fa-user'], ['contracts', 'العقود', 'fa-file-text-o'], ['docs', 'الأوراق والمستندات', 'fa-folder-open-o'], ['comp', 'الحوافز', 'fa-gift'], ['custody', 'العهدة', 'fa-briefcase'], ['log', 'السجل', 'fa-history']].filter(function (t) { return t[0] !== 'comp' || S.meta.hr_money; }); // التقييم متوقف حاليًا، والحوافز بس لو المرتبات مفعّلة
+        var tabs = [['info', 'البيانات', 'fa-user'], ['contracts', 'العقود', 'fa-file-text-o'], ['docs', 'الأوراق والمستندات', 'fa-folder-open-o'], ['custody', 'العهدة', 'fa-briefcase'], ['log', 'السجل', 'fa-history']]; // التقييم متوقف حاليًا، والحوافز بس لو المرتبات مفعّلة
         html += '<div class="box"><div class="hr-tabs">' + tabs.map(function (t) {
             var badge = t[0] === 'contracts' && (c.state === 'soon' || c.state === 'expired') ? ' <span class="badge">!</span>' : t[0] === 'docs' && e.docs && missing.length ? ' <span class="badge">' + missing.length + '</span>' : '';
             return '<button type="button" class="btn btn-' + (t[0] === tab ? 'primary' : 'default') + ' btn-action" data-ptab="' + t[0] + '"><i class="fa ' + t[2] + '"></i> ' + t[1] + badge + '</button>';
@@ -2294,8 +2238,8 @@
         if (tab === 'info') {
             html += '<div class="emp-info">' + [['الكود', e.code], ['الرقم القومي', e.national_id], ['الموبايل', e.phone], ['البريد', e.email], ['الإدارة', hrDeptName(e.dept_id)], ['المسمى الوظيفي', e.title],
                 ['المدير المباشر', dm ? dm.name : '-'], ['تاريخ التعيين', e.hire_date]].map(function (x) { return '<span><span class="info-label">' + x[0] + ':</span> ' + esc(x[1] || '-') + '</span>'; }).join('') + '</div>';
-            if (has('hr_salary') && e.dept_id) html += '<div class="vs-group-label">المرتب والتكلفة</div><div class="vs-kpi-grid hr-kpis">' + [['المرتب', e.salary], ['تأمين اجتماعي', e.social], ['تأمين صحي', e.health], ['حوافز الشهر', e.incentives_month],
-                ['البونس السنوي' + (e.bonus_estimated ? ' (تقديري)' : ' (' + e.eval_pct + '%)'), e.bonus], ['التكلفة الشهرية', e.total], ['التكلفة السنوية', e.annual_total]].map(function (x) { return tile(hrNum(x[1]), x[0] + ' (ج.م)'); }).join('') + '</div>';
+            if (has('hr_salary') && e.dept_id) html += '<div class="vs-group-label">المرتب والتكلفة</div><div class="vs-kpi-grid hr-kpis">' + [['المرتب', e.salary], ['تأمين اجتماعي', e.social], ['تأمين صحي', e.health], 
+                ['التكلفة الشهرية', e.total], ['التكلفة السنوية', e.annual_total]].map(function (x) { return tile(hrNum(x[1]), x[0] + ' (ج.م)'); }).join('') + '</div>';
             html += '<div class="vs-group-label"><i class="fa fa-user-circle"></i> حساب الدخول على النظام</div>';
             if (e.account) html += '<p>الموظف مرتبط بالحساب <b dir="ltr">' + esc(e.account.username) + '</b> (' + esc(e.account.name) + '). من خلال هذا الحساب يدخل إلى «عهدتي» ليطّلع على عهدته ويطلب الصيانة.' +
                 (has('hr_place') ? ' <button class="btn btn-default btn-xs btn-action" id="unlinkUser"><i class="fa fa-chain-broken"></i> فك الربط</button>' : '') + '</p>';
@@ -2346,17 +2290,6 @@
                     }).join('') + '</tbody></table></div>' : '<p class="info-label">لا توجد مستندات مرفوعة بعد.</p>');
                 S.hrDocKind = null;
             }
-        }
-        if (tab === 'comp') {
-            var ev = e.evaluations || [], inc = e.incentives;
-            html += '<div class="row">' +
-                (!S.meta.hr_money ? '' : '<div class="col-md-12"><div class="vs-group-label"><i class="fa fa-gift"></i> الحوافز الشهرية</div>' +
-                (inc === undefined ? '<p class="info-label">تتطلب الحوافز صلاحية عرض المرتبات.</p>' :
-                    (has('hr_incentives') ? '<div class="row hr-add">' + fg(3, 'الشهر', '<input class="form-control" type="month" id="pIncMonth" value="' + S.meta.today.slice(0, 7) + '">') + fg(3, 'المبلغ', '<input class="form-control" type="number" min="1" dir="ltr" id="pIncAmount">') +
-                        fg(5, 'السبب', '<input class="form-control" id="pIncReason">') + '<div class="col-sm-1 form-group"><label>&nbsp;</label><button class="btn btn-success btn-block btn-action" id="pIncAdd"><i class="fa fa-plus"></i></button></div></div>' : '') +
-                    (inc.length ? '<table class="table table-bordered table-condensed"><thead><tr><th>الشهر</th><th>المبلغ</th><th>السبب</th><th>أضافه</th></tr></thead><tbody>' + inc.map(function (i) {
-                        return '<tr><td dir="ltr" class="text-right">' + esc(i.month) + '</td><td>' + hrNum(i.amount) + ' ج.م</td><td>' + esc(i.reason || '') + '</td><td><small>' + esc(i.created_by_name || '') + '</small></td></tr>';
-                    }).join('') + '</tbody></table>' : '<p class="info-label">لا توجد حوافز مسجلة.</p>')) + '</div>') + '</div>';
         }
         if (tab === 'custody') html += profileCustody(e);
         if (tab === 'log') html += e.log.length ? '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>الوقت</th><th>العملية</th><th>التفاصيل</th><th>بواسطة</th></tr></thead><tbody>' +
@@ -2569,7 +2502,7 @@
     }
 
     // ---------- إعدادات الـ HR: الإدارات، والتسكين، والتأمينات
-    var HR_TABS = [['structure', 'الإدارات والهيكل', 'hr_structure'], ['place', 'تسكين الموظفين', 'hr_place'], ['insurance', 'التأمينات', 'hr_settings'], ['bonus', 'البونس السنوي', 'hr_settings'], ['reasons', 'أسباب إنهاء الخدمة', 'hr_leave']];
+    var HR_TABS = [['structure', 'الإدارات والهيكل', 'hr_structure'], ['place', 'تسكين الموظفين', 'hr_place'], ['insurance', 'التأمينات', 'hr_settings'], ['reasons', 'أسباب إنهاء الخدمة', 'hr_leave']];
     views.hrsetup = function () {
         hrView(drawSetup);
         var keepFocus = function (id) { return function () { var $e = $('#' + id); if ($e.length) $e.focus(); }; };
@@ -2600,8 +2533,6 @@
             .on('click', '#rsSave', function () {
                 var list = $('#rsList .rs-in').map(function () { return $.trim(this.value); }).get().filter(Boolean), $b = $(this).prop('disabled', true);
                 api('hr.reasons_save', { reasons: list }).then(function () { toast('حُفظت أسباب إنهاء الخدمة'); current.reload(); }).always(function () { $b.prop('disabled', false); });
-            }).on('click', '#saveBonus', function () {
-                api('hr.bonus_save', { months: $('#bonusMonths').val() }).then(function () { toast('حُفظ البونس السنوي'); current.reload(); });
             }).on('click', '#saveRates', function () {
                 api('hr.rates_save', { social: $('#rateSocial').val(), health: $('#rateHealth').val() }).then(function () { toast('حُفظت نسب التأمينات'); current.reload(); });
             });
@@ -2656,13 +2587,6 @@
                 '<div id="rsList" class="rs-list">' + (S.hr.reasons || []).map(reasonRow).join('') + '</div>' +
                 '<button type="button" class="btn btn-default btn-sm btn-action" id="rsAdd"><i class="fa fa-plus"></i> إضافة سبب</button> ' +
                 '<button type="button" class="btn btn-success btn-action" id="rsSave"><i class="fa fa-check"></i> حفظ</button>';
-        }
-        if (S.hrTab === 'bonus') {
-            var bm = S.hr.bonus_months;
-            html += '<div class="row" style="max-width:720px">' + fg(4, 'البونس السنوي (عدد شهور من المرتب)', '<input class="form-control" type="number" min="0" max="24" step="0.5" dir="ltr" id="bonusMonths" value="' + bm + '">') +
-                '<div class="col-sm-4 form-group"><label>&nbsp;</label><button class="btn btn-success btn-block btn-action" id="saveBonus"><i class="fa fa-check"></i> حفظ</button></div></div>' +
-                '<div class="alert alert-info" style="max-width:720px">البونس = المرتب × ' + monthsText(bm) + ' × نسبة التقييم. مثال على مرتب 10,000 ج.م: تقييم 100% = <b>' + hrNum(10000 * bm) + '</b>، وتقييم 75% = <b>' + hrNum(10000 * bm * 0.75) + '</b>.<br>' +
-                'يضع مدير الإدارة التقييم لفريقه من «تقييم فريقي» (صلاحية «تقييم فريقي»)، أو يضعه الـ HR لأي موظف (صلاحية «الحوافز الشهرية والبونس»).</div>';
         }
         if (S.hrTab === 'insurance') {
             var r = S.hr.rates || { social: 0, health: 0 }, ex = 10000;
