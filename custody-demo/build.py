@@ -35,7 +35,8 @@ kufi = re.sub(r"url\((noto-kufi-arabic-arabic-\d+-normal\.woff2)\) format\('woff
               lambda m: woff2(V / 'fonts' / m.group(1)), read(V / 'fonts/noto-kufi-arabic.css'))
 css = '\n'.join([bootstrap, read(V / 'bootstrap/css/bootstrap-rtl.min.css'), fa, kufi, read(V / 'select2/select2.min.css'),
                  read(APP / 'assets/theme.css'), read(APP / 'assets/app.css'),
-                 '.demo-badge{background:#ff6a00;color:#fff;border-radius:10px;padding:2px 10px;font-size:11px;font-weight:700;margin-left:6px}'])
+                 '.demo-badge{background:#ff6a00;color:#fff;border-radius:10px;padding:2px 10px;font-size:11px;font-weight:700;margin-left:6px}'
+                 '.demo-as{font-weight:normal;font-size:12px;margin:0 6px;white-space:nowrap}.demo-as select{max-width:330px;font-size:12px;padding:2px 4px;border:1px solid #ccd;border-radius:6px;background:#fff}'])
 
 # ---------- HTML (من index.php بعد إزالة PHP)
 index = read(APP / 'index.php')
@@ -44,6 +45,7 @@ body = body.replace("<?= h(cfg('app_name')) ?>", 'الأصول الإلكترو�
 assert '<?' not in body, 'unhandled PHP left in index.php body'
 body = replace_once(body, '<div class="header-user">',
                     '<div class="header-user"><span class="demo-badge">نسخة تجريبية</span>'
+                    '<label class="demo-as"><i class="fa fa-exchange"></i> جرّب باسم: <select id="demoUser" onchange="DEMO.switchUser(this.value)"></select></label>'
                     '<button class="btn btn-link btn-sm" onclick="if(confirm(\'إرجاع البيانات التجريبية للبداية؟\'))DEMO.reset()" title="إعادة ضبط البيانات"><i class="fa fa-undo"></i></button>')
 
 # ---------- JS (app.js كما هو مع توجيه الطباعة والتصدير للديمو)

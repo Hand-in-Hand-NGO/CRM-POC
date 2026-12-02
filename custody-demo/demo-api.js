@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v34';
+    var KEY = 'custody-demo-v35';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -89,7 +89,7 @@
                     { key: 'material', label: 'الخامة', options: ['خشب', 'معدن', 'جلد', 'قماش', 'بلاستيك'] }, { key: 'color', label: 'اللون' }],
                 summary: ['material', 'color'], columns: ['piece', 'material'], filters: ['piece'] } }]) };
         db.users.push({ id: 1, username: 'admin', name: 'مدير النظام', role: 'admin', active: 1, must_change: 0, last_login: now(), created_at: now(), password: 'admin123' });
-        db.users.push({ id: 4, username: 'hrm', name: 'مسؤول الموارد البشرية', role: 'admin', employee_id: 9, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hrm12345' });
+        db.users.push({ id: 4, username: 'nermeen', name: 'نرمين', role: 'admin', employee_id: 9, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hrm12345' });
         // الـ IT: بيسلّم العهد ويرفع الإقرارات ويتابع الصيانة
         db.users.push({ id: 2, username: 'store', name: 'مسؤول العهد', role: 'it', active: 1, must_change: 0, last_login: null, created_at: now(), password: 'store1234' });
         db.users.push({ id: 5, username: 'it', name: 'مسؤول IT', role: 'it', active: 1, must_change: 0, last_login: null, created_at: now(), password: 'it123456' });
@@ -100,7 +100,7 @@
         db.users.push({ id: 7, username: 'sara', name: 'سارة إبراهيم', role: 'employee', employee_id: 4, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'sara1234' });
         db.users.push({ id: 8, username: 'hany', name: 'هاني مجدي', role: 'employee', employee_id: 11, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hany1234' });
         // المدير التنفيذي (كل الصلاحيات)، ومدير المشتريات والمحاسب: أعضاء اللجنة ومنفّذين من «إعدادات اللجنة»
-        db.users.push({ id: 11, username: 'ceo', name: 'محمد حطب', role: 'ceo', active: 1, must_change: 0, last_login: null, created_at: now(), password: 'ceo12345' });
+        db.users.push({ id: 11, username: 'hattab', name: 'محمد حطب', role: 'ceo', employee_id: 8, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'ceo12345' });
         db.users.push({ id: 12, username: 'maher', name: 'أحمد ماهر', role: 'employee', active: 1, must_change: 0, last_login: null, created_at: now(), password: 'maher123' });
         db.users.push({ id: 13, username: 'acc', name: 'محاسب الجمعية', role: 'employee', active: 1, must_change: 0, last_login: null, created_at: now(), password: 'acc12345' });
         db.fin_committee = { members: [4, 11, 12], purchase_exec: [12], expense_exec: [13] };
@@ -130,7 +130,7 @@
             [8, 'خدمة العملاء', 1], [9, 'الاستقبال', 2], [10, 'الموارد البشرية', 1]].map(function (d) { return { id: d[0], name: d[1], parent_id: d[2] }; });
         db.seq.depts = 10;
         db.hr_rates = { social: 18.75, health: 4 };
-        [['هشام عبد الرحمن', 'المدير التنفيذي', 'الإدارة العليا'], ['نهى سمير', 'مدير الموارد البشرية', 'الموارد البشرية'], ['باسم رمزي', 'مدير العمليات', 'العمليات'], ['هاني مجدي', 'موظف استقبال', 'الاستقبال']].forEach(function (x, i) {
+        [['محمد حطب', 'المدير التنفيذي', 'الإدارة العليا'], ['نرمين', 'مدير الموارد البشرية', 'الموارد البشرية'], ['باسم رمزي', 'مدير العمليات', 'العمليات'], ['هاني مجدي', 'موظف استقبال', 'الاستقبال']].forEach(function (x, i) {
             db.employees.push({ id: 8 + i, code: 'E00' + (8 + i), name: x[0], national_id: '', department: x[2], job_title: x[1], branch: 'القاهرة', phone: '', email: '', active: 1, notes: '', created_at: now() });
         });
         db.seq.employees = 11;
@@ -1596,6 +1596,7 @@
     function finMe() { var s = finSettings(); return { member: finIsMember(), exec_purchase: finIsExec('purchase'), exec_expense: finIsExec('expense'), members: s.members.map(userName) }; }
     function finSeesAll() { return isSuper(sessUser().role) || finIsMember() || finIsExec('purchase') || finIsExec('expense'); }
     function prManagersOf(empId) { return empId ? (hrManagerSets()[empId] || []) : []; }
+    function prManagersOfSafe(empId) { try { return prManagersOf(empId); } catch (e) { return []; } }
     function prScopeIds() {
         if (finSeesAll()) return null;
         var u = sessUser(), ids = u.employee_id ? [u.employee_id] : [], d = teamDeptIds() || [];
@@ -1621,7 +1622,7 @@
             can_execute: r.status === 'exec' && finIsExec(r.kind),
             can_cancel: r.user_id === u.id && r.status === 'manager' });
     }
-    function prSorted(list) { var o = { manager: 0, committee: 1, exec: 2 }; return list.sort(function (a, b) { return ((o[a.status] !== undefined ? o[a.status] : 3) - (o[b.status] !== undefined ? o[b.status] : 3)) || b.id - a.id; }); }
+    function prSorted(list) { return list.sort(function (a, b) { return b.id - a.id; }); }
     A['pr.list'] = function (p) {
         var st = str(p.status, 16), q = str(p.q).toLowerCase(), uid = sessUser().id;
         var rows = prSorted((DB.pr || []).filter(prCanSee).filter(function (r) {
@@ -1848,7 +1849,29 @@
                 $(window).trigger('hashchange');
             };
         },
-        reset: function () { try { localStorage.removeItem(KEY); } catch (e) { } seed(); location.hash = ''; location.reload(); }
+        reset: function () { try { localStorage.removeItem(KEY); } catch (e) { } seed(); location.hash = ''; location.reload(); },
+        // «جرّب باسم»: تبديل المستخدم في النسخة التجريبية علشان تشوف نفس الطلب من عند كل واحد في الدورة
+        switchUser: function (uid) {
+            load();
+            var u = byId('users', uid); if (!u || !+u.active) return;
+            var page = location.hash;
+            DB.sess = { uid: u.id, imp: null, imp_started: null, ended: null }; save();
+            location.hash = page; location.reload();
+        },
+        personas: function () {
+            load();
+            var fs = finSettings(), cur = (DB.sess || {}).uid;
+            var mgrOf = {};
+            DB.users.forEach(function (u) { if (u.employee_id) prManagersOfSafe(u.employee_id).forEach(function (m) { (mgrOf[m] = mgrOf[m] || []).push(u.name.split(' ')[0]); }); });
+            return DB.users.filter(function (u) { return +u.active; }).map(function (u) {
+                var tags = [];
+                if (fs.members.indexOf(u.id) >= 0) tags.push('عضو اللجنة');
+                if (fs.purchase_exec.indexOf(u.id) >= 0) tags.push('ينفّذ الشراء');
+                if (fs.expense_exec.indexOf(u.id) >= 0) tags.push('يصرف المصروفات');
+                if (u.employee_id && mgrOf[u.employee_id]) tags.push('مدير ' + mgrOf[u.employee_id].slice(0, 2).join(' و'));
+                return { id: u.id, label: u.name + ' — ' + (ROLES[u.role] || u.role).replace(' (كل الصلاحيات)', '') + (tags.length ? ' · ' + tags.join('، ') : ''), current: u.id === cur };
+            });
+        }
     };
 
     function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -1975,3 +1998,11 @@
         }
     });
 })(jQuery);
+
+// «جرّب باسم»: قائمة المستخدمين في شريط النسخة التجريبية
+jQuery(function ($) {
+    var $s = $('#demoUser'); if (!$s.length) return;
+    var fill = function () { $s.html(DEMO.personas().map(function (p) { return '<option value="' + p.id + '"' + (p.current ? ' selected' : '') + '>' + $('<div>').text(p.label).html() + '</option>'; }).join('')); };
+    fill(); $(window).on('hashchange', fill);
+});
+

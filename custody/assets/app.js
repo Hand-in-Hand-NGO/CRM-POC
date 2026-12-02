@@ -1996,16 +1996,18 @@
             if (!items.length) { toast(exp ? 'أضف مصروفًا واحدًا على الأقل' : 'أضف صنفًا واحدًا على الأقل', 'danger'); return; }
             var $b = $(this).prop('disabled', true);
             api('pr.save', { kind: kind, purpose: $f.find('[name=purpose]').val(), needed_by: $f.find('[name=needed_by]').val() || '', items: items, maint_id: m ? m.id : null }).then(function (d) {
+                // تفاصيل الطلب الجديد بتتفتح بعد ما النموذج يقفل خالص (علشان الخلفية المعتمة ماتعلقش)
+                S.prFlash = d.id;
+                $m.one('hidden.bs.modal', function () { prView(d.id); });
                 $m.modal('hide');
                 toast('قُدِّم الطلب ' + d.req_no + (d.status === 'manager' ? ' وأُرسل لمديرك المباشر' : d.status === 'committee' ? ' وأُرسل للجنة' : ''));
                 prBadgeRefresh();
                 if (opts.done) opts.done(d); else if (current && current.reload) current.reload();
-                prView(d.id);
             }).always(function () { $b.prop('disabled', false); });
         });
     }
     function prBtns(r, xs) {
-        var b = function (cls, op, icon, txt) { return '<button class="btn btn-' + cls + (xs ? ' btn-xs' : ' btn-action') + '" data-pr-op="' + op + '" data-id="' + r.id + '" data-kind="' + r.kind + '"><i class="fa ' + icon + '"></i> ' + txt + '</button> '; };
+        var b = function (cls, op, icon, txt) { return '<button class="btn btn-' + cls + (xs ? ' btn-xs' : ' btn-action') + '" data-pr-op="' + op + '" data-id="' + r.id + '" data-kind="' + r.kind + '" data-stage="' + r.status + '"><i class="fa ' + icon + '"></i> ' + txt + '</button> '; };
         return (r.can_approve || r.can_vote ? b('success', 'approve', 'fa-check', r.can_vote ? 'موافقة اللجنة' : 'موافقة') : '') +
             (r.can_execute ? b('success', 'done', 'fa-check-circle', KIND[r.kind].done) : '') +
             (r.can_approve || r.can_vote || r.can_execute ? b('danger', 'reject', 'fa-ban', 'رفض') : '') +
@@ -2021,7 +2023,8 @@
                 (r.status === 'cancelled' ? step(true, 'fa-times', 'أُلغي الطلب', '') :
                     step(!!r.manager_at, 'fa-user', 'موافقة المدير المباشر', r.manager_at ? esc(r.manager_user_name) + ' — ' + dt(r.manager_at.slice(0, 16)) + (r.manager_note ? ': ' + esc(r.manager_note) : '')
                         : r.status === 'manager' ? 'بانتظار: ' + esc(r.managers.join(' / ')) : (r.rejected_stage === 'manager' ? '' : 'لا يوجد مدير مباشر، أُحيل للجنة مباشرة')) +
-                    (r.status === 'manager' || r.rejected_stage === 'manager' ? '' : step(committeeDone, 'fa-users', 'اللجنة', prVotes(r) || (r.status === 'committee' ? '' : '<span>لا توجد لجنة محددة</span>'))) +
+                    (r.rejected_stage === 'manager' ? '' : step(committeeDone, 'fa-users', 'اللجنة', r.status === 'manager' ? ((S.meta.fin || {}).members || []).length ? 'بعد موافقة المدير: ' + esc(S.meta.fin.members.join('، ')) : ''
+                        : prVotes(r) || (r.status === 'committee' ? '' : '<span>لا توجد لجنة محددة</span>'))) +
                     (r.status === 'rejected' ? step(true, 'fa-ban', 'رُفض الطلب', esc(r.rejected_by_name || '') + ' — ' + dt((r.rejected_at || '').slice(0, 16)) + ': ' + esc(r.reject_reason || '')) :
                         step(!!r.done_at, 'fa-check-circle', K.exec, r.done_at ? esc(r.done_by_name) + ' — ' + dt(r.done_at.slice(0, 16)) + (r.done_note ? ': ' + esc(r.done_note) : '') : ''))) + '</ul>';
             var table = exp ? '<thead><tr><th>#</th><th>البيان</th><th>تاريخ الدفع</th><th>المبلغ</th><th>ملاحظات</th></tr></thead><tbody>' + r.items.map(function (i, n) {
@@ -2042,7 +2045,7 @@
     }
     // موافقة / رفض / تنفيذ أو صرف / إلغاء
     $(document).on('click', '[data-pr-op]', function () {
-        var op = $(this).data('pr-op'), id = $(this).data('id'), K = KIND[$(this).data('kind')] || KIND.purchase;
+        var op = $(this).data('pr-op'), id = $(this).data('id'), stage = $(this).data('stage'), K = KIND[$(this).data('kind')] || KIND.purchase;
         var cfg = {
             approve: ['<i class="fa fa-check"></i> الموافقة على الطلب', 'ملاحظة (اختياري)', false, 'success', 'موافقة', 'سُجِّلت موافقتك على الطلب'],
             done: ['<i class="fa fa-check-circle"></i> ' + K.done, $(this).data('kind') === 'expense' ? 'ملاحظة (اختياري): طريقة الصرف، رقم الشيك أو الإيصال' : 'ما تم (اختياري): المورد، رقم الفاتورة، التكلفة الفعلية', false, 'success', K.done, K.doneMsg],
@@ -2057,7 +2060,8 @@
             var $b = $(this).prop('disabled', true);
             api('pr.action', { id: id, op: op, note: $f.find('[name=note]').val() }).then(function (d) {
                 $m.modal('hide');
-                toast(cfg[5] + (op === 'approve' ? (d.status === 'committee' ? '، وأُرسل للجنة' : d.status === 'exec' ? '، وأُرسل إلى ' + K.exec : '') : ''));
+                toast(cfg[5] + (op !== 'approve' ? '' : d.status === 'exec' ? (stage === 'committee' ? '، واكتملت موافقة اللجنة وأُرسل إلى ' : '، وأُرسل إلى ') + K.exec
+                    : d.status === 'committee' ? (stage === 'committee' ? '، والطلب بانتظار باقي أعضاء اللجنة' : '، وأُرسل للجنة') : ''));
                 prBadgeRefresh();
                 if (current && current.reload) current.reload();
             }).always(function () { $b.prop('disabled', false); });
@@ -2066,7 +2070,7 @@
     $(document).on('click', '[data-pr]', function (e) { e.preventDefault(); prView($(this).data('pr')); });
 
     function prRowHtml(r, showKind) {
-        return '<tr class="' + (r.can_approve || r.can_vote || r.can_execute ? 'row-maint' : '') + '"><td class="key"><a href="#" data-pr="' + r.id + '">' + esc(r.req_no) + '</a>' +
+        return '<tr class="' + (r.id === S.prFlash ? 'row-flash ' : '') + (r.can_approve || r.can_vote || r.can_execute ? 'row-maint' : '') + '"><td class="key"><a href="#" data-pr="' + r.id + '">' + esc(r.req_no) + '</a>' +
             (showKind ? '<br><small class="info-label"><i class="fa ' + KIND[r.kind].icon + '"></i> ' + esc(r.kind_label) + '</small>' : '') +
             (r.maint_id ? '<br><small class="info-label"><i class="fa fa-wrench"></i> صيانة #' + r.maint_id + '</small>' : '') + '</td>' +
             '<td class="nowrap">' + dt(r.created_at.slice(0, 10)) + (r.needed_by ? '<br><small class="info-label">مطلوب قبل ' + dt(r.needed_by) + '</small>' : '') + '</td>' +
@@ -2083,8 +2087,8 @@
     }
     function prStatusToggle(kind, def) {
         var ex = kind === 'expense';
-        return fToggle('status', 'حالة الطلب', [['open', 'المفتوحة', 'on'], ['manager', 'بانتظار المدير', 'off'], ['committee', 'بانتظار اللجنة', 'on'], ['exec', ex ? 'بانتظار الصرف' : 'بانتظار التنفيذ', 'on'],
-            ['done', ex ? 'تم الصرف' : 'تم التنفيذ', 'on'], ['rejected', 'مرفوض', 'off'], ['', 'الكل', 'all']], def || 'open');
+        return fToggle('status', 'حالة الطلب', [['', 'الكل', 'all'], ['open', 'المفتوحة', 'on'], ['manager', 'بانتظار المدير', 'off'], ['committee', 'بانتظار اللجنة', 'on'], ['exec', ex ? 'بانتظار الصرف' : 'بانتظار التنفيذ', 'on'],
+            ['done', ex ? 'تم الصرف' : 'تم التنفيذ', 'on'], ['rejected', 'مرفوض', 'off']], def || '');
     }
     // صفحة طلبات الشراء / استرداد المصروفات: أي حد يقدّم ويتابع طلباته (والمدير اللي تحته، واللجنة والمنفّذين الكل)
     function prListView(kind) {

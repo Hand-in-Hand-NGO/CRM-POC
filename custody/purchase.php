@@ -117,7 +117,7 @@ function pr_rows($where = '1=1', array $params = [])
         LEFT JOIN users ru ON ru.id = r.rejected_by
         LEFT JOIN maintenance_requests m ON m.id = r.maint_id
         LEFT JOIN items i ON i.id = m.item_id
-        WHERE $where ORDER BY CASE r.status WHEN 'manager' THEN 0 WHEN 'committee' THEN 1 WHEN 'exec' THEN 2 ELSE 3 END, r.id DESC LIMIT 1000", $params);
+        WHERE $where ORDER BY r.id DESC LIMIT 1000", $params);
     if (!$rows) {
         return [];
     }

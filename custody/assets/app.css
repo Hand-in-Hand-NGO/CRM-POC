@@ -627,3 +627,6 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .fin-pick { padding: 12px 14px; max-height: 520px; overflow: auto; }
 .fin-user { display: block; font-weight: normal; padding: 4px 0; margin: 0; }
 .fin-user input { margin-left: 6px; }
+/* الطلب اللي اتقدّم حالًا بيلمع في الجدول */
+.row-flash > td { animation: rowFlash 2.5s ease 1; }
+@keyframes rowFlash { 0%, 40% { background: #fff3c4; } 100% { background: transparent; } }
