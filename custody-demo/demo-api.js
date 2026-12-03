@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v39';
+    var KEY = 'custody-demo-v40';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -19,26 +19,58 @@
         user: 'الصلاحيات اللي تتحدد له من وظائفه وصلاحياته في صفحة المستخدمين'
     };
     var PERMS = {
-        system: { section: 'system', label: 'الدخول على نظام الأصول (لوحة المتابعة، الأصول، الأصناف) — مشاهدة' },
-        team: { section: 'system', label: 'مشاهدة أصول وعهد الموظف ومن تحته في الهيكل' },
-        edit: { section: 'system', label: 'تسليم ومرتجع ونقل، وإضافة وتعديل الأصناف والأصول، ورفع الإقرارات' },
-        'delete': { section: 'system', label: 'حذف الأصناف (التي ليس لها سجل عهد)' },
-        excel: { section: 'system', label: 'استيراد وتصدير Excel' },
-        users: { section: 'users', label: 'إدارة المستخدمين وصلاحياتهم' },
-        log: { section: 'users', label: 'سجل العمليات' },
-        settings: { section: 'system', label: 'إعدادات الأصناف وحقولها (ضمن نظام الأصول)' },
-        maint: { section: 'system', label: 'طلبات الصيانة (IT): تحديد العطل ومدة الصيانة وإنهاء الطلب' },
-        buy: { section: 'finance', label: 'المشتريات والمصروفات: يقدّم طلب شراء أو استرداد مصروفات ويتابع طلباته، والمدير يوافق على طلبات من تحته' },
-        self: { section: 'system', label: 'عهدتي: يطّلع على العهدة التي معه ويطلب الصيانة (يجب أن يكون الحساب مرتبطًا بموظف)' },
-        hr_view: { section: 'hr', label: 'الدخول على نظام الـ HR: الهيكل التنظيمي والموظفين وعهدهم — مشاهدة' },
-        hr_salary: { section: 'hr', label: 'عرض المرتبات والتأمينات وتعديلها' },
-        hr_structure: { section: 'hr', label: 'تعديل الهيكل: إضافة وتعديل ونقل الإدارات ومديريها' },
-        hr_place: { section: 'hr', label: 'تسكين الموظفين: الإدارة والمسمى ومدير الإدارة' },
-        hr_hire: { section: 'hr', label: 'تعيين موظفين وإجراءات التعيين' },
-        hr_leave: { section: 'hr', label: 'إنهاء الخدمة وإخلاء الطرف' },
-        hr_docs: { section: 'hr', label: 'ملف الموظف: العقود والأوراق (عرض ورفع)' },
-        hr_export: { section: 'hr', label: 'تصدير بيانات الموظفين Excel (من الهيكل التنظيمي)' },
-        hr_settings: { section: 'hr', label: 'إعدادات التأمينات' }
+        pg_dashboard: { section: 'system', kind: 'page', label: 'لوحة المتابعة' },
+        pg_assets: { section: 'system', kind: 'page', label: 'الأصول' },
+        pg_mycustody: { section: 'system', kind: 'page', label: 'عهدتي' },
+        pg_maint: { section: 'system', kind: 'page', label: 'طلبات الصيانة' },
+        pg_data: { section: 'system', kind: 'page', label: 'استيراد وتصدير Excel' },
+        pg_types: { section: 'system', kind: 'page', label: 'إعدادات الأصناف' },
+        assets_all: { section: 'system', kind: 'action', label: 'مشاهدة كل الأصول (بدونها: أصوله وأصول فريقه)' },
+        item_add: { section: 'system', kind: 'action', label: 'إضافة أصل' },
+        item_edit: { section: 'system', kind: 'action', label: 'تعديل أصل' },
+        item_delete: { section: 'system', kind: 'action', label: 'حذف أصل' },
+        handover: { section: 'system', kind: 'action', label: 'تسليم عهدة' },
+        ret: { section: 'system', kind: 'action', label: 'ارتجاع عهدة' },
+        transfer: { section: 'system', kind: 'action', label: 'نقل عهدة لموظف آخر' },
+        ack_upload: { section: 'system', kind: 'action', label: 'رفع الإقرار الموقّع' },
+        item_status: { section: 'system', kind: 'action', label: 'تغيير الحالة (هالك / مفقود)' },
+        item_restore: { section: 'system', kind: 'action', label: 'إرجاع المفقود للمخزن' },
+        maint_request: { section: 'system', kind: 'action', label: 'طلب صيانة (من عهدتي)' },
+        maint_handle: { section: 'system', kind: 'action', label: 'الرد على طلب الصيانة وإنهاؤه' },
+        excel_export: { section: 'system', kind: 'action', label: 'تصدير Excel' },
+        excel_import: { section: 'system', kind: 'action', label: 'استيراد Excel' },
+        pg_purchases: { section: 'finance', kind: 'page', label: 'طلبات الشراء' },
+        pg_expenses: { section: 'finance', kind: 'page', label: 'استرداد المصروفات' },
+        pg_committee: { section: 'finance', kind: 'page', label: 'اللجنة' },
+        pr_add: { section: 'finance', kind: 'action', label: 'تقديم طلب شراء' },
+        ec_add: { section: 'finance', kind: 'action', label: 'تقديم استرداد مصروفات' },
+        fin_approve: { section: 'finance', kind: 'action', label: 'موافقة المدير المباشر' },
+        fin_vote: { section: 'finance', kind: 'action', label: 'التصويت في اللجنة (عضو اللجنة)' },
+        pr_done: { section: 'finance', kind: 'action', label: 'تم الشراء (مدير المشتريات)' },
+        ec_done: { section: 'finance', kind: 'action', label: 'تم الصرف' },
+        fin_all: { section: 'finance', kind: 'action', label: 'مشاهدة كل الطلبات' },
+        pg_hrorg: { section: 'hr', kind: 'page', label: 'الهيكل التنظيمي' },
+        pg_hrhire: { section: 'hr', kind: 'page', label: 'تعيين موظف' },
+        pg_hrpositions: { section: 'hr', kind: 'page', label: 'الوظائف جاري التعيين' },
+        pg_hrleave: { section: 'hr', kind: 'page', label: 'إنهاء الخدمة' },
+        pg_hrsetup: { section: 'hr', kind: 'page', label: 'إعدادات الـ HR' },
+        hr_all: { section: 'hr', kind: 'action', label: 'مشاهدة كل الموظفين (بدونها: فريقه)' },
+        hr_structure: { section: 'hr', kind: 'action', label: 'تعديل الهيكل والإدارات' },
+        hr_place: { section: 'hr', kind: 'action', label: 'تسكين الموظفين وتعديل بياناتهم' },
+        hr_hire: { section: 'hr', kind: 'action', label: 'تعيين موظف' },
+        hr_position: { section: 'hr', kind: 'action', label: 'إضافة وظيفة شاغرة' },
+        hr_leave: { section: 'hr', kind: 'action', label: 'إنهاء الخدمة وإخلاء الطرف' },
+        hr_docs: { section: 'hr', kind: 'action', label: 'العقود والأوراق' },
+        hr_export: { section: 'hr', kind: 'action', label: 'تصدير Excel' },
+        hr_salary: { section: 'hr', kind: 'action', label: 'المرتبات والتأمينات' },
+        hr_settings: { section: 'hr', kind: 'action', label: 'نسب التأمينات' },
+        pg_users: { section: 'users', kind: 'page', label: 'المستخدمين' },
+        pg_titles: { section: 'users', kind: 'page', label: 'الوظائف والصلاحيات' },
+        pg_log: { section: 'users', kind: 'page', label: 'سجل العمليات' },
+        user_save: { section: 'users', kind: 'action', label: 'إضافة وتعديل مستخدم' },
+        user_active: { section: 'users', kind: 'action', label: 'تفعيل وإيقاف مستخدم' },
+        user_delete: { section: 'users', kind: 'action', label: 'حذف مستخدم' },
+        title_save: { section: 'users', kind: 'action', label: 'إضافة وتعديل وظيفة' }
     };
     var DEPT_COLORS = ['#0093e9', '#31c860', '#ff6a00', '#7b5ea7', '#f96a74', '#13a8a8', '#c99a06', '#5a6b7b', '#e91e63', '#3f51b5'];
     var SECTIONS = { system: 'نظام الأصول', hr: 'نظام الـ HR', finance: 'المشتريات والمصروفات', users: 'المستخدمين' };
@@ -55,13 +87,13 @@
     function userPerms(u) {
         if (isSuper(u.role)) return Object.keys(permsAvailable());
         var p = Object.keys(PERMS).filter(function (k) { return (u.perms || []).indexOf(k) >= 0; });
-        if (p.indexOf('system') < 0) p = p.filter(function (k) { return ['edit', 'delete', 'excel'].indexOf(k) < 0; });
-        if (p.indexOf('hr_view') < 0) p = p.filter(function (k) { return HR_SUBPERMS.indexOf(k) < 0; });
         if (!HR_MONEY) p = p.filter(function (k) { return HR_MONEY_PERMS.indexOf(k) < 0; });
-        // طلبات الشراء واسترداد المصروفات متاحة لكل مستخدم
-        if (p.indexOf('buy') < 0) p.push('buy');
         return p;
     }
+    var ASSETS_READ = ['pg_dashboard', 'pg_assets', 'pg_maint', 'pg_data', 'handover', 'ret', 'transfer', 'item_add', 'item_edit'];
+    var HR_PAGES = ['pg_hrorg', 'pg_hrhire', 'pg_hrpositions', 'pg_hrleave', 'pg_hrsetup'];
+    var FIN_PAGES = ['pg_purchases', 'pg_expenses', 'pg_committee'];
+    var BASIC_PERMS = ['pg_mycustody', 'maint_request', 'pg_purchases', 'pg_expenses', 'pr_add', 'ec_add'];
     var TERMS_OUT = 'أقر أنا الموقع أدناه بأنني استلمت العهدة الموضحة بهذا السند بحالة جيدة وصالحة للاستخدام، وأتعهد بالمحافظة عليها واستخدامها في أغراض العمل فقط، وعدم التصرف فيها بالبيع أو الإعارة، وردها عند طلبها أو عند انتهاء علاقتي بالعمل، وأتحمل قيمتها في حالة فقدها أو تلفها نتيجة الإهمال.';
     var TERMS_IN = 'تم استلام العهدة الموضحة بهذا السند من الموظف بالحالة المذكورة قرين كل صنف.';
 
@@ -90,33 +122,48 @@
                     { key: 'material', label: 'الخامة', options: ['خشب', 'معدن', 'جلد', 'قماش', 'بلاستيك'] }, { key: 'color', label: 'اللون' }],
                 summary: ['material', 'color'], columns: ['piece', 'material'], filters: ['piece'] } }]) };
         db.users.push({ id: 1, username: 'youssef', name: 'يوسف', role: 'admin', active: 1, must_change: 0, last_login: now(), created_at: now(), password: 'admin123' });
-        db.users.push({ id: 4, username: 'nermeen', name: 'نرمين', role: 'user', titles: [9], perms: ['system', 'team', 'edit', 'delete', 'excel', 'users', 'log', 'settings', 'maint', 'self', 'hr_view', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export'], employee_id: 9, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hrm12345' });
+        db.users.push({ id: 4, username: 'nermeen', name: 'نرمين', role: 'user', titles: [9, 6], perms: [], employee_id: 9, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hrm12345' });
         // الـ IT: بيسلّم العهد ويرفع الإقرارات ويتابع الصيانة
-        db.users.push({ id: 2, username: 'store', name: 'مسؤول العهد', role: 'user', perms: ['system', 'edit', 'excel'], titles: [4], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'store1234' });
-        db.users.push({ id: 5, username: 'it', name: 'مسؤول IT', role: 'user', perms: ['system', 'edit', 'maint'], titles: [2], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'it123456' });
+        db.users.push({ id: 2, username: 'store', name: 'مسؤول العهد', role: 'user', titles: [4], perms: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'store1234' });
+        db.users.push({ id: 5, username: 'it', name: 'مسؤول IT', role: 'user', titles: [2], perms: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'it123456' });
         // مدير العمليات: بيشوف أصول وعهد وملفات اللي تحته
-        db.users.push({ id: 10, username: 'basem', name: 'باسم رمزي', role: 'user', perms: ['team', 'hr_view', 'self'], titles: [1], employee_id: 10, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'basem123' });
+        db.users.push({ id: 10, username: 'basem', name: 'باسم رمزي', role: 'user', titles: [1], perms: [], employee_id: 10, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'basem123' });
         // موظفين: «عهدتي» بس
-        db.users.push({ id: 6, username: 'ahmed', name: 'أحمد محمد عبد الله', role: 'user', perms: ['self'], titles: [3], employee_id: 1, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'ahmed123' });
-        db.users.push({ id: 7, username: 'sara', name: 'سارة إبراهيم', role: 'user', perms: ['self'], titles: [3], employee_id: 4, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'sara1234' });
-        db.users.push({ id: 8, username: 'hany', name: 'هاني مجدي', role: 'user', perms: ['self'], titles: [3], employee_id: 11, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hany1234' });
+        db.users.push({ id: 6, username: 'ahmed', name: 'أحمد محمد عبد الله', role: 'user', titles: [3], perms: [], employee_id: 1, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'ahmed123' });
+        db.users.push({ id: 7, username: 'sara', name: 'سارة إبراهيم', role: 'user', titles: [3], perms: [], employee_id: 4, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'sara1234' });
+        db.users.push({ id: 8, username: 'hany', name: 'هاني مجدي', role: 'user', titles: [3], perms: [], employee_id: 11, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hany1234' });
         // محمد حطب (COO) وأحمد ماهر (مدير المالية) أعضاء اللجنة مع نرمين، والمحاسب بيصرف المصروفات (من «إعدادات اللجنة»)
-        db.users.push({ id: 11, username: 'hattab', name: 'محمد حطب (COO)', role: 'user', perms: ['team', 'hr_view', 'self'], titles: [1], employee_id: 8, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'ceo12345' });
-        db.users.push({ id: 12, username: 'maher', name: 'أحمد ماهر (مدير المالية)', role: 'user', perms: [], titles: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'maher123' });
-        db.users.push({ id: 13, username: 'acc', name: 'محاسب الجمعية', role: 'user', perms: [], titles: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'acc12345' });
+        db.users.push({ id: 11, username: 'hattab', name: 'محمد حطب (COO)', role: 'user', titles: [1, 6], perms: [], employee_id: 8, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'ceo12345' });
+        db.users.push({ id: 12, username: 'maher', name: 'أحمد ماهر (مدير المالية)', role: 'user', titles: [6], perms: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'maher123' });
+        db.users.push({ id: 13, username: 'acc', name: 'محاسب الجمعية', role: 'user', titles: [8], perms: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'acc12345' });
         // أدمن تاني (كل الصلاحيات)، ومدير المشتريات اللي بيسجّل «تم الشراء» بعد موافقة اللجنة
         db.users.push({ id: 14, username: 'yahia', name: 'يحيى', role: 'admin', active: 1, must_change: 0, last_login: null, created_at: now(), password: 'yahia123' });
-        db.users.push({ id: 15, username: 'alaa', name: 'علاء (مدير المشتريات)', role: 'user', perms: [], titles: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'alaa1234' });
+        db.users.push({ id: 15, username: 'alaa', name: 'علاء (مدير المشتريات)', role: 'user', titles: [7], perms: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'alaa1234' });
         // اللجنة: نرمين (HR)، ومحمد حطب (COO)، وأحمد ماهر (مدير المالية)
-        db.fin_committee = { members: [4, 11, 12], purchase_exec: [15], expense_exec: [13] };
         db.seq.users = 15;
         db.users.forEach(function (u) { u.email = u.role === 'admin' && u.id === 1 ? '' : u.username + '@handinhand-eg.com'; });
         // الوظائف: قوالب صلاحيات (نفس seed_job_titles في lib.php)
-        db.titles = [['مدير', ['team', 'hr_view', 'self']], ['IT', ['system', 'edit', 'maint', 'self']], ['موظف', ['self']], ['مسؤول عهد', ['system', 'edit', 'excel']], ['مشاهدة الأصول', ['system']],
-            ['أخصائي موارد بشرية', ['hr_view', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export']], ['مسؤول المستخدمين', ['users', 'log']], ['مسؤول إعدادات الأصناف', ['system', 'settings']],
-            ['HR', ['system', 'team', 'edit', 'delete', 'excel', 'users', 'log', 'settings', 'maint', 'self', 'hr_view', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export']]]
+        var base = ['pg_purchases', 'pg_expenses', 'pr_add', 'ec_add'], mine = ['pg_mycustody', 'maint_request'];
+        var assetsWork = ['pg_dashboard', 'pg_assets', 'assets_all', 'item_add', 'item_edit', 'handover', 'ret', 'transfer', 'ack_upload', 'item_status', 'excel_export'];
+        db.titles = [['مدير', base.concat(mine, ['pg_assets', 'pg_hrorg', 'fin_approve'])],
+            ['IT', base.concat(mine, assetsWork, ['pg_maint', 'maint_handle'])],
+            ['موظف', base.concat(mine)],
+            ['مسؤول عهد', base.concat(assetsWork, ['pg_data', 'excel_import'])],
+            ['أخصائي موارد بشرية', base.concat(['pg_hrorg', 'pg_hrhire', 'pg_hrpositions', 'pg_hrleave', 'pg_hrsetup', 'hr_all', 'hr_place', 'hr_hire', 'hr_position', 'hr_leave', 'hr_docs', 'hr_export'])],
+            ['عضو اللجنة', base.concat(['pg_committee', 'fin_vote', 'fin_all'])],
+            ['مدير المشتريات', base.concat(['pr_done', 'fin_all'])],
+            ['مسؤول الصرف', base.concat(['ec_done', 'fin_all'])],
+            ['HR', Object.keys(PERMS).filter(function (k) { return ['fin_vote', 'pr_done', 'ec_done', 'hr_salary', 'hr_settings'].indexOf(k) < 0; })],
+            ['مسؤول المستخدمين', base.concat(['pg_users', 'pg_titles', 'pg_log', 'user_save', 'user_active', 'user_delete', 'title_save'])]]
             .map(function (t, i) { return { id: i + 1, name: t[0], perms: t[1] }; });
         db.seq.titles = db.titles.length;
+        // صلاحيات كل مستخدم = مجموع صلاحيات وظائفه (و«عهدتي» للمربوط بموظف بس)
+        db.users.forEach(function (u) {
+            if (isSuper(u.role)) return;
+            var ps = [];
+            (u.titles || []).forEach(function (tid) { db.titles[tid - 1].perms.forEach(function (k) { if (ps.indexOf(k) < 0) ps.push(k); }); });
+            u.perms = u.employee_id ? ps : ps.filter(function (k) { return mine.indexOf(k) < 0; });
+        });
         db.maint = []; db.seq.maint = 0;
         db.pr = []; db.seq.pr = 0;
         db.sess = { uid: 1, imp: null, imp_started: null, ended: null };
@@ -743,6 +790,7 @@
     }
 
     A['items.save'] = function (p) {
+        if (!hrCan(+p.id ? 'item_edit' : 'item_add')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
         var id = +p.id || 0, old = id ? byId('items', id) : null;
         if (id && !old) fail('الصنف غير موجود', 404);
         var type = old ? old.type : str(p.type, 16);
@@ -785,7 +833,7 @@
         if (!it) fail('الصنف غير موجود', 404);
         if (MANUAL.indexOf(it.status) < 0) fail('هذا الصنف مع موظف: غيّر حالته بسند مرتجع');
         if (MANUAL.indexOf(to) < 0 || to === it.status) fail('الحالة غير صحيحة');
-        if (it.status === ST_LOST && !isSuper(sessUser().role)) fail('الصنف المفقود يعيده مدير النظام فقط');
+        if (it.status === ST_LOST && !hrCan('item_restore')) fail('ليست لديك صلاحية إرجاع المفقود للمخزن');
         log('تغيير حالة صنف', 'item', it.id, it.code + ' ' + it.name + ': ' + it.status + ' ← ' + to + (note ? ' — ' + note : ''));
         it.status = to; return { ok: true };
     };
@@ -847,10 +895,10 @@
         var id = +p.id || 0, name = String(p.name || '').trim().slice(0, 100);
         if (name.length < 2) fail('اكتب اسم الوظيفة');
         if (DB.titles.some(function (t) { return t.name === name && t.id !== id; })) fail('توجد وظيفة بالاسم نفسه');
-        var perms = Object.keys(PERMS).filter(function (k) { return k !== 'buy' && (p.perms || []).indexOf(k) >= 0; });
+        var perms = Object.keys(PERMS).filter(function (k) { return (p.perms || []).indexOf(k) >= 0; });
         if (!perms.length) fail('اختر صلاحية واحدة على الأقل للوظيفة');
         var me = sessUser(), mine = userPerms(me);
-        if (!isSuper(me.role)) { var extra = perms.filter(function (k) { return mine.indexOf(k) < 0 && k !== 'self'; }); if (extra.length) fail('لا يمكنك منح الوظيفة صلاحية ليست لديك: ' + extra.map(function (k) { return PERMS[k].label; }).join('، ')); }
+        if (!isSuper(me.role)) { var extra = perms.filter(function (k) { return mine.indexOf(k) < 0 && BASIC_PERMS.indexOf(k) < 0; }); if (extra.length) fail('لا يمكنك منح الوظيفة صلاحية ليست لديك: ' + extra.map(function (k) { return PERMS[k].label; }).join('، ')); }
         if (id) { var t = DB.titles.filter(function (x) { return x.id === id; })[0]; if (!t) fail('الوظيفة غير موجودة', 404); t.name = name; t.perms = perms; }
         else { id = nextId('titles'); DB.titles.push({ id: id, name: name, perms: perms }); }
         var applied = 0;
@@ -858,7 +906,7 @@
             if (isSuper(u.role) || u.id === me.id || (u.titles || []).indexOf(id) < 0) return;
             var up = [];
             u.titles.forEach(function (tid) { var o = DB.titles.filter(function (x) { return x.id === tid; })[0]; if (o) o.perms.forEach(function (k) { if (up.indexOf(k) < 0) up.push(k); }); });
-            if (!u.employee_id) up = up.filter(function (k) { return k !== 'self'; });
+            if (!u.employee_id) up = up.filter(function (k) { return k !== 'pg_mycustody' && k !== 'maint_request'; });
             u.perms = up; applied++;
         });
         log('حفظ وظيفة', 'title', id, name + ' — ' + perms.length + ' صلاحية' + (applied ? ' — طُبّقت على ' + applied + ' مستخدم' : ''));
@@ -901,11 +949,11 @@
         var me = sessUser(), old = id ? byId('users', id) : null;
         if (id && !old) fail('المستخدم غير موجود', 404);
         var perms = Object.keys(PERMS).filter(function (k) { return k !== 'buy' && (p.perms || []).indexOf(k) >= 0; }), mine = userPerms(me);
-        var oldPerms = old ? userPerms(old).filter(function (k) { return k !== 'buy'; }) : [];
+        var oldPerms = old ? userPerms(old) : [];
         if (id === me.id && (!row.active || row.role !== old.role || (!isSuper(old.role) && perms.slice().sort().join() !== oldPerms.slice().sort().join()))) fail('لا يمكنك إيقاف حسابك أو تغيير صلاحياتك');
         if (!isSuper(me.role)) {
             if ((old && isSuper(old.role)) || isSuper(row.role)) fail('حسابات مدير النظام لا يعدّلها إلا مدير النظام');
-            var extra = perms.filter(function (k) { return mine.indexOf(k) < 0 && k !== 'self'; });
+            var extra = perms.filter(function (k) { return mine.indexOf(k) < 0 && BASIC_PERMS.indexOf(k) < 0; });
             if (extra.length) fail('لا يمكنك منح صلاحية ليست لديك: ' + extra.map(function (k) { return PERMS[k].label; }).join('، '));
         }
         var empId = +p.employee_id || null;
@@ -914,7 +962,7 @@
             var other = DB.users.filter(function (x) { return x.employee_id === empId && x.id !== id; })[0];
             if (other) fail('الموظف ' + emp.name + ' له حساب دخول بالفعل (' + other.username + ')');
         }
-        if (perms.indexOf('self') >= 0 && !empId) fail('صلاحية «عهدتي» تتطلب ربط الحساب بموظف');
+        if (perms.indexOf('pg_mycustody') >= 0 && !empId) fail('صلاحية «عهدتي» تتطلب ربط الحساب بموظف');
         row.employee_id = empId; row.perms = isSuper(row.role) ? null : perms;
         if (p.password) { if (String(p.password).length < 8) fail('كلمة المرور يجب ألا تقل عن 8 أحرف'); row.must_change = 1; }
         else if (!id) fail('كلمة المرور مطلوبة للمستخدم الجديد');
@@ -927,6 +975,7 @@
     A['data.import_commit'] = A['data.import_preview'];
 
     A.export = function (p) {
+        if (!hrCan(p.what === 'users' ? 'pg_users' : p.what === 'hr' ? 'hr_export' : 'excel_export')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
         if (p.what === 'hr') {
             if (!hrCan('hr_export')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
             var org = A['hr.org'](), root = org.depts.filter(function (d) { return d.parent_id === null; })[0], dept = +p.dept || root.id, ids = hrSubtree(dept);
@@ -1321,19 +1370,20 @@
     function hrReasons() { return DB.hr_reasons && DB.hr_reasons.length ? DB.hr_reasons : HR_REASONS; }
     function hrCan(p) { var u = sessUser(); if (!HR_MONEY && HR_MONEY_PERMS.indexOf(p) >= 0) return false; return u && (isSuper(u.role) || userPerms(u).indexOf(p) >= 0); }
     // نطاق المدير (نفس team_dept_ids و team_employee_ids في hr.php): null = يشوف الكل
-    function teamDeptIds() {
-        if (hrCan('hr_place')) return null;
+    function teamDeptIds() { return hrCan('hr_all') ? null : managerDeptIds(); }
+    function managerDeptIds() {
         var u = sessUser(), e = u && u.employee_id ? byId('employees', u.employee_id) : null;
         return e && +e.is_manager && e.dept_id && +e.active ? hrSubtree(e.dept_id) : [];
     }
-    function teamEmployeeIds() {
-        var u = sessUser(), mp = userPerms(u);
-        if (isSuper(u.role) || mp.indexOf('system') >= 0) return null;
-        var ids = u.employee_id ? [u.employee_id] : [], d = teamDeptIds() || [];
+    // scope: assets = «مشاهدة كل الأصول»، hr = «مشاهدة كل الموظفين»
+    function teamEmployeeIds(scope) {
+        var u = sessUser();
+        if (hrCan(scope === 'hr' ? 'hr_all' : 'assets_all')) return null;
+        var ids = u.employee_id ? [u.employee_id] : [], d = managerDeptIds();
         DB.employees.forEach(function (e) { if (d.indexOf(e.dept_id) >= 0 && ids.indexOf(e.id) < 0) ids.push(e.id); });
         return ids;
     }
-    function needTeam(empId) { var t = teamEmployeeIds(); if (t && t.indexOf(+empId) < 0) fail('ليست لديك صلاحية لهذا الإجراء', 403); }
+    function needTeam(empId, scope) { var t = teamEmployeeIds(scope); if (t && t.indexOf(+empId) < 0) fail('ليست لديك صلاحية لهذا الإجراء', 403); }
     function hrDeptRow(id) { return DB.depts.filter(function (d) { return d.id === id; })[0]; }
     function hrSubtree(id) { return [id].concat(DB.depts.filter(function (d) { return d.parent_id === id; }).reduce(function (a, k) { return a.concat(hrSubtree(k.id)); }, [])); }
     function hrSyncNames() { DB.employees.forEach(function (e) { var d = e.dept_id && hrDeptRow(e.dept_id); if (d) e.department = d.name; }); }
@@ -1550,7 +1600,7 @@
     function hrMeta(r) { return { id: r.id, file_name: r.file_name, mime: r.mime, size: r.size, has_file: !!r.file, uploaded_at: r.uploaded_at, uploaded_by_name: userName(r.uploaded_by) }; }
     A['hr.profile'] = function (p) {
         var e = byId('employees', p.id); if (!e) fail('الموظف غير موجود', 404);
-        needTeam(e.id);
+        needTeam(e.id, 'hr');
         var row = hrRowFull(e, hrCustody()), acc = DB.users.filter(function (u) { return u.employee_id === e.id; })[0];
         row.tenure = hrTenure(e.hire_date || row.contract.first_start, e.hr_status === 'ترك العمل' && e.hr_offboard ? String(e.hr_offboard.left_at || '').slice(0, 10) : null);
         row.account = acc ? { id: acc.id, username: acc.username, name: acc.name, active: acc.active } : null;
@@ -1569,7 +1619,6 @@
         return { employee: row, doc_kinds: HR_DOC_KINDS, required_docs: HR_REQUIRED_DOCS, warn_days: HR_WARN_DAYS };
     };
     A['hr.user_options'] = function () {
-        if (!hrCan('hr_place') && !hrCan('hr_hire')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
         return DB.users.filter(function (u) { return +u.active && !u.employee_id; }).map(function (u) { return { id: u.id, username: u.username, name: u.name, role: u.role }; });
     };
     A['hr.link_user'] = function (p) {
@@ -1665,15 +1714,13 @@
     function hrDirectManagers() { var s = hrManagerSets(), o = {}; Object.keys(s).forEach(function (k) { o[k] = s[k][0]; }); return o; }
 
     // ------------------------------------------------------------ المشتريات والمصروفات (نفس purchase.php)
-    function finSettings() {
-        var v = DB.fin_committee || {}, active = DB.users.filter(function (u) { return +u.active; }).map(function (u) { return u.id; });
-        var clean = function (a) { return (a || []).filter(function (id) { return active.indexOf(id) >= 0; }); };
-        return { members: clean(v.members), purchase_exec: clean(v.purchase_exec), expense_exec: clean(v.expense_exec) };
-    }
-    function finIsMember() { return finSettings().members.indexOf(sessUser().id) >= 0; }
-    function finIsExec(kind) { var l = finSettings()[kind === 'expense' ? 'expense_exec' : 'purchase_exec']; return l.length ? l.indexOf(sessUser().id) >= 0 : isSuper(sessUser().role); }
-    function finMe() { var s = finSettings(); return { member: finIsMember(), exec_purchase: finIsExec('purchase'), exec_expense: finIsExec('expense'), members: s.members.map(userName) }; }
-    function finSeesAll() { return isSuper(sessUser().role) || finIsMember() || finIsExec('purchase') || finIsExec('expense'); }
+    // أعضاء اللجنة = اللي معاهم «التصويت في اللجنة»، و«تم الشراء» / «تم الصرف» صلاحيات (نفس purchase.php)
+    function usersWithPerm(perm) { return DB.users.filter(function (u) { return +u.active && !isSuper(u.role) && userPerms(u).indexOf(perm) >= 0; }).map(function (u) { return u.id; }); }
+    function finMembers() { return usersWithPerm('fin_vote'); }
+    function finIsMember() { return finMembers().indexOf(sessUser().id) >= 0; }
+    function finIsExec(kind) { return hrCan(kind === 'expense' ? 'ec_done' : 'pr_done'); }
+    function finMe() { return { member: finIsMember(), exec_purchase: finIsExec('purchase'), exec_expense: finIsExec('expense'), members: finMembers().map(userName) }; }
+    function finSeesAll() { return hrCan('fin_all'); }
     function prManagersOf(empId) { return empId ? (hrManagerSets()[empId] || []) : []; }
     function prManagersOfSafe(empId) { try { return prManagersOf(empId); } catch (e) { return []; } }
     function prScopeIds() {
@@ -1683,11 +1730,11 @@
         return ids;
     }
     function prCanSee(r) { var ids = prScopeIds(); return ids === null || r.user_id === sessUser().id || (r.employee_id && ids.indexOf(r.employee_id) >= 0); }
-    function prAfterManager() { return finSettings().members.length ? 'committee' : 'exec'; }
+    function prAfterManager() { return finMembers().length ? 'committee' : 'exec'; }
     function prVotesOf(id) { var o = {}; (DB.votes || []).forEach(function (v) { if (v.request_id === id) o[v.user_id] = v; }); return o; }
     function prRow(r) {
         var e = r.employee_id ? byId('employees', r.employee_id) : null, u = sessUser(), me = u.employee_id, m = r.maint_id ? byId('maint', r.maint_id) : null, it = m ? byId('items', m.item_id) : null;
-        var mgrs = prManagersOf(r.employee_id), members = finSettings().members, v = prVotesOf(r.id);
+        var mgrs = prManagersOf(r.employee_id), members = finMembers(), v = prVotesOf(r.id);
         var list = r.status === 'committee' ? members.concat(Object.keys(v).map(Number).filter(function (id) { return members.indexOf(id) < 0; })) : Object.keys(v).map(Number);
         var items = (r.items || []).map(function (i) { return $.extend({ spent_on: null }, i); });
         return $.extend({}, r, { items: items, employee_name: e ? e.name : null, employee_code: e ? e.code : null, department: e ? e.department : null, job_title: e ? e.job_title : null,
@@ -1696,7 +1743,7 @@
             total: items.reduce(function (a, i) { return a + (i.est_price === null || i.est_price === '' || i.est_price === undefined ? 0 : i.qty * i.est_price); }, 0),
             managers: mgrs.map(function (id) { return (byId('employees', id) || {}).name || ''; }),
             committee: list.map(function (id) { var x = v[id]; return { user_id: id, name: userName(id) || '', vote: x ? { user_id: id, user_name: userName(id), decision: x.decision, note: x.note, at: x.created_at } : null }; }),
-            can_approve: r.status === 'manager' && ((!!me && mgrs.indexOf(me) >= 0) || isSuper(u.role)),
+            can_approve: r.status === 'manager' && ((hrCan('fin_approve') && !!me && mgrs.indexOf(me) >= 0) || isSuper(u.role)),
             can_vote: r.status === 'committee' && members.indexOf(u.id) >= 0 && !v[u.id],
             can_execute: r.status === 'exec' && finIsExec(r.kind),
             can_cancel: r.user_id === u.id && r.status === 'manager' });
@@ -1735,7 +1782,7 @@
         }).filter(Boolean);
         if (!items.length) fail(exp ? 'أضف مصروفًا واحدًا على الأقل' : 'أضف صنفًا واحدًا على الأقل في الطلب');
         var maintId = exp ? null : (+p.maint_id || null);
-        if (maintId) { if (!hrCan('maint')) fail('ليست لديك صلاحية لهذا الإجراء', 403); if (!byId('maint', maintId)) fail('طلب الصيانة غير موجود'); }
+        if (maintId) { if (!hrCan('maint_handle')) fail('ليست لديك صلاحية لهذا الإجراء', 403); if (!byId('maint', maintId)) fail('طلب الصيانة غير موجود'); }
         var emp = u.employee_id || null, status = prManagersOf(emp).length ? 'manager' : prAfterManager(), id = nextId('pr');
         var no = (exp ? 'EC-' : 'PR-') + today().slice(0, 4) + '-' + pad(id, 5);
         DB.pr = DB.pr || [];
@@ -1761,53 +1808,42 @@
             DB.votes.push({ id: nextId('votes'), request_id: raw.id, user_id: u.id, decision: vote, note: note, created_at: now() });
             if (vote === 'approve') {
                 var yes = DB.votes.filter(function (v) { return v.request_id === raw.id && v.decision === 'approve'; }).map(function (v) { return v.user_id; });
-                if (finSettings().members.every(function (id) { return yes.indexOf(id) >= 0; })) { raw.status = 'exec'; msg += ' — اكتملت موافقة اللجنة'; }
+                if (finMembers().every(function (id) { return yes.indexOf(id) >= 0; })) { raw.status = 'exec'; msg += ' — اكتملت موافقة اللجنة'; }
             }
         }
         raw.updated_at = now();
         log(msg, 'purchase', raw.id, raw.req_no + (note ? ' — ' + note : ''));
         return { ok: true, status: raw.status };
     };
-    A['fin.settings'] = function () {
-        return $.extend(finSettings(), { users: DB.users.filter(function (u) { return +u.active; }).map(function (u) { return { id: u.id, name: u.name, username: u.username, role: u.role }; }).sort(function (a, b) { return a.name.localeCompare(b.name, 'ar'); }) });
-    };
-    A['fin.settings_save'] = function (p) {
-        var active = DB.users.filter(function (u) { return +u.active; }).map(function (u) { return u.id; });
-        var pick = function (a) { return (a || []).map(Number).filter(function (id, i, x) { return active.indexOf(id) >= 0 && x.indexOf(id) === i; }); };
-        DB.fin_committee = { members: pick(p.members), purchase_exec: pick(p.purchase_exec), expense_exec: pick(p.expense_exec) };
-        (DB.pr || []).forEach(function (r) {
-            if (r.status !== 'committee') return;
-            var yes = (DB.votes || []).filter(function (v) { return v.request_id === r.id && v.decision === 'approve'; }).map(function (v) { return v.user_id; });
-            if (DB.fin_committee.members.every(function (id) { return yes.indexOf(id) >= 0; })) r.status = 'exec';
-        });
-        log('تعديل لجنة المشتريات والمصروفات', null, null, 'الأعضاء: ' + DB.fin_committee.members.map(userName).join('، '));
-        return { ok: true };
-    };
     function prByMaint(mid) { return (DB.pr || []).filter(function (r) { return r.maint_id === mid; }).map(function (r) { return { id: r.id, req_no: r.req_no, status: r.status, status_label: prStatusLabel(r.kind, r.status) }; }); }
 
     // صلاحيات نفس need() في api.php
     var PUBLIC = { 'auth.me': 1, 'auth.session': 1, 'auth.login': 1, 'auth.logout': 1, 'auth.stop_impersonation': 1 };
     // الصلاحية المطلوبة لكل إجراء (اللي مش موجود هنا = الدخول على نظام الأصول)
-    var NEED = { 'lookups': 'viewteam', 'items.list': 'viewteam', 'items.get': 'viewteam', 'items.status_counts': 'viewteam', 'employees.get': 'viewteam', 'handovers.get': 'viewteam', 'sync.version': 'login', 'auth.change_password': 'login', 'auth.impersonate': 'admin', 'items.restore': 'admin', 'items.set_status': 'edit', 'my.custody': 'self', 'my.maintenance_add': 'self',
-        'maint.list': 'maint', 'maint.update': 'maint', 'users.employee_options': 'users',
-        'users.list': 'users', 'titles.list': 'users', 'titles.save': 'users', 'titles.delete': 'users', 'users.save': 'users', 'users.set_active': 'users', 'users.delete': 'users', 'log.list': 'log', 'types.list': 'settings', 'types.save': 'settings', 'types.delete': 'settings', 'types.reorder': 'settings',
-        'employees.delete': 'hr_place', 'items.delete': 'delete', 'data.import_preview': 'excel', 'data.import_commit': 'excel',
-        'employees.save': 'hr_place', 'items.save': 'edit', 'custody.assign': 'edit', 'custody.return': 'edit', 'custody.transfer': 'edit',
-        'hr.org': 'hr_view', 'hr.dept_save': 'hr_structure', 'hr.dept_delete': 'hr_structure', 'hr.place': 'hr_place', 'hr.rates_save': 'hr_settings', 'hr.hire': 'hr_hire', 'hr.position_save': 'hr_hire', 'hr.reasons_save': 'hr_leave', 'hr.position_delete': 'hr_hire',
+    // الصلاحية المطلوبة لكل إجراء (نفس need() في api.php). مصفوفة = أي واحدة منهم، 'login' = أي حد داخل
+    var NEED = { 'lookups': ASSETS_READ, 'items.list': ASSETS_READ, 'items.get': ASSETS_READ, 'items.status_counts': ASSETS_READ, 'employees.get': ASSETS_READ, 'handovers.get': ASSETS_READ,
+        'items.ref_options': ASSETS_READ, 'custody.list': ASSETS_READ, 'handovers.list': ASSETS_READ, 'employees.list': ASSETS_READ.concat(['pg_hrorg']), 'dashboard': 'pg_dashboard',
+        'sync.version': 'login', 'auth.change_password': 'login', 'auth.impersonate': 'admin', 'export': 'login', 'items.save': ['item_add', 'item_edit'],
+        'items.restore': 'item_restore', 'items.set_status': 'item_status', 'items.delete': 'item_delete',
+        'custody.assign': 'handover', 'custody.return': 'ret', 'custody.transfer': 'transfer', 'handovers.paper_upload': 'ack_upload',
+        'my.custody': 'pg_mycustody', 'my.maintenance_add': 'maint_request', 'maint.list': 'pg_maint', 'maint.update': 'maint_handle',
+        'users.employee_options': 'user_save', 'users.list': 'pg_users', 'titles.list': ['pg_titles', 'pg_users'], 'titles.save': 'title_save', 'titles.delete': 'title_save',
+        'users.save': 'user_save', 'users.set_active': 'user_active', 'users.delete': 'user_delete', 'log.list': 'pg_log',
+        'types.list': 'pg_types', 'types.save': 'pg_types', 'types.delete': 'pg_types', 'types.reorder': 'pg_types',
+        'employees.delete': 'hr_place', 'employees.save': 'hr_place', 'data.import_preview': 'excel_import', 'data.import_commit': 'excel_import',
+        'hr.org': HR_PAGES, 'hr.profile': HR_PAGES, 'hr.dept_save': 'hr_structure', 'hr.dept_delete': 'hr_structure', 'hr.place': 'hr_place', 'hr.rates_save': 'hr_settings',
+        'hr.hire': 'hr_hire', 'hr.position_save': 'hr_position', 'hr.position_delete': 'hr_position', 'hr.reasons_save': 'hr_leave',
         'hr.leave_start': 'hr_leave', 'hr.leave_cancel': 'hr_leave', 'hr.offboard_check': 'hr_leave', 'hr.certify': 'hr_leave',
-        'pr.list': 'buy', 'pr.get': 'buy', 'pr.save': 'buy', 'pr.action': 'buy', 'fin.settings': 'users', 'fin.settings_save': 'users',
-        'hr.profile': 'hr_view', 'hr.user_options': 'hr_view', 'hr.link_user': 'hr_place', 'hr.contract_save': 'hr_docs', 'hr.contract_delete': 'hr_docs', 'hr.doc_upload': 'hr_docs', 'hr.doc_delete': 'hr_docs', 'handovers.paper_upload': 'edit' };
+        'hr.user_options': ['hr_place', 'hr_hire', 'user_save'], 'hr.link_user': 'hr_place', 'hr.contract_save': 'hr_docs', 'hr.contract_delete': 'hr_docs', 'hr.doc_upload': 'hr_docs', 'hr.doc_delete': 'hr_docs',
+        'pr.list': FIN_PAGES, 'pr.get': FIN_PAGES, 'pr.action': FIN_PAGES, 'pr.save': ['pr_add', 'ec_add'] };
     function need(action) {
         if (PUBLIC[action]) return;
         var u = sessUser();
         if (!u) fail('انتهت الجلسة، سجّل الدخول مرة أخرى', 401);
-        var perm = NEED[action] || 'system';
-        // مشاهدة نظام الأصول: كاملة (system) أو أصول الفريق بس (المدير)
-        if (perm === 'viewteam') { var mp = userPerms(u); if (isSuper(u.role) || mp.indexOf('system') >= 0 || mp.indexOf('team') >= 0) return; fail('ليست لديك صلاحية لهذا الإجراء', 403); }
-        if (!HR_MONEY && HR_MONEY_PERMS.indexOf(perm) >= 0) fail('ليست لديك صلاحية لهذا الإجراء', 403);
+        var perm = NEED[action] || ASSETS_READ;
         if (perm === 'login' || isSuper(u.role)) return;
-        var mine = userPerms(u);
-        if (perm === 'admin' || mine.indexOf(perm) < 0 || (['edit', 'delete', 'excel'].indexOf(perm) >= 0 && mine.indexOf('system') < 0)) fail('ليست لديك صلاحية لهذا الإجراء', 403);
+        var mine = userPerms(u), list = $.isArray(perm) ? perm : [perm];
+        if (perm === 'admin' || !list.some(function (k) { return mine.indexOf(k) >= 0; })) fail('ليست لديك صلاحية لهذا الإجراء', 403);
     }
 
     // ------------------------------------------------------------ ajax transport for api.php
@@ -1945,14 +1981,15 @@
         },
         personas: function () {
             load();
-            var fs = finSettings(), cur = (DB.sess || {}).uid;
+            var cur = (DB.sess || {}).uid;
             var mgrOf = {};
             DB.users.forEach(function (u) { if (u.employee_id) prManagersOfSafe(u.employee_id).forEach(function (m) { (mgrOf[m] = mgrOf[m] || []).push(u.name.split(' ')[0]); }); });
             return DB.users.filter(function (u) { return +u.active; }).map(function (u) {
                 var tags = [];
-                if (fs.members.indexOf(u.id) >= 0) tags.push('عضو اللجنة');
-                if (fs.purchase_exec.indexOf(u.id) >= 0) tags.push('ينفّذ الشراء');
-                if (fs.expense_exec.indexOf(u.id) >= 0) tags.push('يصرف المصروفات');
+                var up = userPerms(u);
+                if (!isSuper(u.role) && up.indexOf('fin_vote') >= 0) tags.push('عضو اللجنة');
+                if (!isSuper(u.role) && up.indexOf('pr_done') >= 0) tags.push('تم الشراء');
+                if (!isSuper(u.role) && up.indexOf('ec_done') >= 0) tags.push('تم الصرف');
                 if (u.employee_id && mgrOf[u.employee_id]) tags.push('مدير ' + mgrOf[u.employee_id].slice(0, 2).join(' و'));
                 var tn = (u.titles || []).map(function (t) { var o = (DB.titles || []).filter(function (x) { return x.id === t; })[0]; return o ? o.name : null; }).filter(Boolean).join(' / ');
                 return { id: u.id, label: u.name + ' — ' + (isSuper(u.role) ? ROLES[u.role].replace(' (كل الصلاحيات)', '') : tn || 'مستخدم') + (tags.length ? ' · ' + tags.join('، ') : ''), current: u.id === cur };

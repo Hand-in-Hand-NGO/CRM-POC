@@ -46,6 +46,20 @@ function in_date($key, $default = null)
     return $v;
 }
 
+// لازم يكون عنده صلاحية واحدة على الأقل من دول
+// صلاحيات بسيطة يقدر أي حد بيدير المستخدمين يدّيها حتى لو مش معاه
+const BASIC_PERMS = ['pg_mycustody', 'maint_request', 'pg_purchases', 'pg_expenses', 'pr_add', 'ec_add'];
+
+function need_any(array $perms)
+{
+    if (!current_user()) {
+        fail(session_end_message(), 401);
+    }
+    if (!can_any($perms)) {
+        fail('ليست لديك صلاحية لهذا الإجراء', 403);
+    }
+}
+
 function need($perm)
 {
     if (!current_user()) {
@@ -247,12 +261,11 @@ function spec_filter(array $rows)
     }));
 }
 
-// مشاهدة نظام الأصول: كاملة (system) أو أصول الفريق بس (team = المدير)
+// قراءة بيانات نظام الأصول (القوائم والتفاصيل اللي بتستخدمها صفحاته ونوافذه). النطاق: كل الأصول (assets_all) أو فريقه بس
+const ASSETS_READ = ['pg_dashboard', 'pg_assets', 'pg_maint', 'pg_data', 'handover', 'ret', 'transfer', 'item_add', 'item_edit'];
 function need_view_team()
 {
-    if (!can('system') && !can('team')) {
-        fail('ليست لديك صلاحية لهذا الإجراء', 403);
-    }
+    need_any(ASSETS_READ);
 }
 
 function items_query()
@@ -380,8 +393,8 @@ function read_type_fields($type)
 
 function save_item()
 {
-    need('edit');
     $id = in_int('id');
+    need($id ? 'item_edit' : 'item_add');
     $old = $id ? q_one('SELECT * FROM items WHERE id = ?', [$id]) : null;
     if ($id && !$old) {
         fail('الصنف غير موجود', 404);
@@ -792,8 +805,7 @@ function dx_counts_text(array $summary)
 
 function dx_import_preview()
 {
-    need('edit');
-    need('excel');
+    need('excel_import');
     dx_need_lib();
     $mode = in('mode') === 'update' ? 'update' : 'add';
     if ($mode === 'update') {
@@ -842,8 +854,7 @@ function dx_import_preview()
 
 function dx_import_commit()
 {
-    need('edit');
-    need('excel');
+    need('excel_import');
     dx_need_lib();
     $meta = dx_meta_load(in_str('token', 64));
     $base = dx_base($meta['token']);
@@ -1041,7 +1052,7 @@ function handle($action)
 
         // ---------- dashboard
         case 'dashboard':
-            need('view');
+            need('pg_dashboard');
             $byStatus = [];
             foreach (q_all('SELECT status, COUNT(*) AS n FROM items GROUP BY status') as $r) {
                 $byStatus[$r['status']] = (int)$r['n'];
@@ -1108,7 +1119,7 @@ function handle($action)
 
         // ---------- employees
         case 'employees.list':
-            need('view');
+            need_any(array_merge(ASSETS_READ, ['pg_hrorg']));
             return employees_query();
 
         case 'employees.get':
@@ -1180,7 +1191,7 @@ function handle($action)
 
         // الأصناف المتاحة للربط في حقل item_ref (مثل الشرائح لماكينات POS)، مع الجهاز المرتبطة به حاليًا
         case 'items.ref_options':
-            need('view');
+            need_view_team();
             $refType = in_str('type', 16);
             if (!isset(asset_types()[$refType])) {
                 fail('نوع غير صحيح');
@@ -1207,7 +1218,7 @@ function handle($action)
         // تغيير حالة صنف مش مع موظف من صفحة الأصول: المخزن ↔ هالك / مفقودة
         // (التسليم والمرتجع بيتعملوا بسند، والمفقودة بيرجّعها مدير النظام بس)
         case 'items.set_status':
-            need('edit');
+            need('item_status');
             $id = in_int('id');
             $to = in_str('status', 32);
             $it = q_one('SELECT id, code, name, status FROM items WHERE id = ?', [$id]);
@@ -1220,8 +1231,8 @@ function handle($action)
             if (!in_array($to, MANUAL_STATUSES, true) || $to === $it['status']) {
                 fail('الحالة غير صحيحة');
             }
-            if ($it['status'] === ST_LOST && !can('admin')) {
-                fail('الصنف المفقود يعيده مدير النظام فقط');
+            if ($it['status'] === ST_LOST && !can('item_restore')) {
+                fail('ليست لديك صلاحية إرجاع المفقود للمخزن');
             }
             $note = in_str('notes', 500);
             update('items', $id, ['status' => $to]);
@@ -1229,8 +1240,8 @@ function handle($action)
             return ['ok' => true];
 
         case 'items.restore':
-            // إرجاع صنف مفقود للمخزن: لمدير النظام بس
-            need('admin');
+            // إرجاع صنف مفقود للمخزن
+            need('item_restore');
             $id = in_int('id');
             $it = q_one('SELECT code, name, status FROM items WHERE id = ?', [$id]);
             if (!$it || $it['status'] !== ST_LOST) {
@@ -1241,7 +1252,7 @@ function handle($action)
             return ['ok' => true];
 
         case 'items.delete':
-            need('delete');
+            need('item_delete');
             $id = in_int('id');
             if (q_val('SELECT COUNT(*) FROM custody WHERE item_id = ?', [$id])) {
                 fail('لا يمكن حذف صنف له سجل تسليم، يمكنك تغيير حالته إلى هالك');
@@ -1259,25 +1270,25 @@ function handle($action)
 
         // ---------- custody operations
         case 'custody.list':
-            need('view');
+            need_view_team();
             return custody_query();
 
         case 'custody.assign':
-            need('edit');
+            need('handover');
             db()->beginTransaction();
             $hid = do_assign(in_int('employee_id'), (array)in('lines', []), in_date('date', today()), in_str('notes', 1000));
             db()->commit();
             return handover_view($hid);
 
         case 'custody.return':
-            need('edit');
+            need('ret');
             db()->beginTransaction();
             [$hid] = do_return((array)in('lines', []), in_date('date', today()), in_str('notes', 1000));
             db()->commit();
             return handover_view($hid);
 
         case 'custody.transfer':
-            need('edit');
+            need('transfer');
             $to = in_int('to_employee_id');
             $date = in_date('date', today());
             $notes = in_str('notes', 1000);
@@ -1298,16 +1309,16 @@ function handle($action)
 
         // ---------- handovers
         case 'handovers.list':
-            need('view');
+            need_view_team();
             return handovers_query();
 
         // ---------- الإقرار الورقي الموقّع (Scan)
         case 'handovers.paper_upload':
-            need('edit');
+            need('ack_upload');
             return save_paper_scan();
 
         case 'handovers.scan_file':
-            need('view');
+            need_view_team();
             send_scan_file();
             break;
 
@@ -1328,7 +1339,7 @@ function handle($action)
 
         // ---------- users
         case 'users.list':
-            need('users');
+            need('pg_users');
             return array_map(function ($u) {
                 $u['perms'] = user_perms($u);
                 $u['titles'] = array_values(array_map('intval', json_decode((string)$u['titles'], true) ?: []));
@@ -1338,7 +1349,7 @@ function handle($action)
 
         // ---------- الوظائف: قالب صلاحيات بيتعلّم على المستخدم فيحط صلاحياته
         case 'titles.list':
-            need('users');
+            need_any(['pg_titles', 'pg_users']);
             $counts = [];
             foreach (q_all('SELECT titles FROM users') as $u) {
                 foreach (json_decode((string)$u['titles'], true) ?: [] as $t) {
@@ -1351,7 +1362,7 @@ function handle($action)
             }, q_all('SELECT * FROM job_titles ORDER BY sort, id'));
 
         case 'titles.save':
-            need('users');
+            need('title_save');
             $id = in_int('id');
             $name = trim(mb_substr((string)in('name', ''), 0, 100));
             if (mb_strlen($name) < 2) {
@@ -1365,7 +1376,7 @@ function handle($action)
                 fail('اختر صلاحية واحدة على الأقل للوظيفة');
             }
             $me = current_user();
-            if (!is_super_role($me['role']) && ($extra = array_diff($perms, $me['perms'], ['self']))) {
+            if (!is_super_role($me['role']) && ($extra = array_diff($perms, $me['perms'], BASIC_PERMS))) {
                 fail('لا يمكنك منح الوظيفة صلاحية ليست لديك: ' . implode('، ', array_map(function ($p) { return PERMS[$p]['label']; }, $extra)));
             }
             if ($id) {
@@ -1394,7 +1405,7 @@ function handle($action)
                     }
                     $up = array_values(array_unique($up));
                     if (!$u['employee_id']) {
-                        $up = array_values(array_diff($up, ['self']));
+                        $up = array_values(array_diff($up, ['pg_mycustody', 'maint_request']));
                     }
                     update('users', $u['id'], ['perms' => json_encode($up)]);
                     $applied++;
@@ -1404,7 +1415,7 @@ function handle($action)
             return ['id' => $id, 'applied' => $applied];
 
         case 'titles.delete':
-            need('users');
+            need('title_save');
             $t = q_one('SELECT * FROM job_titles WHERE id = ?', [in_int('id')]);
             if (!$t) {
                 fail('الوظيفة غير موجودة', 404);
@@ -1420,7 +1431,7 @@ function handle($action)
             return ['ok' => true];
 
         case 'users.set_active':
-            need('users');
+            need('user_active');
             $u = q_one('SELECT * FROM users WHERE id = ?', [in_int('id')]);
             if (!$u) {
                 fail('المستخدم غير موجود', 404);
@@ -1437,7 +1448,7 @@ function handle($action)
 
         // حذف مستخدم: للحسابات اللي ماشتغلتش على السيستم بس، وغير كده بيتوقف
         case 'users.delete':
-            need('users');
+            need('user_delete');
             $u = q_one('SELECT * FROM users WHERE id = ?', [in_int('id')]);
             if (!$u) {
                 fail('المستخدم غير موجود', 404);
@@ -1457,12 +1468,12 @@ function handle($action)
 
         // الموظفين لقائمة "مربوط بموظف" في نموذج المستخدم
         case 'users.employee_options':
-            need('users');
+            need('user_save');
             return q_all('SELECT e.id, e.name, e.code, e.department, u.id AS user_id, u.username FROM employees e LEFT JOIN users u ON u.employee_id = e.id
                 WHERE e.active = 1 ORDER BY e.name');
 
         case 'users.save':
-            need('users');
+            need('user_save');
             $id = in_int('id');
             $row = [
                 'username' => in_str('username', 64),
@@ -1508,8 +1519,8 @@ function handle($action)
                 if (($old && is_super_role($old['role'])) || is_super_role($row['role'])) {
                     fail('حسابات مدير النظام لا يعدّلها إلا مدير النظام');
                 }
-                // "عهدتي" صلاحية بسيطة: أي حد بيدير المستخدمين يقدر يدّيها لحسابات الموظفين
-                if ($extra = array_diff($perms, $me['perms'], ['self'])) {
+                // الصلاحيات البسيطة (عهدتي وطلب الصيانة وتقديم الطلبات): أي حد بيدير المستخدمين يقدر يدّيها
+                if ($extra = array_diff($perms, $me['perms'], BASIC_PERMS)) {
                     fail('لا يمكنك منح صلاحية ليست لديك: ' . implode('، ', array_map(function ($p) {
                         return PERMS[$p]['label'];
                     }, $extra)));
@@ -1530,7 +1541,7 @@ function handle($action)
                     fail('الموظف ' . $emp['name'] . ' له حساب دخول بالفعل (' . $other . ')');
                 }
             }
-            if (in_array('self', $perms, true) && !$empId) {
+            if (in_array('pg_mycustody', $perms, true) && !$empId) {
                 fail('صلاحية «عهدتي» تتطلب ربط الحساب بموظف');
             }
             $row['employee_id'] = $empId;
@@ -1620,17 +1631,14 @@ function handle($action)
             return pr_save();
         case 'pr.action':
             return pr_action();
-        case 'fin.settings':
-            return fin_settings_get();
-        case 'fin.settings_save':
-            return fin_settings_save();
+
 
         case 'maint.update':
             return maint_update();
 
         // ---------- إعدادات الأصناف (أنواع الأصناف وحقولها)
         case 'types.list':
-            need('settings');
+            need('pg_types');
             return types_settings_view();
 
         case 'types.save':
@@ -1644,14 +1652,14 @@ function handle($action)
 
         // ---------- activity log
         case 'log.list':
-            need('log');
+            need('pg_log');
             return q_all('SELECT l.*, u.name AS user_name, a.name AS impersonator_name FROM activity_log l
                 LEFT JOIN users u ON u.id = l.user_id LEFT JOIN users a ON a.id = l.impersonator_id ORDER BY l.id DESC LIMIT 500');
 
         // ---------- ملف Excel موحّد لكل البيانات (تصدير / قالب / استيراد)
         case 'data.export':
         case 'data.template':
-            need('excel');
+            need($action === 'data.export' ? 'excel_export' : 'excel_import');
             dx_need_lib();
             $tpl = $action === 'data.template';
             $tmp = tempnam(dx_imports_dir(), 'x');
@@ -1669,7 +1677,7 @@ function handle($action)
             return dx_import_commit();
 
         case 'data.import_report':
-            need('excel');
+            need('excel_import');
             dx_need_lib();
             $meta = dx_meta_load(in('token'));
             $tmp = tempnam(dx_imports_dir(), 'x');
@@ -1685,7 +1693,7 @@ function handle($action)
             }
             if ($what === 'users') {
                 // تصدير المستخدمين وصلاحياتهم
-                need('users');
+                need('pg_users');
                 $titleNames = array_column(q_all('SELECT id, name FROM job_titles'), 'name', 'id');
                 $rows = array_map(function ($u) use ($titleNames) {
                     $details = is_super_role($u['role']) ? ROLE_DESC[$u['role']] : implode('، ', array_map(function ($p) { return PERMS[$p]['label']; }, array_diff(user_perms($u), ['buy'])));
@@ -1695,7 +1703,7 @@ function handle($action)
                 }, q_all('SELECT u.*, e.name AS employee_name FROM users u LEFT JOIN employees e ON e.id = u.employee_id ORDER BY u.id'));
                 csv_out('users-' . today() . '.csv', ['اسم المستخدم', 'الاسم بالكامل', 'البريد الإلكتروني', 'الصلاحية', 'تفاصيل الصلاحية', 'الموظف المرتبط', 'الحالة', 'آخر دخول'], $rows);
             }
-            need('view');
+            need('excel_export');
             // عند تحديد نوع (لاب توب / موبايل / شريحة) تُصدَّر كل حقوله في أعمدة منفصلة
             $typeDef = asset_types()[in_str('type', 16)] ?? null;
             $specHeads = $typeDef ? array_column($typeDef['fields'], 'label') : ['النوع', serial_heading(array_keys(used_types())), 'المواصفات', 'الملحقات'];
@@ -1780,7 +1788,7 @@ try {
             fail('انتهت صلاحية الصفحة، أعد تحميلها', 419);
         }
     } elseif (!in_array($action, ['auth.me', 'auth.session', 'dashboard', 'lookups', 'employees.list', 'employees.get', 'items.list', 'items.get', 'items.status_counts',
-        'custody.list', 'handovers.list', 'handovers.get', 'users.list', 'log.list', 'export', 'items.ref_options', 'types.list', 'my.custody', 'maint.list', 'titles.list', 'pr.list', 'pr.get', 'fin.settings', 'users.employee_options', 'hr.org', 'hr.profile', 'hr.user_options', 'hr.file', 'handovers.scan_file', 'sync.version',
+        'custody.list', 'handovers.list', 'handovers.get', 'users.list', 'log.list', 'export', 'items.ref_options', 'types.list', 'my.custody', 'maint.list', 'titles.list', 'pr.list', 'pr.get', 'users.employee_options', 'hr.org', 'hr.profile', 'hr.user_options', 'hr.file', 'handovers.scan_file', 'sync.version',
         'data.export', 'data.template', 'data.import_report'], true)) {
         fail('طريقة الطلب غير مسموحة', 405);
     }

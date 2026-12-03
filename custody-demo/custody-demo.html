@@ -973,6 +973,8 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .sbar-note b { font-size: 13px; }
 .vs-kpi.kpi-c .kpi-unit { font-size: 14px; font-weight: 700; opacity: .85; }
 .sbar-extra { color: #5b6573; margin-right: auto; }
+.perm-sub { grid-column: 1 / -1; font-weight: 700; color: #5b6573; font-size: 12px; margin: 6px 0 2px; border-bottom: 1px dashed #e1e5ea; padding-bottom: 3px; }
+.perm-sub .fa { color: #8a94a3; margin-left: 4px; }
 
 .demo-badge{background:#ff6a00;color:#fff;border-radius:10px;padding:2px 10px;font-size:11px;font-weight:700;margin-left:6px}.demo-as{font-weight:normal;font-size:12px;margin:0 6px;white-space:nowrap}.demo-as select{max-width:330px;font-size:12px;padding:2px 4px;border:1px solid #ccd;border-radius:6px;background:#fff}
 </style>
@@ -1027,7 +1029,6 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
             <li data-view="purchases" data-section="finance"><a href="#purchases"><i class="fa fa-shopping-cart"></i> <span>طلبات الشراء</span> <span class="badge pr-badge" style="display:none"></span></a></li>
             <li data-view="expenses" data-section="finance"><a href="#expenses"><i class="fa fa-money"></i> <span>استرداد المصروفات</span> <span class="badge ec-badge" style="display:none"></span></a></li>
             <li data-view="fincommittee" data-section="finance"><a href="#fincommittee"><i class="fa fa-users"></i> <span>اللجنة</span> <span class="badge prc-badge" style="display:none"></span></a></li>
-            <li data-view="finsettings" data-section="finance"><a href="#finsettings"><i class="fa fa-cog"></i> <span>إعدادات اللجنة</span></a></li>
             <li data-view="hrorg" data-section="hr"><a href="#hrorg"><i class="fa fa-sitemap"></i> <span>الهيكل التنظيمي</span></a></li>
             <li data-view="hrhire" data-section="hr"><a href="#hrhire"><i class="fa fa-user-plus"></i> <span>تعيين موظف</span></a></li>
             <li data-view="hrpositions" data-section="hr"><a href="#hrpositions"><i class="fa fa-plus-square-o"></i> <span>الوظائف جاري التعيين</span></a></li>
@@ -1617,7 +1618,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v39';
+    var KEY = 'custody-demo-v40';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -1635,26 +1636,58 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         user: 'الصلاحيات اللي تتحدد له من وظائفه وصلاحياته في صفحة المستخدمين'
     };
     var PERMS = {
-        system: { section: 'system', label: 'الدخول على نظام الأصول (لوحة المتابعة، الأصول، الأصناف) — مشاهدة' },
-        team: { section: 'system', label: 'مشاهدة أصول وعهد الموظف ومن تحته في الهيكل' },
-        edit: { section: 'system', label: 'تسليم ومرتجع ونقل، وإضافة وتعديل الأصناف والأصول، ورفع الإقرارات' },
-        'delete': { section: 'system', label: 'حذف الأصناف (التي ليس لها سجل عهد)' },
-        excel: { section: 'system', label: 'استيراد وتصدير Excel' },
-        users: { section: 'users', label: 'إدارة المستخدمين وصلاحياتهم' },
-        log: { section: 'users', label: 'سجل العمليات' },
-        settings: { section: 'system', label: 'إعدادات الأصناف وحقولها (ضمن نظام الأصول)' },
-        maint: { section: 'system', label: 'طلبات الصيانة (IT): تحديد العطل ومدة الصيانة وإنهاء الطلب' },
-        buy: { section: 'finance', label: 'المشتريات والمصروفات: يقدّم طلب شراء أو استرداد مصروفات ويتابع طلباته، والمدير يوافق على طلبات من تحته' },
-        self: { section: 'system', label: 'عهدتي: يطّلع على العهدة التي معه ويطلب الصيانة (يجب أن يكون الحساب مرتبطًا بموظف)' },
-        hr_view: { section: 'hr', label: 'الدخول على نظام الـ HR: الهيكل التنظيمي والموظفين وعهدهم — مشاهدة' },
-        hr_salary: { section: 'hr', label: 'عرض المرتبات والتأمينات وتعديلها' },
-        hr_structure: { section: 'hr', label: 'تعديل الهيكل: إضافة وتعديل ونقل الإدارات ومديريها' },
-        hr_place: { section: 'hr', label: 'تسكين الموظفين: الإدارة والمسمى ومدير الإدارة' },
-        hr_hire: { section: 'hr', label: 'تعيين موظفين وإجراءات التعيين' },
-        hr_leave: { section: 'hr', label: 'إنهاء الخدمة وإخلاء الطرف' },
-        hr_docs: { section: 'hr', label: 'ملف الموظف: العقود والأوراق (عرض ورفع)' },
-        hr_export: { section: 'hr', label: 'تصدير بيانات الموظفين Excel (من الهيكل التنظيمي)' },
-        hr_settings: { section: 'hr', label: 'إعدادات التأمينات' }
+        pg_dashboard: { section: 'system', kind: 'page', label: 'لوحة المتابعة' },
+        pg_assets: { section: 'system', kind: 'page', label: 'الأصول' },
+        pg_mycustody: { section: 'system', kind: 'page', label: 'عهدتي' },
+        pg_maint: { section: 'system', kind: 'page', label: 'طلبات الصيانة' },
+        pg_data: { section: 'system', kind: 'page', label: 'استيراد وتصدير Excel' },
+        pg_types: { section: 'system', kind: 'page', label: 'إعدادات الأصناف' },
+        assets_all: { section: 'system', kind: 'action', label: 'مشاهدة كل الأصول (بدونها: أصوله وأصول فريقه)' },
+        item_add: { section: 'system', kind: 'action', label: 'إضافة أصل' },
+        item_edit: { section: 'system', kind: 'action', label: 'تعديل أصل' },
+        item_delete: { section: 'system', kind: 'action', label: 'حذف أصل' },
+        handover: { section: 'system', kind: 'action', label: 'تسليم عهدة' },
+        ret: { section: 'system', kind: 'action', label: 'ارتجاع عهدة' },
+        transfer: { section: 'system', kind: 'action', label: 'نقل عهدة لموظف آخر' },
+        ack_upload: { section: 'system', kind: 'action', label: 'رفع الإقرار الموقّع' },
+        item_status: { section: 'system', kind: 'action', label: 'تغيير الحالة (هالك / مفقود)' },
+        item_restore: { section: 'system', kind: 'action', label: 'إرجاع المفقود للمخزن' },
+        maint_request: { section: 'system', kind: 'action', label: 'طلب صيانة (من عهدتي)' },
+        maint_handle: { section: 'system', kind: 'action', label: 'الرد على طلب الصيانة وإنهاؤه' },
+        excel_export: { section: 'system', kind: 'action', label: 'تصدير Excel' },
+        excel_import: { section: 'system', kind: 'action', label: 'استيراد Excel' },
+        pg_purchases: { section: 'finance', kind: 'page', label: 'طلبات الشراء' },
+        pg_expenses: { section: 'finance', kind: 'page', label: 'استرداد المصروفات' },
+        pg_committee: { section: 'finance', kind: 'page', label: 'اللجنة' },
+        pr_add: { section: 'finance', kind: 'action', label: 'تقديم طلب شراء' },
+        ec_add: { section: 'finance', kind: 'action', label: 'تقديم استرداد مصروفات' },
+        fin_approve: { section: 'finance', kind: 'action', label: 'موافقة المدير المباشر' },
+        fin_vote: { section: 'finance', kind: 'action', label: 'التصويت في اللجنة (عضو اللجنة)' },
+        pr_done: { section: 'finance', kind: 'action', label: 'تم الشراء (مدير المشتريات)' },
+        ec_done: { section: 'finance', kind: 'action', label: 'تم الصرف' },
+        fin_all: { section: 'finance', kind: 'action', label: 'مشاهدة كل الطلبات' },
+        pg_hrorg: { section: 'hr', kind: 'page', label: 'الهيكل التنظيمي' },
+        pg_hrhire: { section: 'hr', kind: 'page', label: 'تعيين موظف' },
+        pg_hrpositions: { section: 'hr', kind: 'page', label: 'الوظائف جاري التعيين' },
+        pg_hrleave: { section: 'hr', kind: 'page', label: 'إنهاء الخدمة' },
+        pg_hrsetup: { section: 'hr', kind: 'page', label: 'إعدادات الـ HR' },
+        hr_all: { section: 'hr', kind: 'action', label: 'مشاهدة كل الموظفين (بدونها: فريقه)' },
+        hr_structure: { section: 'hr', kind: 'action', label: 'تعديل الهيكل والإدارات' },
+        hr_place: { section: 'hr', kind: 'action', label: 'تسكين الموظفين وتعديل بياناتهم' },
+        hr_hire: { section: 'hr', kind: 'action', label: 'تعيين موظف' },
+        hr_position: { section: 'hr', kind: 'action', label: 'إضافة وظيفة شاغرة' },
+        hr_leave: { section: 'hr', kind: 'action', label: 'إنهاء الخدمة وإخلاء الطرف' },
+        hr_docs: { section: 'hr', kind: 'action', label: 'العقود والأوراق' },
+        hr_export: { section: 'hr', kind: 'action', label: 'تصدير Excel' },
+        hr_salary: { section: 'hr', kind: 'action', label: 'المرتبات والتأمينات' },
+        hr_settings: { section: 'hr', kind: 'action', label: 'نسب التأمينات' },
+        pg_users: { section: 'users', kind: 'page', label: 'المستخدمين' },
+        pg_titles: { section: 'users', kind: 'page', label: 'الوظائف والصلاحيات' },
+        pg_log: { section: 'users', kind: 'page', label: 'سجل العمليات' },
+        user_save: { section: 'users', kind: 'action', label: 'إضافة وتعديل مستخدم' },
+        user_active: { section: 'users', kind: 'action', label: 'تفعيل وإيقاف مستخدم' },
+        user_delete: { section: 'users', kind: 'action', label: 'حذف مستخدم' },
+        title_save: { section: 'users', kind: 'action', label: 'إضافة وتعديل وظيفة' }
     };
     var DEPT_COLORS = ['#0093e9', '#31c860', '#ff6a00', '#7b5ea7', '#f96a74', '#13a8a8', '#c99a06', '#5a6b7b', '#e91e63', '#3f51b5'];
     var SECTIONS = { system: 'نظام الأصول', hr: 'نظام الـ HR', finance: 'المشتريات والمصروفات', users: 'المستخدمين' };
@@ -1671,13 +1704,13 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
     function userPerms(u) {
         if (isSuper(u.role)) return Object.keys(permsAvailable());
         var p = Object.keys(PERMS).filter(function (k) { return (u.perms || []).indexOf(k) >= 0; });
-        if (p.indexOf('system') < 0) p = p.filter(function (k) { return ['edit', 'delete', 'excel'].indexOf(k) < 0; });
-        if (p.indexOf('hr_view') < 0) p = p.filter(function (k) { return HR_SUBPERMS.indexOf(k) < 0; });
         if (!HR_MONEY) p = p.filter(function (k) { return HR_MONEY_PERMS.indexOf(k) < 0; });
-        // طلبات الشراء واسترداد المصروفات متاحة لكل مستخدم
-        if (p.indexOf('buy') < 0) p.push('buy');
         return p;
     }
+    var ASSETS_READ = ['pg_dashboard', 'pg_assets', 'pg_maint', 'pg_data', 'handover', 'ret', 'transfer', 'item_add', 'item_edit'];
+    var HR_PAGES = ['pg_hrorg', 'pg_hrhire', 'pg_hrpositions', 'pg_hrleave', 'pg_hrsetup'];
+    var FIN_PAGES = ['pg_purchases', 'pg_expenses', 'pg_committee'];
+    var BASIC_PERMS = ['pg_mycustody', 'maint_request', 'pg_purchases', 'pg_expenses', 'pr_add', 'ec_add'];
     var TERMS_OUT = 'أقر أنا الموقع أدناه بأنني استلمت العهدة الموضحة بهذا السند بحالة جيدة وصالحة للاستخدام، وأتعهد بالمحافظة عليها واستخدامها في أغراض العمل فقط، وعدم التصرف فيها بالبيع أو الإعارة، وردها عند طلبها أو عند انتهاء علاقتي بالعمل، وأتحمل قيمتها في حالة فقدها أو تلفها نتيجة الإهمال.';
     var TERMS_IN = 'تم استلام العهدة الموضحة بهذا السند من الموظف بالحالة المذكورة قرين كل صنف.';
 
@@ -1706,33 +1739,48 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
                     { key: 'material', label: 'الخامة', options: ['خشب', 'معدن', 'جلد', 'قماش', 'بلاستيك'] }, { key: 'color', label: 'اللون' }],
                 summary: ['material', 'color'], columns: ['piece', 'material'], filters: ['piece'] } }]) };
         db.users.push({ id: 1, username: 'youssef', name: 'يوسف', role: 'admin', active: 1, must_change: 0, last_login: now(), created_at: now(), password: 'admin123' });
-        db.users.push({ id: 4, username: 'nermeen', name: 'نرمين', role: 'user', titles: [9], perms: ['system', 'team', 'edit', 'delete', 'excel', 'users', 'log', 'settings', 'maint', 'self', 'hr_view', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export'], employee_id: 9, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hrm12345' });
+        db.users.push({ id: 4, username: 'nermeen', name: 'نرمين', role: 'user', titles: [9, 6], perms: [], employee_id: 9, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hrm12345' });
         // الـ IT: بيسلّم العهد ويرفع الإقرارات ويتابع الصيانة
-        db.users.push({ id: 2, username: 'store', name: 'مسؤول العهد', role: 'user', perms: ['system', 'edit', 'excel'], titles: [4], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'store1234' });
-        db.users.push({ id: 5, username: 'it', name: 'مسؤول IT', role: 'user', perms: ['system', 'edit', 'maint'], titles: [2], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'it123456' });
+        db.users.push({ id: 2, username: 'store', name: 'مسؤول العهد', role: 'user', titles: [4], perms: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'store1234' });
+        db.users.push({ id: 5, username: 'it', name: 'مسؤول IT', role: 'user', titles: [2], perms: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'it123456' });
         // مدير العمليات: بيشوف أصول وعهد وملفات اللي تحته
-        db.users.push({ id: 10, username: 'basem', name: 'باسم رمزي', role: 'user', perms: ['team', 'hr_view', 'self'], titles: [1], employee_id: 10, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'basem123' });
+        db.users.push({ id: 10, username: 'basem', name: 'باسم رمزي', role: 'user', titles: [1], perms: [], employee_id: 10, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'basem123' });
         // موظفين: «عهدتي» بس
-        db.users.push({ id: 6, username: 'ahmed', name: 'أحمد محمد عبد الله', role: 'user', perms: ['self'], titles: [3], employee_id: 1, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'ahmed123' });
-        db.users.push({ id: 7, username: 'sara', name: 'سارة إبراهيم', role: 'user', perms: ['self'], titles: [3], employee_id: 4, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'sara1234' });
-        db.users.push({ id: 8, username: 'hany', name: 'هاني مجدي', role: 'user', perms: ['self'], titles: [3], employee_id: 11, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hany1234' });
+        db.users.push({ id: 6, username: 'ahmed', name: 'أحمد محمد عبد الله', role: 'user', titles: [3], perms: [], employee_id: 1, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'ahmed123' });
+        db.users.push({ id: 7, username: 'sara', name: 'سارة إبراهيم', role: 'user', titles: [3], perms: [], employee_id: 4, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'sara1234' });
+        db.users.push({ id: 8, username: 'hany', name: 'هاني مجدي', role: 'user', titles: [3], perms: [], employee_id: 11, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hany1234' });
         // محمد حطب (COO) وأحمد ماهر (مدير المالية) أعضاء اللجنة مع نرمين، والمحاسب بيصرف المصروفات (من «إعدادات اللجنة»)
-        db.users.push({ id: 11, username: 'hattab', name: 'محمد حطب (COO)', role: 'user', perms: ['team', 'hr_view', 'self'], titles: [1], employee_id: 8, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'ceo12345' });
-        db.users.push({ id: 12, username: 'maher', name: 'أحمد ماهر (مدير المالية)', role: 'user', perms: [], titles: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'maher123' });
-        db.users.push({ id: 13, username: 'acc', name: 'محاسب الجمعية', role: 'user', perms: [], titles: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'acc12345' });
+        db.users.push({ id: 11, username: 'hattab', name: 'محمد حطب (COO)', role: 'user', titles: [1, 6], perms: [], employee_id: 8, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'ceo12345' });
+        db.users.push({ id: 12, username: 'maher', name: 'أحمد ماهر (مدير المالية)', role: 'user', titles: [6], perms: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'maher123' });
+        db.users.push({ id: 13, username: 'acc', name: 'محاسب الجمعية', role: 'user', titles: [8], perms: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'acc12345' });
         // أدمن تاني (كل الصلاحيات)، ومدير المشتريات اللي بيسجّل «تم الشراء» بعد موافقة اللجنة
         db.users.push({ id: 14, username: 'yahia', name: 'يحيى', role: 'admin', active: 1, must_change: 0, last_login: null, created_at: now(), password: 'yahia123' });
-        db.users.push({ id: 15, username: 'alaa', name: 'علاء (مدير المشتريات)', role: 'user', perms: [], titles: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'alaa1234' });
+        db.users.push({ id: 15, username: 'alaa', name: 'علاء (مدير المشتريات)', role: 'user', titles: [7], perms: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'alaa1234' });
         // اللجنة: نرمين (HR)، ومحمد حطب (COO)، وأحمد ماهر (مدير المالية)
-        db.fin_committee = { members: [4, 11, 12], purchase_exec: [15], expense_exec: [13] };
         db.seq.users = 15;
         db.users.forEach(function (u) { u.email = u.role === 'admin' && u.id === 1 ? '' : u.username + '@handinhand-eg.com'; });
         // الوظائف: قوالب صلاحيات (نفس seed_job_titles في lib.php)
-        db.titles = [['مدير', ['team', 'hr_view', 'self']], ['IT', ['system', 'edit', 'maint', 'self']], ['موظف', ['self']], ['مسؤول عهد', ['system', 'edit', 'excel']], ['مشاهدة الأصول', ['system']],
-            ['أخصائي موارد بشرية', ['hr_view', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export']], ['مسؤول المستخدمين', ['users', 'log']], ['مسؤول إعدادات الأصناف', ['system', 'settings']],
-            ['HR', ['system', 'team', 'edit', 'delete', 'excel', 'users', 'log', 'settings', 'maint', 'self', 'hr_view', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export']]]
+        var base = ['pg_purchases', 'pg_expenses', 'pr_add', 'ec_add'], mine = ['pg_mycustody', 'maint_request'];
+        var assetsWork = ['pg_dashboard', 'pg_assets', 'assets_all', 'item_add', 'item_edit', 'handover', 'ret', 'transfer', 'ack_upload', 'item_status', 'excel_export'];
+        db.titles = [['مدير', base.concat(mine, ['pg_assets', 'pg_hrorg', 'fin_approve'])],
+            ['IT', base.concat(mine, assetsWork, ['pg_maint', 'maint_handle'])],
+            ['موظف', base.concat(mine)],
+            ['مسؤول عهد', base.concat(assetsWork, ['pg_data', 'excel_import'])],
+            ['أخصائي موارد بشرية', base.concat(['pg_hrorg', 'pg_hrhire', 'pg_hrpositions', 'pg_hrleave', 'pg_hrsetup', 'hr_all', 'hr_place', 'hr_hire', 'hr_position', 'hr_leave', 'hr_docs', 'hr_export'])],
+            ['عضو اللجنة', base.concat(['pg_committee', 'fin_vote', 'fin_all'])],
+            ['مدير المشتريات', base.concat(['pr_done', 'fin_all'])],
+            ['مسؤول الصرف', base.concat(['ec_done', 'fin_all'])],
+            ['HR', Object.keys(PERMS).filter(function (k) { return ['fin_vote', 'pr_done', 'ec_done', 'hr_salary', 'hr_settings'].indexOf(k) < 0; })],
+            ['مسؤول المستخدمين', base.concat(['pg_users', 'pg_titles', 'pg_log', 'user_save', 'user_active', 'user_delete', 'title_save'])]]
             .map(function (t, i) { return { id: i + 1, name: t[0], perms: t[1] }; });
         db.seq.titles = db.titles.length;
+        // صلاحيات كل مستخدم = مجموع صلاحيات وظائفه (و«عهدتي» للمربوط بموظف بس)
+        db.users.forEach(function (u) {
+            if (isSuper(u.role)) return;
+            var ps = [];
+            (u.titles || []).forEach(function (tid) { db.titles[tid - 1].perms.forEach(function (k) { if (ps.indexOf(k) < 0) ps.push(k); }); });
+            u.perms = u.employee_id ? ps : ps.filter(function (k) { return mine.indexOf(k) < 0; });
+        });
         db.maint = []; db.seq.maint = 0;
         db.pr = []; db.seq.pr = 0;
         db.sess = { uid: 1, imp: null, imp_started: null, ended: null };
@@ -2359,6 +2407,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
     }
 
     A['items.save'] = function (p) {
+        if (!hrCan(+p.id ? 'item_edit' : 'item_add')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
         var id = +p.id || 0, old = id ? byId('items', id) : null;
         if (id && !old) fail('الصنف غير موجود', 404);
         var type = old ? old.type : str(p.type, 16);
@@ -2401,7 +2450,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         if (!it) fail('الصنف غير موجود', 404);
         if (MANUAL.indexOf(it.status) < 0) fail('هذا الصنف مع موظف: غيّر حالته بسند مرتجع');
         if (MANUAL.indexOf(to) < 0 || to === it.status) fail('الحالة غير صحيحة');
-        if (it.status === ST_LOST && !isSuper(sessUser().role)) fail('الصنف المفقود يعيده مدير النظام فقط');
+        if (it.status === ST_LOST && !hrCan('item_restore')) fail('ليست لديك صلاحية إرجاع المفقود للمخزن');
         log('تغيير حالة صنف', 'item', it.id, it.code + ' ' + it.name + ': ' + it.status + ' ← ' + to + (note ? ' — ' + note : ''));
         it.status = to; return { ok: true };
     };
@@ -2463,10 +2512,10 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         var id = +p.id || 0, name = String(p.name || '').trim().slice(0, 100);
         if (name.length < 2) fail('اكتب اسم الوظيفة');
         if (DB.titles.some(function (t) { return t.name === name && t.id !== id; })) fail('توجد وظيفة بالاسم نفسه');
-        var perms = Object.keys(PERMS).filter(function (k) { return k !== 'buy' && (p.perms || []).indexOf(k) >= 0; });
+        var perms = Object.keys(PERMS).filter(function (k) { return (p.perms || []).indexOf(k) >= 0; });
         if (!perms.length) fail('اختر صلاحية واحدة على الأقل للوظيفة');
         var me = sessUser(), mine = userPerms(me);
-        if (!isSuper(me.role)) { var extra = perms.filter(function (k) { return mine.indexOf(k) < 0 && k !== 'self'; }); if (extra.length) fail('لا يمكنك منح الوظيفة صلاحية ليست لديك: ' + extra.map(function (k) { return PERMS[k].label; }).join('، ')); }
+        if (!isSuper(me.role)) { var extra = perms.filter(function (k) { return mine.indexOf(k) < 0 && BASIC_PERMS.indexOf(k) < 0; }); if (extra.length) fail('لا يمكنك منح الوظيفة صلاحية ليست لديك: ' + extra.map(function (k) { return PERMS[k].label; }).join('، ')); }
         if (id) { var t = DB.titles.filter(function (x) { return x.id === id; })[0]; if (!t) fail('الوظيفة غير موجودة', 404); t.name = name; t.perms = perms; }
         else { id = nextId('titles'); DB.titles.push({ id: id, name: name, perms: perms }); }
         var applied = 0;
@@ -2474,7 +2523,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
             if (isSuper(u.role) || u.id === me.id || (u.titles || []).indexOf(id) < 0) return;
             var up = [];
             u.titles.forEach(function (tid) { var o = DB.titles.filter(function (x) { return x.id === tid; })[0]; if (o) o.perms.forEach(function (k) { if (up.indexOf(k) < 0) up.push(k); }); });
-            if (!u.employee_id) up = up.filter(function (k) { return k !== 'self'; });
+            if (!u.employee_id) up = up.filter(function (k) { return k !== 'pg_mycustody' && k !== 'maint_request'; });
             u.perms = up; applied++;
         });
         log('حفظ وظيفة', 'title', id, name + ' — ' + perms.length + ' صلاحية' + (applied ? ' — طُبّقت على ' + applied + ' مستخدم' : ''));
@@ -2517,11 +2566,11 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         var me = sessUser(), old = id ? byId('users', id) : null;
         if (id && !old) fail('المستخدم غير موجود', 404);
         var perms = Object.keys(PERMS).filter(function (k) { return k !== 'buy' && (p.perms || []).indexOf(k) >= 0; }), mine = userPerms(me);
-        var oldPerms = old ? userPerms(old).filter(function (k) { return k !== 'buy'; }) : [];
+        var oldPerms = old ? userPerms(old) : [];
         if (id === me.id && (!row.active || row.role !== old.role || (!isSuper(old.role) && perms.slice().sort().join() !== oldPerms.slice().sort().join()))) fail('لا يمكنك إيقاف حسابك أو تغيير صلاحياتك');
         if (!isSuper(me.role)) {
             if ((old && isSuper(old.role)) || isSuper(row.role)) fail('حسابات مدير النظام لا يعدّلها إلا مدير النظام');
-            var extra = perms.filter(function (k) { return mine.indexOf(k) < 0 && k !== 'self'; });
+            var extra = perms.filter(function (k) { return mine.indexOf(k) < 0 && BASIC_PERMS.indexOf(k) < 0; });
             if (extra.length) fail('لا يمكنك منح صلاحية ليست لديك: ' + extra.map(function (k) { return PERMS[k].label; }).join('، '));
         }
         var empId = +p.employee_id || null;
@@ -2530,7 +2579,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
             var other = DB.users.filter(function (x) { return x.employee_id === empId && x.id !== id; })[0];
             if (other) fail('الموظف ' + emp.name + ' له حساب دخول بالفعل (' + other.username + ')');
         }
-        if (perms.indexOf('self') >= 0 && !empId) fail('صلاحية «عهدتي» تتطلب ربط الحساب بموظف');
+        if (perms.indexOf('pg_mycustody') >= 0 && !empId) fail('صلاحية «عهدتي» تتطلب ربط الحساب بموظف');
         row.employee_id = empId; row.perms = isSuper(row.role) ? null : perms;
         if (p.password) { if (String(p.password).length < 8) fail('كلمة المرور يجب ألا تقل عن 8 أحرف'); row.must_change = 1; }
         else if (!id) fail('كلمة المرور مطلوبة للمستخدم الجديد');
@@ -2543,6 +2592,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
     A['data.import_commit'] = A['data.import_preview'];
 
     A.export = function (p) {
+        if (!hrCan(p.what === 'users' ? 'pg_users' : p.what === 'hr' ? 'hr_export' : 'excel_export')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
         if (p.what === 'hr') {
             if (!hrCan('hr_export')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
             var org = A['hr.org'](), root = org.depts.filter(function (d) { return d.parent_id === null; })[0], dept = +p.dept || root.id, ids = hrSubtree(dept);
@@ -2937,19 +2987,20 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
     function hrReasons() { return DB.hr_reasons && DB.hr_reasons.length ? DB.hr_reasons : HR_REASONS; }
     function hrCan(p) { var u = sessUser(); if (!HR_MONEY && HR_MONEY_PERMS.indexOf(p) >= 0) return false; return u && (isSuper(u.role) || userPerms(u).indexOf(p) >= 0); }
     // نطاق المدير (نفس team_dept_ids و team_employee_ids في hr.php): null = يشوف الكل
-    function teamDeptIds() {
-        if (hrCan('hr_place')) return null;
+    function teamDeptIds() { return hrCan('hr_all') ? null : managerDeptIds(); }
+    function managerDeptIds() {
         var u = sessUser(), e = u && u.employee_id ? byId('employees', u.employee_id) : null;
         return e && +e.is_manager && e.dept_id && +e.active ? hrSubtree(e.dept_id) : [];
     }
-    function teamEmployeeIds() {
-        var u = sessUser(), mp = userPerms(u);
-        if (isSuper(u.role) || mp.indexOf('system') >= 0) return null;
-        var ids = u.employee_id ? [u.employee_id] : [], d = teamDeptIds() || [];
+    // scope: assets = «مشاهدة كل الأصول»، hr = «مشاهدة كل الموظفين»
+    function teamEmployeeIds(scope) {
+        var u = sessUser();
+        if (hrCan(scope === 'hr' ? 'hr_all' : 'assets_all')) return null;
+        var ids = u.employee_id ? [u.employee_id] : [], d = managerDeptIds();
         DB.employees.forEach(function (e) { if (d.indexOf(e.dept_id) >= 0 && ids.indexOf(e.id) < 0) ids.push(e.id); });
         return ids;
     }
-    function needTeam(empId) { var t = teamEmployeeIds(); if (t && t.indexOf(+empId) < 0) fail('ليست لديك صلاحية لهذا الإجراء', 403); }
+    function needTeam(empId, scope) { var t = teamEmployeeIds(scope); if (t && t.indexOf(+empId) < 0) fail('ليست لديك صلاحية لهذا الإجراء', 403); }
     function hrDeptRow(id) { return DB.depts.filter(function (d) { return d.id === id; })[0]; }
     function hrSubtree(id) { return [id].concat(DB.depts.filter(function (d) { return d.parent_id === id; }).reduce(function (a, k) { return a.concat(hrSubtree(k.id)); }, [])); }
     function hrSyncNames() { DB.employees.forEach(function (e) { var d = e.dept_id && hrDeptRow(e.dept_id); if (d) e.department = d.name; }); }
@@ -3166,7 +3217,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
     function hrMeta(r) { return { id: r.id, file_name: r.file_name, mime: r.mime, size: r.size, has_file: !!r.file, uploaded_at: r.uploaded_at, uploaded_by_name: userName(r.uploaded_by) }; }
     A['hr.profile'] = function (p) {
         var e = byId('employees', p.id); if (!e) fail('الموظف غير موجود', 404);
-        needTeam(e.id);
+        needTeam(e.id, 'hr');
         var row = hrRowFull(e, hrCustody()), acc = DB.users.filter(function (u) { return u.employee_id === e.id; })[0];
         row.tenure = hrTenure(e.hire_date || row.contract.first_start, e.hr_status === 'ترك العمل' && e.hr_offboard ? String(e.hr_offboard.left_at || '').slice(0, 10) : null);
         row.account = acc ? { id: acc.id, username: acc.username, name: acc.name, active: acc.active } : null;
@@ -3185,7 +3236,6 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         return { employee: row, doc_kinds: HR_DOC_KINDS, required_docs: HR_REQUIRED_DOCS, warn_days: HR_WARN_DAYS };
     };
     A['hr.user_options'] = function () {
-        if (!hrCan('hr_place') && !hrCan('hr_hire')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
         return DB.users.filter(function (u) { return +u.active && !u.employee_id; }).map(function (u) { return { id: u.id, username: u.username, name: u.name, role: u.role }; });
     };
     A['hr.link_user'] = function (p) {
@@ -3281,15 +3331,13 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
     function hrDirectManagers() { var s = hrManagerSets(), o = {}; Object.keys(s).forEach(function (k) { o[k] = s[k][0]; }); return o; }
 
     // ------------------------------------------------------------ المشتريات والمصروفات (نفس purchase.php)
-    function finSettings() {
-        var v = DB.fin_committee || {}, active = DB.users.filter(function (u) { return +u.active; }).map(function (u) { return u.id; });
-        var clean = function (a) { return (a || []).filter(function (id) { return active.indexOf(id) >= 0; }); };
-        return { members: clean(v.members), purchase_exec: clean(v.purchase_exec), expense_exec: clean(v.expense_exec) };
-    }
-    function finIsMember() { return finSettings().members.indexOf(sessUser().id) >= 0; }
-    function finIsExec(kind) { var l = finSettings()[kind === 'expense' ? 'expense_exec' : 'purchase_exec']; return l.length ? l.indexOf(sessUser().id) >= 0 : isSuper(sessUser().role); }
-    function finMe() { var s = finSettings(); return { member: finIsMember(), exec_purchase: finIsExec('purchase'), exec_expense: finIsExec('expense'), members: s.members.map(userName) }; }
-    function finSeesAll() { return isSuper(sessUser().role) || finIsMember() || finIsExec('purchase') || finIsExec('expense'); }
+    // أعضاء اللجنة = اللي معاهم «التصويت في اللجنة»، و«تم الشراء» / «تم الصرف» صلاحيات (نفس purchase.php)
+    function usersWithPerm(perm) { return DB.users.filter(function (u) { return +u.active && !isSuper(u.role) && userPerms(u).indexOf(perm) >= 0; }).map(function (u) { return u.id; }); }
+    function finMembers() { return usersWithPerm('fin_vote'); }
+    function finIsMember() { return finMembers().indexOf(sessUser().id) >= 0; }
+    function finIsExec(kind) { return hrCan(kind === 'expense' ? 'ec_done' : 'pr_done'); }
+    function finMe() { return { member: finIsMember(), exec_purchase: finIsExec('purchase'), exec_expense: finIsExec('expense'), members: finMembers().map(userName) }; }
+    function finSeesAll() { return hrCan('fin_all'); }
     function prManagersOf(empId) { return empId ? (hrManagerSets()[empId] || []) : []; }
     function prManagersOfSafe(empId) { try { return prManagersOf(empId); } catch (e) { return []; } }
     function prScopeIds() {
@@ -3299,11 +3347,11 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         return ids;
     }
     function prCanSee(r) { var ids = prScopeIds(); return ids === null || r.user_id === sessUser().id || (r.employee_id && ids.indexOf(r.employee_id) >= 0); }
-    function prAfterManager() { return finSettings().members.length ? 'committee' : 'exec'; }
+    function prAfterManager() { return finMembers().length ? 'committee' : 'exec'; }
     function prVotesOf(id) { var o = {}; (DB.votes || []).forEach(function (v) { if (v.request_id === id) o[v.user_id] = v; }); return o; }
     function prRow(r) {
         var e = r.employee_id ? byId('employees', r.employee_id) : null, u = sessUser(), me = u.employee_id, m = r.maint_id ? byId('maint', r.maint_id) : null, it = m ? byId('items', m.item_id) : null;
-        var mgrs = prManagersOf(r.employee_id), members = finSettings().members, v = prVotesOf(r.id);
+        var mgrs = prManagersOf(r.employee_id), members = finMembers(), v = prVotesOf(r.id);
         var list = r.status === 'committee' ? members.concat(Object.keys(v).map(Number).filter(function (id) { return members.indexOf(id) < 0; })) : Object.keys(v).map(Number);
         var items = (r.items || []).map(function (i) { return $.extend({ spent_on: null }, i); });
         return $.extend({}, r, { items: items, employee_name: e ? e.name : null, employee_code: e ? e.code : null, department: e ? e.department : null, job_title: e ? e.job_title : null,
@@ -3312,7 +3360,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
             total: items.reduce(function (a, i) { return a + (i.est_price === null || i.est_price === '' || i.est_price === undefined ? 0 : i.qty * i.est_price); }, 0),
             managers: mgrs.map(function (id) { return (byId('employees', id) || {}).name || ''; }),
             committee: list.map(function (id) { var x = v[id]; return { user_id: id, name: userName(id) || '', vote: x ? { user_id: id, user_name: userName(id), decision: x.decision, note: x.note, at: x.created_at } : null }; }),
-            can_approve: r.status === 'manager' && ((!!me && mgrs.indexOf(me) >= 0) || isSuper(u.role)),
+            can_approve: r.status === 'manager' && ((hrCan('fin_approve') && !!me && mgrs.indexOf(me) >= 0) || isSuper(u.role)),
             can_vote: r.status === 'committee' && members.indexOf(u.id) >= 0 && !v[u.id],
             can_execute: r.status === 'exec' && finIsExec(r.kind),
             can_cancel: r.user_id === u.id && r.status === 'manager' });
@@ -3351,7 +3399,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         }).filter(Boolean);
         if (!items.length) fail(exp ? 'أضف مصروفًا واحدًا على الأقل' : 'أضف صنفًا واحدًا على الأقل في الطلب');
         var maintId = exp ? null : (+p.maint_id || null);
-        if (maintId) { if (!hrCan('maint')) fail('ليست لديك صلاحية لهذا الإجراء', 403); if (!byId('maint', maintId)) fail('طلب الصيانة غير موجود'); }
+        if (maintId) { if (!hrCan('maint_handle')) fail('ليست لديك صلاحية لهذا الإجراء', 403); if (!byId('maint', maintId)) fail('طلب الصيانة غير موجود'); }
         var emp = u.employee_id || null, status = prManagersOf(emp).length ? 'manager' : prAfterManager(), id = nextId('pr');
         var no = (exp ? 'EC-' : 'PR-') + today().slice(0, 4) + '-' + pad(id, 5);
         DB.pr = DB.pr || [];
@@ -3377,53 +3425,42 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
             DB.votes.push({ id: nextId('votes'), request_id: raw.id, user_id: u.id, decision: vote, note: note, created_at: now() });
             if (vote === 'approve') {
                 var yes = DB.votes.filter(function (v) { return v.request_id === raw.id && v.decision === 'approve'; }).map(function (v) { return v.user_id; });
-                if (finSettings().members.every(function (id) { return yes.indexOf(id) >= 0; })) { raw.status = 'exec'; msg += ' — اكتملت موافقة اللجنة'; }
+                if (finMembers().every(function (id) { return yes.indexOf(id) >= 0; })) { raw.status = 'exec'; msg += ' — اكتملت موافقة اللجنة'; }
             }
         }
         raw.updated_at = now();
         log(msg, 'purchase', raw.id, raw.req_no + (note ? ' — ' + note : ''));
         return { ok: true, status: raw.status };
     };
-    A['fin.settings'] = function () {
-        return $.extend(finSettings(), { users: DB.users.filter(function (u) { return +u.active; }).map(function (u) { return { id: u.id, name: u.name, username: u.username, role: u.role }; }).sort(function (a, b) { return a.name.localeCompare(b.name, 'ar'); }) });
-    };
-    A['fin.settings_save'] = function (p) {
-        var active = DB.users.filter(function (u) { return +u.active; }).map(function (u) { return u.id; });
-        var pick = function (a) { return (a || []).map(Number).filter(function (id, i, x) { return active.indexOf(id) >= 0 && x.indexOf(id) === i; }); };
-        DB.fin_committee = { members: pick(p.members), purchase_exec: pick(p.purchase_exec), expense_exec: pick(p.expense_exec) };
-        (DB.pr || []).forEach(function (r) {
-            if (r.status !== 'committee') return;
-            var yes = (DB.votes || []).filter(function (v) { return v.request_id === r.id && v.decision === 'approve'; }).map(function (v) { return v.user_id; });
-            if (DB.fin_committee.members.every(function (id) { return yes.indexOf(id) >= 0; })) r.status = 'exec';
-        });
-        log('تعديل لجنة المشتريات والمصروفات', null, null, 'الأعضاء: ' + DB.fin_committee.members.map(userName).join('، '));
-        return { ok: true };
-    };
     function prByMaint(mid) { return (DB.pr || []).filter(function (r) { return r.maint_id === mid; }).map(function (r) { return { id: r.id, req_no: r.req_no, status: r.status, status_label: prStatusLabel(r.kind, r.status) }; }); }
 
     // صلاحيات نفس need() في api.php
     var PUBLIC = { 'auth.me': 1, 'auth.session': 1, 'auth.login': 1, 'auth.logout': 1, 'auth.stop_impersonation': 1 };
     // الصلاحية المطلوبة لكل إجراء (اللي مش موجود هنا = الدخول على نظام الأصول)
-    var NEED = { 'lookups': 'viewteam', 'items.list': 'viewteam', 'items.get': 'viewteam', 'items.status_counts': 'viewteam', 'employees.get': 'viewteam', 'handovers.get': 'viewteam', 'sync.version': 'login', 'auth.change_password': 'login', 'auth.impersonate': 'admin', 'items.restore': 'admin', 'items.set_status': 'edit', 'my.custody': 'self', 'my.maintenance_add': 'self',
-        'maint.list': 'maint', 'maint.update': 'maint', 'users.employee_options': 'users',
-        'users.list': 'users', 'titles.list': 'users', 'titles.save': 'users', 'titles.delete': 'users', 'users.save': 'users', 'users.set_active': 'users', 'users.delete': 'users', 'log.list': 'log', 'types.list': 'settings', 'types.save': 'settings', 'types.delete': 'settings', 'types.reorder': 'settings',
-        'employees.delete': 'hr_place', 'items.delete': 'delete', 'data.import_preview': 'excel', 'data.import_commit': 'excel',
-        'employees.save': 'hr_place', 'items.save': 'edit', 'custody.assign': 'edit', 'custody.return': 'edit', 'custody.transfer': 'edit',
-        'hr.org': 'hr_view', 'hr.dept_save': 'hr_structure', 'hr.dept_delete': 'hr_structure', 'hr.place': 'hr_place', 'hr.rates_save': 'hr_settings', 'hr.hire': 'hr_hire', 'hr.position_save': 'hr_hire', 'hr.reasons_save': 'hr_leave', 'hr.position_delete': 'hr_hire',
+    // الصلاحية المطلوبة لكل إجراء (نفس need() في api.php). مصفوفة = أي واحدة منهم، 'login' = أي حد داخل
+    var NEED = { 'lookups': ASSETS_READ, 'items.list': ASSETS_READ, 'items.get': ASSETS_READ, 'items.status_counts': ASSETS_READ, 'employees.get': ASSETS_READ, 'handovers.get': ASSETS_READ,
+        'items.ref_options': ASSETS_READ, 'custody.list': ASSETS_READ, 'handovers.list': ASSETS_READ, 'employees.list': ASSETS_READ.concat(['pg_hrorg']), 'dashboard': 'pg_dashboard',
+        'sync.version': 'login', 'auth.change_password': 'login', 'auth.impersonate': 'admin', 'export': 'login', 'items.save': ['item_add', 'item_edit'],
+        'items.restore': 'item_restore', 'items.set_status': 'item_status', 'items.delete': 'item_delete',
+        'custody.assign': 'handover', 'custody.return': 'ret', 'custody.transfer': 'transfer', 'handovers.paper_upload': 'ack_upload',
+        'my.custody': 'pg_mycustody', 'my.maintenance_add': 'maint_request', 'maint.list': 'pg_maint', 'maint.update': 'maint_handle',
+        'users.employee_options': 'user_save', 'users.list': 'pg_users', 'titles.list': ['pg_titles', 'pg_users'], 'titles.save': 'title_save', 'titles.delete': 'title_save',
+        'users.save': 'user_save', 'users.set_active': 'user_active', 'users.delete': 'user_delete', 'log.list': 'pg_log',
+        'types.list': 'pg_types', 'types.save': 'pg_types', 'types.delete': 'pg_types', 'types.reorder': 'pg_types',
+        'employees.delete': 'hr_place', 'employees.save': 'hr_place', 'data.import_preview': 'excel_import', 'data.import_commit': 'excel_import',
+        'hr.org': HR_PAGES, 'hr.profile': HR_PAGES, 'hr.dept_save': 'hr_structure', 'hr.dept_delete': 'hr_structure', 'hr.place': 'hr_place', 'hr.rates_save': 'hr_settings',
+        'hr.hire': 'hr_hire', 'hr.position_save': 'hr_position', 'hr.position_delete': 'hr_position', 'hr.reasons_save': 'hr_leave',
         'hr.leave_start': 'hr_leave', 'hr.leave_cancel': 'hr_leave', 'hr.offboard_check': 'hr_leave', 'hr.certify': 'hr_leave',
-        'pr.list': 'buy', 'pr.get': 'buy', 'pr.save': 'buy', 'pr.action': 'buy', 'fin.settings': 'users', 'fin.settings_save': 'users',
-        'hr.profile': 'hr_view', 'hr.user_options': 'hr_view', 'hr.link_user': 'hr_place', 'hr.contract_save': 'hr_docs', 'hr.contract_delete': 'hr_docs', 'hr.doc_upload': 'hr_docs', 'hr.doc_delete': 'hr_docs', 'handovers.paper_upload': 'edit' };
+        'hr.user_options': ['hr_place', 'hr_hire', 'user_save'], 'hr.link_user': 'hr_place', 'hr.contract_save': 'hr_docs', 'hr.contract_delete': 'hr_docs', 'hr.doc_upload': 'hr_docs', 'hr.doc_delete': 'hr_docs',
+        'pr.list': FIN_PAGES, 'pr.get': FIN_PAGES, 'pr.action': FIN_PAGES, 'pr.save': ['pr_add', 'ec_add'] };
     function need(action) {
         if (PUBLIC[action]) return;
         var u = sessUser();
         if (!u) fail('انتهت الجلسة، سجّل الدخول مرة أخرى', 401);
-        var perm = NEED[action] || 'system';
-        // مشاهدة نظام الأصول: كاملة (system) أو أصول الفريق بس (المدير)
-        if (perm === 'viewteam') { var mp = userPerms(u); if (isSuper(u.role) || mp.indexOf('system') >= 0 || mp.indexOf('team') >= 0) return; fail('ليست لديك صلاحية لهذا الإجراء', 403); }
-        if (!HR_MONEY && HR_MONEY_PERMS.indexOf(perm) >= 0) fail('ليست لديك صلاحية لهذا الإجراء', 403);
+        var perm = NEED[action] || ASSETS_READ;
         if (perm === 'login' || isSuper(u.role)) return;
-        var mine = userPerms(u);
-        if (perm === 'admin' || mine.indexOf(perm) < 0 || (['edit', 'delete', 'excel'].indexOf(perm) >= 0 && mine.indexOf('system') < 0)) fail('ليست لديك صلاحية لهذا الإجراء', 403);
+        var mine = userPerms(u), list = $.isArray(perm) ? perm : [perm];
+        if (perm === 'admin' || !list.some(function (k) { return mine.indexOf(k) >= 0; })) fail('ليست لديك صلاحية لهذا الإجراء', 403);
     }
 
     // ------------------------------------------------------------ ajax transport for api.php
@@ -3561,14 +3598,15 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         },
         personas: function () {
             load();
-            var fs = finSettings(), cur = (DB.sess || {}).uid;
+            var cur = (DB.sess || {}).uid;
             var mgrOf = {};
             DB.users.forEach(function (u) { if (u.employee_id) prManagersOfSafe(u.employee_id).forEach(function (m) { (mgrOf[m] = mgrOf[m] || []).push(u.name.split(' ')[0]); }); });
             return DB.users.filter(function (u) { return +u.active; }).map(function (u) {
                 var tags = [];
-                if (fs.members.indexOf(u.id) >= 0) tags.push('عضو اللجنة');
-                if (fs.purchase_exec.indexOf(u.id) >= 0) tags.push('ينفّذ الشراء');
-                if (fs.expense_exec.indexOf(u.id) >= 0) tags.push('يصرف المصروفات');
+                var up = userPerms(u);
+                if (!isSuper(u.role) && up.indexOf('fin_vote') >= 0) tags.push('عضو اللجنة');
+                if (!isSuper(u.role) && up.indexOf('pr_done') >= 0) tags.push('تم الشراء');
+                if (!isSuper(u.role) && up.indexOf('ec_done') >= 0) tags.push('تم الصرف');
                 if (u.employee_id && mgrOf[u.employee_id]) tags.push('مدير ' + mgrOf[u.employee_id].slice(0, 2).join(' و'));
                 var tn = (u.titles || []).map(function (t) { var o = (DB.titles || []).filter(function (x) { return x.id === t; })[0]; return o ? o.name : null; }).filter(Boolean).join(' / ');
                 return { id: u.id, label: u.name + ' — ' + (isSuper(u.role) ? ROLES[u.role].replace(' (كل الصلاحيات)', '') : tn || 'مستخدم') + (tags.length ? ' · ' + tags.join('، ') : ''), current: u.id === cur };
@@ -3791,16 +3829,20 @@ jQuery(function ($) {
         if (MONEY_PERMS.indexOf(p) >= 0 && S.meta && !S.meta.hr_money) return false;
         return isAdmin() || (S.user.perms || []).indexOf(p) >= 0;
     }
-    function canEdit() { return has('system') && has('edit'); }
-    function canDelete() { return has('system') && has('delete'); }
     // مدير النظام ليه كل الصلاحيات
     function isAdmin() { return !!S.user && S.user.role === 'admin'; }
 
     // كل صفحة تابعة لأنهي قسم وأنهي صلاحية
-    var VIEW_ACCESS = { dashboard: ['system', 'system'], custody: ['system', ['system', 'team']], 
-        data: ['system', 'excel'], users: ['users', 'users'], titles: ['users', 'users'], log: ['users', 'log'], types: ['system', 'settings'], maintenance: ['system', 'maint'], mycustody: ['system', 'self'],
-        hrorg: ['hr', 'hr_view'], hrhire: ['hr', 'hr_hire'], hrleave: ['hr', 'hr_leave'], hrsetup: ['hr', ['hr_structure', 'hr_place', 'hr_settings', 'hr_leave']], hrprofile: ['hr', 'hr_view'],
-        hrpositions: ['hr', 'hr_hire'], purchases: ['finance', 'buy'], expenses: ['finance', 'buy'], fincommittee: ['finance', 'buy'], finsettings: ['finance', 'users'] };
+    // كل صفحة تابعة لأنهي نظام، وبتظهر بصلاحية «الصفحة» بتاعتها
+    var VIEW_ACCESS = { dashboard: ['system', 'pg_dashboard'], custody: ['system', 'pg_assets'], mycustody: ['system', 'pg_mycustody'], maintenance: ['system', 'pg_maint'],
+        data: ['system', 'pg_data'], types: ['system', 'pg_types'],
+        purchases: ['finance', 'pg_purchases'], expenses: ['finance', 'pg_expenses'], fincommittee: ['finance', 'pg_committee'],
+        hrorg: ['hr', 'pg_hrorg'], hrhire: ['hr', 'pg_hrhire'], hrpositions: ['hr', 'pg_hrpositions'], hrleave: ['hr', 'pg_hrleave'], hrsetup: ['hr', 'pg_hrsetup'],
+        hrprofile: ['hr', ['pg_hrorg', 'pg_hrhire', 'pg_hrpositions', 'pg_hrleave', 'pg_hrsetup']],
+        users: ['users', 'pg_users'], titles: ['users', 'pg_titles'], log: ['users', 'pg_log'] };
+    // قراءة بيانات نظام الأصول (نفس ASSETS_READ في api.php)
+    var ASSETS_READ = ['pg_dashboard', 'pg_assets', 'pg_maint', 'pg_data', 'handover', 'ret', 'transfer', 'item_add', 'item_edit'];
+    function canReadAssets() { return ASSETS_READ.some(has); }
     var SECTION_INFO = {
         system: { icon: 'fa-briefcase', color: '#0093e9', home: 'dashboard', desc: 'كل أصول المؤسسة، والعهد مع الموظفين (تسليم ومرتجع)، ولوحة المتابعة، و«عهدتي» للموظف' },
         finance: { icon: 'fa-shopping-cart', color: '#ff6a00', home: 'purchases', desc: 'طلبات الشراء واسترداد المصروفات: موافقة المدير المباشر، ثم اللجنة، ثم التنفيذ أو الصرف، وطباعة الطلب للتوقيع' },
@@ -3811,10 +3853,6 @@ jQuery(function ($) {
     function canView(v) {
         if (!VIEW_ACCESS[v]) return true;
         var p = VIEW_ACCESS[v][1];
-        var fin = S.meta && S.meta.fin || {};
-        // صفحة اللجنة لأعضائها والمنفّذين ومدير النظام، وإعداداتها للي معاه صلاحية المستخدمين
-        if (v === 'fincommittee' && !(isAdmin() || has('users') || fin.member || fin.exec_purchase || fin.exec_expense)) return false;
-        if (v === 'finsettings' && !has('users')) return false;
         return ($.isArray(p) ? p.some(has) : has(p)) && (v !== 'mycustody' || !!S.user.employee_id);
     }
     // الأقسام اللي المستخدم يقدر يدخلها، وأول صفحة مسموحة في كل قسم
@@ -4332,7 +4370,7 @@ jQuery(function ($) {
                     '<span class="kpi-ico"><i class="fa ' + icon + '"></i></span><span class="num">' + esc(num) + (unit ? ' <small class="kpi-unit">' + esc(unit) + '</small>' : '') + '</span><span class="lbl">' + esc(lbl) + '</span></a>';
             };
             var html = '<div class="page-head"><h3><i class="fa fa-dashboard"></i> لوحة المتابعة</h3><div class="page-actions">' +
-                (canEdit() ? '<button class="btn btn-primary btn-action" data-act="assign"><i class="fa fa-plus"></i> تسليم عهدة جديدة</button>' : '') + '</div></div>';
+                (has('handover') ? '<button class="btn btn-primary btn-action" data-act="assign"><i class="fa fa-plus"></i> تسليم عهدة جديدة</button>' : '') + '</div></div>';
             var dashTypes = typeKeys().filter(function (t) { return activeKeys().indexOf(t) >= 0 || d.by_type.some(function (x) { return x.type === t && x.total > 0; }); });
             setMaintBadge(d.maint_new);
             var lifeExp = d.by_life.reduce(function (a, r) { return a + r.expired; }, 0);
@@ -4351,7 +4389,7 @@ jQuery(function ($) {
                 kpi(st[ST.store] || 0, 'في المخزن', 'fa-archive', '#custody', { status: ST.store }, DASH_C.store) +
                 kpi(money(d.assets_value), 'قيمة الأصول', 'fa-money', '#custody', {}, DASH_C.value, 'ج.م') +
                 kpi(st[ST.maint] || 0, 'جاري الصيانة', 'fa-wrench', '#custody', { status: ST.maint }, DASH_C.maint) +
-                kpi(d.maint_open, 'طلبات صيانة مفتوحة', 'fa-ticket', has('maint') ? '#maintenance' : '#', has('maint') ? { status: 'open' } : null, DASH_C.maint) +
+                kpi(d.maint_open, 'طلبات صيانة مفتوحة', 'fa-ticket', canView('maintenance') ? '#maintenance' : '#', canView('maintenance') ? { status: 'open' } : null, DASH_C.maint) +
                 split(sc + lo, 'هالك / مفقودة', 'fa-exclamation-triangle', DASH_C.out, [[sc, 'هالك', 'fa-chain-broken', DASH_C.out, ST.scrap], [lo, 'مفقودة', 'fa-question-circle', DASH_C.lost, ST.lost]]) +
                 kpi(lifeExp, 'خارج العمر الافتراضي', 'fa-hourglass-end', '#custody', { life: 'expired' }, DASH_C.lifeOut) +
                 '</div>';
@@ -4410,12 +4448,13 @@ jQuery(function ($) {
     // اللي مع موظف (في الخدمة): مرتجع للمخزن أو هالك أو مفقودة (بسند مرتجع للصنف ده لوحده).
     // جاري التوقيع، وجاري الصيانة، والمرتجع اللي مستني توقيع: مفيش تغيير لحد ما المرحلة تخلص
     function statusTargets(i) {
-        if (!canEdit()) return [];
         var held = !!i.holder_id;
-        if (held) return i.status === ST.service && !+i.pending_return ? [ST.store, ST.scrap, ST.lost] : [];
-        if (i.status === ST.store) return [ST.service, ST.scrap, ST.lost];
-        if (i.status === ST.scrap) return [ST.store];
-        if (i.status === ST.lost) return isAdmin() ? [ST.store] : [];
+        // مع موظف: بسند ارتجاع (صلاحية «ارتجاع عهدة»)
+        if (held) return i.status === ST.service && !+i.pending_return && has('ret') ? [ST.store, ST.scrap, ST.lost] : [];
+        // في المخزن: تسليم («تسليم عهدة») أو هالك / مفقود («تغيير الحالة»)
+        if (i.status === ST.store) return (has('handover') ? [ST.service] : []).concat(has('item_status') ? [ST.scrap, ST.lost] : []);
+        if (i.status === ST.scrap) return has('item_status') ? [ST.store] : [];
+        if (i.status === ST.lost) return has('item_restore') ? [ST.store] : [];
         return [];
     }
     function statusPicker(i) {
@@ -4450,13 +4489,14 @@ jQuery(function ($) {
     // صفحة الأصول: كل أصول المؤسسة في جدول واحد. اللي اتسلّم لموظف بيبان معاه سند التسليم والتوقيع واسم الموظف في عمود «العهدة»،
     // واللي مااتسلّمش لحد بيبان «لا يوجد (ملكية المؤسسة)»
     views.custody = function () {
-        var check = canEdit() ? '<th><input type="checkbox" class="check-all"></th>' : '';
+        var selectable = has('ret') || has('transfer');
+        var check = selectable ? '<th><input type="checkbox" class="check-all"></th>' : '';
         current = listView({
             title: 'الأصول', icon: 'fa-cubes', action: 'items.list', tabs: true,
-            actions: canEdit() ? '<button class="btn btn-success btn-action" data-act="assign"><i class="fa fa-share"></i> تسليم عهدة</button>' : '',
+            actions: has('handover') ? '<button class="btn btn-success btn-action" data-act="assign"><i class="fa fa-share"></i> تسليم عهدة</button>' : '',
             // زرار «إضافة <الصنف>» بيظهر تحت الفلاتر لما تفتح تبويب الصنف نفسه، مش زرار لكل صنف فوق
             tabAction: function (t) {
-                return canEdit() && t ? '<button class="btn btn-primary btn-action" data-act="item-edit" data-type="' + t + '"><i class="fa fa-plus"></i> إضافة ' + esc(typeDef(t).label) + '</button>' : '';
+                return has('item_add') && t ? '<button class="btn btn-primary btn-action" data-act="item-edit" data-type="' + t + '"><i class="fa fa-plus"></i> إضافة ' + esc(typeDef(t).label) + '</button>' : '';
             },
             // الظاهر فلترين بس: الموظف والإدارة. والباقي فلتر لكل عمود من أعمدة الجدول جوه «المزيد من الفلاتر»
             filters:
@@ -4473,9 +4513,9 @@ jQuery(function ($) {
                 fText('doc', 'سند التسليم', 'رقم السند', true) +
                 ackToggle() +
                 fToggle('kind', 'العهدة', [['', 'الكل', 'all'], ['custody', 'مع موظفين', 'on'], ['org', 'لا يوجد (ملكية المؤسسة)', 'off']], ''),
-            toolbar: (canEdit() ? '<button class="btn btn-warning btn-sm btn-action" data-act="return-selected"><i class="fa fa-undo"></i> ارتجاع المحدد</button> ' +
-                '<button class="btn btn-primary btn-sm btn-action" data-act="transfer-selected"><i class="fa fa-random"></i> نقل المحدد لموظف آخر</button> ' : '') +
-                '<button class="btn btn-success btn-sm btn-action" data-export="items"><i class="fa fa-file-excel-o"></i> Excel</button>',
+            toolbar: (has('ret') ? '<button class="btn btn-warning btn-sm btn-action" data-act="return-selected"><i class="fa fa-undo"></i> ارتجاع المحدد</button> ' : '') +
+                (has('transfer') ? '<button class="btn btn-primary btn-sm btn-action" data-act="transfer-selected"><i class="fa fa-random"></i> نقل المحدد لموظف آخر</button> ' : '') +
+                (has('excel_export') ? '<button class="btn btn-success btn-sm btn-action" data-export="items"><i class="fa fa-file-excel-o"></i> Excel</button>' : ''),
             head: function (t) {
                 return check + '<th>كود الأصل</th>' + (t ? '<th>الصنف</th>' + typeHeads(t) : '<th>النوع</th><th>الصنف</th><th>' + keyLabel('') + '</th><th>المواصفات والملحقات</th>') +
                     '<th>القيمة</th><th>العمر الافتراضي</th><th>الحالة الفنية</th><th>الحالة</th><th>تاريخ التسليم</th><th>سند التسليم</th><th>التوقيع</th><th>العهدة</th><th>إجراءات</th>';
@@ -4484,7 +4524,8 @@ jQuery(function ($) {
                 var held = !!i.holder_id, open = held && !+i.pending_return, lost = i.status === ST.lost, inMaint = i.status === ST.maint;
                 var st = (held ? custodyStatusCell($.extend({}, i, { item_status: i.status })) : statusLabel(i.status)) + statusPicker(i);
                 return '<tr class="' + (lost ? 'row-lost' : i.life_alert ? 'row-life-' + i.life_state : '') + '">' +
-                    (canEdit() ? '<td>' + (open ? '<input type="checkbox" class="row-check" value="' + i.custody_id + '" data-emp="' + i.holder_id + '"' + (inMaint ? ' disabled title="الجهاز قيد الصيانة، ولا يمكن إرجاعه أو نقله حتى ينتهي قسم الـ IT"' : '') + '>' : '') + '</td>' : '') +
+ 
+                    (selectable ? '<td>' + (open ? '<input type="checkbox" class="row-check" value="' + i.custody_id + '" data-emp="' + i.holder_id + '"' + (inMaint ? ' disabled title="الجهاز قيد الصيانة، ولا يمكن إرجاعه أو نقله حتى ينتهي قسم الـ IT"' : '') + '>' : '') + '</td>' : '') +
                     '<td class="key"><a href="#" data-act="item" data-id="' + i.id + '">' + esc(i.code) + '</a></td>' +
                     (t ? '<td>' + esc(i.name) + '</td>' + typeCells(i, t)
                         : '<td>' + typeBadge(i) + '</td><td>' + esc(i.name) + '</td><td dir="ltr">' + esc(i.serial_no || '-') + '</td><td class="details-cell">' + itemDetails(i) + '</td>') +
@@ -4495,12 +4536,12 @@ jQuery(function ($) {
                     '<td class="holder-cell">' + holderCell(i.holder_id, i.holder_name, i.holder_department) + '</td>' +
                     '<td class="nowrap"><button class="btn btn-default btn-xs" data-act="item" data-id="' + i.id + '"><i class="fa fa-history"></i> السجل</button> ' +
                     // المفقودة: مفيش أي إجراء غير إن مدير النظام يرجعها للمخزن
-                    (lost ? (isAdmin() ? '<button class="btn btn-default btn-xs" data-act="item-restore" data-id="' + i.id + '" data-code="' + esc(i.code) + '"><i class="fa fa-undo"></i> إرجاع للمخزن</button>' : '') :
-                        (canEdit() ? '<button class="btn btn-primary btn-xs" data-act="item-edit" data-id="' + i.id + '"><i class="fa fa-pencil"></i> تعديل</button> ' : '') +
-                        (canEdit() && i.status === ST.store ? '<button class="btn btn-success btn-xs" data-act="assign" data-item="' + i.id + '"><i class="fa fa-share"></i> تسليم</button> ' : '') +
+                    (lost ? (has('item_restore') ? '<button class="btn btn-default btn-xs" data-act="item-restore" data-id="' + i.id + '" data-code="' + esc(i.code) + '"><i class="fa fa-undo"></i> إرجاع للمخزن</button>' : '') :
+                        (has('item_edit') ? '<button class="btn btn-primary btn-xs" data-act="item-edit" data-id="' + i.id + '"><i class="fa fa-pencil"></i> تعديل</button> ' : '') +
+                        (has('handover') && i.status === ST.store ? '<button class="btn btn-success btn-xs" data-act="assign" data-item="' + i.id + '"><i class="fa fa-share"></i> تسليم</button> ' : '') +
                         (statusTargets(i).indexOf(ST.scrap) >= 0 ? '<button class="btn btn-danger btn-xs" data-st-to="' + esc(ST.scrap) + '" data-id="' + i.id + '"><i class="fa fa-chain-broken"></i> هالك</button> ' : '') +
                         (statusTargets(i).indexOf(ST.lost) >= 0 ? '<button class="btn btn-default btn-xs" data-st-to="' + esc(ST.lost) + '" data-id="' + i.id + '"><i class="fa fa-question-circle"></i> مفقود</button> ' : '') +
-                        (canDelete() && !held ? '<button class="btn btn-danger btn-xs" data-act="item-delete" data-id="' + i.id + '"><i class="fa fa-trash"></i></button>' : '')) + '</td></tr>';
+                        (has('item_delete') && !held ? '<button class="btn btn-danger btn-xs" data-act="item-delete" data-id="' + i.id + '"><i class="fa fa-trash"></i></button>' : '')) + '</td></tr>';
             },
             init: function ($c) {
                 $c.on('change', '.check-all', function () { $c.find('.row-check:not(:disabled)').prop('checked', this.checked); });
@@ -4884,11 +4925,11 @@ jQuery(function ($) {
                 (+cur.version > 1 ? ' · الإصدار ' + cur.version : '') + '</div>' +
                 (cur.notes ? '<div class="paper-meta">ملاحظات: ' + esc(cur.notes) + '</div>' : '') + '</div>' +
                 '<div class="paper-actions">' + scanButtons(cur, false) +
-                (canEdit() ? '<button type="button" class="btn btn-warning btn-action" data-act="scan-upload" data-id="' + h.id + '" data-replace="1"><i class="fa fa-pencil-square-o"></i> تصحيح / استبدال المرفق</button>' : '') +
+                (has('ack_upload') ? '<button type="button" class="btn btn-warning btn-action" data-act="scan-upload" data-id="' + h.id + '" data-replace="1"><i class="fa fa-pencil-square-o"></i> تصحيح / استبدال المرفق</button>' : '') +
                 '</div><small class="info-label">توقيع ورقي موثّق بواسطة المستخدم الذي رفع الملف، وليس توقيعًا إلكترونيًا أو تحققًا آليًا من صحة التوقيع.</small>';
         } else {
             html += '<p class="info-label">إذا وقّع الموظف على الإقرار المطبوع، فامسحه ضوئيًا أو صوّره وارفعه هنا على السند نفسه.</p>' +
-                (canEdit() ? '<button type="button" class="btn btn-success btn-action" data-act="scan-upload" data-id="' + h.id + '"><i class="fa fa-upload"></i> رفع الإقرار الموقّع</button>'
+                (has('ack_upload') ? '<button type="button" class="btn btn-success btn-action" data-act="scan-upload" data-id="' + h.id + '"><i class="fa fa-upload"></i> رفع الإقرار الموقّع</button>'
                     : '<small class="info-label">رفع الإقرار متاح لمدير النظام ومسؤول العهد.</small>');
         }
         var old = (h.scans || []).filter(function (x) { return !cur || +x.id !== +cur.id; });
@@ -5169,26 +5210,27 @@ jQuery(function ($) {
                 '<div class="vs-kpi-grid"><div class="vs-kpi"><span class="num">' + active.length + '</span><span class="lbl">أصناف في العهدة</span></div>' +
                 '<div class="vs-kpi"><span class="num">' + money(total) + '</span><span class="lbl">قيمة العهدة</span></div>' +
                 '<div class="vs-kpi' + (d.handovers.filter(function (h) { return !h.ack_at && !h.paper_signed_on; }).length ? '' : ' zero') + '"><span class="num">' + d.handovers.filter(function (h) { return !h.ack_at && !h.paper_signed_on; }).length + '</span><span class="lbl">سندات بانتظار التوقيع</span></div></div>' +
-                '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr>' + (canEdit() ? '<th></th>' : '') + typeTh() + '<th>كود الأصل</th><th>الصنف</th><th>' + keyLabel('') + '</th><th>المواصفات والملحقات</th><th>القيمة</th><th>تاريخ التسليم</th><th>السند</th><th>التوقيع</th><th>حالة العهدة</th></tr></thead><tbody>' +
+                '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr>' + (has('ret') || has('transfer') ? '<th></th>' : '') + typeTh() + '<th>كود الأصل</th><th>الصنف</th><th>' + keyLabel('') + '</th><th>المواصفات والملحقات</th><th>القيمة</th><th>تاريخ التسليم</th><th>السند</th><th>التوقيع</th><th>حالة العهدة</th></tr></thead><tbody>' +
                 (d.custody.length ? d.custody.map(function (c) {
                     var act = !c.in_handover_id;
-                    return '<tr class="' + (act || +c.pending_return ? '' : 'row-returned') + '">' + (canEdit() ? '<td>' + (act ? '<input type="checkbox" class="emp-check" value="' + c.id + '"' + (c.item_status === ST.maint ? ' disabled title="الجهاز جاري الصيانة"' : '') + '>' : '') + '</td>' : '') +
+                    return '<tr class="' + (act || +c.pending_return ? '' : 'row-returned') + '">' + (has('ret') || has('transfer') ? '<td>' + (act ? '<input type="checkbox" class="emp-check" value="' + c.id + '"' + (c.item_status === ST.maint ? ' disabled title="الجهاز جاري الصيانة"' : '') + '>' : '') + '</td>' : '') +
                         typeTd(c) + '<td>' + esc(c.code) + '</td><td>' + esc(c.item_name) + '</td><td dir="ltr">' + esc(c.serial_no || '-') + '</td><td class="details-cell">' + itemDetails(c) + '</td><td>' + money(c.value) + '</td><td>' + esc(c.assigned_at) +
                         '</td><td><a href="#" data-act="handover" data-id="' + c.out_handover_id + '">' + esc(c.out_doc_no) + '</a></td><td>' + ackLabel(c.out_ack_at, c.out_paper_on) + '</td><td>' +
                         custodyStatusCell(c) + '</td></tr>';
                 }).join('') : '<tr><td colspan="12" class="empty">لا يوجد سجل عهد لهذا الموظف</td></tr>') + '</tbody></table></div>';
             var acc = d.account;
             body = '<div class="emp-account">' + (acc ? '<i class="fa fa-id-badge"></i> حساب دخول "عهدتي": <b dir="ltr">' + esc(acc.username) + '</b>' + (+acc.active ? '' : ' <span class="label label-default">موقوف</span>')
-                : '<i class="fa fa-id-badge"></i> ليس للموظف حساب دخول بعد' + (has('users') && +e.active ? ' <button class="btn btn-success btn-xs btn-action" id="empAccount"><i class="fa fa-user-plus"></i> إنشاء حساب دخول "عهدتي"</button>' : '')) +
-                (d.open_requests ? ' · ' + (has('maint') ? '<a href="#maintenance" data-preset=\'' + esc(JSON.stringify({ emp: e.code || e.name, status: 'open' })) + '\'><i class="fa fa-wrench"></i> ' + d.open_requests + ' طلب صيانة مفتوح</a>'
+                : '<i class="fa fa-id-badge"></i> ليس للموظف حساب دخول بعد' + (has('user_save') && +e.active ? ' <button class="btn btn-success btn-xs btn-action" id="empAccount"><i class="fa fa-user-plus"></i> إنشاء حساب دخول "عهدتي"</button>' : '')) +
+                (d.open_requests ? ' · ' + (canView('maintenance') ? '<a href="#maintenance" data-preset=\'' + esc(JSON.stringify({ emp: e.code || e.name, status: 'open' })) + '\'><i class="fa fa-wrench"></i> ' + d.open_requests + ' طلب صيانة مفتوح</a>'
                     : '<span class="text-warning"><i class="fa fa-wrench"></i> ' + d.open_requests + ' طلب صيانة مفتوح عند الـ IT</span>') : '') + '</div>' + body;
             // يستلم عهدة بس الموظف المتعيّن من نظام الـ HR (له إدارة وحالته نشط)
             var hired = +e.active && e.dept_id && e.hr_status === 'نشط';
             if (!hired) body = '<div class="alert alert-warning"><i class="fa fa-info-circle"></i> ' + (e.hr_status === 'إخلاء طرف' ? 'الموظف في إخلاء طرف: لا يستلم عهدة جديدة، ويجب أن يُرجع ما معه قبل شهادة إخلاء الطرف.' : 'الموظف غير معيَّن حاليًا في نظام الـ HR، لذا لا يمكنه استلام عهدة.') + '</div>' + body;
-            var footer = (canEdit() && hired ? '<button class="btn btn-success btn-action" data-act="assign" data-emp="' + e.id + '" data-emp-name="' + esc(e.name) + '"><i class="fa fa-share"></i> تسليم عهدة</button>' : '') +
-                (canEdit() && active.length ? '<button class="btn btn-warning btn-action" id="empReturn"><i class="fa fa-undo"></i> ارتجاع المحدد</button><button class="btn btn-primary btn-action" id="empTransfer"><i class="fa fa-random"></i> نقل المحدد</button>' : '') +
-                (has('system') ? '<button class="btn btn-default btn-action" data-act="print-emp" data-id="' + e.id + '"><i class="fa fa-print"></i> ' + (active.length ? 'طباعة بيان العهدة' : 'طباعة إخلاء طرف') + '</button>' : '') +
-                (has('hr_view') ? '<button class="btn btn-default btn-action" data-act="hr-profile" data-id="' + e.id + '"><i class="fa fa-id-card-o"></i> ملف الموظف في الـ HR</button>' : '') +
+            var footer = (has('handover') && hired ? '<button class="btn btn-success btn-action" data-act="assign" data-emp="' + e.id + '" data-emp-name="' + esc(e.name) + '"><i class="fa fa-share"></i> تسليم عهدة</button>' : '') +
+                (has('ret') && active.length ? '<button class="btn btn-warning btn-action" id="empReturn"><i class="fa fa-undo"></i> ارتجاع المحدد</button>' : '') +
+                (has('transfer') && active.length ? '<button class="btn btn-primary btn-action" id="empTransfer"><i class="fa fa-random"></i> نقل المحدد</button>' : '') +
+                (has('pg_assets') || has('pg_hrleave') ? '<button class="btn btn-default btn-action" data-act="print-emp" data-id="' + e.id + '"><i class="fa fa-print"></i> ' + (active.length ? 'طباعة بيان العهدة' : 'طباعة إخلاء طرف') + '</button>' : '') +
+                (canView('hrprofile') ? '<button class="btn btn-default btn-action" data-act="hr-profile" data-id="' + e.id + '"><i class="fa fa-id-card-o"></i> ملف الموظف في الـ HR</button>' : '') +
                 '<button class="btn btn-default btn-action" data-dismiss="modal">إغلاق</button>';
             var $m = modal('<i class="fa fa-id-card-o"></i> بطاقة عهدة: ' + esc(e.name), body, footer, 'modal-lg');
             var picked = function () {
@@ -5409,7 +5451,7 @@ jQuery(function ($) {
             var $f = $m.find('#accForm');
             if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
             var v = formData($f), $b = $(this).prop('disabled', true);
-            api('users.save', { username: v.username, password: v.password, name: e.name, role: 'user', perms: ['self'], employee_id: e.id, active: 1 }).then(function () {
+            api('users.save', { username: v.username, password: v.password, name: e.name, role: 'user', perms: ['pg_mycustody', 'maint_request'], employee_id: e.id, active: 1 }).then(function () {
                 toast('أُنشئ حساب الدخول للموظف ' + e.name);
                 employeeCard(e.id);
             }).always(function () { $b.prop('disabled', false); });
@@ -5417,47 +5459,48 @@ jQuery(function ($) {
     }
 
     // ------------------------------------------------------------ المستخدمين والصلاحيات (نفس شكل صفحة المستخدمين في الـ CMS)
-    // الصلاحيات الرئيسية (فتح كل قسم) وبعدين صلاحيات كل قسم في صندوق لوحده، و"عهدتي" اختيار نعم / لا
-    // (طلبات الشراء واسترداد المصروفات متاحة لكل مستخدم، واللجنة ومسؤولي الشراء والصرف من «إعدادات اللجنة»)
-    var MAIN_PERMS = { system: 'فتح نظام الأصول', hr_view: 'فتح نظام الـ HR', settings: 'إعدادات الأصناف (ضمن نظام الأصول)', users: 'فتح المستخدمين والصلاحيات' };
-    var PERM_PANELS = [['main', 'الرئيسية', ['system', 'hr_view', 'users']], ['system', 'نظام الأصول', ['team', 'edit', 'delete', 'excel', 'maint', 'settings']],
-        ['hr', 'نظام الـ HR', ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export', 'hr_settings']], ['users', 'المستخدمين', ['log']]];
-    var PERM_DEP = { edit: 'system', 'delete': 'system', excel: 'system', settings: 'system', hr_salary: 'hr_view', hr_structure: 'hr_view', hr_place: 'hr_view', hr_hire: 'hr_view', hr_leave: 'hr_view', hr_docs: 'hr_view', hr_settings: 'hr_view', hr_export: 'hr_view' };
+    // صندوق لكل نظام، وجواه «الصفحات» (تظهر له في القائمة) و«الإجراءات» (يقدر يعملها). الأسماء من S.meta.perms
+    var PERM_SECTIONS = [['system', 'نظام الأصول'], ['finance', 'المشتريات والمصروفات'], ['hr', 'نظام الـ HR'], ['users', 'المستخدمين']];
     function isSuper(u) { return u.role === 'admin'; }
-    function userPerms(u) { return (u.perms || []).filter(function (p) { return p !== 'buy'; }); }
-    function permLabel(k) { return MAIN_PERMS[k] || (S.meta.perms[k] ? S.meta.perms[k].label : k); }
+    function userPerms(u) { return (u.perms || []).filter(function (p) { return S.meta.perms[p]; }); }
+    function permLabel(k) { return S.meta.perms[k] ? S.meta.perms[k].label : k; }
+    // الاسم الكامل (للبحث والقوائم): النظام — الصفحة / الإجراء
+    function permFull(k) {
+        var d = S.meta.perms[k]; if (!d) return k;
+        var sec = PERM_SECTIONS.filter(function (x) { return x[0] === d.section; })[0];
+        return (sec ? sec[1] + ' — ' : '') + (d.kind === 'page' ? 'صفحة ' : '') + d.label;
+    }
+    function permKeys(section, kind) { return Object.keys(S.meta.perms).filter(function (k) { return S.meta.perms[k].section === section && S.meta.perms[k].kind === kind; }); }
     // صناديق الصلاحيات: disabled(k) بترجع true للصلاحية اللي مينفعش تتغير (مثلًا مش معاك)
     function permPanelsHtml(sel, disabled) {
-        return PERM_PANELS.map(function (p) {
-            var keys = p[2].filter(function (k) { return S.meta.perms[k]; });
+        var item = function (k) {
+            var off = disabled && disabled(k);
+            return '<label class="perm-item' + (off ? ' text-muted' : '') + '"><input type="checkbox" class="perm" value="' + k + '"' + (sel.indexOf(k) >= 0 ? ' checked' : '') + (off ? ' disabled' : '') + '> ' + esc(permLabel(k)) + '</label>';
+        };
+        return PERM_SECTIONS.map(function (p) {
+            var pages = permKeys(p[0], 'page'), acts = permKeys(p[0], 'action'), keys = pages.concat(acts);
             if (!keys.length) return '';
             var all = keys.every(function (k) { return sel.indexOf(k) >= 0; });
             return '<div class="perm-panel" data-panel="' + p[0] + '"><div class="perm-panel-head"><label><input type="checkbox" class="panel-all"' + (all ? ' checked' : '') + '> ' + esc(p[1]) + '</label></div>' +
-                '<div class="perm-panel-body">' + keys.map(function (k) {
-                    var off = disabled && disabled(k);
-                    return '<label class="perm-item' + (off ? ' text-muted' : '') + '"><input type="checkbox" class="perm" value="' + k + '"' + (sel.indexOf(k) >= 0 ? ' checked' : '') + (off ? ' disabled' : '') + '> ' + esc(permLabel(k)) + '</label>';
-                }).join('') + '</div></div>';
+                '<div class="perm-panel-body">' + (pages.length ? '<div class="perm-sub"><i class="fa fa-file-o"></i> الصفحات</div>' + pages.map(item).join('') : '') +
+                (acts.length ? '<div class="perm-sub"><i class="fa fa-bolt"></i> الإجراءات</div>' + acts.map(item).join('') : '') + '</div></div>';
         }).join('');
     }
-    // سلوك الصناديق: "الكل" بيعلّم الصندوق كله، وصلاحيات القسم محتاجة فتح القسم نفسه
+    // سلوك الصناديق: "الكل" بيعلّم الصندوق كله
     function bindPermPanels($m) {
         var sync = function () { $m.find('.perm-panel').each(function () { var $c = $(this).find('.perm:not(:disabled)'); $(this).find('.panel-all').prop('checked', $c.length && $c.filter(':checked').length === $c.length); }); };
-        $m.on('change', '.panel-all', function () { $(this).closest('.perm-panel').find('.perm:not(:disabled)').prop('checked', this.checked).trigger('dep'); sync(); })
-            .on('change dep', '.perm', function () {
-                var k = this.value;
-                if (this.checked && PERM_DEP[k]) $m.find('.perm[value=' + PERM_DEP[k] + ']:not(:disabled)').prop('checked', true);
-                if (!this.checked) $m.find('.perm').filter(function () { return PERM_DEP[this.value] === k; }).filter(':not(:disabled)').prop('checked', false);
-                sync();
-            });
+        $m.on('change', '.panel-all', function () { $(this).closest('.perm-panel').find('.perm:not(:disabled)').prop('checked', this.checked); sync(); })
+            .on('change dep', '.perm', sync);
         sync();
     }
+    // الأنظمة اللي يفتحها (فيه صفحة واحدة على الأقل منها)
     function mainSections(u) {
         if (isSuper(u)) return '<span class="label label-primary">كل الأقسام</span>';
-        return ['system', 'team', 'hr_view', 'settings', 'users', 'maint', 'self'].filter(function (k) { return (u.perms || []).indexOf(k) >= 0; }).map(function (k) {
-            return '<span class="sec-chip">' + esc({ system: 'نظام الأصول', team: 'أصول فريقه', hr_view: 'الـ HR', settings: 'إعدادات الأصناف', users: 'المستخدمين', maint: 'الصيانة', self: 'عهدتي' }[k]) + '</span>';
-        }).join(' ') + ' <span class="sec-chip">المشتريات والمصروفات</span>';
+        var mine = userPerms(u);
+        return PERM_SECTIONS.filter(function (p) { return permKeys(p[0], 'page').some(function (k) { return mine.indexOf(k) >= 0; }); })
+            .map(function (p) { return '<span class="sec-chip">' + esc(p[1]) + '</span>'; }).join(' ') || '-';
     }
-    function permCount(n) { return n === 0 ? 'المشتريات والمصروفات فقط' : n === 1 ? 'صلاحية واحدة' : n === 2 ? 'صلاحيتين' : n + (n >= 3 && n <= 10 ? ' صلاحيات' : ' صلاحية'); }
+    function permCount(n) { return n === 0 ? 'لا توجد صلاحيات' : n === 1 ? 'صلاحية واحدة' : n === 2 ? 'صلاحيتين' : n + (n >= 3 && n <= 10 ? ' صلاحيات' : ' صلاحية'); }
     function titleNames(u) { return (u.titles || []).map(function (id) { var t = (S.titles || []).filter(function (x) { return x.id === +id; })[0]; return t ? t.name : null; }).filter(Boolean); }
     function yesNo(on) { return on ? '<i class="fa fa-check text-success"></i>' : '<i class="fa fa-times text-danger"></i>'; }
     function printTable(title, tableHtml) {
@@ -5496,14 +5539,14 @@ jQuery(function ($) {
                 var icon = function (act, cls, ico, title, off) { return '<td class="ico"><button type="button" class="btn btn-link btn-ico ' + cls + '" data-uact="' + act + '" data-id="' + u.id + '" title="' + title + '"' + (off ? ' disabled' : '') + '><i class="fa ' + ico + '"></i></button></td>'; };
                 return '<tr class="' + (+u.active ? '' : 'row-returned') + '"><td dir="ltr" class="text-left">' + esc(u.username) + '</td><td>' + esc(u.name) +
                     (u.employee_id ? '<br><small class="info-label"><i class="fa fa-id-badge"></i> ' + esc(u.employee_name || '') + '</small>' : '') + '</td>' +
-                    '<td>' + (isSuper(u) ? '<span class="label label-primary">' + esc(S.meta.roles[u.role]) + '</span>' : '<span title="' + esc(userPerms(u).map(permLabel).join('\n')) + '">' + permCount(userPerms(u).length) + '</span>') + '</td>' +
+                    '<td>' + (isSuper(u) ? '<span class="label label-primary">' + esc(S.meta.roles[u.role]) + '</span>' : '<span title="' + esc(userPerms(u).map(permFull).join('\n')) + '">' + permCount(userPerms(u).length) + '</span>') + '</td>' +
                     '<td>' + (tn.length ? esc(tn.join('، ')) : '<span class="info-label">-</span>') + '</td>' +
                     '<td class="ico"><button type="button" class="btn btn-link btn-ico" data-uact="active" data-id="' + u.id + '" title="' + (+u.active ? 'نشط — اضغط للإيقاف' : 'موقوف — اضغط للتفعيل') + '"' + (locked || me ? ' disabled' : '') + '>' + yesNo(+u.active) + '</button></td>' +
                     icon('delete', 'text-danger', 'fa-trash', 'حذف', locked || me) + icon('copy', 'text-primary', 'fa-files-o', 'نسخ المستخدم (مستخدم جديد بنفس الصلاحيات)', locked) +
                     icon('edit', 'text-primary', 'fa-pencil-square-o', 'تعديل', locked) +
                     icon('switch', 'text-primary', 'fa-toggle-on', 'الدخول باسم هذا المستخدم', !adm || me || !+u.active || !!S.impersonator) +
                     icon('copyperms', 'text-primary', 'fa-clipboard', 'نسخ صلاحيات مستخدم آخر إلى هذا المستخدم', locked || me) +
-                    '<td>' + mainSections(u) + '</td><td class="ico">' + yesNo((isSuper(u) || (u.perms || []).indexOf('self') >= 0) && u.employee_id) + '</td></tr>';
+                    '<td>' + mainSections(u) + '</td><td class="ico">' + yesNo((isSuper(u) || (u.perms || []).indexOf('pg_mycustody') >= 0) && u.employee_id) + '</td></tr>';
             };
             var pager = '';
             if (pages > 1) {
@@ -5513,7 +5556,7 @@ jQuery(function ($) {
                 pager += li(U.page + 1, 'التالى &rarr;', U.page >= pages - 1) + li(pages - 1, 'الأخير', U.page >= pages - 1) + '</ul>';
             }
             var titleOpts = (S.titles || []).map(function (t) { return { value: t.id, text: t.name }; });
-            var permOpts = Object.keys(S.meta.perms).filter(function (k) { return k !== 'buy'; }).map(function (k) { return { value: k, text: permLabel(k) }; });
+            var permOpts = Object.keys(S.meta.perms).map(function (k) { return { value: k, text: permFull(k) }; });
             $c.html('<div class="cms-box"><div class="cms-box-head"><i class="fa fa-users"></i> المستخدمين</div><div class="cms-box-body">' +
                 '<div class="cms-panel cms-add" data-uact="add"><i class="fa fa-user-plus"></i> إضافة مستخدم</div>' +
                 '<div class="cms-panel cms-search" data-uact="search"><i class="fa fa-search"></i> البحث</div>' +
@@ -5567,7 +5610,7 @@ jQuery(function ($) {
             '<button class="btn btn-primary btn-action" id="cpGo"><i class="fa fa-clipboard"></i> نسخ وحفظ</button><button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>');
         $m.find('#cpGo').on('click', function () {
             var s = src.filter(function (x) { return x.id === +$m.find('#cpSrc').val(); })[0]; if (!s) return;
-            var perms = userPerms(s); if (!u.employee_id) perms = perms.filter(function (p) { return p !== 'self'; });
+            var perms = userPerms(s); if (!u.employee_id) perms = perms.filter(function (p) { return p !== 'pg_mycustody' && p !== 'maint_request'; });
             api('users.save', { id: u.id, username: u.username, name: u.name, email: u.email || '', role: 'user', active: u.active, employee_id: u.employee_id || '', perms: perms, titles: s.titles || [] })
                 .then(function () { $m.modal('hide'); toast('نُسخت صلاحيات «' + s.name + '» لـ «' + u.name + '»'); refresh(); });
         });
@@ -5576,9 +5619,10 @@ jQuery(function ($) {
     // إضافة / تعديل مستخدم (from: نسخ من مستخدم موجود)
     function userForm(id, from) {
         var rows = S.usersRows || [];
-        var u = id ? (rows.filter(function (r) { return r.id == id; })[0] || {}) : from ? { active: 1, role: 'user', perms: userPerms(from).filter(function (p) { return p !== 'self'; }), titles: (from.titles || []).slice() } : { active: 1, role: 'user', perms: [], titles: [] };
+        var u = id ? (rows.filter(function (r) { return r.id == id; })[0] || {}) : from ? { active: 1, role: 'user', perms: userPerms(from).filter(function (p) { return p !== 'pg_mycustody' && p !== 'maint_request'; }), titles: (from.titles || []).slice() } : { active: 1, role: 'user', perms: [], titles: [] };
         var self = id && +u.id === +S.user.id, mineOnly = !isAdmin(), titles = S.titles || [];
-        var off = function (k) { return self || (mineOnly && !has(k) && k !== 'self'); };
+        var basic = ['pg_mycustody', 'maint_request', 'pg_purchases', 'pg_expenses', 'pr_add', 'ec_add'];
+        var off = function (k) { return self || (mineOnly && !has(k) && basic.indexOf(k) < 0); };
         var yn = function (name, on, dis) {
             return '<div class="btn-group yn" data-yn="' + name + '"><button type="button" class="btn btn-default' + (on ? ' active' : '') + '" data-v="1"' + (dis ? ' disabled' : '') + '>نعم</button><button type="button" class="btn btn-default' + (!on ? ' active' : '') + '" data-v="0"' + (dis ? ' disabled' : '') + '>لا</button></div>';
         };
@@ -5591,10 +5635,9 @@ jQuery(function ($) {
                 (u.employee_id ? '<option value="' + u.employee_id + '" selected>' + esc(u.employee_name || '') + '</option>' : '') + '</select>', lbl('Email'), '<input class="form-control" type="email" name="email" dir="ltr" value="' + esc(u.email || '') + '" placeholder="Email">') +
             pair(lbl(id ? 'كلمة المرور (فارغة = بدون تغيير)' : 'كلمة المرور', !id), '<input class="form-control" type="password" name="password" dir="ltr" autocomplete="new-password" placeholder="كلمة المرور">',
                 lbl('تأكيد كلمة المرور', !id), '<input class="form-control" type="password" name="password2" dir="ltr" autocomplete="new-password" placeholder="تأكيد كلمة المرور">') +
-            pair(lbl('يمكنه الدخول على «عهدتي»'), yn('self', (u.perms || []).indexOf('self') >= 0, self) + '<small class="info-label yn-note">يتطلب ربط الحساب بموظف</small>',
-                lbl('الحالة'), yn('active', +u.active, self) + ' <small class="info-label">نعم = نشط</small>') +
+            pair(lbl('الحالة'), yn('active', +u.active, self) + ' <small class="info-label">نعم = نشط</small>', '', '<small class="info-label">صفحة «عهدتي» تتطلب ربط الحساب بموظف</small>') +
             // مدير النظام (كل الصلاحيات) بيظهر لمدير النظام بس، وغير كده الصلاحيات من الوظائف والصناديق اللي تحت
-            (isAdmin() ? pair(lbl('مدير النظام (كل الصلاحيات)'), yn('admin', u.role === 'admin', self), '', '<small class="info-label">طلبات الشراء واسترداد المصروفات متاحة لكل الحسابات</small>') : '') +
+            (isAdmin() ? pair(lbl('مدير النظام (كل الصلاحيات)'), yn('admin', u.role === 'admin', self), '', '') : '') +
             '<div id="permsWrap"' + (isSuper(u) ? ' style="display:none"' : '') + '>' +
             '<div class="cms-titles"><div class="cms-titles-list">' + (titles.length ? titles.map(function (t) {
                 return '<label class="perm-item"><input type="checkbox" class="utitle" value="' + t.id + '"' + ((u.titles || []).indexOf(t.id) >= 0 ? ' checked' : '') + (self ? ' disabled' : '') + '> ' + esc(t.name) + '</label>';
@@ -5621,7 +5664,6 @@ jQuery(function ($) {
             var keep = [];
             $m.find('.utitle:checked').each(function () { var o = titles.filter(function (x) { return x.id === +this.value; }, this)[0]; if (o) keep = keep.concat(o.perms); });
             t.perms.forEach(function (k) {
-                if (k === 'self') { $m.find('[data-yn=self] [data-v=' + (this.checked ? 1 : (keep.indexOf('self') >= 0 ? 1 : 0)) + ']').not(':disabled').click(); return; }
                 var $p = $m.find('.perm[value=' + k + ']:not(:disabled)');
                 if (this.checked) $p.prop('checked', true).trigger('dep'); else if (keep.indexOf(k) < 0) $p.prop('checked', false).trigger('dep');
             }, this);
@@ -5637,7 +5679,6 @@ jQuery(function ($) {
             data.role = isAdmin() ? (yv('admin') ? 'admin' : 'user') : (u.role || 'user');
             if (self) data.employee_id = u.employee_id || '';
             data.perms = $m.find('.perm:checked').map(function () { return this.value; }).get();
-            if (yv('self')) data.perms.push('self');
             if (self && !isSuper(u)) data.perms = userPerms(u);
             data.titles = $m.find('.utitle:checked').map(function () { return +this.value; }).get();
             var $b = $(this).prop('disabled', true);
@@ -5656,10 +5697,11 @@ jQuery(function ($) {
                 '<p class="info-label">لكل وظيفة صلاحياتها. عند إضافة مستخدم أو تعديله وتحديد الوظيفة في «الوظائف»، تُحدَّد صلاحياتها تلقائيًا ثم تضغط حفظ.</p>' +
                 '<div class="table-scroll"><table class="table table-bordered table-striped cms-users"><thead><tr><th>الوظيفة</th><th>الصلاحيات</th><th>عدد المستخدمين</th><th>تعديل</th><th>حذف</th></tr></thead><tbody>' +
                 (list.length ? list.map(function (t) {
-                    return '<tr><td><b>' + esc(t.name) + '</b></td><td class="details-cell">' + PERM_PANELS.map(function (p) {
-                        var ks = p[2].filter(function (k) { return t.perms.indexOf(k) >= 0; });
-                        return ks.length ? '<div><span class="info-label">' + esc(p[1]) + ':</span> ' + esc(ks.map(permLabel).map(function (x) { return x.split(':')[0].split(' (')[0]; }).join('، ')) + '</div>' : '';
-                    }).join('') + (t.perms.indexOf('self') >= 0 ? '<div><span class="info-label">عهدتي:</span> نعم</div>' : '') + '</td>' +
+                    return '<tr><td><b>' + esc(t.name) + '</b></td><td class="details-cell">' + PERM_SECTIONS.map(function (p) {
+                        var pg = permKeys(p[0], 'page').filter(function (k) { return t.perms.indexOf(k) >= 0; }), ac = permKeys(p[0], 'action').filter(function (k) { return t.perms.indexOf(k) >= 0; });
+                        return pg.length || ac.length ? '<div><span class="info-label">' + esc(p[1]) + ':</span> ' + (pg.length ? '<b>صفحات:</b> ' + esc(pg.map(permLabel).join('، ')) : '') +
+                            (ac.length ? (pg.length ? ' · ' : '') + '<b>إجراءات:</b> ' + esc(ac.map(function (k) { return permLabel(k).split(' (')[0]; }).join('، ')) : '') + '</div>' : '';
+                    }).join('') + '</td>' +
                         '<td>' + t.users_count + '</td><td class="ico"><button class="btn btn-link btn-ico text-primary" data-tact="edit" data-id="' + t.id + '"><i class="fa fa-pencil-square-o"></i></button></td>' +
                         '<td class="ico"><button class="btn btn-link btn-ico text-danger" data-tact="delete" data-id="' + t.id + '"><i class="fa fa-trash"></i></button></td></tr>';
                 }).join('') : '<tr><td colspan="5" class="empty">لا توجد وظائف بعد</td></tr>') + '</tbody></table></div></div></div>');
@@ -5674,9 +5716,9 @@ jQuery(function ($) {
     };
     function titleForm(t) {
         t = t || { name: '', perms: [], users_count: 0 };
-        var off = function (k) { return !isAdmin() && !has(k) && k !== 'self'; };
-        var body = '<form id="titleForm"><div class="cms-row"><div class="cms-cell"><label class="cms-lbl">اسم الوظيفة <span class="text-danger">*</span></label><input class="form-control" name="name" required value="' + esc(t.name) + '" placeholder="مثال: Call Centre Agent"></div>' +
-            '<div class="cms-cell"><label class="cms-lbl">«عهدتي» (للموظفين)</label><div class="checkbox"><label><input type="checkbox" class="perm" value="self"' + (t.perms.indexOf('self') >= 0 ? ' checked' : '') + '> هذه الوظيفة تمنح «عهدتي»</label></div></div></div>' +
+        var basic = ['pg_mycustody', 'maint_request', 'pg_purchases', 'pg_expenses', 'pr_add', 'ec_add'];
+        var off = function (k) { return !isAdmin() && !has(k) && basic.indexOf(k) < 0; };
+        var body = '<form id="titleForm"><div class="cms-row"><div class="cms-cell"><label class="cms-lbl">اسم الوظيفة <span class="text-danger">*</span></label><input class="form-control" name="name" required value="' + esc(t.name) + '" placeholder="مثال: Call Centre Agent"></div><div class="cms-cell"></div></div>' +
             permPanelsHtml(t.perms, off) +
             (t.id && t.users_count ? '<div class="checkbox"><label><input type="checkbox" id="tApply"> طبّق هذه الصلاحيات على الـ ' + t.users_count + ' مستخدم يشغلون هذه الوظيفة حاليًا <small class="info-label">(ستصبح صلاحياتهم مجموع صلاحيات وظائفهم)</small></label></div>' : '') + '</form>';
         var $m = modal(t.id ? 'تعديل وظيفة «' + esc(t.name) + '»' : 'إضافة وظيفة', body, '<button class="btn btn-primary btn-action" id="btnSave">حفظ</button><button class="btn btn-default btn-action" data-dismiss="modal">إغلاق</button>', 'modal-lg cms-user-modal');
@@ -5741,7 +5783,7 @@ jQuery(function ($) {
                     '<div class="my-ack">' + ackLabel(it.out_ack_at, it.out_paper_on) + '</div></div>' +
                     '<div class="my-item-foot">' + (it.item_status === ST.sign ? '<span class="info-label"><i class="fa fa-pencil"></i> وقّع على إقرار الاستلام الورقي لدى مسؤول العهد، وبعدها يمكنك طلب الصيانة</span>'
                         : +it.open_requests ? '<span class="label label-warning"><i class="fa fa-wrench"></i> يوجد طلب صيانة مفتوح</span>'
-                        : '<button class="btn btn-danger btn-sm btn-action" data-maint="' + it.id + '"><i class="fa fa-wrench"></i> طلب صيانة</button>') + '</div></div>';
+                        : has('maint_request') ? '<button class="btn btn-danger btn-sm btn-action" data-maint="' + it.id + '"><i class="fa fa-wrench"></i> طلب صيانة</button>' : '') + '</div></div>';
             }).join('') + '</div>' : '<div class="box-table empty">لا توجد أصناف في عهدتك حاليًا</div>';
             html += '<div class="vs-chart-card my-requests"><div class="vs-group-label"><i class="fa fa-wrench"></i> طلبات الصيانة الخاصة بي</div>' +
                 (d.requests.length ? '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>تاريخ الطلب</th><th>الصنف</th><th>المشكلة</th><th>رد الـ IT</th><th>مدة الصيانة المتوقعة</th><th>الحالة</th></tr></thead><tbody>' +
@@ -5780,7 +5822,8 @@ jQuery(function ($) {
             head: '<th>#</th><th>تاريخ الطلب</th><th>الموظف</th><th>الصنف</th><th>المشكلة (من الموظف)</th><th>رد الـ IT</th><th>مدة الصيانة المتوقعة</th><th>الحالة</th><th>إجراءات</th>',
             row: function (r) {
                 var acts = '';
-                if (r.status === 'new') acts = '<button class="btn btn-primary btn-xs" data-mop="diagnose" data-id="' + r.id + '"><i class="fa fa-stethoscope"></i> الرد ومدة الصيانة</button> <button class="btn btn-default btn-xs" data-mop="reject" data-id="' + r.id + '"><i class="fa fa-ban"></i> رفض</button>';
+                if (!has('maint_handle')) acts = '';
+                else if (r.status === 'new') acts = '<button class="btn btn-primary btn-xs" data-mop="diagnose" data-id="' + r.id + '"><i class="fa fa-stethoscope"></i> الرد ومدة الصيانة</button> <button class="btn btn-default btn-xs" data-mop="reject" data-id="' + r.id + '"><i class="fa fa-ban"></i> رفض</button>';
                 else if (r.status === 'in_progress') acts = '<button class="btn btn-success btn-xs" data-mop="finish" data-id="' + r.id + '"><i class="fa fa-check-circle"></i> تم إنهاء الصيانة</button> <button class="btn btn-default btn-xs" data-mop="diagnose" data-id="' + r.id + '"><i class="fa fa-pencil"></i> تعديل الرد والمدة</button>';
                 return '<tr class="' + (r.status === 'new' ? 'row-maint' : r.late ? 'row-late' : '') + '"><td>' + r.id + '</td><td class="nowrap">' + maintDateCell(r, true) + '</td>' +
                     '<td>' + esc(r.employee_name) + '<br><small class="info-label">' + esc(r.department || '') + '</small></td>' +
@@ -5789,7 +5832,7 @@ jQuery(function ($) {
                     '<td class="details-cell">' + maintReplyCell(r) + '</td>' +
                     '<td class="nowrap">' + maintPlanCell(r) + '</td>' +
                     '<td>' + maintLabel(r.status, r.status_label) + '</td>' +
-                    '<td class="nowrap">' + acts + (r.is_open && has('buy') ? '<br><button class="btn btn-warning btn-xs" data-mop="purchase" data-id="' + r.id + '" style="margin-top:4px"><i class="fa fa-shopping-cart"></i> طلب شراء قطع غيار</button>' : '') + '</td></tr>';
+                    '<td class="nowrap">' + acts + (r.is_open && has('pr_add') ? '<br><button class="btn btn-warning btn-xs" data-mop="purchase" data-id="' + r.id + '" style="margin-top:4px"><i class="fa fa-shopping-cart"></i> طلب شراء قطع غيار</button>' : '') + '</td></tr>';
             }
         });
         var view = current;
@@ -6020,10 +6063,10 @@ jQuery(function ($) {
     // صفحة طلبات الشراء / استرداد المصروفات: أي حد يقدّم ويتابع طلباته (والمدير اللي تحته، واللجنة والمنفّذين الكل)
     function prListView(kind) {
         var K = KIND[kind], fin = S.meta.fin || {};
-        var wide = isAdmin() || has('team') || fin.member || fin.exec_purchase || fin.exec_expense;
+        var wide = isAdmin() || has('fin_all') || has('fin_approve') || fin.member || fin.exec_purchase || fin.exec_expense;
         current = listView({
             title: K.list, icon: K.icon, action: 'pr.list',
-            actions: '<button class="btn btn-success btn-action" id="prNew"><i class="fa fa-plus"></i> ' + K.title + ' جديد</button>',
+            actions: has(kind === 'expense' ? 'ec_add' : 'pr_add') ? '<button class="btn btn-success btn-action" id="prNew"><i class="fa fa-plus"></i> ' + K.title + ' جديد</button>' : '',
             filters:
                 '<input type="hidden" name="kind" value="' + kind + '">' + prStatusToggle(kind) +
                 (wide ? fToggle('mine', 'الطلبات', [['', 'الكل', 'all'], ['appr', 'بانتظار إجراء مني', 'off'], ['1', 'طلباتي أنا', 'on']], '') : ''),
@@ -6067,7 +6110,7 @@ jQuery(function ($) {
         current = listView({
             title: 'اللجنة', icon: 'fa-users', action: 'pr.list',
             before: '<div class="alert alert-info small"><i class="fa fa-info-circle"></i> أعضاء اللجنة: <b>' + (fin.members && fin.members.length ? esc(fin.members.join('، ')) : 'لم يُحدَّد أعضاء بعد') + '</b>' +
-                (has('users') ? ' — <a href="#finsettings">تعديل الأعضاء</a>' : '') +
+
                 '. بعد موافقة المدير المباشر يصل الطلب إلى اللجنة، ويوافق كل عضو أو يرفض. عندما يوافق كل الأعضاء يُحال طلب الشراء إلى مدير المشتريات ليشتريه، واسترداد المصروفات إلى مسؤول الصرف، وأي رفض يُغلق الطلب.</div>',
             filters:
                 fToggle('kind', 'النوع', [['', 'الكل', 'all'], ['purchase', 'طلبات الشراء', 'on'], ['expense', 'استرداد المصروفات', 'on']], '') +
@@ -6082,32 +6125,7 @@ jQuery(function ($) {
         prBadgeRefresh();
     };
 
-    // «إعدادات اللجنة»: أعضاء اللجنة بالاسم، ومين بينفّذ طلبات الشراء، ومين بيصرف المصروفات
-    views.finsettings = function () {
-        current = { reload: function () { views.finsettings(); } };
-        var $c = $('#content').html('<div class="empty"><i class="fa fa-spinner fa-spin"></i></div>');
-        api('fin.settings', null, 'GET').then(function (d) {
-            var pick = function (key, title, help) {
-                return '<div class="col-md-4"><div class="box fin-pick"><div class="vs-group-label">' + title + '</div><p class="info-label small">' + help + '</p>' +
-                    d.users.map(function (u) {
-                        return '<label class="fin-user"><input type="checkbox" name="' + key + '" value="' + u.id + '"' + (d[key].indexOf(+u.id) >= 0 ? ' checked' : '') + '> ' + esc(u.name) +
-                            ' <small class="info-label">(' + esc(S.meta.roles[u.role] || u.role) + ')</small></label>';
-                    }).join('') + '</div></div>';
-            };
-            $c.html('<div class="page-head"><h3><i class="fa fa-cog"></i> إعدادات اللجنة</h3><div class="page-actions"><button class="btn btn-success btn-action" id="finSave"><i class="fa fa-check"></i> حفظ</button></div></div>' +
-                '<div class="alert alert-info small">كل طلب (شراء أو استرداد مصروفات) يمر على المدير المباشر لمقدم الطلب، ثم على <b>كل</b> أعضاء اللجنة، ثم يشتريه مدير المشتريات (طلب الشراء) أو يصرفه مسؤول الصرف (المصروفات). إذا لم يُحدَّد أعضاء للجنة يُحال الطلب بعد موافقة المدير مباشرة، وإذا لم يُحدَّد مدير مشتريات أو مسؤول صرف ينفّذه مدير النظام.</div>' +
-                '<div class="row">' + pick('members', '<i class="fa fa-users"></i> أعضاء اللجنة', 'يوافق كل عضو على الطلب أو يرفضه، ولا يُحال الطلب للتنفيذ إلا بعد موافقة الجميع.') +
-                pick('purchase_exec', '<i class="fa fa-shopping-cart"></i> مدير المشتريات', 'يشتري الأصناف بعد موافقة اللجنة ويسجّل «تم الشراء».') +
-                pick('expense_exec', '<i class="fa fa-money"></i> صرف المصروفات', 'مثل الحسابات: يصرف المبلغ لصاحب الطلب بعد موافقة اللجنة ويسجّل «تم الصرف».') + '</div>');
-            $c.on('click', '#finSave', function () {
-                var v = function (k) { return $c.find('input[name=' + k + ']:checked').map(function () { return +this.value; }).get(); };
-                var $b = $(this).prop('disabled', true);
-                api('fin.settings_save', { members: v('members'), purchase_exec: v('purchase_exec'), expense_exec: v('expense_exec') }).then(function () {
-                    toast('حُفظت إعدادات اللجنة'); return refreshMeta();
-                }).always(function () { $b.prop('disabled', false); });
-            });
-        });
-    };
+
 
     // ------------------------------------------------------------ الشاشة الرئيسية بعد الدخول: أيقونة لكل قسم مسموح للمستخدم
     views.home = function () {
@@ -6294,7 +6312,8 @@ jQuery(function ($) {
         if (!S.hrSel || !hrDept(S.hrSel)) S.hrSel = hrRoot().id;
         var k = function (n, l, href) { return '<a class="vs-kpi' + (n ? '' : ' zero') + '" href="' + (href || '#hrorg') + '"><span class="num">' + n + '</span><span class="lbl">' + l + '</span></a>'; };
         var html = '<div class="page-head"><h3><i class="fa fa-sitemap"></i> الهيكل التنظيمي</h3><div class="page-actions">' +
-            (has('hr_hire') ? '<a class="btn btn-success btn-action" href="#hrhire"><i class="fa fa-user-plus"></i> تعيين موظف</a> <a class="btn btn-primary btn-action" href="#hrpositions"><i class="fa fa-plus-square-o"></i> إضافة وظيفة</a> ' : '') +
+            (has('hr_hire') && canView('hrhire') ? '<a class="btn btn-success btn-action" href="#hrhire"><i class="fa fa-user-plus"></i> تعيين موظف</a> ' : '') +
+            (has('hr_position') && canView('hrpositions') ? '<a class="btn btn-primary btn-action" href="#hrpositions"><i class="fa fa-plus-square-o"></i> إضافة وظيفة</a> ' : '') +
             '</div></div>' +
             // فوق الشجرة: عدد الموظفين والإدارات بس
             '<div class="vs-kpi-grid hr-kpis">' + k(placed.length, 'الموظفين') + k(S.hr.depts.length, 'إدارة وقسم') + '</div>' +
@@ -6338,7 +6357,7 @@ jQuery(function ($) {
 
     // ---------- كارت الموظف في الـ HR
     function hrItemLine(i) {
-        var link = function (hid, txt) { return has('system') && hid ? ' <a href="#" data-act="handover" data-id="' + hid + '">' + txt + '</a>' : ''; };
+        var link = function (hid, txt) { return has('pg_assets') && hid ? ' <a href="#" data-act="handover" data-id="' + hid + '">' + txt + '</a>' : ''; };
         var note = +i.pending_return ? 'مرتجع، سيصبح «' + esc(i.return_status) + '» بعد رفع إقرار المرتجع' + link(i.in_handover_id, 'فتح سند المرتجع')
             : i.status === ST.sign ? 'بانتظار رفع إقرار الاستلام الموقّع' + link(i.out_handover_id, 'فتح سند التسليم')
             : i.status === ST.maint ? 'مع الـ IT في الصيانة' : link(i.out_handover_id, 'سند التسليم');
@@ -6495,7 +6514,7 @@ jQuery(function ($) {
     // العهدة في البروفايل: اللي معاه دلوقتي + تاريخ كل اللي استلمه ورجّعه (التسليم نفسه من سيستم الأصول)
     function profileCustody(e) {
         var hist = e.custody_history || [], open = e.items.length;
-        var doc = function (hid, no) { return hid ? (has('system') ? '<a href="#" data-act="handover" data-id="' + hid + '">' + esc(no) + '</a>' : esc(no)) : '-'; };
+        var doc = function (hid, no) { return hid ? (has('pg_assets') ? '<a href="#" data-act="handover" data-id="' + hid + '">' + esc(no) + '</a>' : esc(no)) : '-'; };
         var html = '<div class="alert alert-' + (open ? 'warning' : 'success') + '"><i class="fa fa-' + (open ? 'briefcase' : 'check-circle') + '"></i> ' +
             (open ? 'في عهدته <b>' + open + '</b> صنف لم يُرجَع بعد. لا يكتمل إخلاء الطرف إلا بعد إرجاع كل العهدة بسند مرتجع ورفع إقراره الموقّع.' : (hist.length ? 'سلّم كل العهدة التي استلمها.' : 'لم يستلم أي عهدة بعد.')) +
             (e.dept_id && e.hr_status === 'نشط' ? ' <span class="info-label">يتم تسليم العهدة من نظام الأصول.</span>' : '') + '</div>';
@@ -6605,7 +6624,7 @@ jQuery(function ($) {
         if (S.posEdit && !e) S.posEdit = null;
         e = e || { dept_id: S.hrSel || hrRoot().id, title: '', is_manager: 0, notes: '' };
         var html = '<div class="page-head"><h3><i class="fa fa-plus-square-o"></i> الوظائف جاري التعيين</h3><div class="page-actions"><a class="btn btn-default btn-action" href="#hrorg"><i class="fa fa-sitemap"></i> الهيكل التنظيمي</a></div></div>' +
-            '<div class="box"><div class="vs-group-label">' + (e.id ? 'تعديل وظيفة' : 'إضافة وظيفة') + '</div>' +
+            (!has('hr_position') ? '' : '<div class="box"><div class="vs-group-label">' + (e.id ? 'تعديل وظيفة' : 'إضافة وظيفة') + '</div>' +
             '<p class="info-label">الوظيفة مكان في الهيكل لم يُعيَّن عليه موظف بعد، وتظهر في الشجرة «جاري التعيين». وعند تعيين موظف عليها من «تعيين موظف» يأخذ مكانها في الشجرة.</p>' +
             '<input type="hidden" id="posId" value="' + (e.id || '') + '"><div class="row hr-add">' +
             fg(3, 'الإدارة / القسم *', '<select class="form-control" id="posDept">' + hrDeptOptions(e.dept_id) + '</select>') +
@@ -6613,7 +6632,7 @@ jQuery(function ($) {
             fg(2, 'مدير الإدارة', '<div class="checkbox"><label><input type="checkbox" id="posMgr"' + (+e.is_manager ? ' checked' : '') + '> وظيفة مدير</label></div>') +
             (e.id ? '' : fg(1, 'العدد', '<input class="form-control" type="number" id="posCount" min="1" max="50" value="1"' + (+e.is_manager ? ' disabled' : '') + '>')) +
             fg(e.id ? 4 : 3, 'ملاحظات', '<input class="form-control" id="posNotes" value="' + esc(e.notes || '') + '">') + '</div>' +
-            '<button class="btn btn-success btn-action" id="posSave"><i class="fa fa-check"></i> ' + (e.id ? 'حفظ' : 'إضافة للهيكل') + '</button>' + (e.id ? ' <button class="btn btn-default btn-action" id="posCancel">إلغاء</button>' : '') + '</div>' +
+            '<button class="btn btn-success btn-action" id="posSave"><i class="fa fa-check"></i> ' + (e.id ? 'حفظ' : 'إضافة للهيكل') + '</button>' + (e.id ? ' <button class="btn btn-default btn-action" id="posCancel">إلغاء</button>' : '') + '</div>') +
             '<div class="box box-table"><div class="table-toolbar"><span class="records">' + pos.length + ' وظيفة جاري التعيين</span></div><div class="table-scroll"><table class="table table-bordered data-table"><thead><tr><th>المسمى الوظيفي</th><th>الإدارة</th><th>النوع</th><th>ملاحظات</th><th>تاريخ الإضافة</th><th>إجراءات</th></tr></thead><tbody>' +
             (pos.length ? pos.map(function (p) {
                 return '<tr><td><b>' + esc(p.title) + '</b> <span class="label label-warning">جاري التعيين</span></td><td>' + esc(hrDeptName(p.dept_id)) + '</td><td>' + (+p.is_manager ? 'مدير الإدارة' : 'موظف') + '</td><td>' + esc(p.notes || '-') + '</td><td>' + dt((p.created_at || '').slice(0, 10)) + '</td>' +
@@ -6679,11 +6698,11 @@ jQuery(function ($) {
             html += '<div class="box"><div class="vs-group-label">إخلاء طرف: ' + esc(e.name) + ' ' + hrPill(e.hr_status) + ' <small class="info-label">' + esc(e.title || '') + ' — ' + esc(hrDeptName(e.dept_id)) + ' — آخر يوم ' + dt(off.last_day || '') + '</small></div><div class="row"><div class="col-md-7">' +
                 '<div class="vs-group-label">1. مرتجع العهد (بنفس مسار نظام الأصول)</div>' +
                 (e.items.length ? e.items.map(function (i) {
-                    var act2 = has('edit') && i.status !== ST.maint && !+i.pending_return ? '<button class="btn btn-warning btn-xs btn-action" data-hr-return="' + i.custody_id + '"><i class="fa fa-undo"></i> ' + (i.status === ST.sign ? 'إلغاء التسليم' : 'عمل مرتجع') + '</button>' : '';
+                    var act2 = has('ret') && i.status !== ST.maint && !+i.pending_return ? '<button class="btn btn-warning btn-xs btn-action" data-hr-return="' + i.custody_id + '"><i class="fa fa-undo"></i> ' + (i.status === ST.sign ? 'إلغاء التسليم' : 'عمل مرتجع') + '</button>' : '';
                     return hrItemLine(i).replace(/<\/div>$/, (act2 ? ' ' + act2 : '') + '</div>');
                 }).join('') : '<div class="alert alert-success">أُعيدت كل العهد.</div>') +
-                (has('edit') && returnable + unsignedOut > 1 ? '<button class="btn btn-warning btn-sm btn-action" data-hr-return="all"><i class="fa fa-undo"></i> مرتجع كل العهد مرة واحدة</button>' : '') +
-                (!has('edit') && e.items.length ? '<p class="info-label small">يُنفّذ مسؤول العهد المرتجع من نظام الأصول (صلاحية «تسليم ومرتجع ونقل»).</p>' : '') +
+                (has('ret') && returnable + unsignedOut > 1 ? '<button class="btn btn-warning btn-sm btn-action" data-hr-return="all"><i class="fa fa-undo"></i> مرتجع كل العهد مرة واحدة</button>' : '') +
+                (!has('ret') && e.items.length ? '<p class="info-label small">يُنفّذ مسؤول العهد المرتجع من نظام الأصول (صلاحية «تسليم ومرتجع ونقل»).</p>' : '') +
                 '<p class="info-label small">«عمل مرتجع» يُنشئ سند مرتجع وتصبح العهدة «جاري التوقيع». وعند رفع إقرار المرتجع الموقّع على السند، تصبح في المخزن أو هالكة أو مفقودة.</p></div>' +
                 '<div class="col-md-5"><div class="vs-group-label">2. بنود إخلاء الطرف</div><div class="hr-checks">' + Object.keys(S.hr.offboard).map(function (k) {
                     return '<label class="hr-check' + (checks[k] ? ' done' : '') + '"><input type="checkbox" data-hr-off="' + k + '"' + (checks[k] ? ' checked' : '') + '> ' + esc(S.hr.offboard[k]) + '</label>';
@@ -6871,7 +6890,7 @@ jQuery(function ($) {
     }
 
     function loadLookups() {
-        if (!has('system')) return $.when(S.lookups);
+        if (!canReadAssets()) return $.when(S.lookups);
         return api('lookups', null, 'GET').then(function (d) { S.lookups = d; return d; });
     }
 
@@ -7071,7 +7090,7 @@ jQuery(function ($) {
             $('#impName').text(S.user.name + ' (' + S.user.username + ')');
             $('#btnChangePw').toggle(!S.impersonator);
             SYNC.v = null;
-            return $.when(has('system') ? loadLookups() : $.when(), syncVersion().then(function (v) { SYNC.v = v; }, function () { return $.when(); })).then(function () {
+            return $.when(canReadAssets() ? loadLookups() : $.when(), syncVersion().then(function (v) { SYNC.v = v; }, function () { return $.when(); })).then(function () {
                 route();
                 if (canView('maintenance')) api('maint.list', { status: 'new' }, 'GET', true).then(function (l) { setMaintBadge(l.length); });
                 prBadgeRefresh();

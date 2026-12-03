@@ -225,7 +225,7 @@ function build_type_def(array $in, $old, $key)
 
 function save_type()
 {
-    need('settings');
+    need('pg_types');
     $key = (string)in('key', '');
     $old = $key !== '' ? (asset_types()[$key] ?? null) : null;
     if ($key !== '' && !$old) {
@@ -251,7 +251,7 @@ function save_type()
 
 function delete_type()
 {
-    need('settings');
+    need('pg_types');
     $key = (string)in('key', '');
     $def = asset_types()[$key] ?? null;
     if (!$def) {
@@ -277,7 +277,7 @@ function delete_type()
 
 function reorder_types()
 {
-    need('settings');
+    need('pg_types');
     $keys = array_values(array_filter((array)in('keys', []), 'is_string'));
     $all = array_keys(asset_types());
     if (count($keys) !== count($all) || array_diff($all, $keys)) {

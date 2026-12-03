@@ -5,7 +5,7 @@
 // الموظف المربوط بالحساب الحالي (لازم يكون معاه صلاحية "عهدتي" والموظف نشط)
 function portal_employee()
 {
-    need('self');
+    need('pg_mycustody');
     $u = current_user();
     $e = $u['employee_id'] ? q_one('SELECT * FROM employees WHERE id = ?', [$u['employee_id']]) : null;
     if (!$e) {
@@ -59,6 +59,7 @@ function my_custody()
 
 function my_maintenance_add()
 {
+    need('maint_request');
     $e = portal_employee();
     $c = q_one('SELECT * FROM custody WHERE id = ?', [in_int('custody_id')]);
     if (!$c || (int)$c['employee_id'] !== (int)$e['id'] || $c['in_handover_id']) {
@@ -85,7 +86,7 @@ function my_maintenance_add()
 // صفحة "طلبات الصيانة" لموظف الـ IT
 function maint_list()
 {
-    need('maint');
+    need('pg_maint');
     $params = [];
     $where = ['1=1'];
     $st = in_str('status', 16);
@@ -118,7 +119,7 @@ function maint_list()
 // إجراءات موظف الـ IT على الطلب: diagnose (تحديد العطل والمدة) / finish (تم إنهاء الصيانة وتسليم الجهاز) / reject (رفض)
 function maint_update()
 {
-    need('maint');
+    need('maint_handle');
     $m = q_one('SELECT * FROM maintenance_requests WHERE id = ?', [in_int('id')]);
     if (!$m) {
         fail('الطلب غير موجود', 404);

@@ -31,28 +31,98 @@ const ROLE_DESC = [
     'user' => 'الصلاحيات اللي تتحدد له من وظائفه وصلاحياته في صفحة المستخدمين',
 ];
 // الصلاحيات، متقسمة على الأقسام اللي بتظهر في الشاشة الرئيسية بعد الدخول
+// الصلاحيات لكل نظام: «صفحة» = تظهر له الصفحة في القائمة، و«إجراء» = يقدر يعمل الحاجة دي. الأسماء قصيرة علشان صفحة المستخدمين
 const PERMS = [
-    'system' => ['section' => 'system', 'label' => 'الدخول على نظام الأصول (لوحة المتابعة، الأصول، الأصناف) — مشاهدة'],
-    'team' => ['section' => 'system', 'label' => 'مشاهدة أصول وعهد الموظف ومن تحته في الهيكل'],
-    'edit' => ['section' => 'system', 'label' => 'تسليم ومرتجع ونقل، وإضافة وتعديل الأصناف والأصول، ورفع الإقرارات'],
-    'delete' => ['section' => 'system', 'label' => 'حذف الأصناف (التي ليس لها سجل عهد)'],
-    'excel' => ['section' => 'system', 'label' => 'استيراد وتصدير Excel'],
-    'users' => ['section' => 'users', 'label' => 'إدارة المستخدمين وصلاحياتهم'],
-    'log' => ['section' => 'users', 'label' => 'سجل العمليات'],
-    'settings' => ['section' => 'system', 'label' => 'إعدادات الأصناف وحقولها (ضمن نظام الأصول)'],
-    'maint' => ['section' => 'system', 'label' => 'طلبات الصيانة (IT): تحديد العطل ومدة الصيانة وإنهاء الطلب'],
-    'buy' => ['section' => 'finance', 'label' => 'المشتريات والمصروفات: يقدّم طلب شراء أو استرداد مصروفات ويتابع طلباته، والمدير يوافق على طلبات من تحته'],
-    'self' => ['section' => 'system', 'label' => 'عهدتي: يطّلع على العهدة التي معه ويطلب الصيانة (يجب أن يكون الحساب مرتبطًا بموظف)'],
-    'hr_view' => ['section' => 'hr', 'label' => 'الدخول على نظام الـ HR: الهيكل التنظيمي والموظفين وعهدهم — مشاهدة'],
-    'hr_salary' => ['section' => 'hr', 'label' => 'عرض المرتبات والتأمينات وتعديلها'],
-    'hr_structure' => ['section' => 'hr', 'label' => 'تعديل الهيكل: إضافة وتعديل ونقل الإدارات ومديريها'],
-    'hr_place' => ['section' => 'hr', 'label' => 'تسكين الموظفين: الإدارة والمسمى ومدير الإدارة'],
-    'hr_hire' => ['section' => 'hr', 'label' => 'تعيين موظفين وإجراءات التعيين'],
-    'hr_leave' => ['section' => 'hr', 'label' => 'إنهاء الخدمة وإخلاء الطرف'],
-    'hr_docs' => ['section' => 'hr', 'label' => 'ملف الموظف: العقود والأوراق (عرض ورفع)'],
-    'hr_export' => ['section' => 'hr', 'label' => 'تصدير بيانات الموظفين Excel (من الهيكل التنظيمي)'],
-    'hr_settings' => ['section' => 'hr', 'label' => 'إعدادات التأمينات'],
+    // ---- نظام الأصول: الصفحات
+    'pg_dashboard' => ['section' => 'system', 'kind' => 'page', 'label' => 'لوحة المتابعة'],
+    'pg_assets' => ['section' => 'system', 'kind' => 'page', 'label' => 'الأصول'],
+    'pg_mycustody' => ['section' => 'system', 'kind' => 'page', 'label' => 'عهدتي'],
+    'pg_maint' => ['section' => 'system', 'kind' => 'page', 'label' => 'طلبات الصيانة'],
+    'pg_data' => ['section' => 'system', 'kind' => 'page', 'label' => 'استيراد وتصدير Excel'],
+    'pg_types' => ['section' => 'system', 'kind' => 'page', 'label' => 'إعدادات الأصناف'],
+    // ---- نظام الأصول: الإجراءات
+    'assets_all' => ['section' => 'system', 'kind' => 'action', 'label' => 'مشاهدة كل الأصول (بدونها: أصوله وأصول فريقه)'],
+    'item_add' => ['section' => 'system', 'kind' => 'action', 'label' => 'إضافة أصل'],
+    'item_edit' => ['section' => 'system', 'kind' => 'action', 'label' => 'تعديل أصل'],
+    'item_delete' => ['section' => 'system', 'kind' => 'action', 'label' => 'حذف أصل'],
+    'handover' => ['section' => 'system', 'kind' => 'action', 'label' => 'تسليم عهدة'],
+    'ret' => ['section' => 'system', 'kind' => 'action', 'label' => 'ارتجاع عهدة'],
+    'transfer' => ['section' => 'system', 'kind' => 'action', 'label' => 'نقل عهدة لموظف آخر'],
+    'ack_upload' => ['section' => 'system', 'kind' => 'action', 'label' => 'رفع الإقرار الموقّع'],
+    'item_status' => ['section' => 'system', 'kind' => 'action', 'label' => 'تغيير الحالة (هالك / مفقود)'],
+    'item_restore' => ['section' => 'system', 'kind' => 'action', 'label' => 'إرجاع المفقود للمخزن'],
+    'maint_request' => ['section' => 'system', 'kind' => 'action', 'label' => 'طلب صيانة (من عهدتي)'],
+    'maint_handle' => ['section' => 'system', 'kind' => 'action', 'label' => 'الرد على طلب الصيانة وإنهاؤه'],
+    'excel_export' => ['section' => 'system', 'kind' => 'action', 'label' => 'تصدير Excel'],
+    'excel_import' => ['section' => 'system', 'kind' => 'action', 'label' => 'استيراد Excel'],
+    // ---- المشتريات والمصروفات
+    'pg_purchases' => ['section' => 'finance', 'kind' => 'page', 'label' => 'طلبات الشراء'],
+    'pg_expenses' => ['section' => 'finance', 'kind' => 'page', 'label' => 'استرداد المصروفات'],
+    'pg_committee' => ['section' => 'finance', 'kind' => 'page', 'label' => 'اللجنة'],
+    'pr_add' => ['section' => 'finance', 'kind' => 'action', 'label' => 'تقديم طلب شراء'],
+    'ec_add' => ['section' => 'finance', 'kind' => 'action', 'label' => 'تقديم استرداد مصروفات'],
+    'fin_approve' => ['section' => 'finance', 'kind' => 'action', 'label' => 'موافقة المدير المباشر'],
+    'fin_vote' => ['section' => 'finance', 'kind' => 'action', 'label' => 'التصويت في اللجنة (عضو اللجنة)'],
+    'pr_done' => ['section' => 'finance', 'kind' => 'action', 'label' => 'تم الشراء (مدير المشتريات)'],
+    'ec_done' => ['section' => 'finance', 'kind' => 'action', 'label' => 'تم الصرف'],
+    'fin_all' => ['section' => 'finance', 'kind' => 'action', 'label' => 'مشاهدة كل الطلبات'],
+    // ---- نظام الـ HR
+    'pg_hrorg' => ['section' => 'hr', 'kind' => 'page', 'label' => 'الهيكل التنظيمي'],
+    'pg_hrhire' => ['section' => 'hr', 'kind' => 'page', 'label' => 'تعيين موظف'],
+    'pg_hrpositions' => ['section' => 'hr', 'kind' => 'page', 'label' => 'الوظائف جاري التعيين'],
+    'pg_hrleave' => ['section' => 'hr', 'kind' => 'page', 'label' => 'إنهاء الخدمة'],
+    'pg_hrsetup' => ['section' => 'hr', 'kind' => 'page', 'label' => 'إعدادات الـ HR'],
+    'hr_all' => ['section' => 'hr', 'kind' => 'action', 'label' => 'مشاهدة كل الموظفين (بدونها: فريقه)'],
+    'hr_structure' => ['section' => 'hr', 'kind' => 'action', 'label' => 'تعديل الهيكل والإدارات'],
+    'hr_place' => ['section' => 'hr', 'kind' => 'action', 'label' => 'تسكين الموظفين وتعديل بياناتهم'],
+    'hr_hire' => ['section' => 'hr', 'kind' => 'action', 'label' => 'تعيين موظف'],
+    'hr_position' => ['section' => 'hr', 'kind' => 'action', 'label' => 'إضافة وظيفة شاغرة'],
+    'hr_leave' => ['section' => 'hr', 'kind' => 'action', 'label' => 'إنهاء الخدمة وإخلاء الطرف'],
+    'hr_docs' => ['section' => 'hr', 'kind' => 'action', 'label' => 'العقود والأوراق'],
+    'hr_export' => ['section' => 'hr', 'kind' => 'action', 'label' => 'تصدير Excel'],
+    'hr_salary' => ['section' => 'hr', 'kind' => 'action', 'label' => 'المرتبات والتأمينات'],
+    'hr_settings' => ['section' => 'hr', 'kind' => 'action', 'label' => 'نسب التأمينات'],
+    // ---- المستخدمين
+    'pg_users' => ['section' => 'users', 'kind' => 'page', 'label' => 'المستخدمين'],
+    'pg_titles' => ['section' => 'users', 'kind' => 'page', 'label' => 'الوظائف والصلاحيات'],
+    'pg_log' => ['section' => 'users', 'kind' => 'page', 'label' => 'سجل العمليات'],
+    'user_save' => ['section' => 'users', 'kind' => 'action', 'label' => 'إضافة وتعديل مستخدم'],
+    'user_active' => ['section' => 'users', 'kind' => 'action', 'label' => 'تفعيل وإيقاف مستخدم'],
+    'user_delete' => ['section' => 'users', 'kind' => 'action', 'label' => 'حذف مستخدم'],
+    'title_save' => ['section' => 'users', 'kind' => 'action', 'label' => 'إضافة وتعديل وظيفة'],
 ];
+// تحويل الصلاحيات القديمة للجديدة (للتحديث v30)
+const LEGACY_PERMS = [
+    'system' => ['pg_dashboard', 'pg_assets', 'assets_all'],
+    'team' => ['pg_assets'],
+    'edit' => ['item_add', 'item_edit', 'handover', 'ret', 'transfer', 'ack_upload', 'item_status'],
+    'delete' => ['item_delete'],
+    'excel' => ['pg_data', 'excel_import', 'excel_export'],
+    'settings' => ['pg_types'],
+    'maint' => ['pg_maint', 'maint_handle'],
+    'self' => ['pg_mycustody', 'maint_request'],
+    'users' => ['pg_users', 'pg_titles', 'user_save', 'user_active', 'user_delete', 'title_save'],
+    'log' => ['pg_log'],
+    'hr_view' => ['pg_hrorg'],
+    'hr_structure' => ['hr_structure', 'pg_hrsetup'],
+    'hr_place' => ['hr_place', 'hr_all', 'pg_hrsetup'],
+    'hr_hire' => ['pg_hrhire', 'pg_hrpositions', 'hr_hire', 'hr_position'],
+    'hr_leave' => ['pg_hrleave', 'hr_leave', 'pg_hrsetup'],
+    'hr_docs' => ['hr_docs'],
+    'hr_export' => ['hr_export'],
+    'hr_salary' => ['hr_salary'],
+    'hr_settings' => ['hr_settings', 'pg_hrsetup'],
+    // طلبات الشراء كانت مفتوحة للكل
+    'buy' => ['pg_purchases', 'pg_expenses', 'pr_add', 'ec_add', 'fin_approve'],
+];
+function legacy_to_perms(array $old)
+{
+    $out = [];
+    foreach (array_merge($old, ['buy']) as $k) {
+        $out = array_merge($out, LEGACY_PERMS[$k] ?? (isset(PERMS[$k]) ? [$k] : []));
+    }
+    return array_values(array_unique($out));
+}
 // صلاحيات الفلوس في الـ HR: بتختفي خالص لو 'hr_money' مقفول
 // ألوان الإدارات في شجرة الهيكل التنظيمي
 const DEPT_COLORS = ['#0093e9', '#31c860', '#ff6a00', '#7b5ea7', '#f96a74', '#13a8a8', '#c99a06', '#5a6b7b', '#e91e63', '#3f51b5'];
@@ -122,7 +192,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 29;
+const SCHEMA_VERSION = 30;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -420,7 +490,8 @@ function install_schema(PDO $pdo, $driver)
             // الإصدار 28: رجوع الصلاحيات بالقطعة لكل مستخدم والوظائف كقوالب. حسابات المدير والـ IT والموظف
             // بتتحول لـ «مستخدم» بنفس صلاحياتها بالظبط، ووظيفة بنفس الاسم علشان تفضل باينة في الجدول
             $map = ['manager' => ['مدير', ['team', 'hr_view', 'self']], 'it' => ['IT', ['system', 'edit', 'maint', 'self']], 'employee' => ['موظف', ['self']]];
-            $valid = array_keys(PERMS);
+            // (الأسماء القديمة بتفضل لحد ما الإصدار 30 يحوّلها للصلاحيات الجديدة)
+            $valid = array_merge(array_keys(PERMS), array_keys(LEGACY_PERMS), ['users']);
             foreach ($pdo->query('SELECT id, perms FROM job_titles')->fetchAll(PDO::FETCH_ASSOC) as $t) {
                 $p = array_values(array_intersect($valid, json_decode((string)$t['perms'], true) ?: []));
                 $pdo->prepare('UPDATE job_titles SET perms = ? WHERE id = ?')->execute([json_encode($p), $t['id']]);
@@ -444,7 +515,7 @@ function install_schema(PDO $pdo, $driver)
         if ($v < 29) {
             // الإصدار 29: مفيش نوع «المدير التنفيذي (كل الصلاحيات)». حساباته بتتحول لمستخدم بكل الصلاحيات
             // من خلال وظيفة «المدير التنفيذي» (وتقدر تعدّل صلاحياتها من «الوظائف والصلاحيات»)
-            $all = array_values(array_diff(array_keys(PERMS), ['buy']));
+            $all = array_keys(PERMS);
             $st = $pdo->query("SELECT id, employee_id FROM users WHERE role = 'ceo'")->fetchAll(PDO::FETCH_ASSOC);
             if ($st) {
                 $tid = $pdo->prepare('SELECT id FROM job_titles WHERE name = ?');
@@ -459,6 +530,35 @@ function install_schema(PDO $pdo, $driver)
                     $pdo->prepare("UPDATE users SET role = 'user', perms = ?, titles = ? WHERE id = ?")->execute([json_encode($p), json_encode([(int)$tid]), $u['id']]);
                 }
             }
+        }
+        if ($v < 30) {
+            // الإصدار 30: الصلاحيات بقت «صفحات» و«إجراءات» لكل نظام. كل مستخدم ووظيفة بيتحولوا للصلاحيات الجديدة
+            // اللي بتعمل نفس الحاجة بالظبط. وأعضاء اللجنة ومسؤولي الشراء والصرف (من إعدادات اللجنة) بياخدوا صلاحياتهم
+            foreach ($pdo->query("SELECT id, perms FROM users WHERE role <> 'admin'")->fetchAll(PDO::FETCH_ASSOC) as $u) {
+                $pdo->prepare('UPDATE users SET perms = ? WHERE id = ?')->execute([json_encode(legacy_to_perms(json_decode((string)$u['perms'], true) ?: [])), $u['id']]);
+            }
+            foreach ($pdo->query('SELECT id, perms FROM job_titles')->fetchAll(PDO::FETCH_ASSOC) as $t) {
+                $old = json_decode((string)$t['perms'], true) ?: [];
+                $new = [];
+                foreach ($old as $k) {
+                    $new = array_merge($new, LEGACY_PERMS[$k] ?? (isset(PERMS[$k]) ? [$k] : []));
+                }
+                $pdo->prepare('UPDATE job_titles SET perms = ? WHERE id = ?')->execute([json_encode(array_values(array_unique($new))), $t['id']]);
+            }
+            $fc = json_decode((string)$pdo->query("SELECT v FROM meta WHERE k = 'fin_committee'")->fetchColumn(), true) ?: [];
+            $grant = function ($ids, $add) use ($pdo) {
+                foreach ((array)$ids as $id) {
+                    $st = $pdo->prepare("SELECT perms FROM users WHERE id = ? AND role <> 'admin'");
+                    $st->execute([(int)$id]);
+                    if (($p = $st->fetchColumn()) !== false) {
+                        $p = array_values(array_unique(array_merge(json_decode((string)$p, true) ?: [], $add)));
+                        $pdo->prepare('UPDATE users SET perms = ? WHERE id = ?')->execute([json_encode($p), (int)$id]);
+                    }
+                }
+            };
+            $grant($fc['members'] ?? [], ['fin_vote', 'fin_all', 'pg_committee']);
+            $grant($fc['purchase_exec'] ?? [], ['pr_done', 'fin_all']);
+            $grant($fc['expense_exec'] ?? [], ['ec_done', 'fin_all']);
         }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;
@@ -753,21 +853,9 @@ function user_perms(array $u)
     if (is_super_role($u['role'])) {
         return array_keys(perms_available());
     }
-    // الصلاحيات اللي اتحددت للمستخدم من صفحة المستخدمين
+    // الصلاحيات اللي اتحددت للمستخدم من صفحة المستخدمين (صفحات وإجراءات)
     $p = is_array($u['perms']) ? $u['perms'] : (json_decode((string)$u['perms'], true) ?: []);
     $p = array_values(array_intersect(array_keys(PERMS), $p));
-    // طلبات الشراء واسترداد المصروفات متاحة لكل مستخدم
-    if (!in_array('buy', $p, true)) {
-        $p[] = 'buy';
-    }
-    // صلاحيات نظام الأصول (تعديل، حذف، Excel) محتاجة الدخول على النظام نفسه
-    if (!in_array('system', $p, true)) {
-        $p = array_values(array_diff($p, ['edit', 'delete', 'excel']));
-    }
-    // وصلاحيات الـ HR محتاجة الدخول على نظام الـ HR
-    if (!in_array('hr_view', $p, true)) {
-        $p = array_values(array_diff($p, ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export', 'hr_settings']));
-    }
     if (!hr_money()) {
         $p = array_values(array_diff($p, HR_MONEY_PERMS));
     }
@@ -794,7 +882,18 @@ function can($perm)
     if ($perm === 'login') {
         return true;
     }
-    return in_array($perm === 'view' ? 'system' : $perm, $u['perms'], true);
+    return in_array($perm, $u['perms'], true);
+}
+
+// عنده أي صلاحية من دول؟
+function can_any(array $perms)
+{
+    foreach ($perms as $p) {
+        if (can($p)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // المدير الأصلي أثناء "الدخول كمستخدم" (محفوظ في الجلسة على السيرفر فقط)، أو null.
@@ -874,15 +973,17 @@ function seed_job_titles(PDO $pdo)
     }
     $st = $pdo->prepare('INSERT INTO job_titles (name, perms, sort, created_at) VALUES (?, ?, ?, ?)');
     $i = 0;
+    $base = ['pg_purchases', 'pg_expenses', 'pr_add', 'ec_add'];
     foreach ([
-        'مدير' => ['team', 'hr_view', 'self'],
-        'IT' => ['system', 'edit', 'maint', 'self'],
-        'موظف' => ['self'],
-        'مسؤول عهد' => ['system', 'edit', 'excel'],
-        'مشاهدة الأصول' => ['system'],
-        'أخصائي موارد بشرية' => ['hr_view', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export'],
-        'مسؤول المستخدمين' => ['users', 'log'],
-        'مسؤول إعدادات الأصناف' => ['system', 'settings'],
+        'موظف' => array_merge($base, ['pg_mycustody', 'maint_request']),
+        'مدير' => array_merge($base, ['pg_mycustody', 'maint_request', 'pg_assets', 'pg_hrorg', 'fin_approve']),
+        'IT' => array_merge($base, ['pg_mycustody', 'maint_request', 'pg_dashboard', 'pg_assets', 'assets_all', 'pg_maint', 'item_add', 'item_edit', 'handover', 'ret', 'transfer', 'ack_upload', 'item_status', 'maint_handle', 'excel_export']),
+        'مسؤول عهد' => array_merge($base, ['pg_dashboard', 'pg_assets', 'assets_all', 'pg_data', 'item_add', 'item_edit', 'handover', 'ret', 'transfer', 'ack_upload', 'item_status', 'excel_export', 'excel_import']),
+        'أخصائي موارد بشرية' => array_merge($base, ['pg_hrorg', 'pg_hrhire', 'pg_hrpositions', 'pg_hrleave', 'pg_hrsetup', 'hr_all', 'hr_place', 'hr_hire', 'hr_position', 'hr_leave', 'hr_docs', 'hr_export']),
+        'عضو اللجنة' => array_merge($base, ['pg_committee', 'fin_vote', 'fin_all']),
+        'مدير المشتريات' => array_merge($base, ['pr_done', 'fin_all']),
+        'مسؤول الصرف' => array_merge($base, ['ec_done', 'fin_all']),
+        'مسؤول المستخدمين' => array_merge($base, ['pg_users', 'pg_titles', 'pg_log', 'user_save', 'user_active', 'user_delete', 'title_save']),
     ] as $name => $perms) {
         $st->execute([$name, json_encode($perms), ++$i * 10, date('Y-m-d H:i:s')]);
     }

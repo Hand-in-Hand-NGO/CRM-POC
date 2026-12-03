@@ -56,12 +56,15 @@ function hr_subtree($id)
     return $out;
 }
 
-// نطاق المدير: الإدارات اللي هو مديرها وكل اللي تحتها (null = يشوف الكل، زي الـ HR)
+// نطاق المدير في الـ HR: الإدارات اللي هو مديرها وكل اللي تحتها (null = يشوف الكل بصلاحية «مشاهدة كل الموظفين»)
 function team_dept_ids()
 {
-    if (can('hr_place')) {
-        return null;
-    }
+    return can('hr_all') ? null : manager_dept_ids();
+}
+
+// الإدارات اللي المستخدم مديرها وكل اللي تحتها (من الهيكل، من غير ما تفرق الصلاحيات)
+function manager_dept_ids()
+{
     $u = current_user();
     if (empty($u['employee_id'])) {
         return [];
@@ -74,14 +77,15 @@ function team_dept_ids()
 }
 
 // الموظفين اللي المستخدم يقدر يشوفهم: نفسه + اللي تحته في الهيكل (null = الكل)
-function team_employee_ids()
+// scope: assets = نظام الأصول («مشاهدة كل الأصول»)، hr = نظام الـ HR («مشاهدة كل الموظفين»)
+function team_employee_ids($scope = 'assets')
 {
-    if (can('system') || can('hr_place')) {
+    if (can($scope === 'hr' ? 'hr_all' : 'assets_all')) {
         return null;
     }
     $u = current_user();
     $ids = $u['employee_id'] ? [(int)$u['employee_id']] : [];
-    $depts = team_dept_ids();
+    $depts = manager_dept_ids();
     if ($depts) {
         $ph = implode(',', array_fill(0, count($depts), '?'));
         $ids = array_merge($ids, array_map('intval', array_column(q_all("SELECT id FROM employees WHERE dept_id IN ($ph)", $depts), 'id')));
@@ -89,9 +93,9 @@ function team_employee_ids()
     return array_values(array_unique($ids));
 }
 
-function need_team_employee($employeeId)
+function need_team_employee($employeeId, $scope = 'assets')
 {
-    $ids = team_employee_ids();
+    $ids = team_employee_ids($scope);
     if ($ids !== null && !in_array((int)$employeeId, $ids, true)) {
         fail('ليست لديك صلاحية لهذا الإجراء', 403);
     }
@@ -137,9 +141,12 @@ function hr_employee_row(array $e, array $custody, array $rates)
     return $row;
 }
 
+// صفحات الـ HR (بيانات الهيكل بتستخدمها كلها)
+const HR_PAGES = ['pg_hrorg', 'pg_hrhire', 'pg_hrpositions', 'pg_hrleave', 'pg_hrsetup'];
+
 function hr_org()
 {
-    need('hr_view');
+    need_any(HR_PAGES);
     $custody = hr_custody_by_employee();
     $rates = hr_rates();
     $contracts = hr_contracts_by_employee();
@@ -603,9 +610,9 @@ function hr_file_meta(array $r)
 
 function hr_profile()
 {
-    need('hr_view');
+    need_any(HR_PAGES);
     $e = hr_employee(in_int('id'));
-    need_team_employee($e['id']);
+    need_team_employee($e['id'], 'hr');
     $row = hr_employee_row($e, hr_custody_by_employee(), hr_rates());
     $contracts = q_all('SELECT c.*, u.name AS uploaded_by_name FROM employee_contracts c LEFT JOIN users u ON u.id = c.uploaded_by WHERE c.employee_id = ? ORDER BY c.start_date, c.id', [$e['id']]);
     $row['contract'] = hr_contract_summary($contracts);
@@ -635,9 +642,7 @@ function hr_profile()
 // المستخدمين اللي لسه مش مربوطين بموظف (علشان تسند بيانات الموظف لحسابه)
 function hr_user_options()
 {
-    if (!can('hr_place') && !can('hr_hire')) {
-        need('hr_place');
-    }
+    need_any(['hr_place', 'hr_hire', 'user_save']);
     return q_all('SELECT id, username, name, role FROM users WHERE active = 1 AND employee_id IS NULL ORDER BY name');
 }
 
@@ -842,7 +847,7 @@ function hr_export_csv()
 // إضافة وظيفة في الهيكل لسه مالهاش موظف (منفصلة عن تعيين موظف). count = عدد الوظائف بنفس المسمى
 function hr_position_save()
 {
-    need('hr_hire');
+    need('hr_position');
     $id = in_int('id');
     $dept = hr_dept(in_int('dept_id'));
     if (!$dept) {
@@ -874,7 +879,7 @@ function hr_position_save()
 
 function hr_position_delete()
 {
-    need('hr_hire');
+    need('hr_position');
     $p = q_one('SELECT * FROM positions WHERE id = ?', [in_int('id')]);
     if (!$p) {
         fail('الوظيفة غير موجودة، حدّث الصفحة', 404);

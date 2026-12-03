@@ -56,7 +56,6 @@ page_head(cfg('app_name'));
             <li data-view="purchases" data-section="finance"><a href="#purchases"><i class="fa fa-shopping-cart"></i> <span>طلبات الشراء</span> <span class="badge pr-badge" style="display:none"></span></a></li>
             <li data-view="expenses" data-section="finance"><a href="#expenses"><i class="fa fa-money"></i> <span>استرداد المصروفات</span> <span class="badge ec-badge" style="display:none"></span></a></li>
             <li data-view="fincommittee" data-section="finance"><a href="#fincommittee"><i class="fa fa-users"></i> <span>اللجنة</span> <span class="badge prc-badge" style="display:none"></span></a></li>
-            <li data-view="finsettings" data-section="finance"><a href="#finsettings"><i class="fa fa-cog"></i> <span>إعدادات اللجنة</span></a></li>
             <li data-view="hrorg" data-section="hr"><a href="#hrorg"><i class="fa fa-sitemap"></i> <span>الهيكل التنظيمي</span></a></li>
             <li data-view="hrhire" data-section="hr"><a href="#hrhire"><i class="fa fa-user-plus"></i> <span>تعيين موظف</span></a></li>
             <li data-view="hrpositions" data-section="hr"><a href="#hrpositions"><i class="fa fa-plus-square-o"></i> <span>الوظائف جاري التعيين</span></a></li>

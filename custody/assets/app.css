@@ -653,3 +653,5 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .sbar-note b { font-size: 13px; }
 .vs-kpi.kpi-c .kpi-unit { font-size: 14px; font-weight: 700; opacity: .85; }
 .sbar-extra { color: #5b6573; margin-right: auto; }
+.perm-sub { grid-column: 1 / -1; font-weight: 700; color: #5b6573; font-size: 12px; margin: 6px 0 2px; border-bottom: 1px dashed #e1e5ea; padding-bottom: 3px; }
+.perm-sub .fa { color: #8a94a3; margin-left: 4px; }

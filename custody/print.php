@@ -5,7 +5,7 @@ require __DIR__ . '/lib.php';
 if (!empty($_GET['pr'])) {
     require __DIR__ . '/hr.php';
     require __DIR__ . '/purchase.php';
-    if (!current_user() || !can('buy')) {
+    if (!current_user() || !can_any(FIN_PAGES)) {
         header('Location: index.php');
         exit;
     }
@@ -105,7 +105,7 @@ if (!empty($_GET['pr'])) {
 <?php
     exit;
 }
-if (!current_user() || !can('view')) {
+if (!current_user() || !can_any(['pg_assets', 'pg_dashboard', 'handover', 'ret', 'transfer', 'pg_hrleave'])) {
     header('Location: index.php');
     exit;
 }
