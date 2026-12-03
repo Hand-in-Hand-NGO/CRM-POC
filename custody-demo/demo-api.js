@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v43';
+    var KEY = 'custody-demo-v44';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -123,7 +123,7 @@
                     { key: 'model', label: 'الموديل / الوصف' }, { key: 'serial_no', label: 'رقم الملصق', ltr: true },
                     { key: 'material', label: 'الخامة', options: ['خشب', 'معدن', 'جلد', 'قماش', 'بلاستيك'] }, { key: 'color', label: 'اللون' }],
                 summary: ['material', 'color'], columns: ['piece', 'material'], filters: ['piece'] } }]) };
-        db.users.push({ id: 1, username: 'youssef', name: 'يوسف', role: 'admin', active: 1, must_change: 0, last_login: now(), created_at: now(), password: 'admin123' });
+        db.users.push({ id: 1, username: 'youssef', name: 'يوسف', role: 'admin', employee_id: 7, active: 1, must_change: 0, last_login: now(), created_at: now(), password: 'admin123' });
         db.users.push({ id: 4, username: 'nermeen', name: 'نرمين', role: 'user', titles: [9], perms: [], employee_id: 9, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hrm12345' });
         // الـ IT: بيسلّم العهد ويرفع الإقرارات ويتابع الصيانة
         db.users.push({ id: 2, username: 'store', name: 'مسؤول العهد', role: 'user', titles: [4], perms: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'store1234' });
@@ -1384,7 +1384,7 @@
         var u = sessUser(), ids = prScopeIds(), st = str(p.status, 16);
         var rows = maintRows(function (m) {
             if (ids !== null && m.assigned_to !== u.id && ids.indexOf(m.employee_id) < 0) return false;
-            if (m.requested_by === u.id) return false;
+            if (m.requested_by === u.id && !isSuper(u.role)) return false;
             if (st === 'pending' && ['manager', 'committee'].indexOf(m.status) < 0) return false;
             if (st === 'open' && MAINT_OPEN.indexOf(m.status) < 0) return false;
             if (st === 'work' && ['new', 'in_progress'].indexOf(m.status) < 0) return false;
@@ -1827,7 +1827,7 @@
             if (st === 'open' && ['manager', 'committee', 'exec'].indexOf(r.status) < 0) return false;
             if (PR_STATUSES[st] && r.status !== st) return false;
             if (p.mine === '1' && r.user_id !== uid) return false;
-            if (p.mine === 'team' && r.user_id === uid) return false;
+            if (p.mine === 'team' && r.user_id === uid && !isSuper(sessUser().role)) return false;
             if (p.category && r.category !== p.category) return false;
             if (p.from && r.created_at.slice(0, 10) < p.from) return false;
             if (p.to && r.created_at.slice(0, 10) > p.to) return false;

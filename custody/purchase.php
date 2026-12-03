@@ -259,9 +259,11 @@ function pr_list()
         $where[] = 'r.user_id = ?';
         $params[] = current_user()['id'];
     } elseif ($mine === 'team') {
-        // «مراجعة طلبات الفريق»: طلبات غيري اللي في نطاقي
-        $where[] = 'r.user_id <> ?';
-        $params[] = current_user()['id'];
+        // «مراجعة طلبات الفريق»: طلبات غيري اللي في نطاقي (ومدير النظام بيشوف طلباته كمان علشان يمشّيها في الدورة)
+        if (!is_super_role(current_user()['role'])) {
+            $where[] = 'r.user_id <> ?';
+            $params[] = current_user()['id'];
+        }
     } elseif ($mine === 'appr') {
         // اللي مستني إجراء مني (موافقة كمدير، أو صوت في اللجنة، أو تنفيذ)
         $where[] = "r.status IN ('manager', 'committee', 'exec')";

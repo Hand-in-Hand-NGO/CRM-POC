@@ -220,9 +220,11 @@ function maint_review_list()
         $where[] = '(m.assigned_to = ?' . ($ids ? ' OR m.employee_id IN (' . implode(',', $ids) . ')' : '') . ')';
         $params[] = $u['id'];
     }
-    // طلبات غيري بس (طلباتي في الجزء اللي فوق)
-    $where[] = '(m.requested_by IS NULL OR m.requested_by <> ?)';
-    $params[] = $u['id'];
+    // طلبات غيري بس (طلباتي في الجزء اللي فوق)، ومدير النظام بيشوف طلباته كمان علشان يمشّيها في الدورة
+    if (!is_super_role($u['role'])) {
+        $where[] = '(m.requested_by IS NULL OR m.requested_by <> ?)';
+        $params[] = $u['id'];
+    }
     $st = in_str('status', 16);
     if ($st === 'pending') {
         $where[] = "m.status IN ('manager', 'committee')";

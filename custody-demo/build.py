@@ -45,7 +45,6 @@ body = body.replace("<?= h(cfg('app_name')) ?>", 'الأصول الإلكترو�
 assert '<?' not in body, 'unhandled PHP left in index.php body'
 body = replace_once(body, '<div class="header-user">',
                     '<div class="header-user"><span class="demo-badge">نسخة تجريبية</span>'
-                    '<label class="demo-as"><i class="fa fa-exchange"></i> جرّب باسم: <select id="demoUser" onchange="DEMO.switchUser(this.value)"></select></label>'
                     '<button class="btn btn-link btn-sm" onclick="if(confirm(\'إرجاع البيانات التجريبية للبداية؟\'))DEMO.reset()" title="إعادة ضبط البيانات"><i class="fa fa-undo"></i></button>')
 
 # ---------- JS (app.js كما هو مع توجيه الطباعة والتصدير للديمو)
