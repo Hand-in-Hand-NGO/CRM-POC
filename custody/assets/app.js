@@ -615,48 +615,49 @@
             if (background && current) return;
             var st = d.by_status;
             // كل كارت بلون ثابت (نفس ألوان الحالات في صفحة الأصول)
-            var kpi = function (num, lbl, icon, href, preset, color) {
+            var kpi = function (num, lbl, icon, href, preset, color, unit) {
                 return '<a class="vs-kpi kpi-c' + (num && num !== '0' ? '' : ' zero') + '" style="--kc:' + color + '" href="' + (href || '#') + '"' + (preset ? " data-preset='" + esc(JSON.stringify(preset)) + "'" : '') + '>' +
-                    '<span class="kpi-ico"><i class="fa ' + icon + '"></i></span><span class="num">' + esc(num) + '</span><span class="lbl">' + esc(lbl) + '</span></a>';
+                    '<span class="kpi-ico"><i class="fa ' + icon + '"></i></span><span class="num">' + esc(num) + (unit ? ' <small class="kpi-unit">' + esc(unit) + '</small>' : '') + '</span><span class="lbl">' + esc(lbl) + '</span></a>';
             };
             var html = '<div class="page-head"><h3><i class="fa fa-dashboard"></i> لوحة المتابعة</h3><div class="page-actions">' +
                 (canEdit() ? '<button class="btn btn-primary btn-action" data-act="assign"><i class="fa fa-plus"></i> تسليم عهدة جديدة</button>' : '') + '</div></div>';
             var dashTypes = typeKeys().filter(function (t) { return activeKeys().indexOf(t) >= 0 || d.by_type.some(function (x) { return x.type === t && x.total > 0; }); });
             setMaintBadge(d.maint_new);
             var lifeExp = d.by_life.reduce(function (a, r) { return a + r.expired; }, 0);
+            // كارت مقسوم: رقم إجمالي، وتحته أجزاؤه كل جزء بلونه (مع الموظفين = في الخدمة + جاري التوقيع، هالك + مفقودة)
+            var split = function (total, lbl, icon, color, parts) {
+                return '<div class="vs-kpi kpi-c kpi-split' + (total ? '' : ' zero') + '" style="--kc:' + color + '"><span class="kpi-ico"><i class="fa ' + icon + '"></i></span><span class="num">' + total + '</span><span class="lbl">' + lbl + '</span>' +
+                    '<span class="kpi-parts">' + parts.map(function (x) {
+                        return '<a href="#custody" style="--kc:' + x[3] + '" data-preset=\'' + esc(JSON.stringify({ status: x[4] })) + '\'><i class="fa ' + x[2] + '"></i> <b>' + x[0] + '</b> ' + x[1] + '</a>';
+                    }).join('') + '</span></div>';
+            };
+            var sv = st[ST.service] || 0, sg = st[ST.sign] || 0, sc = st[ST.scrap] || 0, lo = st[ST.lost] || 0;
+            // الترتيب: الصف الأول العدد والأماكن والقيمة، والتاني الصيانة وطلباتها جنب بعض، والهالك والمفقود، والعمر الافتراضي
             html += '<div class="vs-kpi-grid kpi-6">' +
                 kpi(d.items_total, 'إجمالي الأصول', 'fa-cubes', '#custody', {}, DASH_C.total) +
-                // في الخدمة وجاري التوقيع في بوكس واحد: الاتنين مع الموظفين، والفرق إن الإقرار الموقّع لسه مارفعش
-                (function () {
-                    var sv = st[ST.service] || 0, sg = st[ST.sign] || 0, part = function (n, lbl, icon, status) {
-                        return '<a href="#custody" style="--kc:' + (status === ST.service ? DASH_C.service : DASH_C.sign) + '" data-preset=\'' + esc(JSON.stringify({ status: status })) + '\'><i class="fa ' + icon + '"></i> <b>' + n + '</b> ' + lbl + '</a>';
-                    };
-                    return '<div class="vs-kpi kpi-c kpi-split' + (sv + sg ? '' : ' zero') + '" style="--kc:' + DASH_C.service + '"><span class="kpi-ico"><i class="fa fa-user"></i></span><span class="num">' + (sv + sg) + '</span><span class="lbl">مع الموظفين</span>' +
-                        '<span class="kpi-parts">' + part(sv, 'في الخدمة', 'fa-check', ST.service) + part(sg, 'جاري التوقيع', 'fa-pencil', ST.sign) + '</span></div>';
-                })() +
+                split(sv + sg, 'مع الموظفين', 'fa-user', DASH_C.service, [[sv, 'في الخدمة', 'fa-check', DASH_C.service, ST.service], [sg, 'جاري التوقيع', 'fa-pencil', DASH_C.sign, ST.sign]]) +
                 kpi(st[ST.store] || 0, 'في المخزن', 'fa-archive', '#custody', { status: ST.store }, DASH_C.store) +
+                kpi(money(d.assets_value), 'قيمة الأصول', 'fa-money', '#custody', {}, DASH_C.value, 'ج.م') +
                 kpi(st[ST.maint] || 0, 'جاري الصيانة', 'fa-wrench', '#custody', { status: ST.maint }, DASH_C.maint) +
-                kpi((st[ST.scrap] || 0) + (st[ST.lost] || 0), 'هالك / مفقودة', 'fa-exclamation-triangle', '#custody', {}, DASH_C.out) +
                 kpi(d.maint_open, 'طلبات صيانة مفتوحة', 'fa-ticket', has('maint') ? '#maintenance' : '#', has('maint') ? { status: 'open' } : null, DASH_C.maint) +
+                split(sc + lo, 'هالك / مفقودة', 'fa-exclamation-triangle', DASH_C.out, [[sc, 'هالك', 'fa-chain-broken', DASH_C.out, ST.scrap], [lo, 'مفقودة', 'fa-question-circle', DASH_C.lost, ST.lost]]) +
                 kpi(lifeExp, 'خارج العمر الافتراضي', 'fa-hourglass-end', '#custody', { life: 'expired' }, DASH_C.lifeOut) +
-                kpi(money(d.assets_value), 'قيمة الأصول', 'fa-money', '#custody', {}, DASH_C.value) +
                 '</div>';
             html += '<div class="dash-grid three">';
-            // الأصناف حسب النوع: كل حالة بلونها (في الخدمة، في المخزن، والباقي)
+            // الأصناف حسب النوع: شريط سميك مقسوم والرقم جوه كل جزء، وتحته نفس الأرقام مكتوبة بلونها (من غير مفتاح ألوان منفصل)
+            var seg = function (n, lbl, color) { return [n, color, lbl]; };
             if (dashTypes.length > 1) html += '<div class="vs-chart-card"><div class="vs-group-label">الأصناف حسب النوع</div>' +
-                stackLegend([['في الخدمة', DASH_C.service], ['في المخزن', DASH_C.store], ['جاري التوقيع / الصيانة', DASH_C.other]]) +
                 stackTable(d.by_type.map(function (c) {
-                    return { name: c.name, segs: [[+c.service, DASH_C.service], [+c.store, DASH_C.store], [(+c.sign || 0) + (+c.maint || 0), DASH_C.other]],
-                        note: c.service + ' في الخدمة · ' + c.store + ' في المخزن' + ((+c.sign || 0) + (+c.maint || 0) ? ' · ' + ((+c.sign || 0) + (+c.maint || 0)) + ' أخرى' : '') };
+                    var other = (+c.sign || 0) + (+c.maint || 0);
+                    return { name: c.name, segs: [seg(+c.service, 'في الخدمة', DASH_C.service), seg(+c.store, 'في المخزن', DASH_C.store), seg(other, 'أخرى (جاري التوقيع / الصيانة)', DASH_C.other)] };
                 })) + '</div>';
             // العمر الافتراضي لكل نوع: داخل العمر الافتراضي / خارجه
             html += '<div class="vs-chart-card"><div class="vs-group-label">العمر الافتراضي حسب النوع</div>' +
-                stackLegend([['داخل العمر الافتراضي', DASH_C.lifeIn], ['خارج العمر الافتراضي', DASH_C.lifeOut]]) +
                 stackTable(d.by_life.filter(function (c) { return c.within + c.expired; }).map(function (c) {
-                    return { name: c.name, segs: [[c.within, DASH_C.lifeIn], [c.expired, DASH_C.lifeOut]], note: c.within + ' داخل العمر · ' + c.expired + ' خارج العمر' };
+                    return { name: c.name, segs: [seg(c.within, 'داخل العمر', DASH_C.lifeIn), seg(c.expired, 'خارج العمر', DASH_C.lifeOut)] };
                 })) + '</div>';
-            html += '<div class="vs-chart-card"><div class="vs-group-label">الأصول حسب القسم</div>' + barTable(d.by_department.map(function (c) {
-                return { name: c.name, value: +c.n, note: c.n + ' صنف — ' + money(c.value) };
+            html += '<div class="vs-chart-card"><div class="vs-group-label">الأصول حسب القسم</div>' + stackTable(d.by_department.map(function (c) {
+                return { name: c.name, segs: [seg(+c.n, +c.n === 1 ? 'صنف' : 'أصناف', DASH_C.store)], extra: money(c.value) + ' ج.م' };
             })) + '</div>';
             html += '</div>';
             $('#content').html(html);
@@ -664,21 +665,22 @@
     };
 
     // ألوان لوحة المتابعة (نفس ألوان الحالات في صفحة الأصول)
-    var DASH_C = { total: '#1d2733', service: '#2fa84f', store: '#0093e9', sign: '#7b5ea7', maint: '#f39c12', out: '#c0392b', other: '#b8c0cc',
+    var DASH_C = { total: '#1d2733', service: '#2fa84f', store: '#0093e9', sign: '#7b5ea7', maint: '#f39c12', out: '#c0392b', lost: '#6c757d', other: '#8a94a3',
         lifeIn: '#2fa84f', lifeOut: '#c0392b', value: '#13a8a8' };
-    // شريط مقسوم: كل جزء بلونه، والعرض بالنسبة لأكبر إجمالي
+    // شريط مقسوم سميك: كل جزء بلونه والرقم مكتوب جواه، وتحته الأرقام والكلام بنفس اللون. العرض بالنسبة لأكبر إجمالي
     function stackTable(list) {
         if (!list.length) return '<div class="vs-chart-empty">لا توجد بيانات</div>';
         var tot = function (r) { return r.segs.reduce(function (a, x) { return a + x[0]; }, 0); };
         var max = Math.max.apply(null, list.map(tot)) || 1;
-        return '<div class="bars">' + list.map(function (r) {
-            return '<div class="bar-row"><div class="bar-name">' + esc(r.name) + '</div><div class="vs-bar-track stack-track">' + r.segs.filter(function (x) { return x[0] > 0; }).map(function (x) {
-                return '<span style="width:' + (x[0] / max * 100) + '%;background:' + x[1] + '" title="' + x[0] + '"></span>';
-            }).join('') + '</div><div class="bar-note">' + esc(r.note) + '</div></div>';
+        return '<div class="sbars">' + list.map(function (r) {
+            var on = r.segs.filter(function (x) { return x[0] > 0; });
+            return '<div class="sbar-row"><div class="sbar-head"><b>' + esc(r.name) + '</b><span class="sbar-total">' + tot(r) + '</span></div>' +
+                '<div class="sbar-track">' + on.map(function (x) {
+                    return '<span style="width:' + (x[0] / max * 100) + '%;background:' + x[1] + '" title="' + esc(x[0] + ' ' + x[2]) + '">' + x[0] + '</span>';
+                }).join('') + '</div>' +
+                '<div class="sbar-note">' + on.map(function (x) { return '<span style="color:' + x[1] + '"><b>' + x[0] + '</b> ' + esc(x[2]) + '</span>'; }).join('') +
+                (r.extra ? '<span class="sbar-extra">' + esc(r.extra) + '</span>' : '') + '</div></div>';
         }).join('') + '</div>';
-    }
-    function stackLegend(items) {
-        return '<div class="stack-legend">' + items.map(function (x) { return '<span><i style="background:' + x[1] + '"></i> ' + esc(x[0]) + '</span>'; }).join('') + '</div>';
     }
     // rest = لون الجزء الباقي من الشريط
     function barTable(list, rest) {

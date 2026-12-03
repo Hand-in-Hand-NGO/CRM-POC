@@ -66,7 +66,6 @@ select.form-control { padding-top: 2px; padding-bottom: 2px; }
 
 /* ---------- dashboard ---------- */
 .vs-kpi-grid.kpi-6 { grid-template-columns: repeat(5, 1fr); grid-auto-flow: row dense; }
-.vs-kpi-grid.kpi-6 > .vs-kpi:last-child { grid-column: span 2; }  /* قيمة الأصول عريضة علشان الصفين يتقفلوا */
 a.vs-kpi { color: var(--vs-text); text-decoration: none; transition: border-color .15s; }
 a.vs-kpi:hover { border-color: var(--vs-accent); }
 .vs-kpi .lbl .fa { color: var(--vs-text-faint); }
@@ -642,10 +641,15 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .vs-kpi.kpi-c.kpi-split .kpi-ico { display: none; }
 .kpi-split .kpi-parts a { border-color: color-mix(in srgb, var(--kc) 35%, #fff); }
 .kpi-split .kpi-parts a b, .kpi-split .kpi-parts a .fa { color: var(--kc); }
-/* الشريط المقسوم ومفتاح الألوان */
-.stack-track { display: flex; overflow: hidden; background: #eef1f5; }
-.stack-track > span { display: block; height: 100%; }
-.stack-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11.5px; color: #5b6573; margin: -2px 0 10px; }
-.stack-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; margin-left: 4px; }
 .pr-todo-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .pr-todo-bar #prTodo { margin-right: auto; }
+/* رسوم لوحة المتابعة: شريط سميك والرقم جوه كل جزء، والأرقام تحته بنفس الألوان */
+.sbar-row { margin-bottom: 14px; }
+.sbar-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; font-size: 13px; }
+.sbar-total { color: #8a94a3; font-size: 12px; font-variant-numeric: tabular-nums; }
+.sbar-track { display: flex; height: 22px; border-radius: 6px; overflow: hidden; background: #eef1f5; }
+.sbar-track > span { display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; font-weight: 700; min-width: 22px; }
+.sbar-note { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; font-size: 12px; }
+.sbar-note b { font-size: 13px; }
+.vs-kpi.kpi-c .kpi-unit { font-size: 14px; font-weight: 700; opacity: .85; }
+.sbar-extra { color: #5b6573; margin-right: auto; }
