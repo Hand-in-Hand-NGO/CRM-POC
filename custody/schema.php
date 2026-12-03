@@ -13,7 +13,7 @@ return [
         username VARCHAR(64) NOT NULL UNIQUE,
         name VARCHAR(190) NOT NULL,
         password_hash VARCHAR(255) NOT NULL,
-        role VARCHAR(16) NOT NULL DEFAULT 'employee',
+        role VARCHAR(16) NOT NULL DEFAULT 'user',
         perms TEXT,
         employee_id INT,
         active INT NOT NULL DEFAULT 1,

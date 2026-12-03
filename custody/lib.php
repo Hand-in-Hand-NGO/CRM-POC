@@ -17,30 +17,20 @@ const ITEM_STATUSES = [ST_STORE, ST_SIGN, ST_SERVICE, ST_MAINT, ST_SCRAP, ST_LOS
 const ASSIGNED_STATUSES = [ST_SIGN, ST_SERVICE, ST_MAINT];       // الصنف في عهدة موظف، وبيتغير بالمرتجع بس
 const MANUAL_STATUSES = [ST_STORE, ST_SCRAP, ST_LOST];  // اللي بيتختار بإيدك للصنف اللي مش في عهدة حد، ووقت المرتجع
 const ITEM_CONDITIONS = ['جديد', 'جيد', 'مستعمل', 'يحتاج صيانة', 'تالف'];
-// أربع صلاحيات ثابتة للمستخدمين:
-// admin = الـ HR: كل شيء مفتوح له (ومنه إضافة المستخدمين)
-// manager = المدير: يرى بياناته وبيانات من تحته في نظام الأصول ونظام الـ HR
-// it = الـ IT: يسلّم العهد ويستلم المرتجع ويرفع الإقرارات، ويتابع طلبات الصيانة
-// employee = الموظف: يرى بياناته هو فقط (عهدتي)
-// ceo = المدير التنفيذي: نفس صلاحيات الـ HR (يرى كل شيء)، وعضو في لجنة المشتريات
-// (أعضاء لجنة المشتريات والمصروفات ومسؤولي التنفيذ والصرف بيتحددوا بالاسم من «إعدادات اللجنة»)
-const ROLES = ['admin' => 'HR (كل الصلاحيات)', 'ceo' => 'المدير التنفيذي (كل الصلاحيات)', 'manager' => 'مدير', 'it' => 'IT', 'employee' => 'موظف'];
+// أنواع الحسابات:
+// admin = الـ HR، و ceo = المدير التنفيذي: الاتنين ليهم كل الصلاحيات (ومنها إضافة المستخدمين)
+// user = مستخدم: صلاحياته بتتحدد واحدة واحدة من صفحة المستخدمين (أو من «الوظائف والصلاحيات» كقالب جاهز)
+// (أعضاء لجنة المشتريات والمصروفات ومسؤولي الشراء والصرف بيتحددوا بالاسم من «إعدادات اللجنة»)
+const ROLES = ['admin' => 'HR (كل الصلاحيات)', 'ceo' => 'المدير التنفيذي (كل الصلاحيات)', 'user' => 'مستخدم (صلاحيات محددة)'];
 // الأنواع اللي ليها كل الصلاحيات
 function is_super_role($role)
 {
     return $role === 'admin' || $role === 'ceo';
 }
-const ROLE_PERMS = [
-    'manager' => ['team', 'hr_view', 'self', 'buy'],  // تقييم الموظفين متوقف حاليًا
-    'it' => ['system', 'edit', 'maint', 'self', 'buy'],
-    'employee' => ['self', 'buy'],
-];
 const ROLE_DESC = [
     'admin' => 'يرى ويعمل كل شيء في النظام: الأصول، والـ HR، والمشتريات والمصروفات، والمستخدمين، والإعدادات',
     'ceo' => 'نفس صلاحيات الـ HR: يرى ويعمل كل شيء في النظام',
-    'manager' => 'يرى أصوله وعهده وعهد من تحته، وملفاتهم في الـ HR (بدون مرتبات)، ويوافق على طلبات الشراء والمصروفات لمن تحته',
-    'it' => 'يسلّم العهد ويستلم المرتجع وينقلها، ويرفع الإقرارات، ويضيف الأصول ويعدّلها، ويتابع طلبات الصيانة ويطلب قطع الغيار',
-    'employee' => 'يرى عهدته فقط من «عهدتي»، ويوقّع على الإقرارات، ويطلب الصيانة، ويقدّم طلبات الشراء واسترداد المصروفات',
+    'user' => 'الصلاحيات اللي تتحدد له من صفحة المستخدمين',
 ];
 // الصلاحيات، متقسمة على الأقسام اللي بتظهر في الشاشة الرئيسية بعد الدخول
 const PERMS = [
@@ -134,7 +124,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 27;
+const SCHEMA_VERSION = 28;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -427,6 +417,31 @@ function install_schema(PDO $pdo, $driver)
             }
             $pdo->exec("UPDATE purchase_requests SET status = 'exec' WHERE status = 'admin'");
             $pdo->exec("UPDATE purchase_requests SET rejected_stage = 'exec' WHERE rejected_stage = 'admin'");
+        }
+        if ($v < 28) {
+            // الإصدار 28: رجوع الصلاحيات بالقطعة لكل مستخدم والوظائف كقوالب. حسابات المدير والـ IT والموظف
+            // بتتحول لـ «مستخدم» بنفس صلاحياتها بالظبط، ووظيفة بنفس الاسم علشان تفضل باينة في الجدول
+            $map = ['manager' => ['مدير', ['team', 'hr_view', 'self']], 'it' => ['IT', ['system', 'edit', 'maint', 'self']], 'employee' => ['موظف', ['self']]];
+            $valid = array_keys(PERMS);
+            foreach ($pdo->query('SELECT id, perms FROM job_titles')->fetchAll(PDO::FETCH_ASSOC) as $t) {
+                $p = array_values(array_intersect($valid, json_decode((string)$t['perms'], true) ?: []));
+                $pdo->prepare('UPDATE job_titles SET perms = ? WHERE id = ?')->execute([json_encode($p), $t['id']]);
+            }
+            foreach ($map as $role => [$title, $perms]) {
+                $tid = $pdo->prepare('SELECT id FROM job_titles WHERE name = ?');
+                $tid->execute([$title]);
+                $tid = $tid->fetchColumn();
+                if (!$tid) {
+                    $pdo->prepare('INSERT INTO job_titles (name, perms, sort, created_at) VALUES (?, ?, ?, ?)')->execute([$title, json_encode($perms), 5, date('Y-m-d H:i:s')]);
+                    $tid = $pdo->lastInsertId();
+                }
+                $st = $pdo->prepare('SELECT id, employee_id FROM users WHERE role = ?');
+                $st->execute([$role]);
+                foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $u) {
+                    $p = $u['employee_id'] ? $perms : array_values(array_diff($perms, ['self']));
+                    $pdo->prepare("UPDATE users SET role = 'user', perms = ?, titles = ? WHERE id = ?")->execute([json_encode($p), json_encode([(int)$tid]), $u['id']]);
+                }
+            }
         }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;
@@ -721,8 +736,13 @@ function user_perms(array $u)
     if (is_super_role($u['role'])) {
         return array_keys(perms_available());
     }
-    // الصلاحيات بتتحدد من نوع المستخدم بس (مفيش صلاحيات بالقطعة)
-    $p = ROLE_PERMS[$u['role']] ?? [];
+    // الصلاحيات اللي اتحددت للمستخدم من صفحة المستخدمين
+    $p = is_array($u['perms']) ? $u['perms'] : (json_decode((string)$u['perms'], true) ?: []);
+    $p = array_values(array_intersect(array_keys(PERMS), $p));
+    // طلبات الشراء واسترداد المصروفات متاحة لكل مستخدم
+    if (!in_array('buy', $p, true)) {
+        $p[] = 'buy';
+    }
     // صلاحيات نظام الأصول (تعديل، حذف، Excel) محتاجة الدخول على النظام نفسه
     if (!in_array('system', $p, true)) {
         $p = array_values(array_diff($p, ['edit', 'delete', 'excel']));
@@ -838,15 +858,14 @@ function seed_job_titles(PDO $pdo)
     $st = $pdo->prepare('INSERT INTO job_titles (name, perms, sort, created_at) VALUES (?, ?, ?, ?)');
     $i = 0;
     foreach ([
+        'مدير' => ['team', 'hr_view', 'self'],
+        'IT' => ['system', 'edit', 'maint', 'self'],
+        'موظف' => ['self'],
         'مسؤول عهد' => ['system', 'edit', 'excel'],
-        'مشاهدة العهد' => ['system'],
-        'موظف IT (الصيانة)' => ['maint'],
-        'موظف (عهدتي)' => ['self'],
-        'مدير الموارد البشرية' => ['hr_view', 'hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_incentives', 'hr_rate_all', 'hr_export', 'hr_settings'],
+        'مشاهدة الأصول' => ['system'],
         'أخصائي موارد بشرية' => ['hr_view', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export'],
-        'مدير إدارة (تقييم فريقه)' => ['hr_view', 'hr_rate'],
         'مسؤول المستخدمين' => ['users', 'log'],
-        'مسؤول إعدادات الأصناف' => ['settings'],
+        'مسؤول إعدادات الأصناف' => ['system', 'settings'],
     ] as $name => $perms) {
         $st->execute([$name, json_encode($perms), ++$i * 10, date('Y-m-d H:i:s')]);
     }
