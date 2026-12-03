@@ -3,7 +3,7 @@
 //   purchase = طلب شراء (PR)، و expense = استرداد مصروفات (EC: موظف دفع حاجة من جيبه وعايز فلوسه)
 // الدورة: مقدم الطلب ← مديره المباشر يوافق ← اللجنة (أعضاء بيتحددوا بالاسم من الإعدادات، وكلهم لازم يوافقوا)
 //   ← التنفيذ: مسؤول المشتريات ينفّذ طلب الشراء، ومسؤول الصرف يصرف المصروفات. وأي رفض بيقفل الطلب.
-// الرؤية: كل واحد طلباته، والمدير طلبات اللي تحته، وأعضاء اللجنة والمنفّذين والـ HR والمدير التنفيذي كل الطلبات.
+// الرؤية: كل واحد طلباته، والمدير طلبات اللي تحته، وأعضاء اللجنة والمنفّذين ومدير النظام كل الطلبات.
 
 const PR_KINDS = ['purchase' => 'طلب شراء', 'expense' => 'استرداد مصروفات'];
 const PR_STATUSES = [
@@ -41,7 +41,7 @@ function fin_is_member()
     return in_array((int)current_user()['id'], fin_settings()['members'], true);
 }
 
-// المنفّذ: المحددين في الإعدادات، ولو مفيش حد محدد الـ HR والمدير التنفيذي
+// المنفّذ: المحددين في الإعدادات، ولو مفيش حد محدد مدير النظام
 function fin_is_exec($kind)
 {
     $list = fin_settings()[$kind === 'expense' ? 'expense_exec' : 'purchase_exec'];
@@ -367,16 +367,16 @@ function pr_action()
     return ['ok' => true, 'status' => $row['status'] ?? $r['status']];
 }
 
-// إعدادات اللجنة (الـ HR والمدير التنفيذي بس)
+// إعدادات اللجنة (اللي معاه صلاحية المستخدمين)
 function fin_settings_get()
 {
-    need('admin');
+    need('users');
     return fin_settings() + ['users' => q_all("SELECT id, name, username, role FROM users WHERE active = 1 ORDER BY name")];
 }
 
 function fin_settings_save()
 {
-    need('admin');
+    need('users');
     $active = array_map('intval', array_column(q_all('SELECT id FROM users WHERE active = 1'), 'id'));
     $pick = function ($k) use ($active) { return array_values(array_unique(array_intersect(array_map('intval', (array)in($k, [])), $active))); };
     $v = ['members' => $pick('members'), 'purchase_exec' => $pick('purchase_exec'), 'expense_exec' => $pick('expense_exec')];

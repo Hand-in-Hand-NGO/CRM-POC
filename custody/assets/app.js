@@ -81,8 +81,8 @@
     }
     function canEdit() { return has('system') && has('edit'); }
     function canDelete() { return has('system') && has('delete'); }
-    // الـ HR والمدير التنفيذي ليهم كل الصلاحيات
-    function isAdmin() { return !!S.user && (S.user.role === 'admin' || S.user.role === 'ceo'); }
+    // مدير النظام ليه كل الصلاحيات
+    function isAdmin() { return !!S.user && S.user.role === 'admin'; }
 
     // كل صفحة تابعة لأنهي قسم وأنهي صلاحية
     var VIEW_ACCESS = { dashboard: ['system', 'system'], custody: ['system', ['system', 'team']], 
@@ -100,9 +100,9 @@
         if (!VIEW_ACCESS[v]) return true;
         var p = VIEW_ACCESS[v][1];
         var fin = S.meta && S.meta.fin || {};
-        // صفحة اللجنة لأعضائها والمنفّذين والـ HR، وإعداداتها للـ HR والمدير التنفيذي بس
-        if (v === 'fincommittee' && !(isAdmin() || fin.member || fin.exec_purchase || fin.exec_expense)) return false;
-        if (v === 'finsettings' && !isAdmin()) return false;
+        // صفحة اللجنة لأعضائها والمنفّذين ومدير النظام، وإعداداتها للي معاه صلاحية المستخدمين
+        if (v === 'fincommittee' && !(isAdmin() || has('users') || fin.member || fin.exec_purchase || fin.exec_expense)) return false;
+        if (v === 'finsettings' && !has('users')) return false;
         return ($.isArray(p) ? p.some(has) : has(p)) && (v !== 'mycustody' || !!S.user.employee_id);
     }
     // الأقسام اللي المستخدم يقدر يدخلها، وأول صفحة مسموحة في كل قسم
@@ -1711,7 +1711,7 @@
     var PERM_PANELS = [['main', 'الرئيسية', ['system', 'hr_view', 'users']], ['system', 'نظام الأصول', ['team', 'edit', 'delete', 'excel', 'maint', 'settings']],
         ['hr', 'نظام الـ HR', ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export', 'hr_settings']], ['users', 'المستخدمين', ['log']]];
     var PERM_DEP = { edit: 'system', 'delete': 'system', excel: 'system', settings: 'system', hr_salary: 'hr_view', hr_structure: 'hr_view', hr_place: 'hr_view', hr_hire: 'hr_view', hr_leave: 'hr_view', hr_docs: 'hr_view', hr_settings: 'hr_view', hr_export: 'hr_view' };
-    function isSuper(u) { return u.role === 'admin' || u.role === 'ceo'; }
+    function isSuper(u) { return u.role === 'admin'; }
     function userPerms(u) { return (u.perms || []).filter(function (p) { return p !== 'buy'; }); }
     function permLabel(k) { return MAIN_PERMS[k] || (S.meta.perms[k] ? S.meta.perms[k].label : k); }
     // صناديق الصلاحيات: disabled(k) بترجع true للصلاحية اللي مينفعش تتغير (مثلًا مش معاك)
@@ -1881,10 +1881,8 @@
                 lbl('تأكيد كلمة المرور', !id), '<input class="form-control" type="password" name="password2" dir="ltr" autocomplete="new-password" placeholder="تأكيد كلمة المرور">') +
             pair(lbl('يمكنه الدخول على «عهدتي»'), yn('self', (u.perms || []).indexOf('self') >= 0, self) + '<small class="info-label yn-note">يتطلب ربط الحساب بموظف</small>',
                 lbl('الحالة'), yn('active', +u.active, self) + ' <small class="info-label">نعم = نشط</small>') +
-            // نوع الحساب: الـ HR والمدير التنفيذي ليهم كل الصلاحيات، والمستخدم صلاحياته بتتحدد تحت
-            (isAdmin() ? pair(lbl('نوع الحساب'), '<select class="form-control" id="uRole"' + (self ? ' disabled' : '') + '>' + Object.keys(S.meta.roles).map(function (k) {
-                return '<option value="' + k + '"' + ((u.role || 'user') === k ? ' selected' : '') + '>' + esc(S.meta.roles[k]) + '</option>';
-            }).join('') + '</select>', '', '<small class="info-label">طلبات الشراء واسترداد المصروفات متاحة لكل الحسابات</small>') : '') +
+            // مدير النظام (كل الصلاحيات) بيظهر لمدير النظام بس، وغير كده الصلاحيات من الوظائف والصناديق اللي تحت
+            (isAdmin() ? pair(lbl('مدير النظام (كل الصلاحيات)'), yn('admin', u.role === 'admin', self), '', '<small class="info-label">طلبات الشراء واسترداد المصروفات متاحة لكل الحسابات</small>') : '') +
             '<div id="permsWrap"' + (isSuper(u) ? ' style="display:none"' : '') + '>' +
             '<div class="cms-titles"><div class="cms-titles-list">' + (titles.length ? titles.map(function (t) {
                 return '<label class="perm-item"><input type="checkbox" class="utitle" value="' + t.id + '"' + ((u.titles || []).indexOf(t.id) >= 0 ? ' checked' : '') + (self ? ' disabled' : '') + '> ' + esc(t.name) + '</label>';
@@ -1901,8 +1899,10 @@
                 $s.append('<option value="' + e.id + '">' + esc(e.name) + (e.code ? ' (' + esc(e.code) + ')' : '') + (e.department ? ' — ' + esc(e.department) : '') + '</option>');
             });
         });
-        $m.on('click', '.yn button', function () { $(this).addClass('active').siblings().removeClass('active'); });
-        $m.on('change', '#uRole', function () { $m.find('#permsWrap').toggle(this.value === 'user'); });
+        $m.on('click', '.yn button', function () {
+            $(this).addClass('active').siblings().removeClass('active');
+            if ($(this).parent().data('yn') === 'admin') $m.find('#permsWrap').toggle($(this).data('v') !== 1);
+        });
         // تعليم وظيفة = تعليم صلاحياتها، وشيلها = شيل صلاحياتها اللي مش في وظيفة تانية متعلّمة
         $m.on('change', '.utitle', function () {
             var t = titles.filter(function (x) { return x.id === +this.value; }, this)[0]; if (!t) return;
@@ -1922,7 +1922,7 @@
             delete data.password2;
             var yv = function (n) { var $a = $m.find('[data-yn=' + n + '] .active'); return $a.length ? +$a.data('v') : 0; };
             data.active = self ? 1 : yv('active');
-            data.role = isAdmin() ? ($m.find('#uRole').val() || 'user') : (u.role || 'user');
+            data.role = isAdmin() ? (yv('admin') ? 'admin' : 'user') : (u.role || 'user');
             if (self) data.employee_id = u.employee_id || '';
             data.perms = $m.find('.perm:checked').map(function () { return this.value; }).get();
             if (yv('self')) data.perms.push('self');
@@ -2355,7 +2355,7 @@
         current = listView({
             title: 'اللجنة', icon: 'fa-users', action: 'pr.list',
             before: '<div class="alert alert-info small"><i class="fa fa-info-circle"></i> أعضاء اللجنة: <b>' + (fin.members && fin.members.length ? esc(fin.members.join('، ')) : 'لم يُحدَّد أعضاء بعد') + '</b>' +
-                (isAdmin() ? ' — <a href="#finsettings">تعديل الأعضاء</a>' : '') +
+                (has('users') ? ' — <a href="#finsettings">تعديل الأعضاء</a>' : '') +
                 '. بعد موافقة المدير المباشر يصل الطلب إلى اللجنة، ويوافق كل عضو أو يرفض. عندما يوافق كل الأعضاء يُحال طلب الشراء إلى مدير المشتريات ليشتريه، واسترداد المصروفات إلى مسؤول الصرف، وأي رفض يُغلق الطلب.</div>',
             filters:
                 fToggle('kind', 'النوع', [['', 'الكل', 'all'], ['purchase', 'طلبات الشراء', 'on'], ['expense', 'استرداد المصروفات', 'on']], '') +
@@ -2383,7 +2383,7 @@
                     }).join('') + '</div></div>';
             };
             $c.html('<div class="page-head"><h3><i class="fa fa-cog"></i> إعدادات اللجنة</h3><div class="page-actions"><button class="btn btn-success btn-action" id="finSave"><i class="fa fa-check"></i> حفظ</button></div></div>' +
-                '<div class="alert alert-info small">كل طلب (شراء أو استرداد مصروفات) يمر على المدير المباشر لمقدم الطلب، ثم على <b>كل</b> أعضاء اللجنة، ثم يشتريه مدير المشتريات (طلب الشراء) أو يصرفه مسؤول الصرف (المصروفات). إذا لم يُحدَّد أعضاء للجنة يُحال الطلب بعد موافقة المدير مباشرة، وإذا لم يُحدَّد مدير مشتريات أو مسؤول صرف ينفّذه الـ HR أو المدير التنفيذي.</div>' +
+                '<div class="alert alert-info small">كل طلب (شراء أو استرداد مصروفات) يمر على المدير المباشر لمقدم الطلب، ثم على <b>كل</b> أعضاء اللجنة، ثم يشتريه مدير المشتريات (طلب الشراء) أو يصرفه مسؤول الصرف (المصروفات). إذا لم يُحدَّد أعضاء للجنة يُحال الطلب بعد موافقة المدير مباشرة، وإذا لم يُحدَّد مدير مشتريات أو مسؤول صرف ينفّذه مدير النظام.</div>' +
                 '<div class="row">' + pick('members', '<i class="fa fa-users"></i> أعضاء اللجنة', 'يوافق كل عضو على الطلب أو يرفضه، ولا يُحال الطلب للتنفيذ إلا بعد موافقة الجميع.') +
                 pick('purchase_exec', '<i class="fa fa-shopping-cart"></i> مدير المشتريات', 'يشتري الأصناف بعد موافقة اللجنة ويسجّل «تم الشراء».') +
                 pick('expense_exec', '<i class="fa fa-money"></i> صرف المصروفات', 'مثل الحسابات: يصرف المبلغ لصاحب الطلب بعد موافقة اللجنة ويسجّل «تم الصرف».') + '</div>');

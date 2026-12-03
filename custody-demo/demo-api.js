@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v38';
+    var KEY = 'custody-demo-v39';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -12,12 +12,11 @@
     var CONDITIONS = ['جديد', 'جيد', 'مستعمل', 'يحتاج صيانة', 'تالف'];
     // نفس ROLES و PERMS و SECTIONS في lib.php
     // أنواع الحسابات (نفس ROLES في lib.php): الـ HR والمدير التنفيذي ليهم كل الصلاحيات، والمستخدم صلاحياته بالقطعة
-    var ROLES = { admin: 'HR (كل الصلاحيات)', ceo: 'المدير التنفيذي (كل الصلاحيات)', user: 'مستخدم (صلاحيات محددة)' };
-    function isSuper(role) { return role === 'admin' || role === 'ceo'; }
+    var ROLES = { admin: 'مدير النظام (كل الصلاحيات)', user: 'مستخدم' };
+    function isSuper(role) { return role === 'admin'; }
     var ROLE_DESC = {
         admin: 'يرى ويعمل كل شيء في النظام: الأصول، والـ HR، والمشتريات والمصروفات، والمستخدمين، والإعدادات',
-        ceo: 'نفس صلاحيات الـ HR: يرى ويعمل كل شيء في النظام',
-        user: 'الصلاحيات اللي تتحدد له من صفحة المستخدمين'
+        user: 'الصلاحيات اللي تتحدد له من وظائفه وصلاحياته في صفحة المستخدمين'
     };
     var PERMS = {
         system: { section: 'system', label: 'الدخول على نظام الأصول (لوحة المتابعة، الأصول، الأصناف) — مشاهدة' },
@@ -91,7 +90,7 @@
                     { key: 'material', label: 'الخامة', options: ['خشب', 'معدن', 'جلد', 'قماش', 'بلاستيك'] }, { key: 'color', label: 'اللون' }],
                 summary: ['material', 'color'], columns: ['piece', 'material'], filters: ['piece'] } }]) };
         db.users.push({ id: 1, username: 'youssef', name: 'يوسف', role: 'admin', active: 1, must_change: 0, last_login: now(), created_at: now(), password: 'admin123' });
-        db.users.push({ id: 4, username: 'nermeen', name: 'نرمين', role: 'admin', employee_id: 9, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hrm12345' });
+        db.users.push({ id: 4, username: 'nermeen', name: 'نرمين', role: 'user', titles: [9], perms: ['system', 'team', 'edit', 'delete', 'excel', 'users', 'log', 'settings', 'maint', 'self', 'hr_view', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export'], employee_id: 9, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hrm12345' });
         // الـ IT: بيسلّم العهد ويرفع الإقرارات ويتابع الصيانة
         db.users.push({ id: 2, username: 'store', name: 'مسؤول العهد', role: 'user', perms: ['system', 'edit', 'excel'], titles: [4], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'store1234' });
         db.users.push({ id: 5, username: 'it', name: 'مسؤول IT', role: 'user', perms: ['system', 'edit', 'maint'], titles: [2], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'it123456' });
@@ -114,7 +113,8 @@
         db.users.forEach(function (u) { u.email = u.role === 'admin' && u.id === 1 ? '' : u.username + '@handinhand-eg.com'; });
         // الوظائف: قوالب صلاحيات (نفس seed_job_titles في lib.php)
         db.titles = [['مدير', ['team', 'hr_view', 'self']], ['IT', ['system', 'edit', 'maint', 'self']], ['موظف', ['self']], ['مسؤول عهد', ['system', 'edit', 'excel']], ['مشاهدة الأصول', ['system']],
-            ['أخصائي موارد بشرية', ['hr_view', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export']], ['مسؤول المستخدمين', ['users', 'log']], ['مسؤول إعدادات الأصناف', ['system', 'settings']]]
+            ['أخصائي موارد بشرية', ['hr_view', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export']], ['مسؤول المستخدمين', ['users', 'log']], ['مسؤول إعدادات الأصناف', ['system', 'settings']],
+            ['HR', ['system', 'team', 'edit', 'delete', 'excel', 'users', 'log', 'settings', 'maint', 'self', 'hr_view', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export']]]
             .map(function (t, i) { return { id: i + 1, name: t[0], perms: t[1] }; });
         db.seq.titles = db.titles.length;
         db.maint = []; db.seq.maint = 0;
@@ -1795,7 +1795,7 @@
         'employees.save': 'hr_place', 'items.save': 'edit', 'custody.assign': 'edit', 'custody.return': 'edit', 'custody.transfer': 'edit',
         'hr.org': 'hr_view', 'hr.dept_save': 'hr_structure', 'hr.dept_delete': 'hr_structure', 'hr.place': 'hr_place', 'hr.rates_save': 'hr_settings', 'hr.hire': 'hr_hire', 'hr.position_save': 'hr_hire', 'hr.reasons_save': 'hr_leave', 'hr.position_delete': 'hr_hire',
         'hr.leave_start': 'hr_leave', 'hr.leave_cancel': 'hr_leave', 'hr.offboard_check': 'hr_leave', 'hr.certify': 'hr_leave',
-        'pr.list': 'buy', 'pr.get': 'buy', 'pr.save': 'buy', 'pr.action': 'buy', 'fin.settings': 'admin', 'fin.settings_save': 'admin',
+        'pr.list': 'buy', 'pr.get': 'buy', 'pr.save': 'buy', 'pr.action': 'buy', 'fin.settings': 'users', 'fin.settings_save': 'users',
         'hr.profile': 'hr_view', 'hr.user_options': 'hr_view', 'hr.link_user': 'hr_place', 'hr.contract_save': 'hr_docs', 'hr.contract_delete': 'hr_docs', 'hr.doc_upload': 'hr_docs', 'hr.doc_delete': 'hr_docs', 'handovers.paper_upload': 'edit' };
     function need(action) {
         if (PUBLIC[action]) return;

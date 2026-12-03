@@ -17,20 +17,18 @@ const ITEM_STATUSES = [ST_STORE, ST_SIGN, ST_SERVICE, ST_MAINT, ST_SCRAP, ST_LOS
 const ASSIGNED_STATUSES = [ST_SIGN, ST_SERVICE, ST_MAINT];       // الصنف في عهدة موظف، وبيتغير بالمرتجع بس
 const MANUAL_STATUSES = [ST_STORE, ST_SCRAP, ST_LOST];  // اللي بيتختار بإيدك للصنف اللي مش في عهدة حد، ووقت المرتجع
 const ITEM_CONDITIONS = ['جديد', 'جيد', 'مستعمل', 'يحتاج صيانة', 'تالف'];
-// أنواع الحسابات:
-// admin = الـ HR، و ceo = المدير التنفيذي: الاتنين ليهم كل الصلاحيات (ومنها إضافة المستخدمين)
-// user = مستخدم: صلاحياته بتتحدد واحدة واحدة من صفحة المستخدمين (أو من «الوظائف والصلاحيات» كقالب جاهز)
+// admin = مدير النظام: كل الصلاحيات دايمًا (لإدارة السيستم نفسه)
+// user = مستخدم: صلاحياته بتتحدد من وظائفه وصلاحياته في صفحة المستخدمين (الوظيفة قالب صلاحيات من «الوظائف والصلاحيات»)
 // (أعضاء لجنة المشتريات والمصروفات ومسؤولي الشراء والصرف بيتحددوا بالاسم من «إعدادات اللجنة»)
-const ROLES = ['admin' => 'HR (كل الصلاحيات)', 'ceo' => 'المدير التنفيذي (كل الصلاحيات)', 'user' => 'مستخدم (صلاحيات محددة)'];
-// الأنواع اللي ليها كل الصلاحيات
+const ROLES = ['admin' => 'مدير النظام (كل الصلاحيات)', 'user' => 'مستخدم'];
+// مدير النظام بس اللي ليه كل الصلاحيات
 function is_super_role($role)
 {
-    return $role === 'admin' || $role === 'ceo';
+    return $role === 'admin';
 }
 const ROLE_DESC = [
     'admin' => 'يرى ويعمل كل شيء في النظام: الأصول، والـ HR، والمشتريات والمصروفات، والمستخدمين، والإعدادات',
-    'ceo' => 'نفس صلاحيات الـ HR: يرى ويعمل كل شيء في النظام',
-    'user' => 'الصلاحيات اللي تتحدد له من صفحة المستخدمين',
+    'user' => 'الصلاحيات اللي تتحدد له من وظائفه وصلاحياته في صفحة المستخدمين',
 ];
 // الصلاحيات، متقسمة على الأقسام اللي بتظهر في الشاشة الرئيسية بعد الدخول
 const PERMS = [
@@ -124,7 +122,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 28;
+const SCHEMA_VERSION = 29;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -439,6 +437,25 @@ function install_schema(PDO $pdo, $driver)
                 $st->execute([$role]);
                 foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $u) {
                     $p = $u['employee_id'] ? $perms : array_values(array_diff($perms, ['self']));
+                    $pdo->prepare("UPDATE users SET role = 'user', perms = ?, titles = ? WHERE id = ?")->execute([json_encode($p), json_encode([(int)$tid]), $u['id']]);
+                }
+            }
+        }
+        if ($v < 29) {
+            // الإصدار 29: مفيش نوع «المدير التنفيذي (كل الصلاحيات)». حساباته بتتحول لمستخدم بكل الصلاحيات
+            // من خلال وظيفة «المدير التنفيذي» (وتقدر تعدّل صلاحياتها من «الوظائف والصلاحيات»)
+            $all = array_values(array_diff(array_keys(PERMS), ['buy']));
+            $st = $pdo->query("SELECT id, employee_id FROM users WHERE role = 'ceo'")->fetchAll(PDO::FETCH_ASSOC);
+            if ($st) {
+                $tid = $pdo->prepare('SELECT id FROM job_titles WHERE name = ?');
+                $tid->execute(['المدير التنفيذي']);
+                $tid = $tid->fetchColumn();
+                if (!$tid) {
+                    $pdo->prepare('INSERT INTO job_titles (name, perms, sort, created_at) VALUES (?, ?, ?, ?)')->execute(['المدير التنفيذي', json_encode($all), 1, date('Y-m-d H:i:s')]);
+                    $tid = $pdo->lastInsertId();
+                }
+                foreach ($st as $u) {
+                    $p = $u['employee_id'] ? $all : array_values(array_diff($all, ['self']));
                     $pdo->prepare("UPDATE users SET role = 'user', perms = ?, titles = ? WHERE id = ?")->execute([json_encode($p), json_encode([(int)$tid]), $u['id']]);
                 }
             }
@@ -791,7 +808,7 @@ function impersonator()
     start_session();
     $admin = null;
     if (!empty($_SESSION['imp_admin'])) {
-        $admin = q_one("SELECT id, username, name FROM users WHERE id = ? AND active = 1 AND role IN ('admin', 'ceo')", [$_SESSION['imp_admin']]);
+        $admin = q_one("SELECT id, username, name FROM users WHERE id = ? AND active = 1 AND role = 'admin'", [$_SESSION['imp_admin']]);
         if (!$admin) {
             end_session('disabled');
             current_user(true);
