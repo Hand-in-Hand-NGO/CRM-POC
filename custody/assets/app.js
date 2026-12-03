@@ -1809,6 +1809,15 @@
             var permOpts = Object.keys(S.meta.perms).map(function (k) { return { value: k, text: permFull(k) }; });
             $c.html('<div class="cms-box"><div class="cms-box-head"><i class="fa fa-users"></i> المستخدمين</div><div class="cms-box-body">' +
                 '<div class="cms-panel cms-add" data-uact="add"><i class="fa fa-user-plus"></i> إضافة مستخدم</div>' +
+                // الوظائف والصلاحيات من نفس الصفحة: الوظيفة اللي بتتضاف هنا بتظهر على طول في نموذج المستخدم
+                (has('title_save') || has('pg_titles') ? '<div class="cms-panel cms-titles-panel" data-uact="titles"><i class="fa fa-id-card-o"></i> الوظائف والصلاحيات <small>(' + (S.titles || []).length + ' وظيفة)</small></div>' +
+                    '<div class="cms-titles-body"' + (S.usersTitlesOpen ? '' : ' style="display:none"') + '>' +
+                    (has('title_save') ? '<button type="button" class="btn btn-success btn-sm btn-action" data-uact="addtitle"><i class="fa fa-plus"></i> إضافة وظيفة بصلاحياتها</button>' : '') +
+                    '<div class="cms-title-chips">' + ((S.titles || []).length ? S.titles.map(function (t) {
+                        return '<span class="cms-title-chip"' + (has('title_save') ? ' data-uact="edittitle" data-tid="' + t.id + '" title="تعديل صلاحيات الوظيفة"' : '') + '><b>' + esc(t.name) + '</b> <small>' + permCount(t.perms.length) + ' · ' + t.users_count + ' مستخدم</small>' +
+                            (has('title_save') ? ' <i class="fa fa-pencil"></i>' : '') + '</span>';
+                    }).join('') : '<span class="info-label">لا توجد وظائف بعد</span>') + '</div>' +
+                    '<small class="info-label">عند إضافة مستخدم أو تعديله، علّم على الوظيفة فتُحدَّد صلاحياتها تلقائيًا.</small></div>' : '') +
                 '<div class="cms-panel cms-search" data-uact="search"><i class="fa fa-search"></i> البحث</div>' +
                 '<div class="cms-search-body"' + (S.usersSearchOpen ? '' : ' style="display:none"') + '><div class="row">' +
                 fg(3, 'اسم المستخدم أو البريد الإلكتروني', '<input class="form-control" id="uq" dir="ltr" value="' + esc(U.f.q) + '">') + fg(3, 'الاسم بالكامل', '<input class="form-control" id="uname" value="' + esc(U.f.name) + '">') +
@@ -1827,6 +1836,9 @@
             var act = $(this).data('uact'), u = U.rows.filter(function (x) { return x.id === +$(this).data('id'); }, this)[0];
             if (act === 'add') return userForm();
             if (act === 'search') { S.usersSearchOpen = !S.usersSearchOpen; $c.find('.cms-search-body').slideToggle(150); return; }
+            if (act === 'titles') { S.usersTitlesOpen = !S.usersTitlesOpen; $c.find('.cms-titles-body').slideToggle(150); return; }
+            if (act === 'addtitle') { S.usersTitlesOpen = true; return titleForm(); }
+            if (act === 'edittitle') { var t = (S.titles || []).filter(function (x) { return x.id === +$(this).data('tid'); }, this)[0]; if (t) titleForm(t); return; }
             if (act === 'excel') return downloadExport('users', {});
             if (act === 'print') {
                 var $t = $c.find('#usersTable').clone();

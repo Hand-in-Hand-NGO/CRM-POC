@@ -655,3 +655,13 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .sbar-extra { color: #5b6573; margin-right: auto; }
 .perm-sub { grid-column: 1 / -1; font-weight: 700; color: #5b6573; font-size: 12px; margin: 6px 0 2px; border-bottom: 1px dashed #e1e5ea; padding-bottom: 3px; }
 .perm-sub .fa { color: #8a94a3; margin-left: 4px; }
+/* الوظائف والصلاحيات في صفحة المستخدمين */
+.cms-titles-panel { background: #fcf8e3; color: #8a6d3b; border: 1px solid #faebcc; }
+.cms-titles-panel small { opacity: .8; font-size: 12px; }
+.cms-titles-body { border: 1px solid #faebcc; border-top: 0; padding: 12px; margin: -6px 0 8px; background: #fffdf5; }
+.cms-title-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 8px; }
+.cms-title-chip { border: 1px solid #e3d9b8; background: #fff; border-radius: 16px; padding: 4px 12px; font-size: 13px; }
+.cms-title-chip[data-uact] { cursor: pointer; }
+.cms-title-chip[data-uact]:hover { border-color: #c9a227; background: #fffbea; }
+.cms-title-chip small { color: #8a94a3; }
+.cms-title-chip .fa { color: #c9a227; font-size: 11px; }
