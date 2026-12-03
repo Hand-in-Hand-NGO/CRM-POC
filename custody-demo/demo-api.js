@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v40';
+    var KEY = 'custody-demo-v41';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -39,8 +39,7 @@
         maint_handle: { section: 'system', kind: 'action', label: 'الرد على طلب الصيانة وإنهاؤه' },
         excel_export: { section: 'system', kind: 'action', label: 'تصدير Excel' },
         excel_import: { section: 'system', kind: 'action', label: 'استيراد Excel' },
-        pg_purchases: { section: 'finance', kind: 'page', label: 'طلبات الشراء' },
-        pg_expenses: { section: 'finance', kind: 'page', label: 'استرداد المصروفات' },
+        pg_purchases: { section: 'finance', kind: 'page', label: 'الطلبات (شراء، استرداد، صيانة)' },
         pg_committee: { section: 'finance', kind: 'page', label: 'اللجنة' },
         pr_add: { section: 'finance', kind: 'action', label: 'تقديم طلب شراء' },
         ec_add: { section: 'finance', kind: 'action', label: 'تقديم استرداد مصروفات' },
@@ -92,8 +91,8 @@
     }
     var ASSETS_READ = ['pg_dashboard', 'pg_assets', 'pg_maint', 'pg_data', 'handover', 'ret', 'transfer', 'item_add', 'item_edit'];
     var HR_PAGES = ['pg_hrorg', 'pg_hrhire', 'pg_hrpositions', 'pg_hrleave', 'pg_hrsetup'];
-    var FIN_PAGES = ['pg_purchases', 'pg_expenses', 'pg_committee'];
-    var BASIC_PERMS = ['pg_mycustody', 'maint_request', 'pg_purchases', 'pg_expenses', 'pr_add', 'ec_add'];
+    var FIN_PAGES = ['pg_purchases', 'pg_committee'];
+    var BASIC_PERMS = ['pg_mycustody', 'maint_request', 'pg_purchases', 'pr_add', 'ec_add'];
     var TERMS_OUT = 'أقر أنا الموقع أدناه بأنني استلمت العهدة الموضحة بهذا السند بحالة جيدة وصالحة للاستخدام، وأتعهد بالمحافظة عليها واستخدامها في أغراض العمل فقط، وعدم التصرف فيها بالبيع أو الإعارة، وردها عند طلبها أو عند انتهاء علاقتي بالعمل، وأتحمل قيمتها في حالة فقدها أو تلفها نتيجة الإهمال.';
     var TERMS_IN = 'تم استلام العهدة الموضحة بهذا السند من الموظف بالحالة المذكورة قرين كل صنف.';
 
@@ -143,7 +142,7 @@
         db.seq.users = 15;
         db.users.forEach(function (u) { u.email = u.role === 'admin' && u.id === 1 ? '' : u.username + '@handinhand-eg.com'; });
         // الوظائف: قوالب صلاحيات (نفس seed_job_titles في lib.php)
-        var base = ['pg_purchases', 'pg_expenses', 'pr_add', 'ec_add'], mine = ['pg_mycustody', 'maint_request'];
+        var base = ['pg_purchases', 'pr_add', 'ec_add', 'maint_request'], mine = ['pg_mycustody', 'maint_request'];
         var assetsWork = ['pg_dashboard', 'pg_assets', 'assets_all', 'item_add', 'item_edit', 'handover', 'ret', 'transfer', 'ack_upload', 'item_status', 'excel_export'];
         db.titles = [['مدير', base.concat(mine, ['pg_assets', 'pg_hrorg', 'fin_approve'])],
             ['IT', base.concat(mine, assetsWork, ['pg_maint', 'maint_handle'])],
@@ -1826,7 +1825,7 @@
         'sync.version': 'login', 'auth.change_password': 'login', 'auth.impersonate': 'admin', 'export': 'login', 'items.save': ['item_add', 'item_edit'],
         'items.restore': 'item_restore', 'items.set_status': 'item_status', 'items.delete': 'item_delete',
         'custody.assign': 'handover', 'custody.return': 'ret', 'custody.transfer': 'transfer', 'handovers.paper_upload': 'ack_upload',
-        'my.custody': 'pg_mycustody', 'my.maintenance_add': 'maint_request', 'maint.list': 'pg_maint', 'maint.update': 'maint_handle',
+        'my.custody': ['pg_mycustody', 'maint_request'], 'my.maintenance_add': 'maint_request', 'maint.list': 'pg_maint', 'maint.update': 'maint_handle',
         'users.employee_options': 'user_save', 'users.list': 'pg_users', 'titles.list': ['pg_titles', 'pg_users'], 'titles.save': 'title_save', 'titles.delete': 'title_save',
         'users.save': 'user_save', 'users.set_active': 'user_active', 'users.delete': 'user_delete', 'log.list': 'pg_log',
         'types.list': 'pg_types', 'types.save': 'pg_types', 'types.delete': 'pg_types', 'types.reorder': 'pg_types',

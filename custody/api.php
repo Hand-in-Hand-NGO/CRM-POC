@@ -48,7 +48,7 @@ function in_date($key, $default = null)
 
 // لازم يكون عنده صلاحية واحدة على الأقل من دول
 // صلاحيات بسيطة يقدر أي حد بيدير المستخدمين يدّيها حتى لو مش معاه
-const BASIC_PERMS = ['pg_mycustody', 'maint_request', 'pg_purchases', 'pg_expenses', 'pr_add', 'ec_add'];
+const BASIC_PERMS = ['pg_mycustody', 'maint_request', 'pg_purchases', 'pr_add', 'ec_add'];
 
 function need_any(array $perms)
 {

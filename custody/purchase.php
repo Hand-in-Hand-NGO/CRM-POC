@@ -7,7 +7,7 @@
 
 const PR_KINDS = ['purchase' => 'طلب شراء', 'expense' => 'استرداد مصروفات'];
 // صفحات النظام (أي واحدة منهم بتسمح بقراءة الطلبات اللي في نطاقه)
-const FIN_PAGES = ['pg_purchases', 'pg_expenses', 'pg_committee'];
+const FIN_PAGES = ['pg_purchases', 'pg_committee'];
 const PR_STATUSES = [
     'manager' => 'بانتظار موافقة المدير',
     'committee' => 'بانتظار موافقة اللجنة',

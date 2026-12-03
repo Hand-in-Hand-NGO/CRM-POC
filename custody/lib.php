@@ -56,8 +56,7 @@ const PERMS = [
     'excel_export' => ['section' => 'system', 'kind' => 'action', 'label' => 'تصدير Excel'],
     'excel_import' => ['section' => 'system', 'kind' => 'action', 'label' => 'استيراد Excel'],
     // ---- المشتريات والمصروفات
-    'pg_purchases' => ['section' => 'finance', 'kind' => 'page', 'label' => 'طلبات الشراء'],
-    'pg_expenses' => ['section' => 'finance', 'kind' => 'page', 'label' => 'استرداد المصروفات'],
+    'pg_purchases' => ['section' => 'finance', 'kind' => 'page', 'label' => 'الطلبات (شراء، استرداد، صيانة)'],
     'pg_committee' => ['section' => 'finance', 'kind' => 'page', 'label' => 'اللجنة'],
     'pr_add' => ['section' => 'finance', 'kind' => 'action', 'label' => 'تقديم طلب شراء'],
     'ec_add' => ['section' => 'finance', 'kind' => 'action', 'label' => 'تقديم استرداد مصروفات'],
@@ -113,7 +112,7 @@ const LEGACY_PERMS = [
     'hr_salary' => ['hr_salary'],
     'hr_settings' => ['hr_settings', 'pg_hrsetup'],
     // طلبات الشراء كانت مفتوحة للكل
-    'buy' => ['pg_purchases', 'pg_expenses', 'pr_add', 'ec_add', 'fin_approve'],
+    'buy' => ['pg_purchases', 'pr_add', 'ec_add', 'fin_approve'],
 ];
 function legacy_to_perms(array $old)
 {
@@ -192,7 +191,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 30;
+const SCHEMA_VERSION = 31;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -559,6 +558,16 @@ function install_schema(PDO $pdo, $driver)
             $grant($fc['members'] ?? [], ['fin_vote', 'fin_all', 'pg_committee']);
             $grant($fc['purchase_exec'] ?? [], ['pr_done', 'fin_all']);
             $grant($fc['expense_exec'] ?? [], ['ec_done', 'fin_all']);
+        }
+        if ($v < 31) {
+            // الإصدار 31: صفحة «استرداد المصروفات» اتدمجت في صفحة «الطلبات»، فاللي كان بيشوفها بيشوف «الطلبات»
+            foreach (['users', 'job_titles'] as $tb) {
+                foreach ($pdo->query("SELECT id, perms FROM $tb WHERE perms LIKE '%pg_expenses%'")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                    $p = json_decode((string)$r['perms'], true) ?: [];
+                    $p = array_values(array_unique(array_merge(array_diff($p, ['pg_expenses']), ['pg_purchases'])));
+                    $pdo->prepare("UPDATE $tb SET perms = ? WHERE id = ?")->execute([json_encode($p), $r['id']]);
+                }
+            }
         }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;
@@ -973,7 +982,7 @@ function seed_job_titles(PDO $pdo)
     }
     $st = $pdo->prepare('INSERT INTO job_titles (name, perms, sort, created_at) VALUES (?, ?, ?, ?)');
     $i = 0;
-    $base = ['pg_purchases', 'pg_expenses', 'pr_add', 'ec_add'];
+    $base = ['pg_purchases', 'pr_add', 'ec_add', 'maint_request'];
     foreach ([
         'موظف' => array_merge($base, ['pg_mycustody', 'maint_request']),
         'مدير' => array_merge($base, ['pg_mycustody', 'maint_request', 'pg_assets', 'pg_hrorg', 'fin_approve']),

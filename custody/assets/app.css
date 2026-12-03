@@ -665,3 +665,12 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .cms-title-chip[data-uact]:hover { border-color: #c9a227; background: #fffbea; }
 .cms-title-chip small { color: #8a94a3; }
 .cms-title-chip .fa { color: #c9a227; font-size: 11px; }
+/* صفحة الطلبات: كروت تقديم الطلب وتبويبات الأنواع */
+.req-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.req-card { display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; border-radius: 12px; background: #fff; border: 1px solid var(--vs-border, #e2e5ea); border-top: 4px solid var(--rc); color: var(--vs-text, #1d2733); text-decoration: none !important; transition: transform .15s, box-shadow .15s; }
+.req-card:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,.08); color: var(--vs-text, #1d2733); }
+.req-card .fa { font-size: 26px; color: var(--rc); }
+.req-card b { font-size: 16px; }
+.req-card small { color: #6b7685; font-size: 12px; }
+.req-card.rc-maint { --rc: #f39c12; } .req-card.rc-pr { --rc: #0093e9; } .req-card.rc-ec { --rc: #2fa84f; }
+.req-tabs { margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px; }

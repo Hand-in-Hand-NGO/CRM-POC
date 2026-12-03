@@ -86,7 +86,7 @@
     // كل صفحة تابعة لأنهي نظام، وبتظهر بصلاحية «الصفحة» بتاعتها
     var VIEW_ACCESS = { dashboard: ['system', 'pg_dashboard'], custody: ['system', 'pg_assets'], mycustody: ['system', 'pg_mycustody'], maintenance: ['system', 'pg_maint'],
         data: ['system', 'pg_data'], types: ['system', 'pg_types'],
-        purchases: ['finance', 'pg_purchases'], expenses: ['finance', 'pg_expenses'], fincommittee: ['finance', 'pg_committee'],
+        purchases: ['finance', 'pg_purchases'], expenses: ['finance', 'pg_purchases'], fincommittee: ['finance', 'pg_committee'],
         hrorg: ['hr', 'pg_hrorg'], hrhire: ['hr', 'pg_hrhire'], hrpositions: ['hr', 'pg_hrpositions'], hrleave: ['hr', 'pg_hrleave'], hrsetup: ['hr', 'pg_hrsetup'],
         hrprofile: ['hr', ['pg_hrorg', 'pg_hrhire', 'pg_hrpositions', 'pg_hrleave', 'pg_hrsetup']],
         users: ['users', 'pg_users'], titles: ['users', 'pg_titles'], log: ['users', 'pg_log'] };
@@ -2142,7 +2142,7 @@
     // مقدم الطلب ← مديره المباشر ← اللجنة (كل الأعضاء يوافقوا) ← التنفيذ (المشتريات) أو الصرف (الحسابات)
     var KIND = {
         purchase: { title: 'طلب شراء', list: 'طلبات الشراء', icon: 'fa-shopping-cart', exec: 'الشراء (مدير المشتريات)', done: 'تم الشراء', doneMsg: 'سُجِّل أن الأصناف اشتُريت', view: 'purchases' },
-        expense: { title: 'استرداد مصروفات', list: 'استرداد المصروفات', icon: 'fa-money', exec: 'الصرف', done: 'تم الصرف', doneMsg: 'سُجِّل صرف المبلغ', view: 'expenses' }
+        expense: { title: 'استرداد مصروفات', list: 'استرداد المصروفات', icon: 'fa-money', exec: 'الصرف', done: 'تم الصرف', doneMsg: 'سُجِّل صرف المبلغ', view: 'purchases' }
     };
     function prLabel(st, txt) {
         var cls = { manager: 'warning', committee: 'info', exec: 'primary', done: 'success', rejected: 'danger', cancelled: 'default' }[st] || 'default';
@@ -2178,8 +2178,7 @@
         api('pr.list', { status: 'open' }, 'GET', true).then(function (l) {
             var n = function (f) { return l.filter(f).length; };
             var set = function (cls, c) { $('.' + cls).text(c || '').toggle(!!c); };
-            set('pr-badge', n(function (r) { return r.kind === 'purchase' && (r.can_approve || r.can_execute); }));
-            set('ec-badge', n(function (r) { return r.kind === 'expense' && (r.can_approve || r.can_execute); }));
+            set('pr-badge', n(function (r) { return r.can_approve || r.can_execute; }));
             set('prc-badge', n(function (r) { return r.can_vote; }));
         });
     }
@@ -2327,8 +2326,8 @@
         var K = KIND[kind], fin = S.meta.fin || {};
         var wide = isAdmin() || has('fin_all') || has('fin_approve') || fin.member || fin.exec_purchase || fin.exec_expense;
         current = listView({
-            title: K.list, icon: K.icon, action: 'pr.list',
-            actions: has(kind === 'expense' ? 'ec_add' : 'pr_add') ? '<button class="btn btn-success btn-action" id="prNew"><i class="fa fa-plus"></i> ' + K.title + ' جديد</button>' : '',
+            title: 'الطلبات', icon: 'fa-inbox', action: 'pr.list',
+            before: reqHeader(kind),
             filters:
                 '<input type="hidden" name="kind" value="' + kind + '">' + prStatusToggle(kind) +
                 (wide ? fToggle('mine', 'الطلبات', [['', 'الكل', 'all'], ['appr', 'بانتظار إجراء مني', 'off'], ['1', 'طلباتي أنا', 'on']], '') : ''),
@@ -2352,9 +2351,8 @@
                 });
             },
             init: function ($c) {
-                $c.on('click', '#prNew', function () { prForm({ kind: kind }); });
                 // شريط واضح فوق لو فيه طلبات مستنية إجراء من المستخدم (موافقة، أو صوت في اللجنة، أو شراء / صرف)
-                $c.find('.page-head').after('<div class="pr-todo"></div>');
+                $c.find('.req-tabs').after('<div class="pr-todo"></div>');
                 $c.on('click', '#prTodo', function () {
                     S.preset = { view: K.view, values: { mine: 'appr', status: '' } };
                     prListView(kind);
@@ -2363,8 +2361,74 @@
         });
         prBadgeRefresh();
     }
-    views.purchases = function () { prListView('purchase'); };
-    views.expenses = function () { prListView('expense'); };
+    // «الطلبات»: كروت لتقديم طلب صيانة (يروح للـ IT على طول) أو طلب شراء أو استرداد مصروفات (يروحوا للمدير ثم اللجنة)،
+    // وتحتها تبويب لكل نوع فيه طلبات المستخدم (والمدير طلبات اللي تحته، واللي معاه «مشاهدة كل الطلبات» الكل)
+    function canMaintReq() { return has('maint_request') && !!S.user.employee_id; }
+    function reqHeader(active) {
+        var card = function (k, icon, title, sub, cls) {
+            return '<a href="#" class="req-card ' + cls + '" data-req-new="' + k + '"><i class="fa ' + icon + '"></i><b>' + title + '</b><small>' + sub + '</small></a>';
+        };
+        var cards = (canMaintReq() ? card('maint', 'fa-wrench', 'طلب صيانة', 'لجهاز في عهدتك — يصل إلى الـ IT مباشرة', 'rc-maint') : '') +
+            (has('pr_add') ? card('purchase', 'fa-shopping-cart', 'طلب شراء', 'يوافق عليه مديرك، ثم اللجنة، ثم يشتريه مدير المشتريات', 'rc-pr') : '') +
+            (has('ec_add') ? card('expense', 'fa-money', 'طلب استرداد مصروفات', 'دفعت مبلغًا للعمل وتريد استرداده: مديرك، ثم اللجنة، ثم الصرف', 'rc-ec') : '');
+        var tabs = [['purchase', 'fa-shopping-cart', 'طلبات الشراء'], ['expense', 'fa-money', 'استرداد المصروفات']].concat(canMaintReq() ? [['maint', 'fa-wrench', 'طلبات الصيانة']] : []);
+        return (cards ? '<div class="req-cards">' + cards + '</div>' : '') +
+            '<div class="req-tabs">' + tabs.map(function (t) { return '<button type="button" class="btn btn-' + (t[0] === active ? 'primary' : 'default') + ' btn-action" data-req-tab="' + t[0] + '"><i class="fa ' + t[1] + '"></i> ' + t[2] + '</button>'; }).join(' ') + '</div>';
+    }
+    // تبويب طلبات الصيانة: طلبات الموظف نفسه وحالتها (بتتابعها الـ IT من «طلبات الصيانة» في نظام الأصول)
+    function reqMaintView() {
+        current = { reload: reqMaintView };
+        var $c = $('#content').html('<div class="page-head"><h3><i class="fa fa-inbox"></i> الطلبات</h3></div>' + reqHeader('maint') + '<div class="box box-table"><div class="empty"><i class="fa fa-spinner fa-spin"></i></div></div>');
+        api('my.custody', null, 'GET').then(function (d) {
+            S.myCustody = d;
+            var rows = d.requests || [];
+            $c.find('.box-table').html('<div class="table-toolbar"><span class="records">عدد السجلات: ' + rows.length + '</span></div>' +
+                (rows.length ? '<div class="table-scroll"><table class="table table-bordered data-table"><thead><tr><th>تاريخ الطلب</th><th>الصنف</th><th>المشكلة</th><th>رد الـ IT</th><th>مدة الصيانة المتوقعة</th><th>الحالة</th></tr></thead><tbody>' +
+                    rows.map(function (r) {
+                        return '<tr><td class="nowrap">' + maintDateCell(r) + '</td><td>' + esc(r.item_name) + '<br><small class="info-label" dir="ltr">' + esc(r.code) + '</small></td><td class="details-cell">' + esc(r.problem) +
+                            '</td><td class="details-cell">' + maintReplyCell(r) + '</td><td class="nowrap">' + maintPlanCell(r) + '</td><td>' + maintLabel(r.status, r.status_label) + '</td></tr>';
+                    }).join('') + '</tbody></table></div>' : '<div class="empty">لا توجد طلبات صيانة بعد</div>'));
+        });
+    }
+    // نموذج طلب الصيانة: يختار جهاز من عهدته ويكتب المشكلة، والطلب بيروح للـ IT على طول
+    function maintRequestDialog(items, done) {
+        var ok = (items || []).filter(function (it) { return it.item_status === ST.service && !+it.open_requests; });
+        if (!ok.length) {
+            modal('<i class="fa fa-wrench"></i> طلب صيانة', '<div class="alert alert-info">' + ((items || []).length ? 'كل الأجهزة التي في عهدتك عليها طلب صيانة مفتوح أو بانتظار التوقيع.' : 'لا توجد أجهزة في عهدتك حاليًا.') + '</div>');
+            return;
+        }
+        var body = '<form id="maintForm"><div class="form-group"><label>الجهاز *</label><select class="form-control" name="custody_id">' + ok.map(function (it) {
+            return '<option value="' + it.id + '">' + esc(it.item_name) + ' — ' + esc(it.code) + (it.serial_no ? ' (' + esc(it.serial_no) + ')' : '') + '</option>';
+        }).join('') + '</select></div>' +
+            '<div class="form-group"><label>المشكلة *</label><textarea class="form-control" name="problem" rows="4" required minlength="5" maxlength="1000" placeholder="اكتب المشكلة بالتفصيل: ماذا يحدث، ومنذ متى"></textarea></div>' +
+            '<p class="info-label small">يصل الطلب إلى قسم الـ IT مباشرة (لا يحتاج إلى موافقة المدير)، وتتابع رد الـ IT ومدة الصيانة من تبويب «طلبات الصيانة».</p></form>';
+        var $m = modal('<i class="fa fa-wrench"></i> طلب صيانة', body, '<button class="btn btn-danger btn-action" id="btnSave"><i class="fa fa-paper-plane"></i> إرسال إلى الـ IT</button><button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>');
+        $m.find('#btnSave').on('click', function () {
+            var $f = $m.find('#maintForm');
+            if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
+            var v = formData($f), $b = $(this).prop('disabled', true);
+            api('my.maintenance_add', { custody_id: v.custody_id, problem: v.problem }).then(function () {
+                $m.modal('hide'); toast('أُرسل طلب الصيانة إلى الـ IT'); if (done) done();
+            }).always(function () { $b.prop('disabled', false); });
+        });
+    }
+    $(document).on('click', '[data-req-tab]', function () { S.reqTab = $(this).data('req-tab'); views.purchases(); });
+    $(document).on('click', '[data-req-new]', function (e) {
+        e.preventDefault();
+        var k = $(this).data('req-new');
+        if (k === 'maint') {
+            api('my.custody', null, 'GET').then(function (d) { maintRequestDialog(d.items, function () { S.reqTab = 'maint'; views.purchases(); }); });
+            return;
+        }
+        prForm({ kind: k, done: function () { S.reqTab = k; views.purchases(); } });
+    });
+    views.purchases = function () {
+        var t = S.reqTab || 'purchase';
+        if (t === 'maint' && canMaintReq()) return reqMaintView();
+        prListView(t === 'expense' ? 'expense' : 'purchase');
+    };
+    // رابط قديم لصفحة «استرداد المصروفات»: بقت تبويب في «الطلبات»
+    views.expenses = function () { S.reqTab = 'expense'; location.hash = 'purchases'; };
 
     // «اللجنة»: كل الطلبات (شراء ومصروفات) اللي وافق عليها المديرين ومستنية اللجنة
     views.fincommittee = function () {
