@@ -4338,7 +4338,7 @@ jQuery(function ($) {
         var max = Math.max.apply(null, list.map(tot)) || 1;
         return '<div class="sbars">' + list.map(function (r) {
             var on = r.segs.filter(function (x) { return x[0] > 0; });
-            return '<div class="sbar-row"><div class="sbar-head"><b>' + esc(r.name) + '</b><span class="sbar-total">' + tot(r) + '</span></div>' +
+            return '<div class="sbar-row"><div class="sbar-head"><b>' + esc(r.name) + '</b>' + (r.segs.length > 1 ? '<span class="sbar-total">الإجمالي ' + tot(r) + '</span>' : '') + '</div>' +
                 '<div class="sbar-track">' + on.map(function (x) {
                     return '<span style="width:' + (x[0] / max * 100) + '%;background:' + x[1] + '" title="' + esc(x[0] + ' ' + x[2]) + '">' + x[0] + '</span>';
                 }).join('') + '</div>' +
