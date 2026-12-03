@@ -943,7 +943,6 @@ function handle($action)
                 'sections' => SECTIONS,
                 'maint_statuses' => MAINT_STATUSES,
                 'pr_statuses' => PR_STATUSES,
-                'ec_statuses' => EC_STATUSES,
                 'pr_kinds' => PR_KINDS,
                 'fin_lists' => fin_lists(),
                 'fin_list_labels' => array_map(function ($d) { return $d['label']; }, FIN_LISTS),
@@ -1636,6 +1635,15 @@ function handle($action)
         case 'fin.settings_save':
             return fin_lists_save();
 
+        case 'fin.settings':
+            return fin_settings();
+
+        case 'maint.review_list':
+            return maint_review_list();
+
+        case 'maint.review':
+            return maint_review();
+
 
         case 'maint.update':
             return maint_update();
@@ -1793,7 +1801,7 @@ try {
         }
     } elseif (!in_array($action, ['auth.me', 'auth.session', 'dashboard', 'lookups', 'employees.list', 'employees.get', 'items.list', 'items.get', 'items.status_counts',
         'custody.list', 'handovers.list', 'handovers.get', 'users.list', 'log.list', 'export', 'items.ref_options', 'types.list', 'my.custody', 'maint.list', 'titles.list', 'pr.list', 'pr.get', 'users.employee_options', 'hr.org', 'hr.profile', 'hr.user_options', 'hr.file', 'handovers.scan_file', 'sync.version',
-        'data.export', 'data.template', 'data.import_report'], true)) {
+        'data.export', 'data.template', 'data.import_report', 'fin.settings', 'maint.review_list'], true)) {
         fail('طريقة الطلب غير مسموحة', 405);
     }
     $result = handle($action);

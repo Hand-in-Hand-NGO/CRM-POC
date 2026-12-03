@@ -57,14 +57,10 @@ const PERMS = [
     'excel_import' => ['section' => 'system', 'kind' => 'action', 'label' => 'استيراد Excel'],
     // ---- المشتريات والمصروفات
     'pg_purchases' => ['section' => 'finance', 'kind' => 'page', 'label' => 'الطلبات (شراء، استرداد، صيانة)'],
-    'pg_committee' => ['section' => 'finance', 'kind' => 'page', 'label' => 'اللجنة'],
     'pg_finsettings' => ['section' => 'finance', 'kind' => 'page', 'label' => 'إعدادات الطلبات'],
     'pr_add' => ['section' => 'finance', 'kind' => 'action', 'label' => 'تقديم طلب شراء'],
     'ec_add' => ['section' => 'finance', 'kind' => 'action', 'label' => 'تقديم استرداد مصروفات'],
     'fin_approve' => ['section' => 'finance', 'kind' => 'action', 'label' => 'موافقة المدير المباشر'],
-    'fin_vote' => ['section' => 'finance', 'kind' => 'action', 'label' => 'التصويت في اللجنة (عضو اللجنة)'],
-    'pr_done' => ['section' => 'finance', 'kind' => 'action', 'label' => 'تم الشراء (مدير المشتريات)'],
-    'ec_done' => ['section' => 'finance', 'kind' => 'action', 'label' => 'تم الصرف'],
     'fin_all' => ['section' => 'finance', 'kind' => 'action', 'label' => 'مشاهدة كل الطلبات'],
     // ---- نظام الـ HR
     'pg_hrorg' => ['section' => 'hr', 'kind' => 'page', 'label' => 'الهيكل التنظيمي'],
@@ -142,7 +138,7 @@ function perms_available()
 const SECTIONS = ['system' => 'نظام الأصول', 'hr' => 'نظام الـ HR', 'finance' => 'المشتريات والمصروفات', 'users' => 'المستخدمين'];
 // حالات طلب الصيانة
 // حالة الطلب للمستخدم حالتين بس: «جاري الصيانة» (لسه مفتوح، سواء اتحدد العطل أو لأ) و«تمت الصيانة». والمرفوض بيتقفل باسمه
-const MAINT_STATUSES = ['new' => 'جاري الصيانة', 'in_progress' => 'جاري الصيانة', 'done' => 'تمت الصيانة', 'rejected' => 'مرفوض'];
+const MAINT_STATUSES = ['manager' => 'بانتظار موافقة المدير', 'committee' => 'بانتظار موافقة اللجنة', 'new' => 'جاري الصيانة', 'in_progress' => 'جاري الصيانة', 'done' => 'تمت الصيانة', 'rejected' => 'مرفوض'];
 
 function cfg($key)
 {
@@ -192,7 +188,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 32;
+const SCHEMA_VERSION = 33;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -574,6 +570,36 @@ function install_schema(PDO $pdo, $driver)
             // الإصدار 32: تصنيف لكل طلب (شراء / استرداد) ونوع العطل لطلب الصيانة، من قوائم «إعدادات الطلبات»
             $pdo->exec('ALTER TABLE purchase_requests ADD COLUMN category VARCHAR(100)');
             $pdo->exec('ALTER TABLE maintenance_requests ADD COLUMN category VARCHAR(100)');
+        }
+        if ($v < 33) {
+            // الإصدار 33: أعضاء اللجنة ومنفذو الطلبات بقوا بالاسم في «إعدادات الطلبات» بدل الصلاحيات.
+            // عضو واحد من اللجنة بيقرر ويسند الطلب لمنفّذ، وطلب الصيانة بقى بيعدّي على المدير واللجنة زي الشراء
+            foreach (['committee_user_id INT', 'committee_at VARCHAR(19)', 'committee_note TEXT', 'assigned_to INT'] as $c) {
+                $pdo->exec("ALTER TABLE purchase_requests ADD COLUMN $c");
+            }
+            foreach (['manager_user_id INT', 'manager_at VARCHAR(19)', 'manager_note TEXT', 'committee_user_id INT', 'committee_at VARCHAR(19)', 'committee_note TEXT', 'assigned_to INT', 'rejected_by INT', 'rejected_stage VARCHAR(16)'] as $c) {
+                $pdo->exec("ALTER TABLE maintenance_requests ADD COLUMN $c");
+            }
+            $people = ['committee' => [], 'executors' => []];
+            $old = ['fin_vote', 'pr_done', 'ec_done', 'pg_committee'];
+            foreach ($pdo->query("SELECT id, perms FROM users WHERE active = 1 AND role <> 'admin' ORDER BY id")->fetchAll(PDO::FETCH_ASSOC) as $u) {
+                $p = json_decode((string)$u['perms'], true) ?: [];
+                if (in_array('fin_vote', $p, true)) {
+                    $people['committee'][] = (int)$u['id'];
+                }
+                if (array_intersect(['pr_done', 'ec_done'], $p)) {
+                    $people['executors'][] = (int)$u['id'];
+                }
+            }
+            foreach (['users', 'job_titles'] as $tb) {
+                foreach ($pdo->query("SELECT id, perms FROM $tb")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                    $p = json_decode((string)$r['perms'], true) ?: [];
+                    if (array_intersect($old, $p)) {
+                        $pdo->prepare("UPDATE $tb SET perms = ? WHERE id = ?")->execute([json_encode(array_values(array_diff($p, $old))), $r['id']]);
+                    }
+                }
+            }
+            $pdo->prepare('INSERT INTO meta (k, v) VALUES (?, ?)')->execute(['fin_people', json_encode($people)]);
         }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;
@@ -995,9 +1021,6 @@ function seed_job_titles(PDO $pdo)
         'IT' => array_merge($base, ['pg_mycustody', 'maint_request', 'pg_dashboard', 'pg_assets', 'assets_all', 'pg_maint', 'item_add', 'item_edit', 'handover', 'ret', 'transfer', 'ack_upload', 'item_status', 'maint_handle', 'excel_export']),
         'مسؤول عهد' => array_merge($base, ['pg_dashboard', 'pg_assets', 'assets_all', 'pg_data', 'item_add', 'item_edit', 'handover', 'ret', 'transfer', 'ack_upload', 'item_status', 'excel_export', 'excel_import']),
         'أخصائي موارد بشرية' => array_merge($base, ['pg_hrorg', 'pg_hrhire', 'pg_hrpositions', 'pg_hrleave', 'pg_hrsetup', 'hr_all', 'hr_place', 'hr_hire', 'hr_position', 'hr_leave', 'hr_docs', 'hr_export']),
-        'عضو اللجنة' => array_merge($base, ['pg_committee', 'fin_vote', 'fin_all']),
-        'مدير المشتريات' => array_merge($base, ['pr_done', 'fin_all']),
-        'مسؤول الصرف' => array_merge($base, ['ec_done', 'fin_all']),
         'مسؤول المستخدمين' => array_merge($base, ['pg_users', 'pg_titles', 'pg_log', 'user_save', 'user_active', 'user_delete', 'title_save']),
     ] as $name => $perms) {
         $st->execute([$name, json_encode($perms), ++$i * 10, date('Y-m-d H:i:s')]);

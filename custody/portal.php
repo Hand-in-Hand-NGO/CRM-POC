@@ -1,6 +1,8 @@
 <?php
 // بوابة الموظف "عهدتي": الموظف بيشوف العهدة اللي معاه بس، وبيطلب صيانة لجهاز منها.
-// وطلبات الصيانة بتوصل لمسؤول العهد في صفحة "طلبات الصيانة".
+// طلب الصيانة بيعدّي على نفس دورة الطلبات: المدير المباشر ← اللجنة (عضو يوافق ويسند لمنفّذ) ← بيوصل للـ IT
+// في «طلبات الصيانة» (حالة «جاري الصيانة») والمنفّذ اللي اتسند له يقدر ينهيه.
+const MAINT_OPEN = ['manager', 'committee', 'new', 'in_progress'];
 
 // الموظف المربوط بالحساب الحالي (صفحة «عهدتي» أو «طلب صيانة» من صفحة الطلبات، والموظف نشط)
 function portal_employee()
@@ -25,9 +27,21 @@ function maint_days($from, $to)
 
 function maint_rows($where, array $params)
 {
-    return array_map(function ($r) {
+    $u = current_user();
+    $me = (int)$u['id'];
+    $super = is_super_role($u['role']);
+    $decide = fin_can_decide();
+    $mgr = can('fin_approve');
+    $handle = can('maint_handle');
+    return array_map(function ($r) use ($me, $super, $decide, $mgr, $handle) {
         $r['status_label'] = MAINT_STATUSES[$r['status']] ?? $r['status'];
-        $open = in_array($r['status'], ['new', 'in_progress'], true);
+        $open = in_array($r['status'], MAINT_OPEN, true);
+        static $emp = null;
+        $emp = $emp ?? array_column(q_all('SELECT id, name FROM employees'), 'name', 'id');
+        $r['managers'] = array_values(array_map(function ($id) use ($emp) { return $emp[$id] ?? ''; }, pr_managers_of($r['employee_id'])));
+        $r['can_approve'] = $r['status'] === 'manager' && (($mgr && pr_is_manager_of($r)) || $super);
+        $r['can_decide'] = $r['status'] === 'committee' && $decide;
+        $r['can_execute'] = in_array($r['status'], ['new', 'in_progress'], true) && ((int)$r['assigned_to'] === $me || $handle || $super);
         $r['days'] = maint_days($r['created_at'], $open || !$r['closed_at'] ? now() : $r['closed_at']);
         $r['is_open'] = $open;
         // المعاد المتوقع لانتهاء الصيانة، ومتأخر لو عدّاه والطلب لسه مفتوح
@@ -35,10 +49,12 @@ function maint_rows($where, array $params)
         $r['late'] = $open && $r['expected_end'] && today() > $r['expected_end'];
         return $r;
     }, decorate_items(q_all("SELECT m.*, i.code, i.type, i.name AS item_name, i.brand, i.model, i.serial_no, i.specs, i.linked_sim_id,
-            e.name AS employee_name, e.code AS employee_code, e.department, h.name AS handled_by_name
+            e.name AS employee_name, e.code AS employee_code, e.department, h.name AS handled_by_name,
+            mu.name AS manager_user_name, cu.name AS committee_user_name, au.name AS assigned_name, ru.name AS rejected_by_name
         FROM maintenance_requests m JOIN items i ON i.id = m.item_id JOIN employees e ON e.id = m.employee_id
-        LEFT JOIN users h ON h.id = m.handled_by
-        WHERE $where ORDER BY CASE m.status WHEN 'new' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END, m.id DESC LIMIT 1000", $params)));
+        LEFT JOIN users h ON h.id = m.handled_by LEFT JOIN users mu ON mu.id = m.manager_user_id LEFT JOIN users cu ON cu.id = m.committee_user_id
+        LEFT JOIN users au ON au.id = m.assigned_to LEFT JOIN users ru ON ru.id = m.rejected_by
+        WHERE $where ORDER BY CASE m.status WHEN 'manager' THEN 0 WHEN 'committee' THEN 0 WHEN 'new' THEN 1 WHEN 'in_progress' THEN 2 ELSE 3 END, m.id DESC LIMIT 1000", $params)));
 }
 
 // صفحة "عهدتي": بيانات الموظف، والعهدة اللي معاه دلوقتي، وطلبات الصيانة بتاعته
@@ -47,7 +63,7 @@ function my_custody()
     $e = portal_employee();
     $items = decorate_items(q_all("SELECT c.*, i.code, i.type, i.name AS item_name, i.status AS item_status, i.brand, i.model, i.serial_no, i.value, i.specs, i.linked_sim_id,
             ho.doc_no AS out_doc_no, ho.ack_at AS out_ack_at, ho.paper_signed_on AS out_paper_on,
-            (SELECT COUNT(*) FROM maintenance_requests m WHERE m.custody_id = c.id AND m.status IN ('new', 'in_progress')) AS open_requests
+            (SELECT COUNT(*) FROM maintenance_requests m WHERE m.custody_id = c.id AND m.status IN ('manager', 'committee', 'new', 'in_progress')) AS open_requests
         FROM custody c JOIN items i ON i.id = c.item_id JOIN handovers ho ON ho.id = c.out_handover_id
         WHERE c.employee_id = ? AND c.in_handover_id IS NULL ORDER BY c.assigned_at DESC, c.id DESC", [$e['id']]));
     return [
@@ -72,14 +88,16 @@ function my_maintenance_add()
     if (q_val('SELECT status FROM items WHERE id = ?', [$c['item_id']]) === ST_SIGN) {
         fail('هذا الجهاز ما زال بانتظار توقيعك على إقرار الاستلام الورقي. بعد أن يرفع مسؤول العهد الإقرار الموقّع يمكنك طلب الصيانة');
     }
-    if (q_val("SELECT COUNT(*) FROM maintenance_requests WHERE custody_id = ? AND status IN ('new', 'in_progress')", [$c['id']])) {
-        fail('يوجد طلب صيانة مفتوح لهذا الجهاز بالفعل، انتظر رد مسؤول العهد');
+    if (q_val("SELECT COUNT(*) FROM maintenance_requests WHERE custody_id = ? AND status IN ('manager', 'committee', 'new', 'in_progress')", [$c['id']])) {
+        fail('يوجد طلب صيانة مفتوح لهذا الجهاز بالفعل، تابعه من تبويب «طلبات الصيانة»');
     }
+    // بيروح لمديره المباشر، ولو مالوش مدير للجنة على طول
+    $status = pr_managers_of($e['id']) ? 'manager' : 'committee';
     $id = insert('maintenance_requests', [
         'item_id' => $c['item_id'], 'employee_id' => $e['id'], 'custody_id' => $c['id'], 'requested_by' => current_user()['id'],
-        'problem' => $problem, 'category' => in_str('category', 100) ?: null, 'status' => 'new', 'created_at' => now(),
+        'problem' => $problem, 'category' => in_str('category', 100) ?: null, 'status' => $status, 'created_at' => now(),
     ]);
-    log_activity('طلب صيانة', 'maintenance', $id, q_val('SELECT code FROM items WHERE id = ?', [$c['item_id']]) . ' — ' . $e['name']);
+    log_activity('طلب صيانة', 'maintenance', $id, q_val('SELECT code FROM items WHERE id = ?', [$c['item_id']]) . ' — ' . $e['name'] . ' — ' . MAINT_STATUSES[$status]);
     return my_custody();
 }
 
@@ -88,7 +106,8 @@ function maint_list()
 {
     need('pg_maint');
     $params = [];
-    $where = ['1=1'];
+    // الطلبات اللي لسه مستنية المدير أو اللجنة مابتظهرش للـ IT
+    $where = ["m.status NOT IN ('manager', 'committee')"];
     $st = in_str('status', 16);
     if ($st === 'open') {
         $where[] = "m.status IN ('new', 'in_progress')";
@@ -123,8 +142,11 @@ function maint_list()
 // إجراءات موظف الـ IT على الطلب: diagnose (تحديد العطل والمدة) / finish (تم إنهاء الصيانة وتسليم الجهاز) / reject (رفض)
 function maint_update()
 {
-    need('maint_handle');
     $m = q_one('SELECT * FROM maintenance_requests WHERE id = ?', [in_int('id')]);
+    // صلاحية «معالجة طلبات الصيانة»، أو المنفّذ اللي اللجنة أسندت له الطلب
+    if (!$m || (int)$m['assigned_to'] !== (int)current_user()['id']) {
+        need('maint_handle');
+    }
     if (!$m) {
         fail('الطلب غير موجود', 404);
     }
@@ -184,4 +206,102 @@ function maint_update()
         fail('إجراء غير معروف');
     }
     return ['ok' => true];
+}
+
+// «مراجعة طلبات الفريق» في تبويب الصيانة: المدير طلبات اللي تحته، واللجنة (ومشاهدة كل الطلبات) الكل، والمنفّذ اللي اتسندت له
+function maint_review_list()
+{
+    need('pg_purchases');
+    $u = current_user();
+    $params = [];
+    $where = [];
+    $ids = pr_scope_ids();
+    if ($ids !== null) {
+        $where[] = '(m.assigned_to = ?' . ($ids ? ' OR m.employee_id IN (' . implode(',', $ids) . ')' : '') . ')';
+        $params[] = $u['id'];
+    }
+    // طلبات غيري بس (طلباتي في الجزء اللي فوق)
+    $where[] = '(m.requested_by IS NULL OR m.requested_by <> ?)';
+    $params[] = $u['id'];
+    $st = in_str('status', 16);
+    if ($st === 'pending') {
+        $where[] = "m.status IN ('manager', 'committee')";
+    } elseif ($st === 'open') {
+        $where[] = "m.status IN ('manager', 'committee', 'new', 'in_progress')";
+    } elseif ($st === 'work') {
+        $where[] = "m.status IN ('new', 'in_progress')";
+    } elseif (in_array($st, ['manager', 'committee', 'done', 'rejected'], true)) {
+        $where[] = 'm.status = ?';
+        $params[] = $st;
+    }
+    if (($cat = in_str('category', 100)) !== '') {
+        $where[] = 'm.category = ?';
+        $params[] = $cat;
+    }
+    like_filter($where, $params, 'emp', ['e.name', 'e.code']);
+    like_filter($where, $params, 'code', ['i.code']);
+    $rows = maint_rows(implode(' AND ', $where), $params);
+    if (in_str('mine', 4) === 'appr') {
+        $rows = array_values(array_filter($rows, function ($r) { return $r['can_approve'] || $r['can_decide'] || ($r['can_execute'] && (int)$r['assigned_to'] === (int)current_user()['id']); }));
+    }
+    return $rows;
+}
+
+// إجراءات الدورة على طلب الصيانة: approve (المدير) / decide (عضو اللجنة: موافقة + منفّذ، أو رفض) / reject (المدير) / done (المنفّذ: تم التنفيذ)
+function maint_review()
+{
+    need('pg_purchases');
+    $rows = maint_rows('m.id = ?', [in_int('id')]);
+    if (!$rows) {
+        fail('الطلب غير موجود', 404);
+    }
+    $m = $rows[0];
+    $u = current_user();
+    $op = in_str('op', 16);
+    $note = trim(mb_substr((string)in('note', ''), 0, 1000));
+    $row = ['updated_at' => now()];
+    $active = (bool)q_val('SELECT id FROM custody WHERE id = ? AND in_handover_id IS NULL', [$m['custody_id']]);
+    if ($op === 'approve') {
+        if (!$m['can_approve']) {
+            fail('لا يمكنك الموافقة على هذا الطلب');
+        }
+        $row += ['status' => 'committee', 'manager_user_id' => $u['id'], 'manager_at' => now(), 'manager_note' => $note];
+        $msg = 'موافقة المدير على طلب صيانة';
+    } elseif ($op === 'decide' && in_str('decision', 16) === 'approve') {
+        if (!$m['can_decide']) {
+            fail('لا يمكنك اتخاذ قرار اللجنة في هذا الطلب');
+        }
+        if (!$active) {
+            fail('أُرجع هذا الجهاز من الموظف، ارفض الطلب');
+        }
+        $a = fin_read_assignee();
+        $row += ['status' => 'new', 'committee_user_id' => $u['id'], 'committee_at' => now(), 'committee_note' => $note, 'assigned_to' => $a];
+        $msg = 'موافقة اللجنة على طلب صيانة وإسناده إلى ' . q_val('SELECT name FROM users WHERE id = ?', [$a]);
+    } elseif ($op === 'reject' || $op === 'decide') {
+        if (!$m['can_approve'] && !$m['can_decide']) {
+            fail('لا يمكنك رفض هذا الطلب');
+        }
+        if (mb_strlen($note) < 3) {
+            fail('اكتب سبب الرفض');
+        }
+        if ($m['can_decide']) {
+            $row += ['committee_user_id' => $u['id'], 'committee_at' => now(), 'committee_note' => $note];
+        }
+        $row += ['status' => 'rejected', 'response' => $note, 'rejected_by' => $u['id'], 'rejected_stage' => $m['status'], 'closed_at' => now()];
+        $msg = 'رفض طلب صيانة';
+    } elseif ($op === 'done') {
+        if (!$m['can_execute']) {
+            fail('لا يمكنك تنفيذ هذا الطلب');
+        }
+        $row += ['status' => 'done', 'handled_by' => $u['id'], 'response' => $note !== '' ? $note : $m['response'], 'closed_at' => now(), 'started_at' => $m['started_at'] ?: now()];
+        if ($active && q_val('SELECT status FROM items WHERE id = ?', [$m['item_id']]) === ST_MAINT) {
+            update('items', $m['item_id'], ['status' => ST_SERVICE]);
+        }
+        $msg = 'تنفيذ طلب صيانة';
+    } else {
+        fail('إجراء غير معروف');
+    }
+    update('maintenance_requests', $m['id'], $row);
+    log_activity($msg, 'maintenance', $m['id'], $m['code'] . ' — ' . $m['employee_name'] . ($note !== '' ? ' — ' . $note : ''));
+    return ['ok' => true, 'status' => $row['status']];
 }

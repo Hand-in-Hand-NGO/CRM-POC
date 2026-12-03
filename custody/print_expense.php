@@ -45,18 +45,15 @@ while (count($lines) < 8) {
             <?php if ($r['manager_at']): ?><br><small class="info-label">وافق عليه في النظام: <?= h($r['manager_user_name']) ?> — <span class="d"><?= h(substr($r['manager_at'], 0, 10)) ?></span></small><?php endif; ?></div>
     </div>
     <div class="prf-cut">هذا الجزء خاص بالإدارة</div>
-    <?php if ($r['committee']): ?>
-        <p class="prf-line"><b>اللجنة:</b>
-            <?php foreach ($r['committee'] as $c): $v = $c['vote']; ?>
-                &nbsp; <?= h($c['name']) ?>: <?= $v ? ($v['decision'] === 'approve' ? '✓ موافق' : '✗ رافض') . ' <small class="info-label">(<span class="d">' . h(substr($v['at'], 0, 10)) . '</span>)</small>' : '<span class="info-label">لم يصوّت</span>' ?> &nbsp;
-            <?php endforeach; ?>
-        </p>
+    <?php if ($r['committee_at']): ?>
+        <p class="prf-line"><b>اللجنة:</b> <?= $r['status'] === 'rejected' && $r['rejected_stage'] === 'committee' ? '✗ رفض' : '✓ موافقة' ?> — <?= h($r['committee_user_name']) ?> <small class="info-label">(<span class="d"><?= h(substr($r['committee_at'], 0, 10)) ?></span>)</small><?= $r['committee_note'] ? ' — ' . h($r['committee_note']) : '' ?>
+            <?php if ($r['assigned_name']): ?> &nbsp; <b>المنفّذ:</b> <?= h($r['assigned_name']) ?><?php endif; ?></p>
     <?php endif; ?>
     <table class="prf-checks">
         <tr><td><?= $box($r['status'] === 'done') ?> يُصرف المبلغ</td><td><?= $box(false) ?> يُصرف جزء من المبلغ: ..........................</td><td><?= $box($r['status'] === 'rejected') ?> لا يُصرف</td></tr>
     </table>
     <?php if ($r['done_at'] || $r['rejected_at']): ?>
-        <p class="prf-line"><small class="info-label"><?= $r['done_at'] ? 'تم الصرف: ' . h($r['done_by_name']) . ' — ' . h(substr($r['done_at'], 0, 10)) . ($r['done_note'] ? ' — ' . h($r['done_note']) : '') : 'سبب الرفض: ' . h($r['reject_reason']) ?></small></p>
+        <p class="prf-line"><small class="info-label"><?= $r['done_at'] ? 'تم التنفيذ: ' . h($r['done_by_name']) . ' — ' . h(substr($r['done_at'], 0, 10)) . ($r['done_note'] ? ' — ' . h($r['done_note']) : '') : 'سبب الرفض: ' . h($r['reject_reason']) ?></small></p>
     <?php endif; ?>
     <div class="sheet-signs prf-signs">
         <div><div class="info-label">الحسابات</div><div class="sig-line"></div></div>

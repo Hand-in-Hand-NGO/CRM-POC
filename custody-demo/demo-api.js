@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v42';
+    var KEY = 'custody-demo-v43';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -40,14 +40,10 @@
         excel_export: { section: 'system', kind: 'action', label: 'تصدير Excel' },
         excel_import: { section: 'system', kind: 'action', label: 'استيراد Excel' },
         pg_purchases: { section: 'finance', kind: 'page', label: 'الطلبات (شراء، استرداد، صيانة)' },
-        pg_committee: { section: 'finance', kind: 'page', label: 'اللجنة' },
         pg_finsettings: { section: 'finance', kind: 'page', label: 'إعدادات الطلبات' },
         pr_add: { section: 'finance', kind: 'action', label: 'تقديم طلب شراء' },
         ec_add: { section: 'finance', kind: 'action', label: 'تقديم استرداد مصروفات' },
         fin_approve: { section: 'finance', kind: 'action', label: 'موافقة المدير المباشر' },
-        fin_vote: { section: 'finance', kind: 'action', label: 'التصويت في اللجنة (عضو اللجنة)' },
-        pr_done: { section: 'finance', kind: 'action', label: 'تم الشراء (مدير المشتريات)' },
-        ec_done: { section: 'finance', kind: 'action', label: 'تم الصرف' },
         fin_all: { section: 'finance', kind: 'action', label: 'مشاهدة كل الطلبات' },
         pg_hrorg: { section: 'hr', kind: 'page', label: 'الهيكل التنظيمي' },
         pg_hrhire: { section: 'hr', kind: 'page', label: 'تعيين موظف' },
@@ -76,11 +72,9 @@
     var SECTIONS = { system: 'نظام الأصول', hr: 'نظام الـ HR', finance: 'المشتريات والمصروفات', users: 'المستخدمين' };
     var PR_KINDS = { purchase: 'طلب شراء', expense: 'استرداد مصروفات' };
     var PR_STATUSES = { manager: 'بانتظار موافقة المدير', committee: 'بانتظار موافقة اللجنة', exec: 'بانتظار التنفيذ', done: 'تم التنفيذ', rejected: 'مرفوض', cancelled: 'ملغى' };
-    var EC_STATUSES = { exec: 'بانتظار الصرف', done: 'تم الصرف' };
-    var PR_EXEC_STATUSES = { exec: 'بانتظار الشراء', done: 'تم الشراء' };
-    function prStatusLabel(kind, st) { return (kind === 'expense' ? EC_STATUSES : PR_EXEC_STATUSES)[st] || PR_STATUSES[st] || st; }
+    function prStatusLabel(kind, st) { return PR_STATUSES[st] || st; }
     var HR_SUBPERMS = ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export', 'hr_settings'];
-    var MAINT_STATUSES = { 'new': 'جاري الصيانة', in_progress: 'جاري الصيانة', done: 'تمت الصيانة', rejected: 'مرفوض' };
+    var MAINT_STATUSES = { manager: 'بانتظار موافقة المدير', committee: 'بانتظار موافقة اللجنة', 'new': 'جاري الصيانة', in_progress: 'جاري الصيانة', done: 'تمت الصيانة', rejected: 'مرفوض' };
     // نسخة من غير فلوس في الـ HR (نفس 'hr_money' => false): صلاحيات الفلوس مش موجودة لأي حد
     var HR_MONEY = false, HR_MONEY_PERMS = ['hr_salary', 'hr_settings'];
     function permsAvailable() { var o = {}; Object.keys(PERMS).forEach(function (k) { if (HR_MONEY || HR_MONEY_PERMS.indexOf(k) < 0) o[k] = PERMS[k]; }); return o; }
@@ -92,7 +86,7 @@
     }
     var ASSETS_READ = ['pg_dashboard', 'pg_assets', 'pg_maint', 'pg_data', 'handover', 'ret', 'transfer', 'item_add', 'item_edit'];
     var HR_PAGES = ['pg_hrorg', 'pg_hrhire', 'pg_hrpositions', 'pg_hrleave', 'pg_hrsetup'];
-    var FIN_PAGES = ['pg_purchases', 'pg_committee'];
+    var FIN_PAGES = ['pg_purchases'];
     // نفس FIN_LISTS في purchase.php: قوائم «إعدادات الطلبات»
     var FIN_LISTS = {
         pr_categories: { label: 'تصنيف طلب الشراء', values: ['أدوات مكتبية', 'أجهزة وإلكترونيات', 'أثاث', 'قطع غيار', 'خدمات', 'أخرى'] },
@@ -130,7 +124,7 @@
                     { key: 'material', label: 'الخامة', options: ['خشب', 'معدن', 'جلد', 'قماش', 'بلاستيك'] }, { key: 'color', label: 'اللون' }],
                 summary: ['material', 'color'], columns: ['piece', 'material'], filters: ['piece'] } }]) };
         db.users.push({ id: 1, username: 'youssef', name: 'يوسف', role: 'admin', active: 1, must_change: 0, last_login: now(), created_at: now(), password: 'admin123' });
-        db.users.push({ id: 4, username: 'nermeen', name: 'نرمين', role: 'user', titles: [9, 6], perms: [], employee_id: 9, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hrm12345' });
+        db.users.push({ id: 4, username: 'nermeen', name: 'نرمين', role: 'user', titles: [9], perms: [], employee_id: 9, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hrm12345' });
         // الـ IT: بيسلّم العهد ويرفع الإقرارات ويتابع الصيانة
         db.users.push({ id: 2, username: 'store', name: 'مسؤول العهد', role: 'user', titles: [4], perms: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'store1234' });
         db.users.push({ id: 5, username: 'it', name: 'مسؤول IT', role: 'user', titles: [2], perms: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'it123456' });
@@ -141,12 +135,12 @@
         db.users.push({ id: 7, username: 'sara', name: 'سارة إبراهيم', role: 'user', titles: [3], perms: [], employee_id: 4, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'sara1234' });
         db.users.push({ id: 8, username: 'hany', name: 'هاني مجدي', role: 'user', titles: [3], perms: [], employee_id: 11, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hany1234' });
         // محمد حطب (COO) وأحمد ماهر (مدير المالية) أعضاء اللجنة مع نرمين، والمحاسب بيصرف المصروفات (من «إعدادات اللجنة»)
-        db.users.push({ id: 11, username: 'hattab', name: 'محمد حطب (COO)', role: 'user', titles: [1, 6], perms: [], employee_id: 8, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'ceo12345' });
-        db.users.push({ id: 12, username: 'maher', name: 'أحمد ماهر (مدير المالية)', role: 'user', titles: [6], perms: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'maher123' });
-        db.users.push({ id: 13, username: 'acc', name: 'محاسب الجمعية', role: 'user', titles: [8], perms: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'acc12345' });
+        db.users.push({ id: 11, username: 'hattab', name: 'محمد حطب (COO)', role: 'user', titles: [1], perms: [], employee_id: 8, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'ceo12345' });
+        db.users.push({ id: 12, username: 'maher', name: 'أحمد ماهر (مدير المالية)', role: 'user', titles: [3], perms: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'maher123' });
+        db.users.push({ id: 13, username: 'acc', name: 'محاسب الجمعية', role: 'user', titles: [3], perms: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'acc12345' });
         // أدمن تاني (كل الصلاحيات)، ومدير المشتريات اللي بيسجّل «تم الشراء» بعد موافقة اللجنة
         db.users.push({ id: 14, username: 'yahia', name: 'يحيى', role: 'admin', active: 1, must_change: 0, last_login: null, created_at: now(), password: 'yahia123' });
-        db.users.push({ id: 15, username: 'alaa', name: 'علاء (مدير المشتريات)', role: 'user', titles: [7], perms: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'alaa1234' });
+        db.users.push({ id: 15, username: 'alaa', name: 'علاء (مدير المشتريات)', role: 'user', titles: [3], perms: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'alaa1234' });
         // اللجنة: نرمين (HR)، ومحمد حطب (COO)، وأحمد ماهر (مدير المالية)
         db.seq.users = 15;
         db.users.forEach(function (u) { u.email = u.role === 'admin' && u.id === 1 ? '' : u.username + '@handinhand-eg.com'; });
@@ -158,18 +152,18 @@
             ['موظف', base.concat(mine)],
             ['مسؤول عهد', base.concat(assetsWork, ['pg_data', 'excel_import'])],
             ['أخصائي موارد بشرية', base.concat(['pg_hrorg', 'pg_hrhire', 'pg_hrpositions', 'pg_hrleave', 'pg_hrsetup', 'hr_all', 'hr_place', 'hr_hire', 'hr_position', 'hr_leave', 'hr_docs', 'hr_export'])],
-            ['عضو اللجنة', base.concat(['pg_committee', 'fin_vote', 'fin_all'])],
-            ['مدير المشتريات', base.concat(['pr_done', 'fin_all'])],
-            ['مسؤول الصرف', base.concat(['ec_done', 'fin_all'])],
-            ['HR', Object.keys(PERMS).filter(function (k) { return ['fin_vote', 'pr_done', 'ec_done', 'hr_salary', 'hr_settings'].indexOf(k) < 0; })],
+            null, null, null,
+            ['HR', Object.keys(PERMS).filter(function (k) { return ['hr_salary', 'hr_settings'].indexOf(k) < 0; })],
             ['مسؤول المستخدمين', base.concat(['pg_users', 'pg_titles', 'pg_log', 'user_save', 'user_active', 'user_delete', 'title_save'])]]
-            .map(function (t, i) { return { id: i + 1, name: t[0], perms: t[1] }; });
-        db.seq.titles = db.titles.length;
+            .map(function (t, i) { return t && { id: i + 1, name: t[0], perms: t[1] }; }).filter(Boolean);
+        db.seq.titles = 10;
+        // أعضاء اللجنة ومنفذو الطلبات بالاسم (نفس «إعدادات الطلبات»)
+        db.fin_people = { committee: [11, 12, 4], executors: [15, 13, 5] };
         // صلاحيات كل مستخدم = مجموع صلاحيات وظائفه (و«عهدتي» للمربوط بموظف بس)
         db.users.forEach(function (u) {
             if (isSuper(u.role)) return;
             var ps = [];
-            (u.titles || []).forEach(function (tid) { db.titles[tid - 1].perms.forEach(function (k) { if (ps.indexOf(k) < 0) ps.push(k); }); });
+            (u.titles || []).forEach(function (tid) { db.titles.filter(function (t) { return t.id === tid; })[0].perms.forEach(function (k) { if (ps.indexOf(k) < 0) ps.push(k); }); });
             u.perms = u.employee_id ? ps : ps.filter(function (k) { return mine.indexOf(k) < 0; });
         });
         db.maint = []; db.seq.maint = 0;
@@ -294,8 +288,7 @@
         };
         var it = function (d, q, u, p, n) { return { description: d, qty: q, unit: u, est_price: p, spent_on: null, notes: n || '' }; };
         var ex = function (d, amount, days, n) { return { description: d, qty: 1, unit: '', est_price: amount, spent_on: today(-days), notes: n || '' }; };
-        DB.votes = []; DB.seq.votes = 0;
-        var vote = function (r, uid, d) { DB.votes.push({ id: nextId('votes'), request_id: r.id, user_id: uid, decision: d || 'approve', note: '', created_at: today(-1) + ' 11:00:00' }); };
+        var vote = function (r, uid) { if (r.status !== 'committee' && !r.committee_user_id) $.extend(r, { committee_user_id: uid, committee_at: today(-1) + ' 11:00:00', committee_note: 'موافق' }); };
         prAdd('purchase', 7, 'أدوات مكتبية لفريق الزيارات', [it('ورق تصوير A4', 5, 'رزمة', 180), it('أقلام جاف أزرق', 2, 'علبة', 60)], 1);
         var pr2 = prAdd('purchase', 8, 'سماعة رأس للرد على مكالمات العملاء', [it('سماعة رأس USB بميكروفون', 1, 'قطعة', 650, 'يفضّل نوع مريح للاستخدام الطويل')], 3);
         $.extend(pr2, { status: 'committee', manager_user_id: 10, manager_at: today(-2) + ' 12:00:00', manager_note: 'موافق' }); vote(pr2, 12);
@@ -314,6 +307,11 @@
         var ec5 = prAdd('expense', 8, 'شحن رصيد لخط الاستقبال', [ex('كارت شحن', 100, 2, 'إيصال رقم 7781')], 3);
         $.extend(ec5, { status: 'exec', manager_user_id: 10, manager_at: today(-2) + ' 10:00:00' }); vote(ec5, 4); vote(ec5, 11); vote(ec5, 12);
         DB.pr.forEach(function (r) { r.category = r.maint_id ? 'قطع غيار' : r.kind === 'expense' ? (/مستلزمات/.test(r.purpose) ? 'مستلزمات' : /رصيد/.test(r.purpose) ? 'شحن رصيد' : 'مواصلات') : (/مكتبية/.test(r.purpose) ? 'أدوات مكتبية' : /ماوس/.test(r.purpose) ? 'قطع غيار' : 'أجهزة وإلكترونيات'); });
+        DB.pr.forEach(function (r) { if (r.status === 'exec' || r.status === 'done') r.assigned_to = r.done_by || (r.kind === 'expense' ? 13 : 15); });
+        DB.maint.forEach(function (m) { if (m.status === 'new' || m.status === 'in_progress' || m.status === 'done') $.extend(m, { assigned_to: 5, committee_user_id: 11, committee_at: m.created_at }); });
+        // طلب صيانة سارة: وافق مديرها ومستني قرار اللجنة
+        var ms = DB.maint.filter(function (m) { return m.employee_id === 4; })[0];
+        if (ms) $.extend(ms, { status: 'committee', manager_user_id: 10, manager_at: ms.created_at, assigned_to: null, committee_user_id: null, committee_at: null });
         DB.log = [];
         log('إنشاء البيانات التجريبية', null, null, '');
         save();
@@ -638,7 +636,7 @@
     }
     A['auth.me'] = function () {
         var u = sessUser(), imp = u && DB.sess.imp ? byId('users', DB.sess.imp) : null;
-        return { user: u ? { id: u.id, username: u.username, name: u.name, role: u.role, perms: userPerms(u), employee_id: u.employee_id || null, must_change: 0 } : null, perms: permsAvailable(), hr_money: HR_MONEY, sections: SECTIONS, maint_statuses: MAINT_STATUSES, pr_statuses: PR_STATUSES, ec_statuses: EC_STATUSES, pr_kinds: PR_KINDS, fin: u ? finMe() : null, fin_lists: finLists(), fin_list_labels: (function () { var o = {}; Object.keys(FIN_LISTS).forEach(function (k) { o[k] = FIN_LISTS[k].label; }); return o; })(),
+        return { user: u ? { id: u.id, username: u.username, name: u.name, role: u.role, perms: userPerms(u), employee_id: u.employee_id || null, must_change: 0 } : null, perms: permsAvailable(), hr_money: HR_MONEY, sections: SECTIONS, maint_statuses: MAINT_STATUSES, pr_statuses: PR_STATUSES, pr_kinds: PR_KINDS, fin: u ? finMe() : null, fin_lists: finLists(), fin_list_labels: (function () { var o = {}; Object.keys(FIN_LISTS).forEach(function (k) { o[k] = FIN_LISTS[k].label; }); return o; })(),
             impersonator: imp ? { id: imp.id, name: imp.name } : null, csrf: 'demo', session: sessionInfo(),
             app_name: 'الأصول الإلكترونية', org_name: 'Hand in Hand', statuses: STATUSES, manual_statuses: MANUAL, conditions: CONDITIONS, roles: ROLES, role_desc: ROLE_DESC, today: today(), life_warn_months: LIFE_WARN_MONTHS, types: TYPES, scan_limits: SCAN_LIMITS,
             active_types: Object.keys(activeTypes()), used_types: Object.keys(TYPES).filter(function (t) { return activeTypes()[t] || DB.items.some(function (i) { return i.type === t; }); }) };
@@ -1298,16 +1296,22 @@
         if (!+e.active) fail('بيانات الموظف الخاصة بك موقوفة. تواصل مع مسؤول العهد', 403);
         return e;
     }
+    var MAINT_OPEN = ['manager', 'committee', 'new', 'in_progress'];
     function maintRows(filter) {
-        var order = { 'new': 0, in_progress: 1 };
-        return DB.maint.filter(filter).sort(function (a, b) { return ((order[a.status] !== undefined ? order[a.status] : 2) - (order[b.status] !== undefined ? order[b.status] : 2)) || b.id - a.id; }).map(function (m) {
+        var order = { manager: 0, committee: 0, 'new': 1, in_progress: 2 }, u = sessUser();
+        return DB.maint.filter(filter).sort(function (a, b) { return ((order[a.status] !== undefined ? order[a.status] : 3) - (order[b.status] !== undefined ? order[b.status] : 3)) || b.id - a.id; }).map(function (m) {
             var e = byId('employees', m.employee_id);
-            var open = m.status === 'new' || m.status === 'in_progress';
+            var open = MAINT_OPEN.indexOf(m.status) >= 0, mgrs = prManagersOf(m.employee_id);
             var days = Math.max(0, Math.round((Date.parse((open || !m.closed_at ? today() : m.closed_at.slice(0, 10))) - Date.parse(m.created_at.slice(0, 10))) / 864e5));
             var exp = null;
             if (m.expected_days) { var d0 = new Date(Date.parse((m.started_at || m.created_at).slice(0, 10)) + m.expected_days * 864e5); exp = d0.toISOString().slice(0, 10); }
             return decorate($.extend({}, m, itemFields(byId('items', m.item_id)), { item_name: byId('items', m.item_id).name, employee_name: e.name, employee_code: e.code, department: e.department,
-                handled_by_name: userName(m.handled_by), status_label: MAINT_STATUSES[m.status], days: days, is_open: open, expected_end: exp, late: !!(open && exp && today() > exp) }));
+                handled_by_name: userName(m.handled_by), status_label: MAINT_STATUSES[m.status], days: days, is_open: open, expected_end: exp, late: !!(open && exp && today() > exp),
+                manager_user_name: userName(m.manager_user_id), committee_user_name: userName(m.committee_user_id), assigned_name: userName(m.assigned_to), rejected_by_name: userName(m.rejected_by),
+                managers: mgrs.map(function (id) { return (byId('employees', id) || {}).name || ''; }),
+                can_approve: m.status === 'manager' && ((hrCan('fin_approve') && !!u.employee_id && mgrs.indexOf(u.employee_id) >= 0) || isSuper(u.role)),
+                can_decide: m.status === 'committee' && finCanDecide(),
+                can_execute: (m.status === 'new' || m.status === 'in_progress') && (m.assigned_to === u.id || hrCan('maint_handle')) }));
         });
     }
     A['my.custody'] = function () {
@@ -1315,7 +1319,7 @@
         var items = DB.custody.filter(function (c) { return c.employee_id === e.id && !c.in_handover_id; }).reverse().map(function (c) {
             var ho = byId('handovers', c.out_handover_id);
             return decorate($.extend({}, c, itemFields(byId('items', c.item_id)), { item_name: byId('items', c.item_id).name, out_doc_no: ho.doc_no, out_ack_at: ho.ack_at, out_paper_on: ho.paper_signed_on,
-                open_requests: DB.maint.filter(function (m) { return m.custody_id === c.id && (m.status === 'new' || m.status === 'in_progress'); }).length }));
+                open_requests: DB.maint.filter(function (m) { return m.custody_id === c.id && MAINT_OPEN.indexOf(m.status) >= 0; }).length }));
         });
         return { employee: { name: e.name, code: e.code, department: e.department, job_title: e.job_title }, items: items,
             requests: maintRows(function (m) { return m.employee_id === e.id; }) };
@@ -1326,15 +1330,16 @@
         if (byId('items', c.item_id).status === ST_SIGN) fail('هذا الجهاز ما زال بانتظار توقيعك على إقرار الاستلام الورقي. بعد أن يرفع مسؤول العهد الإقرار الموقّع يمكنك طلب الصيانة');
         var problem = String(p.problem || '').trim().slice(0, 1000);
         if (problem.length < 5) fail('اكتب المشكلة بالتفصيل (5 أحرف على الأقل)');
-        if (DB.maint.some(function (m) { return m.custody_id === c.id && (m.status === 'new' || m.status === 'in_progress'); })) fail('يوجد طلب صيانة مفتوح لهذا الجهاز بالفعل، انتظر رد مسؤول العهد');
-        var id = nextId('maint');
-        DB.maint.push({ id: id, item_id: c.item_id, employee_id: e.id, custody_id: c.id, requested_by: sessUser().id, problem: problem, category: str(p.category, 100) || null, status: 'new', response: '', fault: null, expected_days: null, started_at: null, handled_by: null, created_at: now(), updated_at: null, closed_at: null });
-        log('طلب صيانة', 'maintenance', id, byId('items', c.item_id).code + ' — ' + e.name);
+        if (DB.maint.some(function (m) { return m.custody_id === c.id && MAINT_OPEN.indexOf(m.status) >= 0; })) fail('يوجد طلب صيانة مفتوح لهذا الجهاز بالفعل، تابعه من تبويب «طلبات الصيانة»');
+        var id = nextId('maint'), mst = prManagersOf(e.id).length ? 'manager' : 'committee';
+        DB.maint.push({ id: id, item_id: c.item_id, employee_id: e.id, custody_id: c.id, requested_by: sessUser().id, problem: problem, category: str(p.category, 100) || null, status: mst, response: '', fault: null, expected_days: null, started_at: null, handled_by: null, created_at: now(), updated_at: null, closed_at: null });
+        log('طلب صيانة', 'maintenance', id, byId('items', c.item_id).code + ' — ' + e.name + ' — ' + MAINT_STATUSES[mst]);
         return A['my.custody']();
     };
     A['maint.list'] = function (p) {
         var st = str(p.status, 16);
         return maintRows(function (m) {
+            if (m.status === 'manager' || m.status === 'committee') return false;
             if (st === 'open' && !(m.status === 'new' || m.status === 'in_progress')) return false;
             if (st === 'closed' && !(m.status === 'done' || m.status === 'rejected')) return false;
             if (MAINT_STATUSES[st] && m.status !== st) return false;
@@ -1345,7 +1350,9 @@
     };
     // نفس maint_update في portal.php: diagnose / finish / reject
     A['maint.update'] = function (p) {
-        var m = byId('maint', p.id); if (!m) fail('الطلب غير موجود', 404);
+        var m = byId('maint', p.id);
+        if ((!m || m.assigned_to !== sessUser().id) && !hrCan('maint_handle')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
+        if (!m) fail('الطلب غير موجود', 404);
         if (!(m.status === 'new' || m.status === 'in_progress')) fail('أُغلق هذا الطلب بالفعل');
         var resp = String(p.response || '').trim().slice(0, 1000), code = byId('items', m.item_id).code;
         var row = { handled_by: sessUser().id, updated_at: now(), response: resp || m.response };
@@ -1370,6 +1377,51 @@
             log('رفض طلب صيانة', 'maintenance', m.id, code + ' — ' + resp);
         } else fail('إجراء غير معروف');
         return { ok: true };
+    };
+
+    // نفس maint_review_list / maint_review في portal.php
+    A['maint.review_list'] = function (p) {
+        var u = sessUser(), ids = prScopeIds(), st = str(p.status, 16);
+        var rows = maintRows(function (m) {
+            if (ids !== null && m.assigned_to !== u.id && ids.indexOf(m.employee_id) < 0) return false;
+            if (m.requested_by === u.id) return false;
+            if (st === 'pending' && ['manager', 'committee'].indexOf(m.status) < 0) return false;
+            if (st === 'open' && MAINT_OPEN.indexOf(m.status) < 0) return false;
+            if (st === 'work' && ['new', 'in_progress'].indexOf(m.status) < 0) return false;
+            if (['manager', 'committee', 'done', 'rejected'].indexOf(st) >= 0 && m.status !== st) return false;
+            if (p.category && m.category !== p.category) return false;
+            var e = byId('employees', m.employee_id), it = byId('items', m.item_id);
+            return likeOk(p, 'emp', [e.name, e.code]) && likeOk(p, 'code', [it.code]);
+        });
+        if (p.mine === 'appr') rows = rows.filter(function (r) { return r.can_approve || r.can_decide || (r.can_execute && r.assigned_to === u.id); });
+        return rows;
+    };
+    A['maint.review'] = function (p) {
+        var m = byId('maint', p.id); if (!m) fail('الطلب غير موجود', 404);
+        var r = maintRows(function (x) { return x.id === m.id; })[0], u = sessUser(), op = str(p.op, 16), note = String(p.note || '').trim().slice(0, 1000), msg;
+        var mc = byId('custody', m.custody_id), active = mc && !mc.in_handover_id, mit = byId('items', m.item_id);
+        if (op === 'approve') {
+            if (!r.can_approve) fail('لا يمكنك الموافقة على هذا الطلب');
+            $.extend(m, { status: 'committee', manager_user_id: u.id, manager_at: now(), manager_note: note }); msg = 'موافقة المدير على طلب صيانة';
+        } else if (op === 'decide' && p.decision === 'approve') {
+            if (!r.can_decide) fail('لا يمكنك اتخاذ قرار اللجنة في هذا الطلب');
+            if (!active) fail('أُرجع هذا الجهاز من الموظف، ارفض الطلب');
+            var a = finReadAssignee(p);
+            $.extend(m, { status: 'new', committee_user_id: u.id, committee_at: now(), committee_note: note, assigned_to: a }); msg = 'موافقة اللجنة على طلب صيانة وإسناده إلى ' + userName(a);
+        } else if (op === 'reject' || op === 'decide') {
+            if (!r.can_approve && !r.can_decide) fail('لا يمكنك رفض هذا الطلب');
+            if (note.length < 3) fail('اكتب سبب الرفض');
+            if (r.can_decide) $.extend(m, { committee_user_id: u.id, committee_at: now(), committee_note: note });
+            $.extend(m, { status: 'rejected', response: note, rejected_by: u.id, rejected_stage: m.status, closed_at: now() }); msg = 'رفض طلب صيانة';
+        } else if (op === 'done') {
+            if (!r.can_execute) fail('لا يمكنك تنفيذ هذا الطلب');
+            $.extend(m, { status: 'done', handled_by: u.id, response: note || m.response, closed_at: now(), started_at: m.started_at || now() });
+            if (active && mit.status === ST_MAINT) mit.status = ST_SERVICE;
+            msg = 'تنفيذ طلب صيانة';
+        } else fail('إجراء غير معروف');
+        m.updated_at = now();
+        log(msg, 'maintenance', m.id, mit.code + ' — ' + r.employee_name + (note ? ' — ' + note : ''));
+        return { ok: true, status: m.status };
     };
 
 
@@ -1724,13 +1776,25 @@
     function hrDirectManagers() { var s = hrManagerSets(), o = {}; Object.keys(s).forEach(function (k) { o[k] = s[k][0]; }); return o; }
 
     // ------------------------------------------------------------ المشتريات والمصروفات (نفس purchase.php)
-    // أعضاء اللجنة = اللي معاهم «التصويت في اللجنة»، و«تم الشراء» / «تم الصرف» صلاحيات (نفس purchase.php)
-    function usersWithPerm(perm) { return DB.users.filter(function (u) { return +u.active && !isSuper(u.role) && userPerms(u).indexOf(perm) >= 0; }).map(function (u) { return u.id; }); }
-    function finMembers() { return usersWithPerm('fin_vote'); }
+    // أعضاء اللجنة ومنفذو الطلبات بالاسم من «إعدادات الطلبات» (نفس purchase.php)
+    function finPeople(k) { return ((DB.fin_people || {})[k] || []).filter(function (id) { var u = byId('users', id); return u && +u.active; }); }
+    function finMembers() { return finPeople('committee'); }
+    function finExecutors() { return finPeople('executors'); }
     function finIsMember() { return finMembers().indexOf(sessUser().id) >= 0; }
-    function finIsExec(kind) { return hrCan(kind === 'expense' ? 'ec_done' : 'pr_done'); }
-    function finMe() { return { member: finIsMember(), exec_purchase: finIsExec('purchase'), exec_expense: finIsExec('expense'), members: finMembers().map(userName) }; }
-    function finSeesAll() { return hrCan('fin_all'); }
+    function finIsExecutor() { return finExecutors().indexOf(sessUser().id) >= 0; }
+    function finCanDecide() { return finIsMember() || isSuper(sessUser().role); }
+    function finReadAssignee(p) {
+        var a = +p.assigned_to;
+        if (!a || finExecutors().indexOf(a) < 0) fail(finExecutors().length ? 'اختر منفّذ الطلب' : 'لم يُحدَّد منفذو الطلبات بعد. أضفهم من «إعدادات الطلبات»');
+        return a;
+    }
+    function finMe() {
+        var team = (teamDeptIds() || []).length > 0, mgr = team && hrCan('fin_approve');
+        var list = function (ids) { return ids.map(function (id) { return { id: id, name: userName(id) }; }); };
+        return { member: finIsMember(), decide: finCanDecide(), executor: finIsExecutor(), manager: mgr, reviewer: finCanDecide() || finIsExecutor() || hrCan('fin_all') || mgr,
+            members: finMembers().map(userName), committee: list(finMembers()), executors: list(finExecutors()) };
+    }
+    function finSeesAll() { return hrCan('fin_all') || finIsMember(); }
     function prManagersOf(empId) { return empId ? (hrManagerSets()[empId] || []) : []; }
     function prManagersOfSafe(empId) { try { return prManagersOf(empId); } catch (e) { return []; } }
     function prScopeIds() {
@@ -1739,23 +1803,20 @@
         DB.employees.forEach(function (e) { if (d.indexOf(e.dept_id) >= 0 && ids.indexOf(e.id) < 0) ids.push(e.id); });
         return ids;
     }
-    function prCanSee(r) { var ids = prScopeIds(); return ids === null || r.user_id === sessUser().id || (r.employee_id && ids.indexOf(r.employee_id) >= 0); }
-    function prAfterManager() { return finMembers().length ? 'committee' : 'exec'; }
-    function prVotesOf(id) { var o = {}; (DB.votes || []).forEach(function (v) { if (v.request_id === id) o[v.user_id] = v; }); return o; }
+    function prCanSee(r) { var ids = prScopeIds(), me = sessUser().id; return ids === null || r.user_id === me || r.assigned_to === me || (r.employee_id && ids.indexOf(r.employee_id) >= 0); }
+    function prAfterManager() { return 'committee'; }
     function prRow(r) {
         var e = r.employee_id ? byId('employees', r.employee_id) : null, u = sessUser(), me = u.employee_id, m = r.maint_id ? byId('maint', r.maint_id) : null, it = m ? byId('items', m.item_id) : null;
-        var mgrs = prManagersOf(r.employee_id), members = finMembers(), v = prVotesOf(r.id);
-        var list = r.status === 'committee' ? members.concat(Object.keys(v).map(Number).filter(function (id) { return members.indexOf(id) < 0; })) : Object.keys(v).map(Number);
+        var mgrs = prManagersOf(r.employee_id);
         var items = (r.items || []).map(function (i) { return $.extend({ spent_on: null }, i); });
         return $.extend({}, r, { items: items, employee_name: e ? e.name : null, employee_code: e ? e.code : null, department: e ? e.department : null, job_title: e ? e.job_title : null,
-            user_name: userName(r.user_id), manager_user_name: userName(r.manager_user_id), done_by_name: userName(r.done_by), rejected_by_name: userName(r.rejected_by),
+            user_name: userName(r.user_id), manager_user_name: userName(r.manager_user_id), done_by_name: userName(r.done_by), rejected_by_name: userName(r.rejected_by), committee_user_name: userName(r.committee_user_id), assigned_name: userName(r.assigned_to),
             maint_item_code: it ? it.code : null, maint_item_name: it ? it.name : null, kind_label: PR_KINDS[r.kind], status_label: prStatusLabel(r.kind, r.status),
             total: items.reduce(function (a, i) { return a + (i.est_price === null || i.est_price === '' || i.est_price === undefined ? 0 : i.qty * i.est_price); }, 0),
             managers: mgrs.map(function (id) { return (byId('employees', id) || {}).name || ''; }),
-            committee: list.map(function (id) { var x = v[id]; return { user_id: id, name: userName(id) || '', vote: x ? { user_id: id, user_name: userName(id), decision: x.decision, note: x.note, at: x.created_at } : null }; }),
             can_approve: r.status === 'manager' && ((hrCan('fin_approve') && !!me && mgrs.indexOf(me) >= 0) || isSuper(u.role)),
-            can_vote: r.status === 'committee' && members.indexOf(u.id) >= 0 && !v[u.id],
-            can_execute: r.status === 'exec' && finIsExec(r.kind),
+            can_decide: r.status === 'committee' && finCanDecide(),
+            can_execute: r.status === 'exec' && (r.assigned_to === u.id || (!r.assigned_to && finIsExecutor()) || isSuper(u.role)),
             can_cancel: r.user_id === u.id && r.status === 'manager' });
     }
     function prSorted(list) { return list.sort(function (a, b) { return b.id - a.id; }); }
@@ -1766,13 +1827,14 @@
             if (st === 'open' && ['manager', 'committee', 'exec'].indexOf(r.status) < 0) return false;
             if (PR_STATUSES[st] && r.status !== st) return false;
             if (p.mine === '1' && r.user_id !== uid) return false;
+            if (p.mine === 'team' && r.user_id === uid) return false;
             if (p.category && r.category !== p.category) return false;
             if (p.from && r.created_at.slice(0, 10) < p.from) return false;
             if (p.to && r.created_at.slice(0, 10) > p.to) return false;
             return true;
         }).slice()).map(prRow);
         if (q) rows = rows.filter(function (r) { return [r.req_no, r.employee_name, r.user_name, r.purpose].concat(r.items.map(function (i) { return i.description; })).join(' ').toLowerCase().indexOf(q) >= 0; });
-        if (p.mine === 'appr') rows = rows.filter(function (r) { return r.can_approve || r.can_vote || r.can_execute; });
+        if (p.mine === 'appr') rows = rows.filter(function (r) { return r.can_approve || r.can_decide || r.can_execute; });
         return rows;
     };
     function prFind(id) { var r = (DB.pr || []).filter(function (x) { return x.id === +id; })[0]; if (!r || !prCanSee(r)) fail('الطلب غير موجود', 404); return r; }
@@ -1801,8 +1863,18 @@
         log(PR_KINDS[kind], 'purchase', id, no + ' — ' + items.length + ' سطر' + (maintId ? ' (صيانة #' + maintId + ')' : ''));
         return { id: id, req_no: no, status: status };
     };
-    // نفس fin_lists_save في purchase.php
+    // نفس fin_settings / fin_lists_save في purchase.php
+    A['fin.settings'] = function () {
+        return { lists: finLists(), people: { committee: finMembers(), executors: finExecutors() },
+            users: DB.users.filter(function (u) { return +u.active; }).map(function (u) { return { id: u.id, name: u.name, username: u.username }; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; }) };
+    };
     A['fin.settings_save'] = function (p) {
+        var people = {};
+        ['committee', 'executors'].forEach(function (k) {
+            people[k] = [];
+            (p[k] || []).forEach(function (id) { id = +id; var u = byId('users', id); if (u && +u.active && people[k].indexOf(id) < 0) people[k].push(id); });
+        });
+        DB.fin_people = people;
         var out = {};
         Object.keys(FIN_LISTS).forEach(function (k) {
             var vals = [];
@@ -1814,26 +1886,21 @@
         return { ok: true };
     };
     A['pr.action'] = function (p) {
-        var raw = prFind(p.id), r = prRow(raw), op = str(p.op, 16), note = str(p.note, 1000), u = sessUser(), msg, vote = null;
+        var raw = prFind(p.id), r = prRow(raw), op = str(p.op, 16), note = str(p.note, 1000), u = sessUser(), msg;
         if (op === 'approve' && r.can_approve) { $.extend(raw, { status: prAfterManager(), manager_user_id: u.id, manager_at: now(), manager_note: note }); msg = 'موافقة المدير على ' + r.kind_label; }
-        else if (op === 'approve' && r.can_vote) { vote = 'approve'; msg = 'موافقة عضو اللجنة على ' + r.kind_label; }
         else if (op === 'approve') fail('لا يمكنك الموافقة على هذا الطلب');
-        else if (op === 'reject') {
-            if (!r.can_approve && !r.can_vote && !r.can_execute) fail('لا يمكنك رفض هذا الطلب');
+        else if (op === 'decide' && p.decision === 'approve') {
+            if (!r.can_decide) fail('لا يمكنك اتخاذ قرار اللجنة في هذا الطلب');
+            var a = finReadAssignee(p);
+            $.extend(raw, { status: 'exec', committee_user_id: u.id, committee_at: now(), committee_note: note, assigned_to: a }); msg = 'موافقة اللجنة على ' + r.kind_label + ' وإسناده إلى ' + userName(a);
+        } else if (op === 'reject' || op === 'decide') {
+            if (!r.can_approve && !r.can_decide) fail('لا يمكنك رفض هذا الطلب');
             if (note.length < 3) fail('اكتب سبب الرفض');
-            if (r.can_vote) vote = 'reject';
+            if (r.can_decide) $.extend(raw, { committee_user_id: u.id, committee_at: now(), committee_note: note });
             $.extend(raw, { status: 'rejected', rejected_by: u.id, rejected_at: now(), reject_reason: note, rejected_stage: raw.status }); msg = 'رفض ' + r.kind_label;
-        } else if (op === 'done') { if (!r.can_execute) fail('لا يمكنك تنفيذ هذا الطلب'); $.extend(raw, { status: 'done', done_by: u.id, done_at: now(), done_note: note }); msg = (raw.kind === 'expense' ? 'صرف ' : 'تنفيذ ') + r.kind_label; }
+        } else if (op === 'done') { if (!r.can_execute) fail('لا يمكنك تنفيذ هذا الطلب'); $.extend(raw, { status: 'done', done_by: u.id, done_at: now(), done_note: note }); msg = 'تنفيذ ' + r.kind_label; }
         else if (op === 'cancel') { if (!r.can_cancel) fail('لا يمكن إلغاء الطلب بعد موافقة المدير'); raw.status = 'cancelled'; msg = 'إلغاء ' + r.kind_label; }
         else fail('إجراء غير معروف');
-        if (vote) {
-            DB.votes = DB.votes || [];
-            DB.votes.push({ id: nextId('votes'), request_id: raw.id, user_id: u.id, decision: vote, note: note, created_at: now() });
-            if (vote === 'approve') {
-                var yes = DB.votes.filter(function (v) { return v.request_id === raw.id && v.decision === 'approve'; }).map(function (v) { return v.user_id; });
-                if (finMembers().every(function (id) { return yes.indexOf(id) >= 0; })) { raw.status = 'exec'; msg += ' — اكتملت موافقة اللجنة'; }
-            }
-        }
         raw.updated_at = now();
         log(msg, 'purchase', raw.id, raw.req_no + (note ? ' — ' + note : ''));
         return { ok: true, status: raw.status };
@@ -1849,7 +1916,7 @@
         'sync.version': 'login', 'auth.change_password': 'login', 'auth.impersonate': 'admin', 'export': 'login', 'items.save': ['item_add', 'item_edit'],
         'items.restore': 'item_restore', 'items.set_status': 'item_status', 'items.delete': 'item_delete',
         'custody.assign': 'handover', 'custody.return': 'ret', 'custody.transfer': 'transfer', 'handovers.paper_upload': 'ack_upload',
-        'my.custody': ['pg_mycustody', 'maint_request'], 'my.maintenance_add': 'maint_request', 'maint.list': 'pg_maint', 'maint.update': 'maint_handle',
+        'my.custody': ['pg_mycustody', 'maint_request'], 'my.maintenance_add': 'maint_request', 'maint.list': 'pg_maint', 'maint.update': 'login', 'maint.review_list': 'pg_purchases', 'maint.review': 'pg_purchases', 'fin.settings': 'pg_finsettings',
         'users.employee_options': 'user_save', 'users.list': 'pg_users', 'titles.list': ['pg_titles', 'pg_users'], 'titles.save': 'title_save', 'titles.delete': 'title_save',
         'users.save': 'user_save', 'users.set_active': 'user_active', 'users.delete': 'user_delete', 'log.list': 'pg_log',
         'types.list': 'pg_types', 'types.save': 'pg_types', 'types.delete': 'pg_types', 'types.reorder': 'pg_types',
@@ -2010,9 +2077,8 @@
             return DB.users.filter(function (u) { return +u.active; }).map(function (u) {
                 var tags = [];
                 var up = userPerms(u);
-                if (!isSuper(u.role) && up.indexOf('fin_vote') >= 0) tags.push('عضو اللجنة');
-                if (!isSuper(u.role) && up.indexOf('pr_done') >= 0) tags.push('تم الشراء');
-                if (!isSuper(u.role) && up.indexOf('ec_done') >= 0) tags.push('تم الصرف');
+                if (((DB.fin_people || {}).committee || []).indexOf(u.id) >= 0) tags.push('عضو اللجنة');
+                if (((DB.fin_people || {}).executors || []).indexOf(u.id) >= 0) tags.push('منفّذ');
                 if (u.employee_id && mgrOf[u.employee_id]) tags.push('مدير ' + mgrOf[u.employee_id].slice(0, 2).join(' و'));
                 var tn = (u.titles || []).map(function (t) { var o = (DB.titles || []).filter(function (x) { return x.id === t; })[0]; return o ? o.name : null; }).filter(Boolean).join(' / ');
                 return { id: u.id, label: u.name + ' — ' + (isSuper(u.role) ? ROLES[u.role].replace(' (كل الصلاحيات)', '') : tn || 'مستخدم') + (tags.length ? ' · ' + tags.join('، ') : ''), current: u.id === cur };

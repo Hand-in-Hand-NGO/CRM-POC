@@ -78,12 +78,9 @@ if (!empty($_GET['pr'])) {
     <p class="prf-note"><b>ملحوظة:</b> تُقدَّم الطلبات قبل وقت الاستلام بأسبوع على الأقل حتى يتسنى استخراج الشيك وعمل عروض الأسعار وتنفيذ الشراء.<br>
         <u>الطلبات التي تُقدَّم بنهاية اليوم تُحتسب المدة من اليوم التالي، ولا يُحتسب يوما الجمعة والسبت من المدة.</u></p>
     <div class="prf-cut">هذا الجزء خاص بالإدارة</div>
-    <?php if ($r['committee']): ?>
-        <p class="prf-line"><b>لجنة المشتريات:</b>
-            <?php foreach ($r['committee'] as $c): $v = $c['vote']; ?>
-                &nbsp; <?= h($c['name']) ?>: <?= $v ? ($v['decision'] === 'approve' ? '✓ موافق' : '✗ رافض') . ' <small class="info-label">(' . h($v['user_name']) . ' — <span class="d">' . h(substr($v['at'], 0, 10)) . '</span>)</small>' : '<span class="info-label">لم يصوّت</span>' ?> &nbsp;
-            <?php endforeach; ?>
-        </p>
+    <?php if ($r['committee_at']): ?>
+        <p class="prf-line"><b>لجنة المشتريات:</b> <?= $r['status'] === 'rejected' && $r['rejected_stage'] === 'committee' ? '✗ رفض' : '✓ موافقة' ?> — <?= h($r['committee_user_name']) ?> <small class="info-label">(<span class="d"><?= h(substr($r['committee_at'], 0, 10)) ?></span>)</small><?= $r['committee_note'] ? ' — ' . h($r['committee_note']) : '' ?>
+            <?php if ($r['assigned_name']): ?> &nbsp; <b>المنفّذ:</b> <?= h($r['assigned_name']) ?><?php endif; ?></p>
     <?php endif; ?>
     <div class="prf-sub">الشؤون المالية والإدارية</div>
     <table class="prf-checks">

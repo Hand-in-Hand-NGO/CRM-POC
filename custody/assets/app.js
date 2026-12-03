@@ -86,7 +86,7 @@
     // كل صفحة تابعة لأنهي نظام، وبتظهر بصلاحية «الصفحة» بتاعتها
     var VIEW_ACCESS = { dashboard: ['system', 'pg_dashboard'], custody: ['system', 'pg_assets'], mycustody: ['system', 'pg_mycustody'], maintenance: ['system', 'pg_maint'],
         data: ['system', 'pg_data'], types: ['system', 'pg_types'],
-        purchases: ['finance', 'pg_purchases'], expenses: ['finance', 'pg_purchases'], fincommittee: ['finance', 'pg_committee'], finsettings: ['finance', 'pg_finsettings'],
+        purchases: ['finance', 'pg_purchases'], expenses: ['finance', 'pg_purchases'], finsettings: ['finance', 'pg_finsettings'],
         hrorg: ['hr', 'pg_hrorg'], hrhire: ['hr', 'pg_hrhire'], hrpositions: ['hr', 'pg_hrpositions'], hrleave: ['hr', 'pg_hrleave'], hrsetup: ['hr', 'pg_hrsetup'],
         hrprofile: ['hr', ['pg_hrorg', 'pg_hrhire', 'pg_hrpositions', 'pg_hrleave', 'pg_hrsetup']],
         users: ['users', 'pg_users'], titles: ['users', 'pg_titles'], log: ['users', 'pg_log'] };
@@ -1997,7 +1997,7 @@
     // ------------------------------------------------------------ "عهدتي": صفحة الموظف (العهدة اللي معاه وطلبات الصيانة)
 
     function maintLabel(st, txt) {
-        var cls = { 'new': 'primary', in_progress: 'primary', done: 'success', rejected: 'danger' }[st] || 'default';
+        var cls = { manager: 'warning', committee: 'info', 'new': 'primary', in_progress: 'primary', done: 'success', rejected: 'danger' }[st] || 'default';
         return '<span class="label label-' + cls + '">' + esc(txt || S.meta.maint_statuses[st] || st) + '</span>';
     }
 
@@ -2013,6 +2013,7 @@
     function maintReplyCell(r) {
         var txt = [r.fault, r.response].filter(function (x, i, a) { return x && a.indexOf(x) === i; });
         return (txt.length ? txt.map(esc).join('<br>') : '<span class="info-label">لم يُحدَّد بعد</span>') +
+            (r.assigned_name && !r.handled_by_name ? '<br><small class="info-label"><i class="fa fa-user"></i> أسندته اللجنة إلى: ' + esc(r.assigned_name) + '</small>' : '') +
             (r.handled_by_name && txt.length ? '<br><small class="info-label">' + esc(r.handled_by_name) + '</small>' : '') +
             (r.purchases && r.purchases.length ? '<div class="maint-prs">' + r.purchases.map(function (p) {
                 return '<a href="#" data-pr="' + p.id + '"><i class="fa fa-shopping-cart"></i> ' + esc(p.req_no) + '</a> ' + prLabel(p.status, p.status_label);
@@ -2059,13 +2060,13 @@
                 var body = '<form id="maintForm"><p>الجهاز: <b>' + esc(it.item_name) + '</b> <span dir="ltr" class="info-label">' + esc(it.code) + (it.serial_no ? ' — ' + esc(it.serial_no) : '') + '</span></p>' +
                     '<div class="form-group"><label>نوع العطل</label>' + finSelect('category', 'maint_categories', '') + '</div>' +
                     '<div class="form-group"><label>المشكلة *</label><textarea class="form-control" name="problem" rows="4" required minlength="5" maxlength="1000" placeholder="اكتب المشكلة بالتفصيل: ماذا يحدث، ومنذ متى"></textarea></div></form>';
-                var $m = modal('<i class="fa fa-wrench"></i> طلب صيانة', body, '<button class="btn btn-danger btn-action" id="btnSave"><i class="fa fa-paper-plane"></i> إرسال لمسؤول العهد</button><button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>');
+                var $m = modal('<i class="fa fa-wrench"></i> طلب صيانة', body, '<button class="btn btn-danger btn-action" id="btnSave"><i class="fa fa-paper-plane"></i> تقديم الطلب</button><button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>');
                 $m.find('#btnSave').on('click', function () {
                     var $f = $m.find('#maintForm');
                     if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
                     var v = formData($f), $b = $(this).prop('disabled', true);
                     api('my.maintenance_add', { custody_id: it.id, problem: v.problem, category: v.category || '' }).then(function () {
-                        $m.modal('hide'); toast('أُرسل طلب الصيانة إلى مسؤول العهد'); views.mycustody();
+                        $m.modal('hide'); toast('قُدِّم طلب الصيانة وأُرسل لمديرك المباشر'); views.mycustody();
                     }).always(function () { $b.prop('disabled', false); });
                 });
             });
@@ -2150,8 +2151,8 @@
             vals.map(function (v) { return '<option' + (v === val ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('') + '</select>';
     }
     var KIND = {
-        purchase: { title: 'طلب شراء', list: 'طلبات الشراء', icon: 'fa-shopping-cart', exec: 'الشراء (مدير المشتريات)', done: 'تم الشراء', doneMsg: 'سُجِّل أن الأصناف اشتُريت', view: 'purchases' },
-        expense: { title: 'استرداد مصروفات', list: 'استرداد المصروفات', icon: 'fa-money', exec: 'الصرف', done: 'تم الصرف', doneMsg: 'سُجِّل صرف المبلغ', view: 'purchases' }
+        purchase: { title: 'طلب شراء', list: 'طلبات الشراء', icon: 'fa-shopping-cart', exec: 'التنفيذ', done: 'تم التنفيذ', doneMsg: 'سُجِّل تنفيذ الطلب', view: 'purchases' },
+        expense: { title: 'استرداد مصروفات', list: 'استرداد المصروفات', icon: 'fa-money', exec: 'التنفيذ (الصرف)', done: 'تم التنفيذ', doneMsg: 'سُجِّل تنفيذ الطلب', view: 'purchases' }
     };
     function prLabel(st, txt) {
         var cls = { manager: 'warning', committee: 'info', exec: 'primary', done: 'success', rejected: 'danger', cancelled: 'default' }[st] || 'default';
@@ -2163,32 +2164,21 @@
             return esc(i.description) + ' <small class="info-label">(' + (r.kind === 'expense' ? money(i.est_price) + (i.spent_on ? ' — ' + esc(i.spent_on) : '') : qtyText(i.qty) + (i.unit ? ' ' + esc(i.unit) : '')) + ')</small>';
         }).join('<br>');
     }
-    // أصوات اللجنة: ✓ موافق، ✗ رافض، الساعة = لم يصوّت بعد
-    function prVotes(r) {
-        if (!r.committee.length) return '';
-        return '<span class="pr-votes">' + r.committee.map(function (c) {
-            var v = c.vote, cls = v ? (v.decision === 'approve' ? 'yes' : 'no') : 'wait';
-            return '<span class="pr-vote ' + cls + '" title="' + esc(v ? v.at.slice(0, 16) + (v.note ? ': ' + v.note : '') : 'لم يصوّت بعد') + '"><i class="fa ' +
-                (cls === 'yes' ? 'fa-check' : cls === 'no' ? 'fa-times' : 'fa-clock-o') + '"></i> ' + esc(c.name) + '</span>';
-        }).join('') + '</span>';
-    }
     // سطر حالة الطلب: عند مين دلوقتي
     function prTrail(r) {
         if (r.status === 'manager') return r.managers.length ? '<small class="info-label">عند: ' + esc(r.managers.join(' / ')) + '</small>' : '';
-        if (r.status === 'committee') return prVotes(r);
-        if (r.status === 'exec') return '<small class="info-label">' + (r.kind === 'expense' ? 'عند مسؤول الصرف' : 'عند مدير المشتريات') + '</small>';
+        if (r.status === 'committee') return '<small class="info-label">عند اللجنة' + (((S.meta.fin || {}).members || []).length ? ': ' + esc(S.meta.fin.members.join('، ')) : '') + '</small>';
+        if (r.status === 'exec') return '<small class="info-label"><i class="fa fa-user"></i> المنفّذ: ' + esc(r.assigned_name || '—') + '</small>';
         if (r.status === 'rejected') return '<small class="info-label">' + esc(r.rejected_by_name || '') + ': ' + esc(r.reject_reason || '') + '</small>';
         if (r.status === 'done') return '<small class="info-label">' + esc(r.done_by_name || '') + ' — ' + dt((r.done_at || '').slice(0, 10)) + '</small>';
         return '';
     }
-    // العدد اللي مستني المستخدم جنب كل صفحة: موافقته كمدير أو تنفيذه، وصوته في اللجنة
+    // العدد اللي مستني المستخدم جنب «الطلبات» في القائمة: موافقته كمدير، وقراره في اللجنة، والمُسند إليه (شراء واسترداد وصيانة)
     function prBadgeRefresh() {
-        if (!canView('purchases')) return;
-        api('pr.list', { status: 'open' }, 'GET', true).then(function (l) {
-            var n = function (f) { return l.filter(f).length; };
-            var set = function (cls, c) { $('.' + cls).text(c || '').toggle(!!c); };
-            set('pr-badge', n(function (r) { return r.can_approve || r.can_execute; }));
-            set('prc-badge', n(function (r) { return r.can_vote; }));
+        if (!canView('purchases') || !(S.meta.fin || {}).reviewer) return;
+        $.when(api('pr.list', { status: 'open', mine: 'appr' }, 'GET', true), api('maint.review_list', { mine: 'appr' }, 'GET', true)).then(function (p, m) {
+            var c = p.length + m.length;
+            $('.pr-badge').text(c || '').toggle(!!c);
         });
     }
 
@@ -2249,9 +2239,9 @@
     }
     function prBtns(r, xs) {
         var b = function (cls, op, icon, txt) { return '<button class="btn btn-' + cls + (xs ? ' btn-xs' : ' btn-action') + '" data-pr-op="' + op + '" data-id="' + r.id + '" data-kind="' + r.kind + '" data-stage="' + r.status + '"><i class="fa ' + icon + '"></i> ' + txt + '</button> '; };
-        return (r.can_approve || r.can_vote ? b('success', 'approve', 'fa-check', r.can_vote ? 'موافقة اللجنة' : 'موافقة') : '') +
+        return (r.can_approve ? b('success', 'approve', 'fa-check', 'موافقة') + b('danger', 'reject', 'fa-ban', 'رفض') : '') +
+            (r.can_decide ? b('primary', 'decide', 'fa-gavel', 'قرار اللجنة') : '') +
             (r.can_execute ? b('success', 'done', 'fa-check-circle', KIND[r.kind].done) : '') +
-            (r.can_approve || r.can_vote || r.can_execute ? b('danger', 'reject', 'fa-ban', 'رفض') : '') +
             (!xs && r.can_cancel ? b('default', 'cancel', 'fa-times', 'إلغاء الطلب') : '');
     }
     // تفاصيل الطلب: السطور ومسار الموافقة وأزرار الإجراء المتاحة
@@ -2259,15 +2249,14 @@
         api('pr.get', { id: id }, 'GET').then(function (r) {
             var K = KIND[r.kind], exp = r.kind === 'expense';
             var step = function (done, icon, title, sub) { return '<li class="' + (done ? 'done' : '') + '"><i class="fa ' + icon + '"></i> <b>' + title + '</b>' + (sub ? '<br><small class="info-label">' + sub + '</small>' : '') + '</li>'; };
-            var committeeDone = r.committee.length && r.committee.every(function (c) { return c.vote && c.vote.decision === 'approve'; });
             var trail = '<ul class="pr-steps">' + step(true, 'fa-paper-plane', 'تقديم الطلب', esc(r.employee_name || r.user_name) + ' — ' + dt(r.created_at.slice(0, 16))) +
                 (r.status === 'cancelled' ? step(true, 'fa-times', 'أُلغي الطلب', '') :
                     step(!!r.manager_at, 'fa-user', 'موافقة المدير المباشر', r.manager_at ? esc(r.manager_user_name) + ' — ' + dt(r.manager_at.slice(0, 16)) + (r.manager_note ? ': ' + esc(r.manager_note) : '')
                         : r.status === 'manager' ? 'بانتظار: ' + esc(r.managers.join(' / ')) : (r.rejected_stage === 'manager' ? '' : 'لا يوجد مدير مباشر، أُحيل للجنة مباشرة')) +
-                    (r.rejected_stage === 'manager' ? '' : step(committeeDone, 'fa-users', 'اللجنة', r.status === 'manager' ? ((S.meta.fin || {}).members || []).length ? 'بعد موافقة المدير: ' + esc(S.meta.fin.members.join('، ')) : ''
-                        : prVotes(r) || (r.status === 'committee' ? '' : '<span>لا توجد لجنة محددة</span>'))) +
+                    (r.rejected_stage === 'manager' ? '' : step(!!r.committee_at && r.status !== 'rejected', 'fa-users', 'قرار اللجنة', r.committee_at ? esc(r.committee_user_name || '') + ' — ' + dt(r.committee_at.slice(0, 16)) + (r.committee_note ? ': ' + esc(r.committee_note) : '')
+                        : (((S.meta.fin || {}).members || []).length ? (r.status === 'committee' ? 'بانتظار: ' : 'بعد موافقة المدير: ') + esc(S.meta.fin.members.join('، ')) : ''))) +
                     (r.status === 'rejected' ? step(true, 'fa-ban', 'رُفض الطلب', esc(r.rejected_by_name || '') + ' — ' + dt((r.rejected_at || '').slice(0, 16)) + ': ' + esc(r.reject_reason || '')) :
-                        step(!!r.done_at, 'fa-check-circle', K.exec, r.done_at ? esc(r.done_by_name) + ' — ' + dt(r.done_at.slice(0, 16)) + (r.done_note ? ': ' + esc(r.done_note) : '') : ''))) + '</ul>';
+                        step(!!r.done_at, 'fa-check-circle', K.exec, r.done_at ? esc(r.done_by_name) + ' — ' + dt(r.done_at.slice(0, 16)) + (r.done_note ? ': ' + esc(r.done_note) : '') : r.assigned_name ? 'أُسند إلى: <b>' + esc(r.assigned_name) + '</b>' : ''))) + '</ul>';
             var table = exp ? '<thead><tr><th>#</th><th>البيان</th><th>تاريخ الدفع</th><th>المبلغ</th><th>ملاحظات</th></tr></thead><tbody>' + r.items.map(function (i, n) {
                 return '<tr><td>' + (n + 1) + '</td><td>' + esc(i.description) + '</td><td>' + (i.spent_on ? dt(i.spent_on) : '-') + '</td><td>' + money(i.est_price) + '</td><td>' + esc(i.notes || '') + '</td></tr>';
             }).join('') + '</tbody><tfoot><tr><th colspan="3">الإجمالي</th><th>' + money(r.total) + '</th><th></th></tr></tfoot>'
@@ -2288,9 +2277,14 @@
     // موافقة / رفض / تنفيذ أو صرف / إلغاء
     $(document).on('click', '[data-pr-op]', function () {
         var op = $(this).data('pr-op'), id = $(this).data('id'), stage = $(this).data('stage'), K = KIND[$(this).data('kind')] || KIND.purchase;
+        if (op === 'decide') {
+            $('#modal').modal('hide');
+            decideDialog('قرار اللجنة في ' + K.title, function (v) { return api('pr.action', $.extend({ id: id, op: 'decide' }, v)); });
+            return;
+        }
         var cfg = {
             approve: ['<i class="fa fa-check"></i> الموافقة على الطلب', 'ملاحظة (اختياري)', false, 'success', 'موافقة', 'سُجِّلت موافقتك على الطلب'],
-            done: ['<i class="fa fa-check-circle"></i> ' + K.done, $(this).data('kind') === 'expense' ? 'ملاحظة (اختياري): طريقة الصرف، رقم الشيك أو الإيصال' : 'ما تم (اختياري): المورد، رقم الفاتورة، التكلفة الفعلية', false, 'success', K.done, K.doneMsg],
+            done: ['<i class="fa fa-check-circle"></i> ' + K.done, $(this).data('kind') === 'expense' ? 'ما تم (اختياري): طريقة الصرف، رقم الشيك أو الإيصال' : 'ما تم (اختياري): المورد، رقم الفاتورة، التكلفة الفعلية', false, 'success', K.done, K.doneMsg],
             reject: ['<i class="fa fa-ban"></i> رفض الطلب', 'سبب الرفض *', true, 'danger', 'رفض الطلب', 'رُفض الطلب'],
             cancel: ['<i class="fa fa-times"></i> إلغاء الطلب', 'سبب الإلغاء (اختياري)', false, 'danger', 'إلغاء الطلب', 'أُلغي الطلب']
         }[op];
@@ -2302,8 +2296,7 @@
             var $b = $(this).prop('disabled', true);
             api('pr.action', { id: id, op: op, note: $f.find('[name=note]').val() }).then(function (d) {
                 $m.modal('hide');
-                toast(cfg[5] + (op !== 'approve' ? '' : d.status === 'exec' ? (stage === 'committee' ? '، واكتملت موافقة اللجنة وأُرسل إلى ' : '، وأُرسل إلى ') + K.exec
-                    : d.status === 'committee' ? (stage === 'committee' ? '، والطلب بانتظار باقي أعضاء اللجنة' : '، وأُرسل للجنة') : ''));
+                toast(cfg[5] + (op === 'approve' && d.status === 'committee' ? '، وأُرسل إلى اللجنة' : ''));
                 prBadgeRefresh();
                 if (current && current.reload) current.reload();
             }).always(function () { $b.prop('disabled', false); });
@@ -2312,7 +2305,7 @@
     $(document).on('click', '[data-pr]', function (e) { e.preventDefault(); prView($(this).data('pr')); });
 
     function prRowHtml(r, showKind) {
-        return '<tr class="' + (r.id === S.prFlash ? 'row-flash ' : '') + (r.can_approve || r.can_vote || r.can_execute ? 'row-maint' : '') + '"><td class="key"><a href="#" data-pr="' + r.id + '">' + esc(r.req_no) + '</a>' +
+        return '<tr class="' + (r.id === S.prFlash ? 'row-flash ' : '') + (r.can_approve || r.can_decide || r.can_execute ? 'row-maint' : '') + '"><td class="key"><a href="#" data-pr="' + r.id + '">' + esc(r.req_no) + '</a>' +
             (showKind ? '<br><small class="info-label"><i class="fa ' + KIND[r.kind].icon + '"></i> ' + esc(r.kind_label) + '</small>' : '') +
             (r.maint_id ? '<br><small class="info-label"><i class="fa fa-wrench"></i> صيانة #' + r.maint_id + '</small>' : '') + '</td>' +
             '<td class="nowrap">' + dt(r.created_at.slice(0, 10)) + (r.needed_by ? '<br><small class="info-label">مطلوب قبل ' + dt(r.needed_by) + '</small>' : '') + '</td>' +
@@ -2328,84 +2321,214 @@
             (kind === 'expense' ? 'السبب' : 'الغرض') + '</th><th>' + (kind === 'expense' ? 'المبلغ' : 'الإجمالي') + '</th><th>الحالة</th><th>إجراءات</th>';
     }
     function prStatusToggle(kind, def) {
-        var ex = kind === 'expense';
-        return fToggle('status', 'حالة الطلب', [['', 'الكل', 'all'], ['open', 'المفتوحة', 'on'], ['manager', 'بانتظار المدير', 'off'], ['committee', 'بانتظار اللجنة', 'on'], ['exec', ex ? 'بانتظار الصرف' : 'بانتظار الشراء', 'on'],
-            ['done', ex ? 'تم الصرف' : 'تم الشراء', 'on'], ['rejected', 'مرفوض', 'off']], def || '');
+        return fToggle('status', 'حالة الطلب', [['', 'الكل', 'all'], ['open', 'المفتوحة', 'on'], ['manager', 'بانتظار المدير', 'off'], ['committee', 'بانتظار اللجنة', 'on'], ['exec', 'بانتظار التنفيذ', 'on'],
+            ['done', 'تم التنفيذ', 'on'], ['rejected', 'مرفوض', 'off']], def || '');
     }
-    // صفحة طلبات الشراء / استرداد المصروفات: أي حد يقدّم ويتابع طلباته (والمدير اللي تحته، واللجنة والمنفّذين الكل)
+    // ------------------------------------------------------------ صفحة «الطلبات»
+    // فوق تبويب لكل نوع (صيانة، شراء، استرداد). وجوه كل تبويب:
+    //   «تقديم طلب»: زرار الطلب الجديد وطلباتي أنا وحالتها
+    //   «مراجعة طلبات الفريق» (للمدير وأعضاء اللجنة والمنفذين ومشاهدة كل الطلبات): طلبات غيري اللي في نطاقي وأزرار الإجراء
+    // الدورة للثلاثة: المدير المباشر ← اللجنة (عضو واحد يوافق أو يرفض ويسند لمنفّذ) ← المنفّذ يسجّل «تم التنفيذ»
+    function canMaintReq() { return has('maint_request'); }
+    function isReviewer() { return !!(S.meta.fin || {}).reviewer; }
+    var NO_EMP_MSG = 'حسابك غير مرتبط ببيانات موظف، لذلك لا توجد أجهزة في عهدتك لطلب صيانة لها. اطلب من الـ HR ربط حسابك بموظف من صفحة المستخدمين.';
+    var REQ_TYPES = {
+        maint: { icon: 'fa-wrench', tab: 'طلبات الصيانة', btn: 'تقديم طلب صيانة', sub: 'لجهاز في عهدتك: يوافق مديرك، ثم اللجنة، ثم يصل إلى المنفّذ', cls: 'rc-maint', can: canMaintReq },
+        purchase: { icon: 'fa-shopping-cart', tab: 'طلبات الشراء', btn: 'تقديم طلب شراء', sub: 'يوافق مديرك، ثم اللجنة، ثم يُسند إلى منفّذ يشتريه', cls: 'rc-pr', can: function () { return has('pr_add'); } },
+        expense: { icon: 'fa-money', tab: 'استرداد المصروفات', btn: 'تقديم طلب استرداد مصروفات', sub: 'دفعت مبلغًا للعمل وتريد استرداده: مديرك، ثم اللجنة، ثم الصرف', cls: 'rc-ec', can: function () { return has('ec_add'); } }
+    };
+    function reqTabs() { return ['maint', 'purchase', 'expense'].filter(function (k) { return k !== 'maint' || canMaintReq() || isReviewer(); }); }
+    // التبويبات + جزء «تقديم طلب» (الزرار وطلباتي) + عنوان جزء المراجعة
+    function reqTop(active) {
+        var T = REQ_TYPES[active];
+        return '<div class="req-tabs">' + reqTabs().map(function (k) {
+            return '<button type="button" class="btn btn-' + (k === active ? 'primary' : 'default') + ' btn-action" data-req-tab="' + k + '"><i class="fa ' + REQ_TYPES[k].icon + '"></i> ' + REQ_TYPES[k].tab + ' <span class="badge req-tab-badge" data-rtb="' + k + '" style="display:none"></span></button>';
+        }).join(' ') + '</div>' +
+            '<div class="req-sec"><div class="req-sec-title"><i class="fa fa-paper-plane"></i> تقديم طلب</div>' +
+            (T.can() ? '<a href="#" class="req-card ' + T.cls + '" data-req-new="' + active + '"><i class="fa ' + T.icon + '"></i><b>' + T.btn + '</b><small>' + T.sub + '</small></a>' : '') +
+            (isReviewer() ? '<div class="req-mine"><div class="empty"><i class="fa fa-spinner fa-spin"></i></div></div>' : '') + '</div>' +
+            '<div class="req-sec-title req-sec-review"><i class="fa ' + (isReviewer() ? 'fa-check-square-o"></i> مراجعة طلبات الفريق' : 'fa-list"></i> طلباتي') + '</div><div class="pr-todo"></div>';
+    }
+    // عدد الطلبات اللي مستنية إجراء مني على كل تبويب
+    function reqTabBadges($c) {
+        if (!isReviewer()) return;
+        $.when(api('pr.list', { status: 'open', mine: 'appr' }, 'GET', true), api('maint.review_list', { mine: 'appr' }, 'GET', true)).then(function (p, m) {
+            var c = { purchase: p.filter(function (r) { return r.kind === 'purchase'; }).length, expense: p.filter(function (r) { return r.kind === 'expense'; }).length, maint: m.length };
+            $c.find('[data-rtb]').each(function () { var n = c[$(this).data('rtb')]; $(this).text(n || '').toggle(!!n); });
+        });
+    }
+    function reqTodo($c, cnts, onShow) {
+        var cnt = function (x) { return x === 1 ? 'طلب واحد' : x === 2 ? 'طلبان' : x + (x <= 10 ? ' طلبات' : ' طلبًا'); };
+        var parts = [];
+        if (cnts.ap) parts.push('<b>' + cnt(cnts.ap) + '</b> بانتظار موافقتك كمدير مباشر');
+        if (cnts.de) parts.push('<b>' + cnt(cnts.de) + '</b> بانتظار قرارك في اللجنة');
+        if (cnts.ex) parts.push('<b>' + cnt(cnts.ex) + '</b> مُسند إليك للتنفيذ (زر «تم التنفيذ»)');
+        $c.find('.pr-todo').html(parts.length ? '<div class="alert alert-warning pr-todo-bar"><i class="fa fa-bell"></i> لديك ' + parts.join('، و') +
+            ' <button type="button" class="btn btn-warning btn-sm btn-action" id="prTodo"><i class="fa fa-filter"></i> اعرضها فقط</button></div>' : '');
+        $c.off('click.todo').on('click.todo', '#prTodo', onShow);
+    }
+    function miniTable(head, rows, empty) {
+        return rows.length ? '<div class="table-scroll"><table class="table table-bordered data-table req-mine-table"><thead><tr>' + head + '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>'
+            : '<div class="empty small">' + empty + '</div>';
+    }
+    // تبويب الشراء / الاسترداد
     function prListView(kind) {
-        var K = KIND[kind], fin = S.meta.fin || {};
-        var wide = isAdmin() || has('fin_all') || has('fin_approve') || fin.member || fin.exec_purchase || fin.exec_expense;
+        var K = KIND[kind], rev = isReviewer();
         current = listView({
             title: 'الطلبات', icon: 'fa-inbox', action: 'pr.list',
-            before: reqHeader(kind),
+            before: reqTop(kind),
             filters:
                 '<input type="hidden" name="kind" value="' + kind + '">' + prStatusToggle(kind) +
-                (wide ? fToggle('mine', 'الطلبات', [['', 'الكل', 'all'], ['appr', 'بانتظار إجراء مني', 'off'], ['1', 'طلباتي أنا', 'on']], '') : ''),
+                (rev ? fToggle('mine', 'الطلبات', [['team', 'كل طلبات الفريق', 'all'], ['appr', 'بانتظار إجراء مني', 'off']], 'team') : '<input type="hidden" name="mine" value="1">'),
             moreFilters:
                 fSelect('category', kind === 'expense' ? 'نوع المصروف' : 'تصنيف الطلب', options(finList(kind === 'expense' ? 'ec_categories' : 'pr_categories'), '', 'الكل')) +
                 fText('q', 'بحث', 'رقم الطلب أو اسم الموظف أو البيان') +
                 fDates('تاريخ الطلب'),
             head: prHead(kind),
             row: function (r) { return prRowHtml(r); },
-            // بعد كل تحميل للجدول (وبعد أي موافقة أو تنفيذ) الشريط اللي فوق بيتحدّث
+            // بعد كل تحميل (وبعد أي إجراء): طلباتي اللي فوق، وشريط «لديك ...»، وأعداد التبويبات
             drawn: function ($c) {
-                api('pr.list', { kind: kind, status: 'open' }, 'GET', true).then(function (l) {
-                    var n = function (f) { return l.filter(f).length; };
-                    var cnt = function (x) { return x === 1 ? 'طلب واحد' : x === 2 ? 'طلبان' : x + (x <= 10 ? ' طلبات' : ' طلبًا'); };
-                    var ex = n(function (r) { return r.can_execute; }), ap = n(function (r) { return r.can_approve; }), vo = n(function (r) { return r.can_vote; });
-                    var parts = [];
-                    if (ex) parts.push('<b>' + cnt(ex) + '</b> ' + (kind === 'expense' ? 'بانتظار الصرف منك' : 'بانتظار الشراء منك') + ' (زر «' + K.done + '»)');
-                    if (ap) parts.push('<b>' + cnt(ap) + '</b> بانتظار موافقتك كمدير مباشر');
-                    if (vo) parts.push('<b>' + cnt(vo) + '</b> بانتظار صوتك في اللجنة');
-                    $c.find('.pr-todo').html(parts.length ? '<div class="alert alert-warning pr-todo-bar"><i class="fa fa-bell"></i> لديك ' + parts.join('، و') +
-                        ' <button type="button" class="btn btn-warning btn-sm btn-action" id="prTodo"><i class="fa fa-filter"></i> اعرضها فقط</button></div>' : '');
-                });
-            },
-            init: function ($c) {
-                // شريط واضح فوق لو فيه طلبات مستنية إجراء من المستخدم (موافقة، أو صوت في اللجنة، أو شراء / صرف)
-                $c.find('.req-tabs').after('<div class="pr-todo"></div>');
-                $c.on('click', '#prTodo', function () {
-                    S.preset = { view: K.view, values: { mine: 'appr', status: '' } };
-                    prListView(kind);
-                });
+                if (rev) {
+                    api('pr.list', { kind: kind, mine: '1' }, 'GET', true).then(function (l) {
+                        $c.find('.req-mine').html('<div class="req-mine-title">طلباتي (' + l.length + ')</div>' + miniTable(prHead(kind), l.slice(0, 20).map(function (r) { return prRowHtml(r); }), 'لم تقدّم طلبات بعد'));
+                    });
+                    api('pr.list', { kind: kind, status: 'open', mine: 'appr' }, 'GET', true).then(function (l) {
+                        var n = function (f) { return l.filter(f).length; };
+                        reqTodo($c, { ap: n(function (r) { return r.can_approve; }), de: n(function (r) { return r.can_decide; }), ex: n(function (r) { return r.can_execute; }) }, function () {
+                            S.preset = { view: 'purchases', values: { mine: 'appr', status: '' } }; prListView(kind);
+                        });
+                    });
+                    reqTabBadges($c);
+                }
             }
         });
         prBadgeRefresh();
     }
-    // «الطلبات»: كروت لتقديم طلب صيانة (يروح للـ IT على طول) أو طلب شراء أو استرداد مصروفات (يروحوا للمدير ثم اللجنة)،
-    // وتحتها تبويب لكل نوع فيه طلبات المستخدم (والمدير طلبات اللي تحته، واللي معاه «مشاهدة كل الطلبات» الكل)
-    // كارت وتبويب الصيانة بيظهروا بصلاحية «طلب صيانة»، ولو الحساب مش مربوط بموظف بتظهر رسالة توضّح
-    function canMaintReq() { return has('maint_request'); }
-    var NO_EMP_MSG = 'حسابك غير مرتبط ببيانات موظف، لذلك لا توجد أجهزة في عهدتك لطلب صيانة لها. اطلب من الـ HR ربط حسابك بموظف من صفحة المستخدمين.';
-    function reqHeader(active) {
-        var card = function (k, icon, title, sub, cls) {
-            return '<a href="#" class="req-card ' + cls + '" data-req-new="' + k + '"><i class="fa ' + icon + '"></i><b>' + title + '</b><small>' + sub + '</small></a>';
-        };
-        var cards = (canMaintReq() ? card('maint', 'fa-wrench', 'طلب صيانة', 'لجهاز في عهدتك — يصل إلى الـ IT مباشرة', 'rc-maint') : '') +
-            (has('pr_add') ? card('purchase', 'fa-shopping-cart', 'طلب شراء', 'يوافق عليه مديرك، ثم اللجنة، ثم يشتريه مدير المشتريات', 'rc-pr') : '') +
-            (has('ec_add') ? card('expense', 'fa-money', 'طلب استرداد مصروفات', 'دفعت مبلغًا للعمل وتريد استرداده: مديرك، ثم اللجنة، ثم الصرف', 'rc-ec') : '');
-        var tabs = [['purchase', 'fa-shopping-cart', 'طلبات الشراء'], ['expense', 'fa-money', 'استرداد المصروفات']].concat(canMaintReq() ? [['maint', 'fa-wrench', 'طلبات الصيانة']] : []);
-        return (cards ? '<div class="req-cards">' + cards + '</div>' : '') +
-            '<div class="req-tabs">' + tabs.map(function (t) { return '<button type="button" class="btn btn-' + (t[0] === active ? 'primary' : 'default') + ' btn-action" data-req-tab="' + t[0] + '"><i class="fa ' + t[1] + '"></i> ' + t[2] + '</button>'; }).join(' ') + '</div>';
+    // صف طلب صيانة (في طلباتي وفي المراجعة)
+    function mrBtns(r) {
+        var b = function (cls, op, icon, txt) { return '<button class="btn btn-' + cls + ' btn-xs" data-mr-op="' + op + '" data-id="' + r.id + '"><i class="fa ' + icon + '"></i> ' + txt + '</button> '; };
+        return (r.can_approve ? b('success', 'approve', 'fa-check', 'موافقة') + b('danger', 'reject', 'fa-ban', 'رفض') : '') +
+            (r.can_decide ? b('primary', 'decide', 'fa-gavel', 'قرار اللجنة') : '') +
+            (r.can_execute && (+r.assigned_to === +S.user.id || isAdmin()) ? b('success', 'done', 'fa-check-circle', 'تم التنفيذ') : '');
     }
-    // تبويب طلبات الصيانة: طلبات الموظف نفسه وحالتها (بتتابعها الـ IT من «طلبات الصيانة» في نظام الأصول)
+    function mrTrail(r) {
+        if (r.status === 'manager') return r.managers && r.managers.length ? '<small class="info-label">عند: ' + esc(r.managers.join(' / ')) + '</small>' : '';
+        if (r.status === 'committee') return '<small class="info-label">عند اللجنة' + (((S.meta.fin || {}).members || []).length ? ': ' + esc(S.meta.fin.members.join('، ')) : '') + '</small>';
+        if (r.assigned_name && (r.status === 'new' || r.status === 'in_progress')) return '<small class="info-label"><i class="fa fa-user"></i> المنفّذ: ' + esc(r.assigned_name) + '</small>';
+        if (r.status === 'rejected' && r.rejected_by_name) return '<small class="info-label">' + esc(r.rejected_by_name) + '</small>';
+        return '';
+    }
+    function mrHead(withEmp, withAct) {
+        return '<th>تاريخ الطلب</th>' + (withEmp ? '<th>الموظف</th>' : '') + '<th>الصنف</th><th>المشكلة</th><th>الرد / ما تم</th><th>مدة الصيانة المتوقعة</th><th>الحالة</th>' + (withAct ? '<th>إجراءات</th>' : '');
+    }
+    function mrRow(r, withEmp, withAct) {
+        var hot = withAct && (r.can_approve || r.can_decide || (r.can_execute && +r.assigned_to === +S.user.id));
+        return '<tr class="' + (hot ? 'row-maint' : '') + '"><td class="nowrap">' + maintDateCell(r) + '</td>' +
+            (withEmp ? '<td>' + esc(r.employee_name) + '<br><small class="info-label">' + esc(r.department || '') + '</small></td>' : '') +
+            '<td>' + esc(r.item_name) + '<br><small class="info-label" dir="ltr">' + esc(r.code) + '</small></td>' +
+            '<td class="details-cell">' + (r.category ? '<span class="label label-default cat-label">' + esc(r.category) + '</span><br>' : '') + esc(r.problem) + '</td>' +
+            '<td class="details-cell">' + maintReplyCell(r) + (r.committee_note ? '<br><small class="info-label">اللجنة (' + esc(r.committee_user_name || '') + '): ' + esc(r.committee_note) + '</small>' : '') + '</td>' +
+            '<td class="nowrap">' + maintPlanCell(r) + '</td><td>' + maintLabel(r.status, r.status_label) + '<br>' + mrTrail(r) + '</td>' +
+            (withAct ? '<td class="nowrap">' + mrBtns(r) + '</td>' : '') + '</tr>';
+    }
+    // تبويب الصيانة
     function reqMaintView() {
-        current = { reload: reqMaintView };
-        var $c = $('#content').html('<div class="page-head"><h3><i class="fa fa-inbox"></i> الطلبات</h3></div>' + reqHeader('maint') + '<div class="box box-table"><div class="empty"><i class="fa fa-spinner fa-spin"></i></div></div>');
-        if (!S.user.employee_id) { $c.find('.box-table').html('<div class="alert alert-info" style="margin:12px"><i class="fa fa-info-circle"></i> ' + NO_EMP_MSG + '</div>'); return; }
-        api('my.custody', null, 'GET').then(function (d) {
-            S.myCustody = d;
-            var rows = d.requests || [];
-            $c.find('.box-table').html('<div class="table-toolbar"><span class="records">عدد السجلات: ' + rows.length + '</span></div>' +
-                (rows.length ? '<div class="table-scroll"><table class="table table-bordered data-table"><thead><tr><th>تاريخ الطلب</th><th>الصنف</th><th>المشكلة</th><th>رد الـ IT</th><th>مدة الصيانة المتوقعة</th><th>الحالة</th></tr></thead><tbody>' +
-                    rows.map(function (r) {
-                        return '<tr><td class="nowrap">' + maintDateCell(r) + '</td><td>' + esc(r.item_name) + '<br><small class="info-label" dir="ltr">' + esc(r.code) + '</small></td><td class="details-cell">' + (r.category ? '<span class="label label-default cat-label">' + esc(r.category) + '</span><br>' : '') + esc(r.problem) +
-                            '</td><td class="details-cell">' + maintReplyCell(r) + '</td><td class="nowrap">' + maintPlanCell(r) + '</td><td>' + maintLabel(r.status, r.status_label) + '</td></tr>';
-                    }).join('') + '</tbody></table></div>' : '<div class="empty">لا توجد طلبات صيانة بعد</div>'));
+        var rev = isReviewer();
+        var loadMine = function ($c) {
+            var $t = rev ? $c.find('.req-mine') : null;
+            if (!S.user.employee_id) { if (rev) $t.html('<div class="alert alert-info small"><i class="fa fa-info-circle"></i> ' + NO_EMP_MSG + '</div>'); return $.when([]); }
+            return api('my.custody', null, 'GET', true).then(function (d) {
+                S.myCustody = d;
+                var rows = d.requests || [];
+                if (rev) $t.html('<div class="req-mine-title">طلباتي (' + rows.length + ')</div>' + miniTable(mrHead(false), rows.slice(0, 20).map(function (r) { return mrRow(r); }), 'لا توجد طلبات صيانة بعد'));
+                return rows;
+            });
+        };
+        if (!rev) {
+            // موظف عادي: الزرار وطلباته بس
+            current = { reload: reqMaintView };
+            var $c = $('#content').off().html('<div class="page-head"><h3><i class="fa fa-inbox"></i> الطلبات</h3></div>' + reqTop('maint') + '<div class="box box-table"><div class="empty"><i class="fa fa-spinner fa-spin"></i></div></div>');
+            if (!S.user.employee_id) { $c.find('.box-table').html('<div class="alert alert-info" style="margin:12px"><i class="fa fa-info-circle"></i> ' + NO_EMP_MSG + '</div>'); return; }
+            loadMine($c).then(function (rows) {
+                $c.find('.box-table').html('<div class="table-toolbar"><span class="records">عدد السجلات: ' + rows.length + '</span></div>' + miniTable(mrHead(false), rows.map(function (r) { return mrRow(r); }), 'لا توجد طلبات صيانة بعد'));
+            });
+            return;
+        }
+        current = listView({
+            title: 'الطلبات', icon: 'fa-inbox', action: 'maint.review_list',
+            before: reqTop('maint'),
+            filters:
+                fToggle('status', 'حالة الطلب', [['', 'الكل', 'all'], ['pending', 'بانتظار الموافقة', 'off'], ['work', 'جاري الصيانة', 'on'], ['done', 'تمت الصيانة', 'on'], ['rejected', 'مرفوض', 'off']], '') +
+                fToggle('mine', 'الطلبات', [['', 'كل طلبات الفريق', 'all'], ['appr', 'بانتظار إجراء مني', 'off']], ''),
+            moreFilters:
+                fSelect('category', 'نوع العطل', options(finList('maint_categories'), '', 'الكل')) +
+                fText('emp', 'الموظف', 'اسم الموظف أو كوده') + fText('code', 'كود الأصل', 'مثال: LT-00012'),
+            head: mrHead(true, true),
+            row: function (r) { return mrRow(r, true, true); },
+            drawn: function ($c) {
+                loadMine($c);
+                api('maint.review_list', { mine: 'appr' }, 'GET', true).then(function (l) {
+                    var n = function (f) { return l.filter(f).length; };
+                    reqTodo($c, { ap: n(function (r) { return r.can_approve; }), de: n(function (r) { return r.can_decide; }), ex: n(function (r) { return r.can_execute; }) }, function () {
+                        S.preset = { view: 'purchases', values: { mine: 'appr', status: '' } }; reqMaintView();
+                    });
+                });
+                reqTabBadges($c);
+            }
         });
     }
-    // نموذج طلب الصيانة: يختار جهاز من عهدته ويكتب المشكلة، والطلب بيروح للـ IT على طول
+    // قرار اللجنة: موافقة (مع اختيار المنفّذ) أو رفض، وملاحظات
+    function decideDialog(title, send) {
+        var ex = (S.meta.fin || {}).executors || [];
+        var body = '<form id="decForm"><div class="form-group"><label>القرار *</label><div class="btn-group btn-group-justified f-toggle dec-toggle">' +
+            '<label class="btn btn-default btn-on active"><input type="radio" name="decision" value="approve" checked> <i class="fa fa-check"></i> موافقة</label>' +
+            '<label class="btn btn-default btn-off"><input type="radio" name="decision" value="reject"> <i class="fa fa-ban"></i> رفض</label></div></div>' +
+            '<div class="form-group dec-assign"><label>المنفّذ (من سينفّذ الطلب) *</label>' + (ex.length ? '<select class="form-control" name="assigned_to"><option value="">— اختر —</option>' +
+                ex.map(function (u) { return '<option value="' + u.id + '">' + esc(u.name) + '</option>'; }).join('') + '</select>'
+                : '<div class="alert alert-warning small">لم يُحدَّد منفذو الطلبات بعد. أضفهم من «إعدادات الطلبات».</div>') + '</div>' +
+            '<div class="form-group"><label class="dec-note-label">ملاحظات (اختياري)</label><textarea class="form-control" name="note" rows="3" maxlength="1000"></textarea></div></form>';
+        var $m = modal('<i class="fa fa-gavel"></i> ' + title, body, '<button class="btn btn-success btn-action" id="btnSave">حفظ القرار</button><button class="btn btn-default btn-action" data-dismiss="modal">رجوع</button>');
+        $m.on('change', '[name=decision]', function () {
+            var ok = $m.find('[name=decision]:checked').val() === 'approve';
+            $m.find('.dec-toggle label').removeClass('active').filter(function () { return $(this).find('input').is(':checked'); }).addClass('active');
+            $m.find('.dec-assign').toggle(ok);
+            $m.find('.dec-note-label').text(ok ? 'ملاحظات (اختياري)' : 'سبب الرفض *');
+            $m.find('#btnSave').toggleClass('btn-success', ok).toggleClass('btn-danger', !ok).text(ok ? 'موافقة وإسناد' : 'رفض الطلب');
+        });
+        $m.find('#btnSave').text('موافقة وإسناد').on('click', function () {
+            var d = $m.find('[name=decision]:checked').val(), a = $m.find('[name=assigned_to]').val(), note = $.trim($m.find('[name=note]').val());
+            if (d === 'approve' && !a) { toast('اختر منفّذ الطلب', 'danger'); return; }
+            if (d === 'reject' && note.length < 3) { toast('اكتب سبب الرفض', 'danger'); return; }
+            var $b = $(this).prop('disabled', true);
+            send({ decision: d, assigned_to: a || '', note: note }).then(function () {
+                $m.modal('hide');
+                toast(d === 'approve' ? 'وافقت اللجنة وأُسند الطلب إلى ' + $m.find('[name=assigned_to] option:selected').text() : 'رُفض الطلب');
+                prBadgeRefresh();
+                if (current && current.reload) current.reload();
+            }).always(function () { $b.prop('disabled', false); });
+        });
+    }
+    // إجراءات طلب الصيانة: موافقة / رفض (المدير)، قرار اللجنة، تم التنفيذ (المنفّذ)
+    $(document).on('click', '[data-mr-op]', function () {
+        var op = $(this).data('mr-op'), id = $(this).data('id');
+        if (op === 'decide') { decideDialog('قرار اللجنة في طلب الصيانة', function (v) { return api('maint.review', $.extend({ id: id, op: 'decide' }, v)); }); return; }
+        var cfg = {
+            approve: ['<i class="fa fa-check"></i> الموافقة على طلب الصيانة', 'ملاحظة (اختياري)', false, 'success', 'موافقة', 'وافقت على الطلب وأُرسل إلى اللجنة'],
+            reject: ['<i class="fa fa-ban"></i> رفض طلب الصيانة', 'سبب الرفض *', true, 'danger', 'رفض الطلب', 'رُفض الطلب'],
+            done: ['<i class="fa fa-check-circle"></i> تم التنفيذ', 'ما تم (اختياري): العطل وما أُصلح', false, 'success', 'تم التنفيذ', 'سُجِّل تنفيذ طلب الصيانة']
+        }[op];
+        var $m = modal(cfg[0], '<form id="mrOpForm"><div class="form-group"><label>' + cfg[1] + '</label><textarea class="form-control" name="note" rows="3" maxlength="1000"' + (cfg[2] ? ' required minlength="3"' : '') + '></textarea></div></form>',
+            '<button class="btn btn-' + cfg[3] + ' btn-action" id="btnSave">' + cfg[4] + '</button><button class="btn btn-default btn-action" data-dismiss="modal">رجوع</button>');
+        $m.find('#btnSave').on('click', function () {
+            var $f = $m.find('#mrOpForm');
+            if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
+            var $b = $(this).prop('disabled', true);
+            api('maint.review', { id: id, op: op, note: $f.find('[name=note]').val() }).then(function () {
+                $m.modal('hide'); toast(cfg[5]); prBadgeRefresh(); if (current && current.reload) current.reload();
+            }).always(function () { $b.prop('disabled', false); });
+        });
+    });
+    // نموذج طلب الصيانة: يختار جهاز من عهدته ويكتب المشكلة، والطلب بيروح لمديره ثم اللجنة
     function maintRequestDialog(items, done) {
         var ok = (items || []).filter(function (it) { return it.item_status === ST.service && !+it.open_requests; });
         if (!ok.length) {
@@ -2416,15 +2539,15 @@
             return '<option value="' + it.id + '">' + esc(it.item_name) + ' — ' + esc(it.code) + (it.serial_no ? ' (' + esc(it.serial_no) + ')' : '') + '</option>';
         }).join('') + '</select></div>' +
             '<div class="form-group"><label>نوع العطل</label>' + finSelect('category', 'maint_categories', '') + '</div>' +
-                    '<div class="form-group"><label>المشكلة *</label><textarea class="form-control" name="problem" rows="4" required minlength="5" maxlength="1000" placeholder="اكتب المشكلة بالتفصيل: ماذا يحدث، ومنذ متى"></textarea></div>' +
-            '<p class="info-label small">يصل الطلب إلى قسم الـ IT مباشرة (لا يحتاج إلى موافقة المدير)، وتتابع رد الـ IT ومدة الصيانة من تبويب «طلبات الصيانة».</p></form>';
-        var $m = modal('<i class="fa fa-wrench"></i> طلب صيانة', body, '<button class="btn btn-danger btn-action" id="btnSave"><i class="fa fa-paper-plane"></i> إرسال إلى الـ IT</button><button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>');
+            '<div class="form-group"><label>المشكلة *</label><textarea class="form-control" name="problem" rows="4" required minlength="5" maxlength="1000" placeholder="اكتب المشكلة بالتفصيل: ماذا يحدث، ومنذ متى"></textarea></div>' +
+            '<p class="info-label small">يوافق مديرك المباشر على الطلب، ثم اللجنة التي تُسنده إلى من ينفّذه، وتتابع حالته من تبويب «طلبات الصيانة».</p></form>';
+        var $m = modal('<i class="fa fa-wrench"></i> طلب صيانة', body, '<button class="btn btn-danger btn-action" id="btnSave"><i class="fa fa-paper-plane"></i> تقديم الطلب</button><button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>');
         $m.find('#btnSave').on('click', function () {
             var $f = $m.find('#maintForm');
             if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
             var v = formData($f), $b = $(this).prop('disabled', true);
             api('my.maintenance_add', { custody_id: v.custody_id, problem: v.problem, category: v.category || '' }).then(function () {
-                $m.modal('hide'); toast('أُرسل طلب الصيانة إلى الـ IT'); if (done) done();
+                $m.modal('hide'); toast('قُدِّم طلب الصيانة وأُرسل لمديرك المباشر'); if (done) done();
             }).always(function () { $b.prop('disabled', false); });
         });
     }
@@ -2440,57 +2563,52 @@
         prForm({ kind: k, done: function () { S.reqTab = k; views.purchases(); } });
     });
     views.purchases = function () {
-        var t = S.reqTab || 'purchase';
-        if (t === 'maint' && canMaintReq()) return reqMaintView();
-        prListView(t === 'expense' ? 'expense' : 'purchase');
+        var tabs = reqTabs(), t = S.reqTab && tabs.indexOf(S.reqTab) >= 0 ? S.reqTab : tabs[0];
+        S.reqTab = t;
+        if (t === 'maint') return reqMaintView();
+        prListView(t);
     };
-    // رابط قديم لصفحة «استرداد المصروفات»: بقت تبويب في «الطلبات»
+    // روابط قديمة: «استرداد المصروفات» و«اللجنة» بقوا جوه «الطلبات»
     views.expenses = function () { S.reqTab = 'expense'; location.hash = 'purchases'; };
-
-    // «اللجنة»: كل الطلبات (شراء ومصروفات) اللي وافق عليها المديرين ومستنية اللجنة
-    views.fincommittee = function () {
-        var fin = S.meta.fin || {};
-        current = listView({
-            title: 'اللجنة', icon: 'fa-users', action: 'pr.list',
-            before: '<div class="alert alert-info small"><i class="fa fa-info-circle"></i> أعضاء اللجنة: <b>' + (fin.members && fin.members.length ? esc(fin.members.join('، ')) : 'لم يُحدَّد أعضاء بعد') + '</b>' +
-
-                '. بعد موافقة المدير المباشر يصل الطلب إلى اللجنة، ويوافق كل عضو أو يرفض. عندما يوافق كل الأعضاء يُحال طلب الشراء إلى مدير المشتريات ليشتريه، واسترداد المصروفات إلى مسؤول الصرف، وأي رفض يُغلق الطلب.</div>',
-            filters:
-                fToggle('kind', 'النوع', [['', 'الكل', 'all'], ['purchase', 'طلبات الشراء', 'on'], ['expense', 'استرداد المصروفات', 'on']], '') +
-                fToggle('status', 'حالة الطلب', [['committee', 'بانتظار اللجنة', 'on'], ['exec', 'بانتظار الشراء أو الصرف', 'on'], ['done', 'تم', 'on'], ['rejected', 'مرفوض', 'off'], ['', 'الكل', 'all']], 'committee') +
-                fToggle('mine', 'الطلبات', [['', 'الكل', 'all'], ['appr', 'بانتظار إجراء مني', 'off']], ''),
-            moreFilters:
-                fSelect('category', 'التصنيف / نوع المصروف', options(finList('pr_categories').concat(finList('ec_categories')), '', 'الكل')) +
-                fText('q', 'بحث', 'رقم الطلب أو اسم الموظف أو البيان') +
-                fDates('تاريخ الطلب'),
-            head: prHead(''),
-            row: function (r) { return prRowHtml(r, true); }
-        });
-        prBadgeRefresh();
-    };
-
-
+    views.fincommittee = function () { location.hash = 'purchases'; };
 
     // «إعدادات الطلبات»: قوائم بتظهر في نماذج الطلبات (قوائم اختيار) وفي الفلاتر: تصنيف الشراء، الوحدات، نوع المصروف، نوع العطل
     views.finsettings = function () {
         current = { reload: function () { return refreshMeta().then(views.finsettings); } };
-        var lists = S.meta.fin_lists || {}, labels = S.meta.fin_list_labels || {};
-        var help = { pr_categories: 'يختاره مقدم طلب الشراء، ويظهر فلترًا في الطلبات واللجنة', units: 'وحدة كل صنف في طلب الشراء', ec_categories: 'يختاره مقدم طلب الاسترداد، ويظهر فلترًا', maint_categories: 'يختاره الموظف في طلب الصيانة، ويظهر فلترًا في «طلبات الصيانة» عند الـ IT' };
-        var row = function (v) { return '<div class="rs-row"><input class="form-control input-sm fl-in" maxlength="100" value="' + esc(v) + '"><button type="button" class="btn btn-default btn-sm fl-del" title="حذف"><i class="fa fa-trash"></i></button></div>'; };
-        $('#content').html('<div class="page-head"><h3><i class="fa fa-cog"></i> إعدادات الطلبات</h3><div class="page-actions"><button class="btn btn-success btn-action" id="flSave"><i class="fa fa-check"></i> حفظ</button></div></div>' +
-            '<div class="alert alert-info small"><i class="fa fa-info-circle"></i> القيم التي تضيفها هنا تظهر قوائمَ اختيار في نماذج طلب الشراء والاسترداد والصيانة، وفلاترَ في جداول الطلبات. تعديل قيمة أو حذفها لا يغيّر الطلبات القديمة.</div>' +
-            '<div class="fl-grid">' + Object.keys(labels).map(function (k) {
-                return '<div class="box fl-box" data-list="' + k + '"><div class="vs-group-label">' + esc(labels[k]) + '</div><p class="info-label small">' + esc(help[k] || '') + '</p>' +
-                    '<div class="fl-rows">' + (lists[k] || []).map(row).join('') + '</div><button type="button" class="btn btn-default btn-sm btn-action fl-add"><i class="fa fa-plus"></i> إضافة قيمة</button></div>';
-            }).join('') + '</div>');
-        $('#content').on('click', '.fl-add', function () { var $r = $(this).siblings('.fl-rows').append(row('')); $r.find('.fl-in:last').focus(); })
-            .on('click', '.fl-del', function () { $(this).closest('.rs-row').remove(); })
-            .on('click', '#flSave', function () {
-                var data = {};
-                $('#content .fl-box').each(function () { data[$(this).data('list')] = $(this).find('.fl-in').map(function () { return $.trim(this.value); }).get().filter(Boolean); });
-                var $b = $(this).prop('disabled', true);
-                api('fin.settings_save', data).then(function () { toast('حُفظت إعدادات الطلبات'); return refreshMeta(); }).then(function () { views.finsettings(); }).always(function () { $b.prop('disabled', false); });
-            });
+        $('#content').off().html('<div class="empty"><i class="fa fa-spinner fa-spin"></i></div>');
+        api('fin.settings', null, 'GET').then(function (d) {
+            var lists = d.lists, labels = S.meta.fin_list_labels || {}, people = d.people, users = d.users;
+            var help = { pr_categories: 'يختاره مقدم طلب الشراء، ويظهر فلترًا في الطلبات', units: 'وحدة كل صنف في طلب الشراء', ec_categories: 'يختاره مقدم طلب الاسترداد، ويظهر فلترًا', maint_categories: 'يختاره الموظف في طلب الصيانة، ويظهر فلترًا في الطلبات وعند الـ IT' };
+            var row = function (v) { return '<div class="rs-row"><input class="form-control input-sm fl-in" maxlength="100" value="' + esc(v) + '"><button type="button" class="btn btn-default btn-sm fl-del" title="حذف"><i class="fa fa-trash"></i></button></div>'; };
+            var urow = function (id) {
+                return '<div class="rs-row"><select class="form-control input-sm fl-user"><option value="">— اختر مستخدمًا —</option>' + users.map(function (u) {
+                    return '<option value="' + u.id + '"' + (+u.id === +id ? ' selected' : '') + '>' + esc(u.name) + ' (' + esc(u.username) + ')</option>';
+                }).join('') + '</select><button type="button" class="btn btn-default btn-sm fl-del" title="حذف"><i class="fa fa-trash"></i></button></div>';
+            };
+            var pbox = function (k, icon, title, sub) {
+                return '<div class="box fl-box fl-people" data-people="' + k + '"><div class="vs-group-label"><i class="fa ' + icon + '"></i> ' + title + '</div><p class="info-label small">' + sub + '</p>' +
+                    '<div class="fl-rows">' + (people[k] || []).map(urow).join('') + '</div><button type="button" class="btn btn-default btn-sm btn-action fl-uadd"><i class="fa fa-plus"></i> إضافة شخص</button></div>';
+            };
+            var $c = $('#content').off().html('<div class="page-head"><h3><i class="fa fa-cog"></i> إعدادات الطلبات</h3><div class="page-actions"><button class="btn btn-success btn-action" id="flSave"><i class="fa fa-check"></i> حفظ</button></div></div>' +
+                '<div class="alert alert-info small"><i class="fa fa-info-circle"></i> دورة كل طلب (صيانة، شراء، استرداد): <b>المدير المباشر</b> ← <b>اللجنة</b> (يكفي قرار عضو واحد: يوافق أو يرفض بملاحظاته، وعند الموافقة يختار المنفّذ) ← <b>المنفّذ</b> يسجّل «تم التنفيذ».</div>' +
+                '<div class="fl-grid">' + pbox('committee', 'fa-users', 'أعضاء اللجنة', 'يرون كل الطلبات في «مراجعة طلبات الفريق»، وأي عضو منهم يتخذ قرار اللجنة') +
+                pbox('executors', 'fa-user-circle', 'منفذو الطلبات', 'يختار منهم عضو اللجنة من ينفّذ الطلب، ويرى المنفّذ الطلبات المسندة إليه ويسجّل «تم التنفيذ»') + '</div>' +
+                '<h4 class="req-sec-title"><i class="fa fa-list"></i> القوائم</h4><p class="info-label small">القيم التي تضيفها هنا تظهر قوائمَ اختيار في نماذج الطلبات، وفلاترَ في جداولها. تعديل قيمة أو حذفها لا يغيّر الطلبات القديمة.</p>' +
+                '<div class="fl-grid">' + Object.keys(labels).map(function (k) {
+                    return '<div class="box fl-box" data-list="' + k + '"><div class="vs-group-label">' + esc(labels[k]) + '</div><p class="info-label small">' + esc(help[k] || '') + '</p>' +
+                        '<div class="fl-rows">' + (lists[k] || []).map(row).join('') + '</div><button type="button" class="btn btn-default btn-sm btn-action fl-add"><i class="fa fa-plus"></i> إضافة قيمة</button></div>';
+                }).join('') + '</div>');
+            $c.on('click', '.fl-add', function () { var $r = $(this).siblings('.fl-rows').append(row('')); $r.find('.fl-in:last').focus(); })
+                .on('click', '.fl-uadd', function () { $(this).siblings('.fl-rows').append(urow('')); })
+                .on('click', '.fl-del', function () { $(this).closest('.rs-row').remove(); })
+                .on('click', '#flSave', function () {
+                    var data = {};
+                    $c.find('.fl-box[data-list]').each(function () { data[$(this).data('list')] = $(this).find('.fl-in').map(function () { return $.trim(this.value); }).get().filter(Boolean); });
+                    $c.find('.fl-people').each(function () { data[$(this).data('people')] = $(this).find('.fl-user').map(function () { return this.value; }).get().filter(Boolean); });
+                    var $b = $(this).prop('disabled', true);
+                    api('fin.settings_save', data).then(function () { toast('حُفظت إعدادات الطلبات'); return refreshMeta(); }).then(function () { views.finsettings(); }).always(function () { $b.prop('disabled', false); });
+                });
+        });
     };
 
     // ------------------------------------------------------------ الشاشة الرئيسية بعد الدخول: أيقونة لكل قسم مسموح للمستخدم

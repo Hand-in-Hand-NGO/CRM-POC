@@ -679,3 +679,12 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .fl-box { padding: 14px; }
 .fl-box .rs-row { display: flex; gap: 6px; margin-bottom: 6px; }
 .cat-label { display: inline-block; margin-bottom: 3px; background: #6c7a89; }
+/* صفحة الطلبات: تقديم طلب / مراجعة طلبات الفريق */
+.req-sec { margin: 10px 0 18px; }
+.req-sec-title { font-weight: 700; font-size: 15px; margin: 16px 0 10px; color: #2c3e50; border-right: 4px solid #0093e9; padding-right: 8px; }
+.req-sec .req-card { display: inline-flex; max-width: 420px; }
+.req-mine { margin-top: 12px; background: #fff; border-radius: 6px; padding: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+.req-mine-title { font-weight: 700; margin-bottom: 6px; color: #5a6b7b; }
+.req-mine-table { margin-bottom: 0; }
+.req-tab-badge { background: #f96a74; margin-right: 4px; }
+.fl-people .rs-row select { flex: 1; }
