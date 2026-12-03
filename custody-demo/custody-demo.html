@@ -6130,7 +6130,9 @@ jQuery(function ($) {
     }
     // «الطلبات»: كروت لتقديم طلب صيانة (يروح للـ IT على طول) أو طلب شراء أو استرداد مصروفات (يروحوا للمدير ثم اللجنة)،
     // وتحتها تبويب لكل نوع فيه طلبات المستخدم (والمدير طلبات اللي تحته، واللي معاه «مشاهدة كل الطلبات» الكل)
-    function canMaintReq() { return has('maint_request') && !!S.user.employee_id; }
+    // كارت وتبويب الصيانة بيظهروا بصلاحية «طلب صيانة»، ولو الحساب مش مربوط بموظف بتظهر رسالة توضّح
+    function canMaintReq() { return has('maint_request'); }
+    var NO_EMP_MSG = 'حسابك غير مرتبط ببيانات موظف، لذلك لا توجد أجهزة في عهدتك لطلب صيانة لها. اطلب من الـ HR ربط حسابك بموظف من صفحة المستخدمين.';
     function reqHeader(active) {
         var card = function (k, icon, title, sub, cls) {
             return '<a href="#" class="req-card ' + cls + '" data-req-new="' + k + '"><i class="fa ' + icon + '"></i><b>' + title + '</b><small>' + sub + '</small></a>';
@@ -6146,6 +6148,7 @@ jQuery(function ($) {
     function reqMaintView() {
         current = { reload: reqMaintView };
         var $c = $('#content').html('<div class="page-head"><h3><i class="fa fa-inbox"></i> الطلبات</h3></div>' + reqHeader('maint') + '<div class="box box-table"><div class="empty"><i class="fa fa-spinner fa-spin"></i></div></div>');
+        if (!S.user.employee_id) { $c.find('.box-table').html('<div class="alert alert-info" style="margin:12px"><i class="fa fa-info-circle"></i> ' + NO_EMP_MSG + '</div>'); return; }
         api('my.custody', null, 'GET').then(function (d) {
             S.myCustody = d;
             var rows = d.requests || [];
@@ -6184,6 +6187,7 @@ jQuery(function ($) {
         e.preventDefault();
         var k = $(this).data('req-new');
         if (k === 'maint') {
+            if (!S.user.employee_id) { modal('<i class="fa fa-wrench"></i> طلب صيانة', '<div class="alert alert-info">' + NO_EMP_MSG + '</div>'); return; }
             api('my.custody', null, 'GET').then(function (d) { maintRequestDialog(d.items, function () { S.reqTab = 'maint'; views.purchases(); }); });
             return;
         }
