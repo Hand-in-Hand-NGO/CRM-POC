@@ -58,6 +58,7 @@ const PERMS = [
     // ---- المشتريات والمصروفات
     'pg_purchases' => ['section' => 'finance', 'kind' => 'page', 'label' => 'الطلبات (شراء، استرداد، صيانة)'],
     'pg_committee' => ['section' => 'finance', 'kind' => 'page', 'label' => 'اللجنة'],
+    'pg_finsettings' => ['section' => 'finance', 'kind' => 'page', 'label' => 'إعدادات الطلبات'],
     'pr_add' => ['section' => 'finance', 'kind' => 'action', 'label' => 'تقديم طلب شراء'],
     'ec_add' => ['section' => 'finance', 'kind' => 'action', 'label' => 'تقديم استرداد مصروفات'],
     'fin_approve' => ['section' => 'finance', 'kind' => 'action', 'label' => 'موافقة المدير المباشر'],
@@ -191,7 +192,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 31;
+const SCHEMA_VERSION = 32;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -568,6 +569,11 @@ function install_schema(PDO $pdo, $driver)
                     $pdo->prepare("UPDATE $tb SET perms = ? WHERE id = ?")->execute([json_encode($p), $r['id']]);
                 }
             }
+        }
+        if ($v < 32) {
+            // الإصدار 32: تصنيف لكل طلب (شراء / استرداد) ونوع العطل لطلب الصيانة، من قوائم «إعدادات الطلبات»
+            $pdo->exec('ALTER TABLE purchase_requests ADD COLUMN category VARCHAR(100)');
+            $pdo->exec('ALTER TABLE maintenance_requests ADD COLUMN category VARCHAR(100)');
         }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;

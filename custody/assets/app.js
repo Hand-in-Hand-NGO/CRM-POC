@@ -86,7 +86,7 @@
     // كل صفحة تابعة لأنهي نظام، وبتظهر بصلاحية «الصفحة» بتاعتها
     var VIEW_ACCESS = { dashboard: ['system', 'pg_dashboard'], custody: ['system', 'pg_assets'], mycustody: ['system', 'pg_mycustody'], maintenance: ['system', 'pg_maint'],
         data: ['system', 'pg_data'], types: ['system', 'pg_types'],
-        purchases: ['finance', 'pg_purchases'], expenses: ['finance', 'pg_purchases'], fincommittee: ['finance', 'pg_committee'],
+        purchases: ['finance', 'pg_purchases'], expenses: ['finance', 'pg_purchases'], fincommittee: ['finance', 'pg_committee'], finsettings: ['finance', 'pg_finsettings'],
         hrorg: ['hr', 'pg_hrorg'], hrhire: ['hr', 'pg_hrhire'], hrpositions: ['hr', 'pg_hrpositions'], hrleave: ['hr', 'pg_hrleave'], hrsetup: ['hr', 'pg_hrsetup'],
         hrprofile: ['hr', ['pg_hrorg', 'pg_hrhire', 'pg_hrpositions', 'pg_hrleave', 'pg_hrsetup']],
         users: ['users', 'pg_users'], titles: ['users', 'pg_titles'], log: ['users', 'pg_log'] };
@@ -2050,20 +2050,21 @@
             html += '<div class="vs-chart-card my-requests"><div class="vs-group-label"><i class="fa fa-wrench"></i> طلبات الصيانة الخاصة بي</div>' +
                 (d.requests.length ? '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>تاريخ الطلب</th><th>الصنف</th><th>المشكلة</th><th>رد الـ IT</th><th>مدة الصيانة المتوقعة</th><th>الحالة</th></tr></thead><tbody>' +
                     d.requests.map(function (r) {
-                        return '<tr><td class="nowrap">' + maintDateCell(r) + '</td><td>' + esc(r.item_name) + '<br><small class="info-label" dir="ltr">' + esc(r.code) + '</small></td><td class="details-cell">' + esc(r.problem) +
+                        return '<tr><td class="nowrap">' + maintDateCell(r) + '</td><td>' + esc(r.item_name) + '<br><small class="info-label" dir="ltr">' + esc(r.code) + '</small></td><td class="details-cell">' + (r.category ? '<span class="label label-default cat-label">' + esc(r.category) + '</span><br>' : '') + esc(r.problem) +
                             '</td><td class="details-cell">' + maintReplyCell(r) + '</td><td class="nowrap">' + maintPlanCell(r) + '</td><td>' + maintLabel(r.status, r.status_label) + '</td></tr>';
                     }).join('') + '</tbody></table></div>' : '<div class="info-label">لا توجد طلبات صيانة.</div>') + '</div>';
             var $c = $('#content').off().html(html);
             $c.on('click', '[data-maint]', function () {
                 var it = d.items.filter(function (x) { return +x.id === +$(this).data('maint'); }.bind(this))[0];
                 var body = '<form id="maintForm"><p>الجهاز: <b>' + esc(it.item_name) + '</b> <span dir="ltr" class="info-label">' + esc(it.code) + (it.serial_no ? ' — ' + esc(it.serial_no) : '') + '</span></p>' +
+                    '<div class="form-group"><label>نوع العطل</label>' + finSelect('category', 'maint_categories', '') + '</div>' +
                     '<div class="form-group"><label>المشكلة *</label><textarea class="form-control" name="problem" rows="4" required minlength="5" maxlength="1000" placeholder="اكتب المشكلة بالتفصيل: ماذا يحدث، ومنذ متى"></textarea></div></form>';
                 var $m = modal('<i class="fa fa-wrench"></i> طلب صيانة', body, '<button class="btn btn-danger btn-action" id="btnSave"><i class="fa fa-paper-plane"></i> إرسال لمسؤول العهد</button><button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>');
                 $m.find('#btnSave').on('click', function () {
                     var $f = $m.find('#maintForm');
                     if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
                     var v = formData($f), $b = $(this).prop('disabled', true);
-                    api('my.maintenance_add', { custody_id: it.id, problem: v.problem }).then(function () {
+                    api('my.maintenance_add', { custody_id: it.id, problem: v.problem, category: v.category || '' }).then(function () {
                         $m.modal('hide'); toast('أُرسل طلب الصيانة إلى مسؤول العهد'); views.mycustody();
                     }).always(function () { $b.prop('disabled', false); });
                 });
@@ -2078,6 +2079,7 @@
             filters:
                 fToggle('status', 'حالة الطلب', [['open', 'جاري الصيانة', 'on'], ['closed', 'تمت الصيانة', 'off'], ['', 'الكل', 'all']], 'open') +
                 fToggle('late', 'المتأخر عن المدة المتوقعة', [['', 'الكل', 'all'], ['1', 'المتأخر فقط', 'off']], '') +
+                fSelect('category', 'نوع العطل', options(finList('maint_categories'), '', 'الكل')) +
                 fText('emp', 'الموظف', 'اسم الموظف أو كوده') +
                 fText('code', 'كود الأصل', 'مثال: LT-00012', true) +
                 fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true),
@@ -2090,7 +2092,7 @@
                 return '<tr class="' + (r.status === 'new' ? 'row-maint' : r.late ? 'row-late' : '') + '"><td>' + r.id + '</td><td class="nowrap">' + maintDateCell(r, true) + '</td>' +
                     '<td>' + esc(r.employee_name) + '<br><small class="info-label">' + esc(r.department || '') + '</small></td>' +
                     '<td>' + esc(r.code) + '<br><small>' + esc(r.item_name) + '</small><br><small class="info-label" dir="ltr">' + esc(r.serial_no || '') + '</small></td>' +
-                    '<td class="details-cell">' + esc(r.problem) + '</td>' +
+                    '<td class="details-cell">' + (r.category ? '<span class="label label-default cat-label">' + esc(r.category) + '</span><br>' : '') + esc(r.problem) + '</td>' +
                     '<td class="details-cell">' + maintReplyCell(r) + '</td>' +
                     '<td class="nowrap">' + maintPlanCell(r) + '</td>' +
                     '<td>' + maintLabel(r.status, r.status_label) + '</td>' +
@@ -2140,6 +2142,13 @@
     // ------------------------------------------------------------ المشتريات والمصروفات
     // نوعين بنفس الدورة: طلب شراء (purchase) واسترداد مصروفات (expense)
     // مقدم الطلب ← مديره المباشر ← اللجنة (كل الأعضاء يوافقوا) ← التنفيذ (المشتريات) أو الصرف (الحسابات)
+    // قوائم «إعدادات الطلبات» (من الخادم مع بيانات الدخول)
+    function finList(k) { return ((S.meta.fin_lists || {})[k] || []).slice(); }
+    function finSelect(name, k, val, blank, cls) {
+        var vals = finList(k); if (val && vals.indexOf(val) < 0) vals.push(val);
+        return '<select class="form-control' + (cls ? ' ' + cls : '') + '" name="' + name + '"><option value="">' + esc(blank || '— اختر —') + '</option>' +
+            vals.map(function (v) { return '<option' + (v === val ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('') + '</select>';
+    }
     var KIND = {
         purchase: { title: 'طلب شراء', list: 'طلبات الشراء', icon: 'fa-shopping-cart', exec: 'الشراء (مدير المشتريات)', done: 'تم الشراء', doneMsg: 'سُجِّل أن الأصناف اشتُريت', view: 'purchases' },
         expense: { title: 'استرداد مصروفات', list: 'استرداد المصروفات', icon: 'fa-money', exec: 'الصرف', done: 'تم الصرف', doneMsg: 'سُجِّل صرف المبلغ', view: 'purchases' }
@@ -2194,7 +2203,7 @@
         }
         return '<tr class="pr-item"><td><input class="form-control input-sm" name="description" maxlength="500" value="' + esc(i.description || '') + '" placeholder="مثال: بطارية لاب توب Dell Latitude 5420"></td>' +
             '<td><input class="form-control input-sm" type="number" name="qty" min="0.01" step="any" dir="ltr" value="' + esc(i.qty || 1) + '"></td>' +
-            '<td><input class="form-control input-sm" name="unit" maxlength="40" value="' + esc(i.unit || '') + '" placeholder="قطعة"></td>' +
+            '<td>' + finSelect('unit', 'units', i.unit || '', '—', 'input-sm') + '</td>' +
             '<td><input class="form-control input-sm" type="number" name="est_price" min="0" step="any" dir="ltr"></td>' +
             '<td><input class="form-control input-sm" name="notes" maxlength="500"></td>' + del;
     }
@@ -2209,6 +2218,7 @@
             '<div class="row"><div class="col-sm-' + (exp ? 12 : 8) + ' form-group"><label>' + (exp ? 'سبب المصروفات *' : 'الغرض من الطلب *') + '</label><textarea class="form-control" name="purpose" rows="2" required minlength="3" maxlength="2000" placeholder="' +
             (exp ? 'فيمَ أُنفقت هذه المبالغ؟' : 'لماذا تحتاج هذه الأصناف؟') + '">' + esc(m ? 'قطع غيار لصيانة الجهاز ' + m.code + ' — ' + m.item_name + (m.fault ? ': ' + m.fault : '') : '') + '</textarea></div>' +
             (exp ? '' : '<div class="col-sm-4 form-group"><label>مطلوب قبل (اختياري)</label><input class="form-control" type="date" name="needed_by"></div>') + '</div>' +
+            '<div class="row"><div class="col-sm-' + (exp ? 6 : 4) + ' form-group"><label>' + (exp ? 'نوع المصروف' : 'تصنيف الطلب') + '</label>' + finSelect('category', exp ? 'ec_categories' : 'pr_categories', m ? 'قطع غيار' : '') + '</div></div>' +
             '<label>' + (exp ? 'المصروفات *' : 'الأصناف المطلوبة *') + '</label><div class="table-scroll"><table class="table table-bordered table-condensed pr-items"><thead><tr>' + head + '</tr></thead><tbody>' +
             prItemRow(kind) + '</tbody></table></div>' +
             '<button type="button" class="btn btn-default btn-sm btn-action" id="prAddRow"><i class="fa fa-plus"></i> ' + (exp ? 'إضافة مصروف' : 'إضافة صنف') + '</button>' +
@@ -2222,11 +2232,11 @@
             var $f = $m.find('#prForm');
             if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
             var items = $m.find('.pr-item').map(function () {
-                var o = {}; $(this).find('input').each(function () { o[this.name] = this.value; }); return o;
+                var o = {}; $(this).find('input, select').each(function () { o[this.name] = this.value; }); return o;
             }).get().filter(function (i) { return $.trim(i.description); });
             if (!items.length) { toast(exp ? 'أضف مصروفًا واحدًا على الأقل' : 'أضف صنفًا واحدًا على الأقل', 'danger'); return; }
             var $b = $(this).prop('disabled', true);
-            api('pr.save', { kind: kind, purpose: $f.find('[name=purpose]').val(), needed_by: $f.find('[name=needed_by]').val() || '', items: items, maint_id: m ? m.id : null }).then(function (d) {
+            api('pr.save', { kind: kind, category: $f.find('[name=category]').val() || '', purpose: $f.find('[name=purpose]').val(), needed_by: $f.find('[name=needed_by]').val() || '', items: items, maint_id: m ? m.id : null }).then(function (d) {
                 // تفاصيل الطلب الجديد بتتفتح بعد ما النموذج يقفل خالص (علشان الخلفية المعتمة ماتعلقش)
                 S.prFlash = d.id;
                 $m.one('hidden.bs.modal', function () { prView(d.id); });
@@ -2268,6 +2278,7 @@
             var body = '<div class="emp-info"><span><span class="info-label">رقم الطلب:</span> <b>' + esc(r.req_no) + '</b></span><span><span class="info-label">مقدم الطلب:</span> ' + esc(r.employee_name || r.user_name) +
                 (r.department ? ' — ' + esc(r.department) : '') + '</span>' + (r.needed_by ? '<span><span class="info-label">مطلوب قبل:</span> ' + dt(r.needed_by) + '</span>' : '') + prLabel(r.status, r.status_label) + '</div>' +
                 (r.maint_id ? '<p><span class="info-label"><i class="fa fa-wrench"></i> مرتبط بطلب الصيانة:</span> #' + r.maint_id + ' — ' + esc(r.maint_item_code || '') + ' ' + esc(r.maint_item_name || '') + '</p>' : '') +
+                (r.category ? '<p><span class="info-label">' + (exp ? 'نوع المصروف:' : 'تصنيف الطلب:') + '</span> <b>' + esc(r.category) + '</b></p>' : '') +
                 '<p><span class="info-label">' + (exp ? 'سبب المصروفات:' : 'الغرض من الطلب:') + '</span> ' + esc(r.purpose) + '</p>' +
                 '<div class="table-scroll"><table class="table table-bordered table-condensed">' + table + '</table></div>' + trail;
             modal('<i class="fa ' + K.icon + '"></i> ' + K.title + ' ' + esc(r.req_no), body, prBtns(r) +
@@ -2306,7 +2317,7 @@
             (r.maint_id ? '<br><small class="info-label"><i class="fa fa-wrench"></i> صيانة #' + r.maint_id + '</small>' : '') + '</td>' +
             '<td class="nowrap">' + dt(r.created_at.slice(0, 10)) + (r.needed_by ? '<br><small class="info-label">مطلوب قبل ' + dt(r.needed_by) + '</small>' : '') + '</td>' +
             '<td>' + esc(r.employee_name || r.user_name) + '<br><small class="info-label">' + esc(r.department || '') + '</small></td>' +
-            '<td class="details-cell">' + prItemsText(r) + '</td><td class="details-cell">' + esc(r.purpose) + '</td>' +
+            '<td class="details-cell">' + prItemsText(r) + '</td><td class="details-cell">' + (r.category ? '<span class="label label-default cat-label">' + esc(r.category) + '</span><br>' : '') + esc(r.purpose) + '</td>' +
             '<td>' + (r.total ? money(r.total) : '<span class="info-label">-</span>') + '</td>' +
             '<td>' + prLabel(r.status, r.status_label) + '<br>' + prTrail(r) + '</td>' +
             '<td class="nowrap"><button class="btn btn-default btn-xs" data-pr="' + r.id + '"><i class="fa fa-eye"></i> عرض</button> ' + prBtns(r, true) +
@@ -2332,6 +2343,7 @@
                 '<input type="hidden" name="kind" value="' + kind + '">' + prStatusToggle(kind) +
                 (wide ? fToggle('mine', 'الطلبات', [['', 'الكل', 'all'], ['appr', 'بانتظار إجراء مني', 'off'], ['1', 'طلباتي أنا', 'on']], '') : ''),
             moreFilters:
+                fSelect('category', kind === 'expense' ? 'نوع المصروف' : 'تصنيف الطلب', options(finList(kind === 'expense' ? 'ec_categories' : 'pr_categories'), '', 'الكل')) +
                 fText('q', 'بحث', 'رقم الطلب أو اسم الموظف أو البيان') +
                 fDates('تاريخ الطلب'),
             head: prHead(kind),
@@ -2388,7 +2400,7 @@
             $c.find('.box-table').html('<div class="table-toolbar"><span class="records">عدد السجلات: ' + rows.length + '</span></div>' +
                 (rows.length ? '<div class="table-scroll"><table class="table table-bordered data-table"><thead><tr><th>تاريخ الطلب</th><th>الصنف</th><th>المشكلة</th><th>رد الـ IT</th><th>مدة الصيانة المتوقعة</th><th>الحالة</th></tr></thead><tbody>' +
                     rows.map(function (r) {
-                        return '<tr><td class="nowrap">' + maintDateCell(r) + '</td><td>' + esc(r.item_name) + '<br><small class="info-label" dir="ltr">' + esc(r.code) + '</small></td><td class="details-cell">' + esc(r.problem) +
+                        return '<tr><td class="nowrap">' + maintDateCell(r) + '</td><td>' + esc(r.item_name) + '<br><small class="info-label" dir="ltr">' + esc(r.code) + '</small></td><td class="details-cell">' + (r.category ? '<span class="label label-default cat-label">' + esc(r.category) + '</span><br>' : '') + esc(r.problem) +
                             '</td><td class="details-cell">' + maintReplyCell(r) + '</td><td class="nowrap">' + maintPlanCell(r) + '</td><td>' + maintLabel(r.status, r.status_label) + '</td></tr>';
                     }).join('') + '</tbody></table></div>' : '<div class="empty">لا توجد طلبات صيانة بعد</div>'));
         });
@@ -2403,14 +2415,15 @@
         var body = '<form id="maintForm"><div class="form-group"><label>الجهاز *</label><select class="form-control" name="custody_id">' + ok.map(function (it) {
             return '<option value="' + it.id + '">' + esc(it.item_name) + ' — ' + esc(it.code) + (it.serial_no ? ' (' + esc(it.serial_no) + ')' : '') + '</option>';
         }).join('') + '</select></div>' +
-            '<div class="form-group"><label>المشكلة *</label><textarea class="form-control" name="problem" rows="4" required minlength="5" maxlength="1000" placeholder="اكتب المشكلة بالتفصيل: ماذا يحدث، ومنذ متى"></textarea></div>' +
+            '<div class="form-group"><label>نوع العطل</label>' + finSelect('category', 'maint_categories', '') + '</div>' +
+                    '<div class="form-group"><label>المشكلة *</label><textarea class="form-control" name="problem" rows="4" required minlength="5" maxlength="1000" placeholder="اكتب المشكلة بالتفصيل: ماذا يحدث، ومنذ متى"></textarea></div>' +
             '<p class="info-label small">يصل الطلب إلى قسم الـ IT مباشرة (لا يحتاج إلى موافقة المدير)، وتتابع رد الـ IT ومدة الصيانة من تبويب «طلبات الصيانة».</p></form>';
         var $m = modal('<i class="fa fa-wrench"></i> طلب صيانة', body, '<button class="btn btn-danger btn-action" id="btnSave"><i class="fa fa-paper-plane"></i> إرسال إلى الـ IT</button><button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>');
         $m.find('#btnSave').on('click', function () {
             var $f = $m.find('#maintForm');
             if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
             var v = formData($f), $b = $(this).prop('disabled', true);
-            api('my.maintenance_add', { custody_id: v.custody_id, problem: v.problem }).then(function () {
+            api('my.maintenance_add', { custody_id: v.custody_id, problem: v.problem, category: v.category || '' }).then(function () {
                 $m.modal('hide'); toast('أُرسل طلب الصيانة إلى الـ IT'); if (done) done();
             }).always(function () { $b.prop('disabled', false); });
         });
@@ -2447,6 +2460,7 @@
                 fToggle('status', 'حالة الطلب', [['committee', 'بانتظار اللجنة', 'on'], ['exec', 'بانتظار الشراء أو الصرف', 'on'], ['done', 'تم', 'on'], ['rejected', 'مرفوض', 'off'], ['', 'الكل', 'all']], 'committee') +
                 fToggle('mine', 'الطلبات', [['', 'الكل', 'all'], ['appr', 'بانتظار إجراء مني', 'off']], ''),
             moreFilters:
+                fSelect('category', 'التصنيف / نوع المصروف', options(finList('pr_categories').concat(finList('ec_categories')), '', 'الكل')) +
                 fText('q', 'بحث', 'رقم الطلب أو اسم الموظف أو البيان') +
                 fDates('تاريخ الطلب'),
             head: prHead(''),
@@ -2456,6 +2470,28 @@
     };
 
 
+
+    // «إعدادات الطلبات»: قوائم بتظهر في نماذج الطلبات (قوائم اختيار) وفي الفلاتر: تصنيف الشراء، الوحدات، نوع المصروف، نوع العطل
+    views.finsettings = function () {
+        current = { reload: function () { return refreshMeta().then(views.finsettings); } };
+        var lists = S.meta.fin_lists || {}, labels = S.meta.fin_list_labels || {};
+        var help = { pr_categories: 'يختاره مقدم طلب الشراء، ويظهر فلترًا في الطلبات واللجنة', units: 'وحدة كل صنف في طلب الشراء', ec_categories: 'يختاره مقدم طلب الاسترداد، ويظهر فلترًا', maint_categories: 'يختاره الموظف في طلب الصيانة، ويظهر فلترًا في «طلبات الصيانة» عند الـ IT' };
+        var row = function (v) { return '<div class="rs-row"><input class="form-control input-sm fl-in" maxlength="100" value="' + esc(v) + '"><button type="button" class="btn btn-default btn-sm fl-del" title="حذف"><i class="fa fa-trash"></i></button></div>'; };
+        $('#content').html('<div class="page-head"><h3><i class="fa fa-cog"></i> إعدادات الطلبات</h3><div class="page-actions"><button class="btn btn-success btn-action" id="flSave"><i class="fa fa-check"></i> حفظ</button></div></div>' +
+            '<div class="alert alert-info small"><i class="fa fa-info-circle"></i> القيم التي تضيفها هنا تظهر قوائمَ اختيار في نماذج طلب الشراء والاسترداد والصيانة، وفلاترَ في جداول الطلبات. تعديل قيمة أو حذفها لا يغيّر الطلبات القديمة.</div>' +
+            '<div class="fl-grid">' + Object.keys(labels).map(function (k) {
+                return '<div class="box fl-box" data-list="' + k + '"><div class="vs-group-label">' + esc(labels[k]) + '</div><p class="info-label small">' + esc(help[k] || '') + '</p>' +
+                    '<div class="fl-rows">' + (lists[k] || []).map(row).join('') + '</div><button type="button" class="btn btn-default btn-sm btn-action fl-add"><i class="fa fa-plus"></i> إضافة قيمة</button></div>';
+            }).join('') + '</div>');
+        $('#content').on('click', '.fl-add', function () { var $r = $(this).siblings('.fl-rows').append(row('')); $r.find('.fl-in:last').focus(); })
+            .on('click', '.fl-del', function () { $(this).closest('.rs-row').remove(); })
+            .on('click', '#flSave', function () {
+                var data = {};
+                $('#content .fl-box').each(function () { data[$(this).data('list')] = $(this).find('.fl-in').map(function () { return $.trim(this.value); }).get().filter(Boolean); });
+                var $b = $(this).prop('disabled', true);
+                api('fin.settings_save', data).then(function () { toast('حُفظت إعدادات الطلبات'); return refreshMeta(); }).then(function () { views.finsettings(); }).always(function () { $b.prop('disabled', false); });
+            });
+    };
 
     // ------------------------------------------------------------ الشاشة الرئيسية بعد الدخول: أيقونة لكل قسم مسموح للمستخدم
     views.home = function () {

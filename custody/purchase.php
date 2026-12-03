@@ -6,6 +6,49 @@
 // الرؤية: كل واحد طلباته، والمدير طلبات اللي تحته، واللي معاه «مشاهدة كل الطلبات» كل الطلبات.
 
 const PR_KINDS = ['purchase' => 'طلب شراء', 'expense' => 'استرداد مصروفات'];
+// قوائم «إعدادات الطلبات»: بتظهر كقوائم اختيار في النماذج وكفلاتر في الجداول (الافتراضي لحد ما تتعدّل)
+const FIN_LISTS = [
+    'pr_categories' => ['label' => 'تصنيف طلب الشراء', 'values' => ['أدوات مكتبية', 'أجهزة وإلكترونيات', 'أثاث', 'قطع غيار', 'خدمات', 'أخرى']],
+    'units' => ['label' => 'وحدات القياس', 'values' => ['قطعة', 'علبة', 'رزمة', 'كرتونة', 'متر', 'لتر', 'طقم']],
+    'ec_categories' => ['label' => 'نوع المصروف', 'values' => ['مواصلات', 'ضيافة', 'شحن رصيد', 'مستلزمات', 'صيانة سيارة', 'أخرى']],
+    'maint_categories' => ['label' => 'نوع العطل', 'values' => ['الجهاز لا يعمل', 'الشاشة', 'البطارية والشحن', 'لوحة المفاتيح والماوس', 'الشبكة والإنترنت', 'البرامج والنظام', 'أخرى']],
+];
+
+function fin_lists()
+{
+    static $l = null;
+    if ($l === null) {
+        $v = json_decode((string)q_val("SELECT v FROM meta WHERE k = 'fin_lists'"), true) ?: [];
+        $l = [];
+        foreach (FIN_LISTS as $k => $d) {
+            $l[$k] = isset($v[$k]) && is_array($v[$k]) ? array_values($v[$k]) : $d['values'];
+        }
+    }
+    return $l;
+}
+
+function fin_lists_save()
+{
+    need('pg_finsettings');
+    $out = [];
+    foreach (FIN_LISTS as $k => $d) {
+        $vals = [];
+        foreach ((array)in($k, []) as $x) {
+            $x = trim(mb_substr((string)$x, 0, 100));
+            if ($x !== '' && !in_array($x, $vals, true)) {
+                $vals[] = $x;
+            }
+        }
+        $out[$k] = $vals;
+    }
+    $json = json_encode($out, JSON_UNESCAPED_UNICODE);
+    if (!q("UPDATE meta SET v = ? WHERE k = 'fin_lists'", [$json])->rowCount() && !q_val("SELECT COUNT(*) FROM meta WHERE k = 'fin_lists'")) {
+        q("INSERT INTO meta (k, v) VALUES ('fin_lists', ?)", [$json]);
+    }
+    log_activity('تعديل إعدادات الطلبات', null, null, implode('، ', array_map(function ($k) use ($out) { return FIN_LISTS[$k]['label'] . ' (' . count($out[$k]) . ')'; }, array_keys($out))));
+    return ['ok' => true];
+}
+
 // صفحات النظام (أي واحدة منهم بتسمح بقراءة الطلبات اللي في نطاقه)
 const FIN_PAGES = ['pg_purchases', 'pg_committee'];
 const PR_STATUSES = [
@@ -201,6 +244,10 @@ function pr_list()
             OR r.id IN (SELECT request_id FROM purchase_request_items WHERE description LIKE ? ESCAPE '!'))";
         array_push($params, like($s), like($s), like($s), like($s), like($s));
     }
+    if (($cat = in_str('category', 100)) !== '') {
+        $where[] = 'r.category = ?';
+        $params[] = $cat;
+    }
     if ($from = in_date('from')) {
         $where[] = 'r.created_at >= ?';
         $params[] = $from;
@@ -299,7 +346,7 @@ function pr_save()
     // لو مالوش مدير مباشر (أعلى الهيكل أو حساب مش مربوط بموظف) الطلب بيروح للجنة على طول
     $status = pr_managers_of($empId) ? 'manager' : pr_after_manager();
     db()->beginTransaction();
-    $id = insert('purchase_requests', ['req_no' => '', 'kind' => $kind, 'employee_id' => $empId, 'user_id' => $u['id'], 'maint_id' => $maintId, 'purpose' => $purpose,
+    $id = insert('purchase_requests', ['req_no' => '', 'kind' => $kind, 'category' => in_str('category', 100) ?: null, 'employee_id' => $empId, 'user_id' => $u['id'], 'maint_id' => $maintId, 'purpose' => $purpose,
         'needed_by' => $kind === 'purchase' ? in_date('needed_by') : null, 'status' => $status, 'created_at' => now(), 'updated_at' => now()]);
     $no = pr_no($kind, $id, today());
     update('purchase_requests', $id, ['req_no' => $no]);

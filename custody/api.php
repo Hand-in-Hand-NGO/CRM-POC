@@ -945,6 +945,8 @@ function handle($action)
                 'pr_statuses' => PR_STATUSES,
                 'ec_statuses' => EC_STATUSES,
                 'pr_kinds' => PR_KINDS,
+                'fin_lists' => fin_lists(),
+                'fin_list_labels' => array_map(function ($d) { return $d['label']; }, FIN_LISTS),
                 'fin' => fin_me(),
                 'today' => today(),
                 'life_warn_months' => (int)cfg('life_warn_months'),
@@ -1631,6 +1633,8 @@ function handle($action)
             return pr_save();
         case 'pr.action':
             return pr_action();
+        case 'fin.settings_save':
+            return fin_lists_save();
 
 
         case 'maint.update':

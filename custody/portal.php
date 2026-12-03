@@ -77,7 +77,7 @@ function my_maintenance_add()
     }
     $id = insert('maintenance_requests', [
         'item_id' => $c['item_id'], 'employee_id' => $e['id'], 'custody_id' => $c['id'], 'requested_by' => current_user()['id'],
-        'problem' => $problem, 'status' => 'new', 'created_at' => now(),
+        'problem' => $problem, 'category' => in_str('category', 100) ?: null, 'status' => 'new', 'created_at' => now(),
     ]);
     log_activity('طلب صيانة', 'maintenance', $id, q_val('SELECT code FROM items WHERE id = ?', [$c['item_id']]) . ' — ' . $e['name']);
     return my_custody();
@@ -97,6 +97,10 @@ function maint_list()
     } elseif (isset(MAINT_STATUSES[$st])) {
         $where[] = 'm.status = ?';
         $params[] = $st;
+    }
+    if (($cat = in_str('category', 100)) !== '') {
+        $where[] = 'm.category = ?';
+        $params[] = $cat;
     }
     like_filter($where, $params, 'emp', ['e.name', 'e.code']);
     like_filter($where, $params, 'code', ['i.code']);
