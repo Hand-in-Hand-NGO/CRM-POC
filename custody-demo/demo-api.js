@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v46';
+    var KEY = 'custody-demo-v47';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -11,13 +11,9 @@
     var STATUSES = [ST_STORE, ST_SIGN, ST_SERVICE, ST_MAINT, ST_SCRAP, ST_LOST], ASSIGNED = [ST_SIGN, ST_SERVICE, ST_MAINT], MANUAL = [ST_STORE, ST_SCRAP, ST_LOST];
     var CONDITIONS = ['جديد', 'جيد', 'مستعمل', 'يحتاج صيانة', 'تالف'];
     // نفس ROLES و PERMS و SECTIONS في lib.php
-    // أنواع الحسابات (نفس ROLES في lib.php): الـ HR والمدير التنفيذي ليهم كل الصلاحيات، والمستخدم صلاحياته بالقطعة
-    var ROLES = { admin: 'مدير النظام (كل الصلاحيات)', user: 'مستخدم' };
-    function isSuper(role) { return role === 'admin'; }
-    var ROLE_DESC = {
-        admin: 'يرى ويعمل كل شيء في النظام: الأصول، والـ HR، والمشتريات والمصروفات، والمستخدمين، والإعدادات',
-        user: 'الصلاحيات اللي تتحدد له من وظائفه وصلاحياته في صفحة المستخدمين'
-    };
+    // مفيش «مدير نظام» خاص (نفس ROLES في lib.php): كل مستخدم صلاحياته من وظائفه وصناديق الصلاحيات، ومدير النظام = متعلّم له كل الصلاحيات
+    var ROLES = { user: 'مستخدم' };
+    var ROLE_DESC = { user: 'الصلاحيات اللي تتحدد له من وظائفه وصلاحياته في صفحة المستخدمين' };
     var PERMS = {
         pg_dashboard: { section: 'system', kind: 'page', label: 'لوحة المتابعة' },
         pg_assets: { section: 'system', kind: 'page', label: 'الأصول' },
@@ -39,6 +35,7 @@
         maint_handle: { section: 'system', kind: 'action', label: 'الرد على طلب الصيانة وإنهاؤه' },
         excel_export: { section: 'system', kind: 'action', label: 'تصدير Excel' },
         excel_import: { section: 'system', kind: 'action', label: 'استيراد Excel' },
+        excel_update: { section: 'system', kind: 'action', label: 'تحديث البيانات الموجودة بالجملة من Excel' },
         pg_purchases: { section: 'finance', kind: 'page', label: 'الطلبات (شراء، استرداد، صيانة)' },
         pg_finsettings: { section: 'finance', kind: 'page', label: 'إعدادات الطلبات' },
         pr_add: { section: 'finance', kind: 'action', label: 'تقديم طلب شراء' },
@@ -49,6 +46,7 @@
         fin_decide: { section: 'finance', kind: 'action', label: 'قرار اللجنة: موافقة أو رفض وإسناد لمنفّذ (لأعضاء اللجنة في إعدادات الطلبات)' },
         fin_execute: { section: 'finance', kind: 'action', label: 'تم التنفيذ للطلبات المسندة إليه (للمنفذين في إعدادات الطلبات)' },
         fin_all: { section: 'finance', kind: 'action', label: 'مشاهدة كل الطلبات' },
+        req_admin: { section: 'finance', kind: 'action', label: 'التصرف في أي طلب وأي مرحلة (بدل المدير واللجنة والمنفّذ)' },
         pg_hrorg: { section: 'hr', kind: 'page', label: 'الهيكل التنظيمي' },
         pg_hrhire: { section: 'hr', kind: 'page', label: 'تعيين موظف' },
         pg_hrpositions: { section: 'hr', kind: 'page', label: 'الوظائف جاري التعيين' },
@@ -70,7 +68,8 @@
         user_save: { section: 'users', kind: 'action', label: 'إضافة وتعديل مستخدم' },
         user_active: { section: 'users', kind: 'action', label: 'تفعيل وإيقاف مستخدم' },
         user_delete: { section: 'users', kind: 'action', label: 'حذف مستخدم' },
-        title_save: { section: 'users', kind: 'action', label: 'إضافة وتعديل وظيفة' }
+        title_save: { section: 'users', kind: 'action', label: 'إضافة وتعديل وظيفة' },
+        user_impersonate: { section: 'users', kind: 'action', label: 'الدخول باسم مستخدم آخر' }
     };
     var DEPT_COLORS = ['#0093e9', '#31c860', '#ff6a00', '#7b5ea7', '#f96a74', '#13a8a8', '#c99a06', '#5a6b7b', '#e91e63', '#3f51b5'];
     var SECTIONS = { system: 'نظام الأصول', hr: 'نظام الـ HR', finance: 'المشتريات والمصروفات', users: 'المستخدمين' };
@@ -83,7 +82,6 @@
     var HR_MONEY = false, HR_MONEY_PERMS = ['hr_salary', 'hr_settings'];
     function permsAvailable() { var o = {}; Object.keys(PERMS).forEach(function (k) { if (HR_MONEY || HR_MONEY_PERMS.indexOf(k) < 0) o[k] = PERMS[k]; }); return o; }
     function userPerms(u) {
-        if (isSuper(u.role)) return Object.keys(permsAvailable());
         var p = Object.keys(PERMS).filter(function (k) { return (u.perms || []).indexOf(k) >= 0; });
         if (!HR_MONEY) p = p.filter(function (k) { return HR_MONEY_PERMS.indexOf(k) < 0; });
         return p;
@@ -118,7 +116,7 @@
                     { key: 'model', label: 'الموديل / الوصف' }, { key: 'serial_no', label: 'رقم الملصق', ltr: true },
                     { key: 'material', label: 'الخامة', options: ['خشب', 'معدن', 'جلد', 'قماش', 'بلاستيك'] }, { key: 'color', label: 'اللون' }],
                 summary: ['material', 'color'], columns: ['piece', 'material'], filters: ['piece'] } }]) };
-        db.users.push({ id: 1, username: 'youssef', name: 'يوسف', role: 'admin', employee_id: 7, active: 1, must_change: 0, last_login: now(), created_at: now(), password: 'admin123' });
+        db.users.push({ id: 1, username: 'youssef', name: 'يوسف', role: 'user', all: 1, employee_id: 7, active: 1, must_change: 0, last_login: now(), created_at: now(), password: 'admin123' });
         db.users.push({ id: 4, username: 'nermeen', name: 'نرمين', role: 'user', titles: [9], perms: [], employee_id: 9, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'hrm12345' });
         // الـ IT: بيسلّم العهد ويرفع الإقرارات ويتابع الصيانة
         db.users.push({ id: 2, username: 'store', name: 'مسؤول العهد', role: 'user', titles: [4], perms: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'store1234' });
@@ -134,11 +132,11 @@
         db.users.push({ id: 12, username: 'maher', name: 'أحمد ماهر (مدير المالية)', role: 'user', titles: [3], perms: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'maher123' });
         db.users.push({ id: 13, username: 'acc', name: 'محاسب الجمعية', role: 'user', titles: [3], perms: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'acc12345' });
         // أدمن تاني (كل الصلاحيات)، ومدير المشتريات اللي بيسجّل «تم الشراء» بعد موافقة اللجنة
-        db.users.push({ id: 14, username: 'yahia', name: 'يحيى', role: 'admin', active: 1, must_change: 0, last_login: null, created_at: now(), password: 'yahia123' });
+        db.users.push({ id: 14, username: 'yahia', name: 'يحيى', role: 'user', all: 1, active: 1, must_change: 0, last_login: null, created_at: now(), password: 'yahia123' });
         db.users.push({ id: 15, username: 'alaa', name: 'علاء (مدير المشتريات)', role: 'user', titles: [3], perms: [], active: 1, must_change: 0, last_login: null, created_at: now(), password: 'alaa1234' });
         // اللجنة: نرمين (HR)، ومحمد حطب (COO)، وأحمد ماهر (مدير المالية)
         db.seq.users = 15;
-        db.users.forEach(function (u) { u.email = u.role === 'admin' && u.id === 1 ? '' : u.username + '@handinhand-eg.com'; });
+        db.users.forEach(function (u) { u.email = u.id === 1 ? '' : u.username + '@handinhand-eg.com'; });
         // الوظائف: قوالب صلاحيات (نفس seed_job_titles في lib.php)
         var base = ['pg_purchases', 'pr_add', 'ec_add', 'pr_cancel', 'pr_print', 'maint_request'], mine = ['pg_mycustody'];
         var assetsWork = ['pg_dashboard', 'pg_assets', 'assets_all', 'item_add', 'item_edit', 'handover', 'ret', 'transfer', 'ack_upload', 'item_status', 'excel_export'];
@@ -156,7 +154,7 @@
         db.fin_people = { committee: [11, 12, 4], executors: [15, 13, 5] };
         // صلاحيات كل مستخدم = مجموع صلاحيات وظائفه (و«عهدتي» للمربوط بموظف بس)
         db.users.forEach(function (u) {
-            if (isSuper(u.role)) return;
+            if (u.all) { delete u.all; u.perms = Object.keys(PERMS).filter(function (k) { return u.employee_id || k !== 'pg_mycustody'; }); return; }
             var ps = [];
             (u.titles || []).forEach(function (tid) { db.titles.filter(function (t) { return t.id === tid; })[0].perms.forEach(function (k) { if (ps.indexOf(k) < 0) ps.push(k); }); });
             u.perms = u.employee_id ? ps : ps.filter(function (k) { return mine.indexOf(k) < 0; });
@@ -655,7 +653,8 @@
         if (!t) fail('المستخدم غير موجود', 404);
         if (t.id === DB.sess.uid) fail('لا يمكنك الدخول بحسابك أنت');
         if (!+t.active) fail('هذا المستخدم موقوف');
-        log('بدء الدخول كمستخدم', 'user', t.id, t.name + ' (' + t.username + ') — ' + (ROLES[t.role] || t.role));
+        guardUser(t);
+        log('بدء الدخول كمستخدم', 'user', t.id, t.name + ' (' + t.username + ')');
         DB.sess = { uid: t.id, imp: DB.sess.uid, imp_started: now(), ended: null };
         return { ok: true };
     };
@@ -896,12 +895,12 @@
         var perms = Object.keys(PERMS).filter(function (k) { return (p.perms || []).indexOf(k) >= 0; });
         if (!perms.length) fail('اختر صلاحية واحدة على الأقل للوظيفة');
         var me = sessUser(), mine = userPerms(me);
-        if (!isSuper(me.role)) { var extra = perms.filter(function (k) { return mine.indexOf(k) < 0 && BASIC_PERMS.indexOf(k) < 0; }); if (extra.length) fail('لا يمكنك منح الوظيفة صلاحية ليست لديك: ' + extra.map(function (k) { return PERMS[k].label; }).join('، ')); }
+        { var extra = perms.filter(function (k) { return mine.indexOf(k) < 0 && BASIC_PERMS.indexOf(k) < 0; }); if (extra.length) fail('لا يمكنك منح الوظيفة صلاحية ليست لديك: ' + extra.map(function (k) { return PERMS[k].label; }).join('، ')); }
         if (id) { var t = DB.titles.filter(function (x) { return x.id === id; })[0]; if (!t) fail('الوظيفة غير موجودة', 404); t.name = name; t.perms = perms; }
         else { id = nextId('titles'); DB.titles.push({ id: id, name: name, perms: perms }); }
         var applied = 0;
         if (+p.apply) DB.users.forEach(function (u) {
-            if (isSuper(u.role) || u.id === me.id || (u.titles || []).indexOf(id) < 0) return;
+            if (u.id === me.id || (u.titles || []).indexOf(id) < 0) return;
             var up = [];
             u.titles.forEach(function (tid) { var o = DB.titles.filter(function (x) { return x.id === tid; })[0]; if (o) o.perms.forEach(function (k) { if (up.indexOf(k) < 0) up.push(k); }); });
             if (!u.employee_id) up = up.filter(function (k) { return k !== 'pg_mycustody' && k !== 'maint_request'; });
@@ -919,13 +918,13 @@
     A['users.set_active'] = function (p) {
         var u = byId('users', p.id), me = sessUser(); if (!u) fail('المستخدم غير موجود', 404);
         if (u.id === me.id) fail('لا يمكنك إيقاف حسابك');
-        if (isSuper(u.role) && !isSuper(me.role)) fail('حسابات مدير النظام لا يعدّلها إلا مدير النظام');
+        guardUser(u);
         u.active = +p.active ? 1 : 0; log(u.active ? 'تفعيل مستخدم' : 'إيقاف مستخدم', 'user', u.id, u.username); return { ok: true };
     };
     A['users.delete'] = function (p) {
         var u = byId('users', p.id), me = sessUser(); if (!u) fail('المستخدم غير موجود', 404);
         if (u.id === me.id) fail('لا يمكنك حذف حسابك');
-        if (isSuper(u.role) && !isSuper(me.role)) fail('حسابات مدير النظام لا يعدّلها إلا مدير النظام');
+        guardUser(u);
         if (u.last_login || DB.log.some(function (l) { return l.user_id === u.id || l.impersonator_id === u.id; })) fail('استُخدم هذا الحساب على النظام وله سجل عمليات، لذا لا يمكن حذفه. أوقفه بدلًا من الحذف');
         DB.users = DB.users.filter(function (x) { return x.id !== u.id; }); log('حذف مستخدم', 'user', u.id, u.username + ' — ' + u.name); return { ok: true };
     };
@@ -937,23 +936,20 @@
     };
     A['users.save'] = function (p) {
         var id = +p.id || 0;
-        var row = { username: str(p.username, 64), name: str(p.name), role: str(p.role, 16), active: +p.active ? 1 : 0, email: str(p.email),
+        var row = { username: str(p.username, 64), name: str(p.name), role: 'user', active: +p.active ? 1 : 0, email: str(p.email),
             titles: (p.titles || []).map(Number).filter(function (t) { return (DB.titles || []).some(function (x) { return x.id === t; }); }) };
         if (row.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(row.email)) fail('البريد الإلكتروني غير صحيح');
         if (!row.username || !row.name) fail('اسم المستخدم والاسم مطلوبان');
         if (!/^[A-Za-z0-9._-]{3,64}$/.test(row.username)) fail('اسم المستخدم بالإنجليزية فقط (حروف وأرقام . _ -)');
-        if (!ROLES[row.role]) fail('الصلاحية غير صحيحة');
         if (DB.users.some(function (u) { return u.username === row.username && u.id !== id; })) fail('اسم المستخدم مستخدم بالفعل');
         var me = sessUser(), old = id ? byId('users', id) : null;
         if (id && !old) fail('المستخدم غير موجود', 404);
         var perms = Object.keys(PERMS).filter(function (k) { return k !== 'buy' && (p.perms || []).indexOf(k) >= 0; }), mine = userPerms(me);
         var oldPerms = old ? userPerms(old) : [];
-        if (id === me.id && (!row.active || row.role !== old.role || (!isSuper(old.role) && perms.slice().sort().join() !== oldPerms.slice().sort().join()))) fail('لا يمكنك إيقاف حسابك أو تغيير صلاحياتك');
-        if (!isSuper(me.role)) {
-            if ((old && isSuper(old.role)) || isSuper(row.role)) fail('حسابات مدير النظام لا يعدّلها إلا مدير النظام');
-            var extra = perms.filter(function (k) { return mine.indexOf(k) < 0 && BASIC_PERMS.indexOf(k) < 0; });
-            if (extra.length) fail('لا يمكنك منح صلاحية ليست لديك: ' + extra.map(function (k) { return PERMS[k].label; }).join('، '));
-        }
+        if (id === me.id && (!row.active || perms.slice().sort().join() !== oldPerms.slice().sort().join())) fail('لا يمكنك إيقاف حسابك أو تغيير صلاحياتك');
+        if (old) guardUser(old);
+        var extra = perms.filter(function (k) { return mine.indexOf(k) < 0 && BASIC_PERMS.indexOf(k) < 0; });
+        if (extra.length) fail('لا يمكنك منح صلاحية ليست لديك: ' + extra.map(function (k) { return PERMS[k].label; }).join('، '));
         var empId = +p.employee_id || null;
         if (empId) {
             var emp = byId('employees', empId); if (!emp) fail('الموظف غير موجود');
@@ -961,7 +957,7 @@
             if (other) fail('الموظف ' + emp.name + ' له حساب دخول بالفعل (' + other.username + ')');
         }
         if (perms.indexOf('pg_mycustody') >= 0 && !empId) fail('صلاحية «عهدتي» تتطلب ربط الحساب بموظف');
-        row.employee_id = empId; row.perms = isSuper(row.role) ? null : perms;
+        row.employee_id = empId; row.perms = perms;
         if (p.password) { if (String(p.password).length < 8) fail('كلمة المرور يجب ألا تقل عن 8 أحرف'); row.must_change = 1; }
         else if (!id) fail('كلمة المرور مطلوبة للمستخدم الجديد');
         if (p.password) row.password = String(p.password);
@@ -1300,7 +1296,7 @@
                 handled_by_name: userName(m.handled_by), status_label: MAINT_STATUSES[m.status], days: days, is_open: open, expected_end: exp, late: !!(open && exp && today() > exp),
                 manager_user_name: userName(m.manager_user_id), committee_user_name: userName(m.committee_user_id), assigned_name: userName(m.assigned_to), rejected_by_name: userName(m.rejected_by),
                 managers: mgrs.map(function (id) { return (byId('employees', id) || {}).name || ''; }),
-                can_approve: m.status === 'manager' && ((hrCan('fin_approve') && !!u.employee_id && mgrs.indexOf(u.employee_id) >= 0) || isSuper(u.role)),
+                can_approve: m.status === 'manager' && ((hrCan('fin_approve') && !!u.employee_id && mgrs.indexOf(u.employee_id) >= 0) || hrCan('req_admin')),
                 can_decide: m.status === 'committee' && finCanDecide(),
                 can_execute: (m.status === 'new' || m.status === 'in_progress') && ((m.assigned_to === u.id && hrCan('fin_execute')) || hrCan('maint_handle')) }));
         });
@@ -1375,7 +1371,7 @@
         var u = sessUser(), ids = prScopeIds(), st = str(p.status, 16);
         var rows = maintRows(function (m) {
             if (ids !== null && m.assigned_to !== u.id && ids.indexOf(m.employee_id) < 0) return false;
-            if (m.requested_by === u.id && !isSuper(u.role)) return false;
+            if (m.requested_by === u.id && !hrCan('req_admin')) return false;
             if (st === 'pending' && ['manager', 'committee'].indexOf(m.status) < 0) return false;
             if (st === 'open' && MAINT_OPEN.indexOf(m.status) < 0) return false;
             if (st === 'work' && ['new', 'in_progress'].indexOf(m.status) < 0) return false;
@@ -1384,7 +1380,7 @@
             var e = byId('employees', m.employee_id), it = byId('items', m.item_id);
             return likeOk(p, 'emp', [e.name, e.code]) && likeOk(p, 'code', [it.code]);
         });
-        if (p.mine === 'appr') rows = rows.filter(function (r) { return r.can_approve || r.can_decide || (r.can_execute && (r.assigned_to === u.id || isSuper(u.role))); });
+        if (p.mine === 'appr') rows = rows.filter(function (r) { return r.can_approve || r.can_decide || (r.can_execute && (r.assigned_to === u.id || hrCan('req_admin'))); });
         return rows;
     };
     A['maint.review'] = function (p) {
@@ -1421,7 +1417,9 @@
     var HR_REASONS = ['استقالة', 'انتهاء العقد', 'إنهاء تعاقد من الجمعية', 'أخرى'];
     // أسباب إنهاء الخدمة: بتتعدّل من إعدادات الـ HR (نفس hr_leave_reasons)
     function hrReasons() { return DB.hr_reasons && DB.hr_reasons.length ? DB.hr_reasons : HR_REASONS; }
-    function hrCan(p) { var u = sessUser(); if (!HR_MONEY && HR_MONEY_PERMS.indexOf(p) >= 0) return false; return u && (isSuper(u.role) || userPerms(u).indexOf(p) >= 0); }
+    function hrCan(p) { var u = sessUser(); if (!HR_MONEY && HR_MONEY_PERMS.indexOf(p) >= 0) return false; return !!u && userPerms(u).indexOf(p) >= 0; }
+    // نفس guard_user في lib.php: مايلمسش حساب عنده صلاحيات أكتر منه
+    function guardUser(t) { var mine = userPerms(sessUser()); if (userPerms(t).some(function (k) { return mine.indexOf(k) < 0; })) fail('لا يمكنك التعامل مع مستخدم لديه صلاحيات ليست لديك', 403); }
     // نطاق المدير (نفس team_dept_ids و team_employee_ids في hr.php): null = يشوف الكل
     function teamDeptIds() { return hrCan('hr_all') ? null : managerDeptIds(); }
     function managerDeptIds() {
@@ -1773,7 +1771,7 @@
     function finExecutors() { return finPeople('executors'); }
     function finIsMember() { return finMembers().indexOf(sessUser().id) >= 0; }
     function finIsExecutor() { return finExecutors().indexOf(sessUser().id) >= 0 && hrCan('fin_execute'); }
-    function finCanDecide() { return isSuper(sessUser().role) || (finIsMember() && hrCan('fin_decide')); }
+    function finCanDecide() { return hrCan('req_admin') || (finIsMember() && hrCan('fin_decide')); }
     function finReadAssignee(p) {
         var a = +p.assigned_to;
         if (!a || finExecutors().indexOf(a) < 0) fail(finExecutors().length ? 'اختر منفّذ الطلب' : 'لم يُحدَّد منفذو الطلبات بعد. أضفهم من «إعدادات الطلبات»');
@@ -1804,9 +1802,9 @@
             maint_item_code: it ? it.code : null, maint_item_name: it ? it.name : null, kind_label: PR_KINDS[r.kind], status_label: prStatusLabel(r.kind, r.status),
             total: items.reduce(function (a, i) { return a + (i.est_price === null || i.est_price === '' || i.est_price === undefined ? 0 : i.qty * i.est_price); }, 0),
             managers: mgrs.map(function (id) { return (byId('employees', id) || {}).name || ''; }),
-            can_approve: r.status === 'manager' && ((hrCan('fin_approve') && !!me && mgrs.indexOf(me) >= 0) || isSuper(u.role)),
+            can_approve: r.status === 'manager' && ((hrCan('fin_approve') && !!me && mgrs.indexOf(me) >= 0) || hrCan('req_admin')),
             can_decide: r.status === 'committee' && finCanDecide(),
-            can_execute: r.status === 'exec' && ((r.assigned_to === u.id && hrCan('fin_execute')) || (!r.assigned_to && finIsExecutor()) || isSuper(u.role)),
+            can_execute: r.status === 'exec' && ((r.assigned_to === u.id && hrCan('fin_execute')) || (!r.assigned_to && finIsExecutor()) || hrCan('req_admin')),
             can_cancel: r.user_id === u.id && r.status === 'manager' && hrCan('pr_cancel') });
     }
     function prSorted(list) { return list.sort(function (a, b) { return b.id - a.id; }); }
@@ -1817,7 +1815,7 @@
             if (st === 'open' && ['manager', 'committee', 'exec'].indexOf(r.status) < 0) return false;
             if (PR_STATUSES[st] && r.status !== st) return false;
             if (p.mine === '1' && r.user_id !== uid) return false;
-            if (p.mine === 'team' && r.user_id === uid && !isSuper(sessUser().role)) return false;
+            if (p.mine === 'team' && r.user_id === uid && !hrCan('req_admin')) return false;
             if (p.category && r.category !== p.category) return false;
             if (p.from && r.created_at.slice(0, 10) < p.from) return false;
             if (p.to && r.created_at.slice(0, 10) > p.to) return false;
@@ -1903,7 +1901,7 @@
     // الصلاحية المطلوبة لكل إجراء (نفس need() في api.php). مصفوفة = أي واحدة منهم، 'login' = أي حد داخل
     var NEED = { 'lookups': ASSETS_READ, 'items.list': ASSETS_READ, 'items.get': ASSETS_READ, 'items.status_counts': ASSETS_READ, 'employees.get': ASSETS_READ, 'handovers.get': ASSETS_READ,
         'items.ref_options': ASSETS_READ, 'custody.list': ASSETS_READ, 'handovers.list': ASSETS_READ, 'employees.list': ASSETS_READ.concat(['pg_hrorg']), 'dashboard': 'pg_dashboard',
-        'sync.version': 'login', 'auth.change_password': 'login', 'auth.impersonate': 'admin', 'export': 'login', 'items.save': ['item_add', 'item_edit'],
+        'sync.version': 'login', 'auth.change_password': 'login', 'auth.impersonate': 'user_impersonate', 'export': 'login', 'items.save': ['item_add', 'item_edit'],
         'items.restore': 'item_restore', 'items.set_status': 'item_status', 'items.delete': 'item_delete',
         'custody.assign': 'handover', 'custody.return': 'ret', 'custody.transfer': 'transfer', 'handovers.paper_upload': 'ack_upload',
         'my.custody': ['pg_mycustody', 'maint_request'], 'my.maintenance_add': 'maint_request', 'maint.list': 'pg_maint', 'maint.update': 'login', 'maint.review_list': 'pg_purchases', 'maint.review': 'pg_purchases', 'fin.settings': 'pg_finsettings',
@@ -1921,9 +1919,9 @@
         var u = sessUser();
         if (!u) fail('انتهت الجلسة، سجّل الدخول مرة أخرى', 401);
         var perm = NEED[action] || ASSETS_READ;
-        if (perm === 'login' || isSuper(u.role)) return;
+        if (perm === 'login') return;
         var mine = userPerms(u), list = $.isArray(perm) ? perm : [perm];
-        if (perm === 'admin' || !list.some(function (k) { return mine.indexOf(k) >= 0; })) fail('ليست لديك صلاحية لهذا الإجراء', 403);
+        if (!list.some(function (k) { return mine.indexOf(k) >= 0; })) fail('ليست لديك صلاحية لهذا الإجراء', 403);
     }
 
     // ------------------------------------------------------------ ajax transport for api.php

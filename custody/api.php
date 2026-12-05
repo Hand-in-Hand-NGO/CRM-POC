@@ -770,7 +770,7 @@ function dx_meta_load($token)
 {
     $base = dx_base($token);
     $meta = is_file($base . '.json') ? json_decode((string)file_get_contents($base . '.json'), true) : null;
-    if (!$meta || ((int)$meta['user_id'] !== (int)current_user()['id'] && !can('admin'))) {
+    if (!$meta || ((int)$meta['user_id'] !== (int)current_user()['id'] && !can('excel_update'))) {
         fail('ملف الاستيراد غير موجود أو انتهت صلاحيته. ارفع الملف مرة أخرى', 404);
     }
     return $meta;
@@ -809,8 +809,8 @@ function dx_import_preview()
     dx_need_lib();
     $mode = in('mode') === 'update' ? 'update' : 'add';
     if ($mode === 'update') {
-        // تحديث السجلات الموجودة بالجملة لمدير النظام بس
-        need('admin');
+        // تحديث السجلات الموجودة بالجملة
+        need('excel_update');
     }
     $f = $_FILES['file'] ?? null;
     if (!$f || is_array($f['name'])) {
@@ -859,7 +859,7 @@ function dx_import_commit()
     $meta = dx_meta_load(in_str('token', 64));
     $base = dx_base($meta['token']);
     if ($meta['mode'] === 'update') {
-        need('admin');
+        need('excel_update');
     }
     // علشان الضغط مرتين أو من تابين مايستوردش الملف مرتين
     $lock = fopen($base . '.lock', 'c');
@@ -989,14 +989,14 @@ function handle($action)
             end_session('logout');
             return ['ok' => true];
 
-        // ---------- الدخول كمستخدم (لمدير النظام فقط)
+        // ---------- الدخول كمستخدم (لصاحب صلاحية «الدخول باسم مستخدم آخر»)
         case 'auth.impersonate':
-            need('admin');
+            need('user_impersonate');
             if (!empty($_SESSION['imp_admin'])) {
                 fail('أنت تستخدم النظام باسم مستخدم آخر بالفعل. عُد لحساب المدير أولًا', 409);
             }
             $admin = current_user();
-            $target = q_one('SELECT id, username, name, role, active FROM users WHERE id = ?', [in_int('id')]);
+            $target = q_one('SELECT id, username, name, role, perms, active FROM users WHERE id = ?', [in_int('id')]);
             if (!$target) {
                 fail('المستخدم غير موجود', 404);
             }
@@ -1006,7 +1006,8 @@ function handle($action)
             if (!(int)$target['active']) {
                 fail('هذا المستخدم موقوف');
             }
-            log_activity('بدء الدخول كمستخدم', 'user', $target['id'], $target['name'] . ' (' . $target['username'] . ') — ' . (ROLES[$target['role']] ?? $target['role']));
+            guard_user($target);
+            log_activity('بدء الدخول كمستخدم', 'user', $target['id'], $target['name'] . ' (' . $target['username'] . ')');
             session_regenerate_id(true);
             $_SESSION['imp_admin'] = (int)$admin['id'];
             $_SESSION['imp_started'] = now();
@@ -1377,7 +1378,7 @@ function handle($action)
                 fail('اختر صلاحية واحدة على الأقل للوظيفة');
             }
             $me = current_user();
-            if (!is_super_role($me['role']) && ($extra = array_diff($perms, $me['perms'], BASIC_PERMS))) {
+            if ($extra = array_diff($perms, $me['perms'], BASIC_PERMS)) {
                 fail('لا يمكنك منح الوظيفة صلاحية ليست لديك: ' . implode('، ', array_map(function ($p) { return PERMS[$p]['label']; }, $extra)));
             }
             if ($id) {
@@ -1440,9 +1441,7 @@ function handle($action)
             if ((int)$u['id'] === (int)current_user()['id']) {
                 fail('لا يمكنك إيقاف حسابك');
             }
-            if (is_super_role($u['role']) && !is_super_role(current_user()['role'])) {
-                fail('حسابات مدير النظام لا يعدّلها إلا مدير النظام');
-            }
+            guard_user($u);
             update('users', $u['id'], ['active' => in('active') ? 1 : 0]);
             log_activity(in('active') ? 'تفعيل مستخدم' : 'إيقاف مستخدم', 'user', $u['id'], $u['username']);
             return ['ok' => true];
@@ -1457,9 +1456,7 @@ function handle($action)
             if ((int)$u['id'] === (int)current_user()['id']) {
                 fail('لا يمكنك حذف حسابك');
             }
-            if (is_super_role($u['role']) && !is_super_role(current_user()['role'])) {
-                fail('حسابات مدير النظام لا يعدّلها إلا مدير النظام');
-            }
+            guard_user($u);
             if ($u['last_login'] || q_val('SELECT COUNT(*) FROM activity_log WHERE user_id = ? OR impersonator_id = ?', [$u['id'], $u['id']])) {
                 fail('استُخدم هذا الحساب على النظام وله سجل عمليات، لذا لا يمكن حذفه. أوقفه بدلًا من الحذف');
             }
@@ -1479,7 +1476,7 @@ function handle($action)
             $row = [
                 'username' => in_str('username', 64),
                 'name' => in_str('name'),
-                'role' => in_str('role', 16),
+                'role' => 'user',
                 'active' => in('active', 1) ? 1 : 0,
                 'email' => in_str('email'),
             ];
@@ -1491,9 +1488,6 @@ function handle($action)
             }
             if (!preg_match('/^[A-Za-z0-9._-]{3,64}$/', $row['username'])) {
                 fail('اسم المستخدم بالإنجليزية فقط (حروف وأرقام . _ -)');
-            }
-            if (!isset(ROLES[$row['role']])) {
-                fail('الصلاحية غير صحيحة');
             }
             if (q_val('SELECT id FROM users WHERE username = ? AND id <> ?', [$row['username'], $id ?: 0])) {
                 fail('اسم المستخدم مستخدم بالفعل');
@@ -1511,23 +1505,21 @@ function handle($action)
                 sort($oldPerms);
                 $cmp = $perms;
                 sort($cmp);
-                if (!$row['active'] || $row['role'] !== $old['role'] || (!is_super_role($old['role']) && $cmp != $oldPerms)) {
+                if (!$row['active'] || $cmp != $oldPerms) {
                     fail('لا يمكنك إيقاف حسابك أو تغيير صلاحياتك');
                 }
             }
-            if (!is_super_role($me['role'])) {
-                // اللي معاه "إدارة المستخدمين" بس: مايلمسش حسابات الـ HR والمدير التنفيذي، ومايدّيش صلاحية مش معاه
-                if (($old && is_super_role($old['role'])) || is_super_role($row['role'])) {
-                    fail('حسابات مدير النظام لا يعدّلها إلا مدير النظام');
-                }
-                // الصلاحيات البسيطة (عهدتي وطلب الصيانة وتقديم الطلبات): أي حد بيدير المستخدمين يقدر يدّيها
-                if ($extra = array_diff($perms, $me['perms'], BASIC_PERMS)) {
-                    fail('لا يمكنك منح صلاحية ليست لديك: ' . implode('، ', array_map(function ($p) {
-                        return PERMS[$p]['label'];
-                    }, $extra)));
-                }
+            // اللي بيدير المستخدمين مايلمسش حساب عنده صلاحيات أكتر منه، ومايدّيش صلاحية مش معاه
+            // (إلا الصلاحيات البسيطة: عهدتي وطلب الصيانة وتقديم الطلبات)
+            if ($old) {
+                guard_user($old);
             }
-            $row['perms'] = is_super_role($row['role']) ? null : json_encode($perms);
+            if ($extra = array_diff($perms, $me['perms'], BASIC_PERMS)) {
+                fail('لا يمكنك منح صلاحية ليست لديك: ' . implode('، ', array_map(function ($p) {
+                    return PERMS[$p]['label'];
+                }, $extra)));
+            }
+            $row['perms'] = json_encode($perms);
             // الوظائف اللي اتعلّمت على المستخدم (للعرض في "الصلاحيات الشائعة")
             $validTitles = array_map('intval', array_column(q_all('SELECT id FROM job_titles'), 'id'));
             $row['titles'] = json_encode(array_values(array_intersect($validTitles, array_map('intval', (array)in('titles', [])))));
@@ -1708,7 +1700,7 @@ function handle($action)
                 need('pg_users');
                 $titleNames = array_column(q_all('SELECT id, name FROM job_titles'), 'name', 'id');
                 $rows = array_map(function ($u) use ($titleNames) {
-                    $details = is_super_role($u['role']) ? ROLE_DESC[$u['role']] : implode('، ', array_map(function ($p) { return PERMS[$p]['label']; }, array_diff(user_perms($u), ['buy'])));
+                    $details = implode('، ', array_map(function ($p) { return PERMS[$p]['label']; }, array_diff(user_perms($u), ['buy'])));
                     $tn = implode('، ', array_filter(array_map(function ($t) use ($titleNames) { return $titleNames[(int)$t] ?? null; }, json_decode((string)$u['titles'], true) ?: [])));
                     return [$u['username'], $u['name'], $u['email'], ROLES[$u['role']] ?? $u['role'], ($tn ? $tn . ' — ' : '') . $details,
                         $u['employee_name'], $u['active'] ? 'نشط' : 'موقوف', $u['last_login']];

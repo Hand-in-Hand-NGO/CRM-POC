@@ -17,17 +17,11 @@ const ITEM_STATUSES = [ST_STORE, ST_SIGN, ST_SERVICE, ST_MAINT, ST_SCRAP, ST_LOS
 const ASSIGNED_STATUSES = [ST_SIGN, ST_SERVICE, ST_MAINT];       // الصنف في عهدة موظف، وبيتغير بالمرتجع بس
 const MANUAL_STATUSES = [ST_STORE, ST_SCRAP, ST_LOST];  // اللي بيتختار بإيدك للصنف اللي مش في عهدة حد، ووقت المرتجع
 const ITEM_CONDITIONS = ['جديد', 'جيد', 'مستعمل', 'يحتاج صيانة', 'تالف'];
-// admin = مدير النظام: كل الصلاحيات دايمًا (لإدارة السيستم نفسه)
-// user = مستخدم: صلاحياته بتتحدد من وظائفه وصلاحياته في صفحة المستخدمين (الوظيفة قالب صلاحيات من «الوظائف والصلاحيات»)
-// (أعضاء لجنة المشتريات والمصروفات ومسؤولي الشراء والصرف بيتحددوا بالاسم من «إعدادات اللجنة»)
-const ROLES = ['admin' => 'مدير النظام (كل الصلاحيات)', 'user' => 'مستخدم'];
-// مدير النظام بس اللي ليه كل الصلاحيات
-function is_super_role($role)
-{
-    return $role === 'admin';
-}
+// مفيش «مدير نظام» خاص: كل مستخدم صلاحياته بتتحدد من وظائفه وصلاحياته في صفحة المستخدمين
+// (الوظيفة قالب صلاحيات من «الوظائف والصلاحيات»)، ومدير النظام = مستخدم متعلّم له كل الصلاحيات.
+// أعضاء اللجنة والمنفذون بيتحددوا بالاسم من «إعدادات الطلبات».
+const ROLES = ['user' => 'مستخدم'];
 const ROLE_DESC = [
-    'admin' => 'يرى ويعمل كل شيء في النظام: الأصول، والـ HR، والمشتريات والمصروفات، والمستخدمين، والإعدادات',
     'user' => 'الصلاحيات اللي تتحدد له من وظائفه وصلاحياته في صفحة المستخدمين',
 ];
 // الصلاحيات، متقسمة على الأقسام اللي بتظهر في الشاشة الرئيسية بعد الدخول
@@ -55,6 +49,7 @@ const PERMS = [
     'maint_handle' => ['section' => 'system', 'kind' => 'action', 'label' => 'الرد على طلب الصيانة وإنهاؤه'],
     'excel_export' => ['section' => 'system', 'kind' => 'action', 'label' => 'تصدير Excel'],
     'excel_import' => ['section' => 'system', 'kind' => 'action', 'label' => 'استيراد Excel'],
+    'excel_update' => ['section' => 'system', 'kind' => 'action', 'label' => 'تحديث البيانات الموجودة بالجملة من Excel'],
     // ---- المشتريات والمصروفات
     'pg_purchases' => ['section' => 'finance', 'kind' => 'page', 'label' => 'الطلبات (شراء، استرداد، صيانة)'],
     'pg_finsettings' => ['section' => 'finance', 'kind' => 'page', 'label' => 'إعدادات الطلبات'],
@@ -66,6 +61,7 @@ const PERMS = [
     'fin_decide' => ['section' => 'finance', 'kind' => 'action', 'label' => 'قرار اللجنة: موافقة أو رفض وإسناد لمنفّذ (لأعضاء اللجنة في إعدادات الطلبات)'],
     'fin_execute' => ['section' => 'finance', 'kind' => 'action', 'label' => 'تم التنفيذ للطلبات المسندة إليه (للمنفذين في إعدادات الطلبات)'],
     'fin_all' => ['section' => 'finance', 'kind' => 'action', 'label' => 'مشاهدة كل الطلبات'],
+    'req_admin' => ['section' => 'finance', 'kind' => 'action', 'label' => 'التصرف في أي طلب وأي مرحلة (بدل المدير واللجنة والمنفّذ)'],
     // ---- نظام الـ HR
     'pg_hrorg' => ['section' => 'hr', 'kind' => 'page', 'label' => 'الهيكل التنظيمي'],
     'pg_hrhire' => ['section' => 'hr', 'kind' => 'page', 'label' => 'تعيين موظف'],
@@ -90,6 +86,7 @@ const PERMS = [
     'user_active' => ['section' => 'users', 'kind' => 'action', 'label' => 'تفعيل وإيقاف مستخدم'],
     'user_delete' => ['section' => 'users', 'kind' => 'action', 'label' => 'حذف مستخدم'],
     'title_save' => ['section' => 'users', 'kind' => 'action', 'label' => 'إضافة وتعديل وظيفة'],
+    'user_impersonate' => ['section' => 'users', 'kind' => 'action', 'label' => 'الدخول باسم مستخدم آخر'],
 ];
 // تحويل الصلاحيات القديمة للجديدة (للتحديث v30)
 const LEGACY_PERMS = [
@@ -192,7 +189,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 34;
+const SCHEMA_VERSION = 35;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -612,6 +609,14 @@ function install_schema(PDO $pdo, $driver)
                 }
             }
         }
+        if ($v < 35) {
+            // مدير النظام بقى مستخدم عادي متعلّم له كل الصلاحيات (تقدر تشيل منه أي صلاحية زي أي مستخدم)
+            $st = $pdo->prepare("UPDATE users SET role = 'user', perms = ? WHERE id = ?");
+            foreach ($pdo->query("SELECT id, employee_id FROM users WHERE role <> 'user'")->fetchAll(PDO::FETCH_ASSOC) as $u) {
+                // «عهدتي» تتطلب ربط الحساب بموظف
+                $st->execute([json_encode(array_values(array_diff(array_keys(PERMS), $u['employee_id'] ? [] : ['pg_mycustody']))), $u['id']]);
+            }
+        }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;
     }
@@ -629,8 +634,9 @@ function install_schema(PDO $pdo, $driver)
     }
     $count = (int)$pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
     if ($count === 0) {
-        $st = $pdo->prepare('INSERT INTO users (username, name, password_hash, role, active, must_change, created_at) VALUES (?, ?, ?, ?, 1, 1, ?)');
-        $st->execute(['admin', 'مدير النظام', password_hash('admin123', PASSWORD_DEFAULT), 'admin', now()]);
+        // أول مستخدم: مستخدم عادي متعلّم له كل الصلاحيات
+        $st = $pdo->prepare("INSERT INTO users (username, name, password_hash, role, perms, active, must_change, created_at) VALUES (?, ?, ?, 'user', ?, 1, 1, ?)");
+        $st->execute(['admin', 'مدير النظام', password_hash('admin123', PASSWORD_DEFAULT), json_encode(array_values(array_diff(array_keys(PERMS), ['pg_mycustody']))), now()]);
     }
     seed_item_types($pdo);
     seed_job_titles($pdo);
@@ -899,12 +905,9 @@ function current_user($reset = false)
     return $user;
 }
 
-// صلاحيات المستخدم الفعلية (مدير النظام = كل الصلاحيات)
+// صلاحيات المستخدم الفعلية
 function user_perms(array $u)
 {
-    if (is_super_role($u['role'])) {
-        return array_keys(perms_available());
-    }
     // الصلاحيات اللي اتحددت للمستخدم من صفحة المستخدمين (صفحات وإجراءات)
     $p = is_array($u['perms']) ? $u['perms'] : (json_decode((string)$u['perms'], true) ?: []);
     $p = array_values(array_intersect(array_keys(PERMS), $p));
@@ -914,7 +917,7 @@ function user_perms(array $u)
     return $p;
 }
 
-// view = الدخول على نظام الأصول، admin = مدير النظام بس، وغير كده اسم الصلاحية من PERMS
+// login = أي مستخدم داخل، وغير كده اسم الصلاحية من PERMS
 function can($perm)
 {
     $u = current_user();
@@ -925,16 +928,18 @@ function can($perm)
     if (!hr_money() && in_array($perm, HR_MONEY_PERMS, true)) {
         return false;
     }
-    if (is_super_role($u['role'])) {
-        return true;
-    }
-    if ($perm === 'admin') {
-        return false;
-    }
     if ($perm === 'login') {
         return true;
     }
     return in_array($perm, $u['perms'], true);
+}
+
+// مايلمسش (تعديل/إيقاف/حذف/دخول باسمه) حساب عنده صلاحيات أكتر منه
+function guard_user(array $target)
+{
+    if (array_diff(user_perms($target), current_user()['perms'])) {
+        fail('لا يمكنك التعامل مع مستخدم لديه صلاحيات ليست لديك', 403);
+    }
 }
 
 // عنده أي صلاحية من دول؟
@@ -959,8 +964,8 @@ function impersonator()
     start_session();
     $admin = null;
     if (!empty($_SESSION['imp_admin'])) {
-        $admin = q_one("SELECT id, username, name FROM users WHERE id = ? AND active = 1 AND role = 'admin'", [$_SESSION['imp_admin']]);
-        if (!$admin) {
+        $admin = q_one("SELECT id, username, name, perms FROM users WHERE id = ? AND active = 1", [$_SESSION['imp_admin']]);
+        if (!$admin || !in_array('user_impersonate', user_perms($admin), true)) {
             end_session('disabled');
             current_user(true);
         }

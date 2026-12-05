@@ -77,10 +77,8 @@
     function has(p) {
         if (!S.user) return false;
         if (MONEY_PERMS.indexOf(p) >= 0 && S.meta && !S.meta.hr_money) return false;
-        return isAdmin() || (S.user.perms || []).indexOf(p) >= 0;
+        return (S.user.perms || []).indexOf(p) >= 0;
     }
-    // مدير النظام ليه كل الصلاحيات
-    function isAdmin() { return !!S.user && S.user.role === 'admin'; }
 
     // كل صفحة تابعة لأنهي قسم وأنهي صلاحية
     // كل صفحة تابعة لأنهي نظام، وبتظهر بصلاحية «الصفحة» بتاعتها
@@ -976,7 +974,7 @@
 
     views.data = function () {
         current = null;
-        var admin = isAdmin();
+        var admin = has('excel_update');
         var html = '<div class="page-head"><h3><i class="fa fa-file-excel-o"></i> استيراد وتصدير Excel</h3></div><div class="dx-cards">' +
             '<div class="dx-card"><h4><i class="fa fa-download"></i> تصدير البيانات Excel</h4>' +
             '<p>ملف واحد يحتوي على كل بيانات النظام في أوراق منفصلة: الموظفين، والأصناف بأنواعها (' + esc(typeKeys().map(function (t) { return typeDef(t).label; }).join('، ')) +
@@ -989,7 +987,7 @@
             '<div class="form-group"><input type="file" class="form-control" id="dxFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></div>' +
             '<div class="radio"><label><input type="radio" name="mode" value="add" checked> <b>إضافة سجلات جديدة فقط</b> — لا يتغير الموجود</label></div>' +
             '<div class="radio' + (admin ? '' : ' disabled') + '"><label><input type="radio" name="mode" value="update"' + (admin ? '' : ' disabled') + '> إضافة وتحديث السجلات الموجودة' +
-            (admin ? '' : ' <small class="text-muted">(لمدير النظام)</small>') + '</label></div>' +
+            (admin ? '' : ' <small class="text-muted">(يتطلب صلاحية «تحديث البيانات الموجودة بالجملة من Excel»)</small>') + '</label></div>' +
             '<button type="submit" class="btn btn-warning btn-action" id="dxPreviewBtn"><i class="fa fa-search"></i> معاينة الملف</button>' +
             '<small class="info-label dx-note">لا يُحفظ أي شيء قبل مراجعة المعاينة والضغط على «تأكيد الاستيراد».</small></form></div></div>' +
             '<div class="progress" id="dxProgress" style="display:none"><div class="progress-bar progress-bar-success progress-bar-striped active" style="width:0%"></div></div>' +
@@ -1700,7 +1698,8 @@
     // ------------------------------------------------------------ المستخدمين والصلاحيات (نفس شكل صفحة المستخدمين في الـ CMS)
     // صندوق لكل نظام، وجواه «الصفحات» (تظهر له في القائمة) و«الإجراءات» (يقدر يعملها). الأسماء من S.meta.perms
     var PERM_SECTIONS = [['system', 'نظام الأصول'], ['finance', 'المشتريات والمصروفات'], ['hr', 'نظام الـ HR'], ['users', 'المستخدمين']];
-    function isSuper(u) { return u.role === 'admin'; }
+    // يقدر يتعامل مع المستخدم ده؟ (مالوش صلاحيات أكتر مني) — نفس guard_user في lib.php
+    function canTouch(u) { return userPerms(u).every(function (k) { return has(k) || !S.meta.perms[k]; }); }
     function userPerms(u) { return (u.perms || []).filter(function (p) { return S.meta.perms[p]; }); }
     function permLabel(k) { return S.meta.perms[k] ? S.meta.perms[k].label : k; }
     // الاسم الكامل (للبحث والقوائم): النظام — الصفحة / الإجراء
@@ -1716,7 +1715,9 @@
             var off = disabled && disabled(k);
             return '<label class="perm-item' + (off ? ' text-muted' : '') + '"><input type="checkbox" class="perm" value="' + k + '"' + (sel.indexOf(k) >= 0 ? ' checked' : '') + (off ? ' disabled' : '') + '> ' + esc(permLabel(k)) + '</label>';
         };
-        return PERM_SECTIONS.map(function (p) {
+        var every = Object.keys(S.meta.perms).every(function (k) { return sel.indexOf(k) >= 0; });
+        return '<div class="perm-allbar"><label><input type="checkbox" class="perm-all"' + (every ? ' checked' : '') + '> كل الصلاحيات</label> <small class="info-label">(تعلّم كل الصناديق، ثم يمكنك إزالة ما تريد)</small></div>' +
+            PERM_SECTIONS.map(function (p) {
             var pages = permKeys(p[0], 'page'), acts = permKeys(p[0], 'action'), keys = pages.concat(acts);
             if (!keys.length) return '';
             var all = keys.every(function (k) { return sel.indexOf(k) >= 0; });
@@ -1727,14 +1728,17 @@
     }
     // سلوك الصناديق: "الكل" بيعلّم الصندوق كله
     function bindPermPanels($m) {
-        var sync = function () { $m.find('.perm-panel').each(function () { var $c = $(this).find('.perm:not(:disabled)'); $(this).find('.panel-all').prop('checked', $c.length && $c.filter(':checked').length === $c.length); }); };
-        $m.on('change', '.panel-all', function () { $(this).closest('.perm-panel').find('.perm:not(:disabled)').prop('checked', this.checked); sync(); })
+        var sync = function () {
+            $m.find('.perm-panel').each(function () { var $c = $(this).find('.perm:not(:disabled)'); $(this).find('.panel-all').prop('checked', $c.length && $c.filter(':checked').length === $c.length); });
+            var $a = $m.find('.perm:not(:disabled)'); $m.find('.perm-all').prop('checked', $a.length && $a.filter(':checked').length === $a.length);
+        };
+        $m.on('change', '.perm-all', function () { $m.find('.perm:not(:disabled)').prop('checked', this.checked); sync(); })
+            .on('change', '.panel-all', function () { $(this).closest('.perm-panel').find('.perm:not(:disabled)').prop('checked', this.checked); sync(); })
             .on('change dep', '.perm', sync);
         sync();
     }
     // الأنظمة اللي يفتحها (فيه صفحة واحدة على الأقل منها)
     function mainSections(u) {
-        if (isSuper(u)) return '<span class="label label-primary">كل الأقسام</span>';
         var mine = userPerms(u);
         return PERM_SECTIONS.filter(function (p) { return permKeys(p[0], 'page').some(function (k) { return mine.indexOf(k) >= 0; }); })
             .map(function (p) { return '<span class="sec-chip">' + esc(p[1]) + '</span>'; }).join(' ') || '-';
@@ -1765,27 +1769,27 @@
                 if (f.name && u.name.indexOf(f.name) < 0) return false;
                 if (f.title && (u.titles || []).indexOf(+f.title) < 0) return false;
                 if (f.active !== '' && +u.active !== +f.active) return false;
-                if (f.perm && !isSuper(u) && (u.perms || []).indexOf(f.perm) < 0) return false;
+                if (f.perm && (u.perms || []).indexOf(f.perm) < 0) return false;
                 return true;
             });
         }
         function draw() {
             var list = filtered(), pages = Math.max(1, Math.ceil(list.length / U.size));
             U.page = Math.min(U.page, pages - 1);
-            var slice = list.slice(U.page * U.size, (U.page + 1) * U.size), adm = isAdmin();
+            var slice = list.slice(U.page * U.size, (U.page + 1) * U.size), imp = has('user_impersonate');
             var row = function (u) {
-                var locked = isSuper(u) && !adm, me = +u.id === +S.user.id, tn = titleNames(u);
+                var locked = !canTouch(u), me = +u.id === +S.user.id, tn = titleNames(u);
                 var icon = function (act, cls, ico, title, off) { return '<td class="ico"><button type="button" class="btn btn-link btn-ico ' + cls + '" data-uact="' + act + '" data-id="' + u.id + '" title="' + title + '"' + (off ? ' disabled' : '') + '><i class="fa ' + ico + '"></i></button></td>'; };
                 return '<tr class="' + (+u.active ? '' : 'row-returned') + '"><td dir="ltr" class="text-left">' + esc(u.username) + '</td><td>' + esc(u.name) +
                     (u.employee_id ? '<br><small class="info-label"><i class="fa fa-id-badge"></i> ' + esc(u.employee_name || '') + '</small>' : '') + '</td>' +
-                    '<td>' + (isSuper(u) ? '<span class="label label-primary">' + esc(S.meta.roles[u.role]) + '</span>' : '<span title="' + esc(userPerms(u).map(permFull).join('\n')) + '">' + permCount(userPerms(u).length) + '</span>') + '</td>' +
+                    '<td><span title="' + esc(userPerms(u).map(permFull).join('\n')) + '">' + permCount(userPerms(u).length) + '</span></td>' +
                     '<td>' + (tn.length ? esc(tn.join('، ')) : '<span class="info-label">-</span>') + '</td>' +
                     '<td class="ico"><button type="button" class="btn btn-link btn-ico" data-uact="active" data-id="' + u.id + '" title="' + (+u.active ? 'نشط — اضغط للإيقاف' : 'موقوف — اضغط للتفعيل') + '"' + (locked || me ? ' disabled' : '') + '>' + yesNo(+u.active) + '</button></td>' +
                     icon('delete', 'text-danger', 'fa-trash', 'حذف', locked || me) + icon('copy', 'text-primary', 'fa-files-o', 'نسخ المستخدم (مستخدم جديد بنفس الصلاحيات)', locked) +
                     icon('edit', 'text-primary', 'fa-pencil-square-o', 'تعديل', locked) +
-                    icon('switch', 'text-primary', 'fa-toggle-on', 'الدخول باسم هذا المستخدم', !adm || me || !+u.active || !!S.impersonator) +
+                    icon('switch', 'text-primary', 'fa-toggle-on', 'الدخول باسم هذا المستخدم', !imp || locked || me || !+u.active || !!S.impersonator) +
                     icon('copyperms', 'text-primary', 'fa-clipboard', 'نسخ صلاحيات مستخدم آخر إلى هذا المستخدم', locked || me) +
-                    '<td>' + mainSections(u) + '</td><td class="ico">' + yesNo((isSuper(u) || (u.perms || []).indexOf('pg_mycustody') >= 0) && u.employee_id) + '</td></tr>';
+                    '<td>' + mainSections(u) + '</td><td class="ico">' + yesNo((u.perms || []).indexOf('pg_mycustody') >= 0 && u.employee_id) + '</td></tr>';
             };
             var pager = '';
             if (pages > 1) {
@@ -1854,7 +1858,7 @@
 
     // نسخ صلاحيات (ووظائف) مستخدم تاني للمستخدم ده
     function copyPermsDialog(u, rows) {
-        var src = rows.filter(function (x) { return x.id !== u.id && !isSuper(x); });
+        var src = rows.filter(function (x) { return x.id !== u.id && canTouch(x); });
         var $m = modal('<i class="fa fa-clipboard"></i> نسخ الصلاحيات إلى «' + esc(u.name) + '»', '<div class="form-group"><label>انسخ صلاحيات ووظائف المستخدم</label><select class="form-control" id="cpSrc">' +
             src.map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + ' (' + esc(x.username) + ') — ' + esc(titleNames(x).join('، ') || permCount(userPerms(x).length)) + '</option>'; }).join('') + '</select></div>' +
             '<p class="info-label small">صلاحيات «' + esc(u.name) + '» الحالية ستُستبدل بصلاحيات المستخدم الذي ستختاره.</p>',
@@ -1871,9 +1875,9 @@
     function userForm(id, from) {
         var rows = S.usersRows || [];
         var u = id ? (rows.filter(function (r) { return r.id == id; })[0] || {}) : from ? { active: 1, role: 'user', perms: userPerms(from).filter(function (p) { return p !== 'pg_mycustody' && p !== 'maint_request'; }), titles: (from.titles || []).slice() } : { active: 1, role: 'user', perms: [], titles: [] };
-        var self = id && +u.id === +S.user.id, mineOnly = !isAdmin(), titles = S.titles || [];
+        var self = id && +u.id === +S.user.id, titles = S.titles || [];
         var basic = ['pg_mycustody', 'maint_request', 'pg_purchases', 'pg_expenses', 'pr_add', 'ec_add'];
-        var off = function (k) { return self || (mineOnly && !has(k) && basic.indexOf(k) < 0); };
+        var off = function (k) { return self || (!has(k) && basic.indexOf(k) < 0); };
         var yn = function (name, on, dis) {
             return '<div class="btn-group yn" data-yn="' + name + '"><button type="button" class="btn btn-default' + (on ? ' active' : '') + '" data-v="1"' + (dis ? ' disabled' : '') + '>نعم</button><button type="button" class="btn btn-default' + (!on ? ' active' : '') + '" data-v="0"' + (dis ? ' disabled' : '') + '>لا</button></div>';
         };
@@ -1887,9 +1891,8 @@
             pair(lbl(id ? 'كلمة المرور (فارغة = بدون تغيير)' : 'كلمة المرور', !id), '<input class="form-control" type="password" name="password" dir="ltr" autocomplete="new-password" placeholder="كلمة المرور">',
                 lbl('تأكيد كلمة المرور', !id), '<input class="form-control" type="password" name="password2" dir="ltr" autocomplete="new-password" placeholder="تأكيد كلمة المرور">') +
             pair(lbl('الحالة'), yn('active', +u.active, self) + ' <small class="info-label">نعم = نشط</small>', '', '<small class="info-label">صفحة «عهدتي» تتطلب ربط الحساب بموظف</small>') +
-            // مدير النظام (كل الصلاحيات) بيظهر لمدير النظام بس، وغير كده الصلاحيات من الوظائف والصناديق اللي تحت
-            (isAdmin() ? pair(lbl('مدير النظام (كل الصلاحيات)'), yn('admin', u.role === 'admin', self), '', '') : '') +
-            '<div id="permsWrap"' + (isSuper(u) ? ' style="display:none"' : '') + '>' +
+            // الصلاحيات من الوظائف والصناديق اللي تحت (مدير النظام = مستخدم متعلّم له كل الصلاحيات)
+            '<div id="permsWrap">' +
             '<div class="cms-titles"><div class="cms-titles-list">' + (titles.length ? titles.map(function (t) {
                 return '<label class="perm-item"><input type="checkbox" class="utitle" value="' + t.id + '"' + ((u.titles || []).indexOf(t.id) >= 0 ? ' checked' : '') + (self ? ' disabled' : '') + '> ' + esc(t.name) + '</label>';
             }).join('') : '<span class="info-label">لا توجد وظائف بعد. أنشئها من «الوظائف والصلاحيات».</span>') + '</div>' + lbl('الوظائف', true) +
@@ -1907,7 +1910,6 @@
         });
         $m.on('click', '.yn button', function () {
             $(this).addClass('active').siblings().removeClass('active');
-            if ($(this).parent().data('yn') === 'admin') $m.find('#permsWrap').toggle($(this).data('v') !== 1);
         });
         // تعليم وظيفة = تعليم صلاحياتها، وشيلها = شيل صلاحياتها اللي مش في وظيفة تانية متعلّمة
         $m.on('change', '.utitle', function () {
@@ -1927,10 +1929,9 @@
             delete data.password2;
             var yv = function (n) { var $a = $m.find('[data-yn=' + n + '] .active'); return $a.length ? +$a.data('v') : 0; };
             data.active = self ? 1 : yv('active');
-            data.role = isAdmin() ? (yv('admin') ? 'admin' : 'user') : (u.role || 'user');
             if (self) data.employee_id = u.employee_id || '';
             data.perms = $m.find('.perm:checked').map(function () { return this.value; }).get();
-            if (self && !isSuper(u)) data.perms = userPerms(u);
+            if (self) data.perms = userPerms(u);
             data.titles = $m.find('.utitle:checked').map(function () { return +this.value; }).get();
             var $b = $(this).prop('disabled', true);
             api('users.save', data).then(function () { $m.modal('hide'); toast('تم حفظ المستخدم'); refresh(); }).always(function () { $b.prop('disabled', false); });
@@ -1968,7 +1969,7 @@
     function titleForm(t) {
         t = t || { name: '', perms: [], users_count: 0 };
         var basic = ['pg_mycustody', 'maint_request', 'pg_purchases', 'pg_expenses', 'pr_add', 'ec_add'];
-        var off = function (k) { return !isAdmin() && !has(k) && basic.indexOf(k) < 0; };
+        var off = function (k) { return !has(k) && basic.indexOf(k) < 0; };
         var body = '<form id="titleForm"><div class="cms-row"><div class="cms-cell"><label class="cms-lbl">اسم الوظيفة <span class="text-danger">*</span></label><input class="form-control" name="name" required value="' + esc(t.name) + '" placeholder="مثال: Call Centre Agent"></div><div class="cms-cell"></div></div>' +
             permPanelsHtml(t.perms, off) +
             (t.id && t.users_count ? '<div class="checkbox"><label><input type="checkbox" id="tApply"> طبّق هذه الصلاحيات على الـ ' + t.users_count + ' مستخدم يشغلون هذه الوظيفة حاليًا <small class="info-label">(ستصبح صلاحياتهم مجموع صلاحيات وظائفهم)</small></label></div>' : '') + '</form>';
@@ -2156,7 +2157,7 @@
     // سطر حالة الطلب: عند مين دلوقتي
     // لو المستخدم الحالي (مثلًا مدير النظام) يقدر يتصرّف في الطلب، بيظهر «بانتظار إجراء منك» بدل اسم صاحب الدور
     function youAct(r) {
-        var t = r.can_approve ? 'موافقتك كمدير' : r.can_decide ? 'قرارك في اللجنة' : (r.can_execute && (r.status === 'exec' || +r.assigned_to === +S.user.id || isAdmin())) ? 'تنفيذك' : '';
+        var t = r.can_approve ? 'موافقتك كمدير' : r.can_decide ? 'قرارك في اللجنة' : (r.can_execute && (r.status === 'exec' || +r.assigned_to === +S.user.id || has('req_admin'))) ? 'تنفيذك' : '';
         return t ? '<small class="you-act"><i class="fa fa-hand-o-left"></i> بانتظار ' + t + '</small>' : '';
     }
     function prTrail(r) {
@@ -2404,7 +2405,7 @@
         var b = function (cls, op, icon, txt) { return '<button class="btn btn-' + cls + ' btn-xs" data-mr-op="' + op + '" data-id="' + r.id + '"><i class="fa ' + icon + '"></i> ' + txt + '</button> '; };
         return (r.can_approve ? b('success', 'approve', 'fa-check', 'موافقة') + b('danger', 'reject', 'fa-ban', 'رفض') : '') +
             (r.can_decide ? b('primary', 'decide', 'fa-gavel', 'قرار اللجنة') : '') +
-            (r.can_execute && (+r.assigned_to === +S.user.id || isAdmin()) ? b('success', 'done', 'fa-check-circle', 'تم التنفيذ') : '');
+            (r.can_execute && (+r.assigned_to === +S.user.id || has('req_admin')) ? b('success', 'done', 'fa-check-circle', 'تم التنفيذ') : '');
     }
     function mrTrail(r) {
         if (youAct(r)) return youAct(r) + (r.assigned_name && r.status !== 'done' ? '<br><small class="info-label"><i class="fa fa-user"></i> المنفّذ: ' + esc(r.assigned_name) + '</small>' : '');
@@ -3564,7 +3565,7 @@
             $('#loginNotice, #loginError, #sessionWarn').hide();
             $('#loginView').hide();
             $('#appView').show();
-            $('#userName').text(S.user.name + (d.roles[S.user.role] ? ' — ' + d.roles[S.user.role] : ''));
+            $('#userName').text(S.user.name);
             // الدخول كمستخدم: شريط دائم بزر العودة، ولا يُطلب تغيير كلمة مرور المستخدم
             $('body').toggleClass('impersonating', !!S.impersonator);
             $('#impBar').toggle(!!S.impersonator);

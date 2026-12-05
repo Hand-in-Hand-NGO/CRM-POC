@@ -29,7 +29,7 @@ function maint_rows($where, array $params)
 {
     $u = current_user();
     $me = (int)$u['id'];
-    $super = is_super_role($u['role']);
+    $super = can('req_admin');
     $decide = fin_can_decide();
     $mgr = can('fin_approve');
     $handle = can('maint_handle');
@@ -221,7 +221,7 @@ function maint_review_list()
         $params[] = $u['id'];
     }
     // طلبات غيري بس (طلباتي في الجزء اللي فوق)، ومدير النظام بيشوف طلباته كمان علشان يمشّيها في الدورة
-    if (!is_super_role($u['role'])) {
+    if (!can('req_admin')) {
         $where[] = '(m.requested_by IS NULL OR m.requested_by <> ?)';
         $params[] = $u['id'];
     }
@@ -244,7 +244,7 @@ function maint_review_list()
     like_filter($where, $params, 'code', ['i.code']);
     $rows = maint_rows(implode(' AND ', $where), $params);
     if (in_str('mine', 4) === 'appr') {
-        $rows = array_values(array_filter($rows, function ($r) { return $r['can_approve'] || $r['can_decide'] || ($r['can_execute'] && ((int)$r['assigned_to'] === (int)current_user()['id'] || is_super_role(current_user()['role']))); }));
+        $rows = array_values(array_filter($rows, function ($r) { return $r['can_approve'] || $r['can_decide'] || ($r['can_execute'] && ((int)$r['assigned_to'] === (int)current_user()['id'] || can('req_admin'))); }));
     }
     return $rows;
 }

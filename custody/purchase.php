@@ -124,7 +124,7 @@ function fin_is_executor()
 // قرار اللجنة: عضو في اللجنة ومعاه صلاحية «قرار اللجنة» (ومدير النظام دايمًا)
 function fin_can_decide()
 {
-    return is_super_role(current_user()['role']) || (fin_is_member() && can('fin_decide'));
+    return can('req_admin') || (fin_is_member() && can('fin_decide'));
 }
 
 // بيانات المستخدم في النظام ده (بتروح للواجهة مع auth.me): هل هو عضو لجنة / منفّذ، وأسماء الأعضاء والمنفذين
@@ -215,7 +215,7 @@ function pr_rows($where = '1=1', array $params = [])
     }
     $mgrNames = array_column(q_all('SELECT id, name FROM employees'), 'name', 'id');
     $me = (int)current_user()['id'];
-    $super = is_super_role(current_user()['role']);
+    $super = can('req_admin');
     $decide = fin_can_decide();
     $executor = fin_is_executor();
     return array_map(function ($r) use ($items, $mgrNames, $me, $super, $decide, $executor) {
@@ -261,7 +261,7 @@ function pr_list()
         $params[] = current_user()['id'];
     } elseif ($mine === 'team') {
         // «مراجعة طلبات الفريق»: طلبات غيري اللي في نطاقي (ومدير النظام بيشوف طلباته كمان علشان يمشّيها في الدورة)
-        if (!is_super_role(current_user()['role'])) {
+        if (!can('req_admin')) {
             $where[] = 'r.user_id <> ?';
             $params[] = current_user()['id'];
         }
