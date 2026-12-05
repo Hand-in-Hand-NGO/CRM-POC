@@ -265,7 +265,7 @@ return [
     ){TBL}",
 
     // نظام المشتريات والمصروفات: طلب شراء (purchase) أو استرداد مصروفات (expense)
-    // الدورة: موافقة المدير المباشر ← اللجنة ← التنفيذ / الصرف. طلب الشراء ممكن يتربط بطلب صيانة (قطع غيار)
+    // الدورة: موافقة المدير المباشر ← قرار اللجنة (عضو واحد يوافق ويسند لمنفّذ assigned_to) ← تم التنفيذ. طلب الشراء ممكن يتربط بطلب صيانة (قطع غيار)
     "CREATE TABLE IF NOT EXISTS purchase_requests (
         id {PK},
         req_no VARCHAR(20) NOT NULL,
@@ -307,16 +307,6 @@ return [
     "CREATE INDEX idx_pr_status ON purchase_requests (status)",
     "CREATE INDEX idx_pr_emp ON purchase_requests (employee_id)",
     "CREATE INDEX idx_pr_items ON purchase_request_items (request_id)",
-    // رأي كل عضو في اللجنة على الطلب (صوت واحد لكل عضو)
-    "CREATE TABLE IF NOT EXISTS purchase_request_votes (
-        id {PK},
-        request_id INT NOT NULL,
-        user_id INT NOT NULL,
-        decision VARCHAR(10) NOT NULL,
-        note TEXT,
-        created_at VARCHAR(19) NOT NULL
-    ){TBL}",
-    "CREATE UNIQUE INDEX idx_prv_user ON purchase_request_votes (request_id, user_id)",
     "CREATE INDEX idx_custody_emp ON custody (employee_id)",
     "CREATE UNIQUE INDEX idx_users_employee ON users (employee_id)",
     "CREATE INDEX idx_maint_status ON maintenance_requests (status)",

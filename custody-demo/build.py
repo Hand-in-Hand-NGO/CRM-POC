@@ -35,8 +35,7 @@ kufi = re.sub(r"url\((noto-kufi-arabic-arabic-\d+-normal\.woff2)\) format\('woff
               lambda m: woff2(V / 'fonts' / m.group(1)), read(V / 'fonts/noto-kufi-arabic.css'))
 css = '\n'.join([bootstrap, read(V / 'bootstrap/css/bootstrap-rtl.min.css'), fa, kufi, read(V / 'select2/select2.min.css'),
                  read(APP / 'assets/theme.css'), read(APP / 'assets/app.css'),
-                 '.demo-badge{background:#ff6a00;color:#fff;border-radius:10px;padding:2px 10px;font-size:11px;font-weight:700;margin-left:6px}'
-                 '.demo-as{font-weight:normal;font-size:12px;margin:0 6px;white-space:nowrap}.demo-as select{max-width:330px;font-size:12px;padding:2px 4px;border:1px solid #ccd;border-radius:6px;background:#fff}'])
+                 '.demo-badge{background:#ff6a00;color:#fff;border-radius:10px;padding:2px 10px;font-size:11px;font-weight:700;margin-left:6px}'])
 
 # ---------- HTML (من index.php بعد إزالة PHP)
 index = read(APP / 'index.php')

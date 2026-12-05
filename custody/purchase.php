@@ -115,15 +115,16 @@ function fin_is_member()
     return in_array((int)current_user()['id'], fin_members(), true);
 }
 
+// منفّذ = في قائمة «منفذو الطلبات» ومعاه صلاحية «تم التنفيذ»
 function fin_is_executor()
 {
-    return in_array((int)current_user()['id'], fin_executors(), true);
+    return in_array((int)current_user()['id'], fin_executors(), true) && can('fin_execute');
 }
 
-// قرار اللجنة: عضو اللجنة (ومدير النظام)
+// قرار اللجنة: عضو في اللجنة ومعاه صلاحية «قرار اللجنة» (ومدير النظام دايمًا)
 function fin_can_decide()
 {
-    return fin_is_member() || is_super_role(current_user()['role']);
+    return is_super_role(current_user()['role']) || (fin_is_member() && can('fin_decide'));
 }
 
 // بيانات المستخدم في النظام ده (بتروح للواجهة مع auth.me): هل هو عضو لجنة / منفّذ، وأسماء الأعضاء والمنفذين
@@ -227,8 +228,8 @@ function pr_rows($where = '1=1', array $params = [])
         $r['can_approve'] = $r['status'] === 'manager' && ((can('fin_approve') && pr_is_manager_of($r)) || $super);
         $r['can_decide'] = $r['status'] === 'committee' && $decide;
         // التنفيذ: المنفّذ اللي اتسند له (والطلبات القديمة اللي مالهاش منفّذ: أي منفّذ)، ومدير النظام
-        $r['can_execute'] = $r['status'] === 'exec' && ((int)$r['assigned_to'] === $me || (!$r['assigned_to'] && $executor) || $super);
-        $r['can_cancel'] = $mine && $r['status'] === 'manager';
+        $r['can_execute'] = $r['status'] === 'exec' && ((((int)$r['assigned_to'] === $me && can('fin_execute')) || (!$r['assigned_to'] && $executor)) || $super);
+        $r['can_cancel'] = $mine && $r['status'] === 'manager' && can('pr_cancel');
         return $r;
     }, $rows);
 }

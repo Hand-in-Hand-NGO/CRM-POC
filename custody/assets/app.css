@@ -619,10 +619,6 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .prf-signs { margin-top: 40px; }
 @media print { .prf-table th { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 /* أصوات لجنة المشتريات */
-.pr-votes { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
-.pr-vote { font-size: 11px; border-radius: 10px; padding: 1px 7px; border: 1px solid #d5dae1; color: #6b7685; white-space: nowrap; }
-.pr-vote.yes { border-color: #31c860; color: #1d8a42; background: #f0fbf3; }
-.pr-vote.no { border-color: #e04848; color: #c62828; background: #fdf1f1; }
 .fin-pick { padding: 12px 14px; max-height: 520px; overflow: auto; }
 .fin-user { display: block; font-weight: normal; padding: 4px 0; margin: 0; }
 .fin-user input { margin-left: 6px; }
@@ -688,3 +684,4 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .req-mine-table { margin-bottom: 0; }
 .req-tab-badge { background: #f96a74; margin-right: 4px; }
 .fl-people .rs-row select { flex: 1; }
+.you-act { color: #e67e22; font-weight: 700; }

@@ -60,7 +60,11 @@ const PERMS = [
     'pg_finsettings' => ['section' => 'finance', 'kind' => 'page', 'label' => 'إعدادات الطلبات'],
     'pr_add' => ['section' => 'finance', 'kind' => 'action', 'label' => 'تقديم طلب شراء'],
     'ec_add' => ['section' => 'finance', 'kind' => 'action', 'label' => 'تقديم استرداد مصروفات'],
-    'fin_approve' => ['section' => 'finance', 'kind' => 'action', 'label' => 'موافقة المدير المباشر'],
+    'pr_cancel' => ['section' => 'finance', 'kind' => 'action', 'label' => 'إلغاء طلبه قبل موافقة المدير'],
+    'pr_print' => ['section' => 'finance', 'kind' => 'action', 'label' => 'طباعة الطلب للتوقيع'],
+    'fin_approve' => ['section' => 'finance', 'kind' => 'action', 'label' => 'موافقة / رفض كمدير مباشر'],
+    'fin_decide' => ['section' => 'finance', 'kind' => 'action', 'label' => 'قرار اللجنة: موافقة أو رفض وإسناد لمنفّذ (لأعضاء اللجنة في إعدادات الطلبات)'],
+    'fin_execute' => ['section' => 'finance', 'kind' => 'action', 'label' => 'تم التنفيذ للطلبات المسندة إليه (للمنفذين في إعدادات الطلبات)'],
     'fin_all' => ['section' => 'finance', 'kind' => 'action', 'label' => 'مشاهدة كل الطلبات'],
     // ---- نظام الـ HR
     'pg_hrorg' => ['section' => 'hr', 'kind' => 'page', 'label' => 'الهيكل التنظيمي'],
@@ -188,7 +192,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 33;
+const SCHEMA_VERSION = 34;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -462,23 +466,10 @@ function install_schema(PDO $pdo, $driver)
             }
         }
         if ($v < 27) {
-            // الإصدار 27: نظام المشتريات والمصروفات: نوع الطلب (شراء / استرداد مصروفات)، وتاريخ الدفع لكل مصروف،
-            // وأصوات أعضاء اللجنة. الطلبات اللي كانت مستنية تنفيذ الإدارة بتروح للتنفيذ زي ما هي
+            // الإصدار 27: نظام المشتريات والمصروفات: نوع الطلب (شراء / استرداد مصروفات)، وتاريخ الدفع لكل مصروف.
+            // الطلبات اللي كانت مستنية تنفيذ الإدارة بتروح للتنفيذ زي ما هي
             $pdo->exec("ALTER TABLE purchase_requests ADD COLUMN kind VARCHAR(16) NOT NULL DEFAULT 'purchase'");
             $pdo->exec('ALTER TABLE purchase_request_items ADD COLUMN spent_on VARCHAR(10)');
-            $pk = $driver === 'mysql' ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
-            $tbl = $driver === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
-            foreach (require __DIR__ . '/schema.php' as $sql) {
-                if (preg_match('/purchase_request_votes|idx_prv_/', $sql)) {
-                    try {
-                        $pdo->exec(str_replace(['{PK}', '{TBL}'], [$pk, $tbl], $sql));
-                    } catch (PDOException $e) {
-                        if (!preg_match('/^CREATE (UNIQUE )?INDEX/i', $sql)) {
-                            throw $e;
-                        }
-                    }
-                }
-            }
             $pdo->exec("UPDATE purchase_requests SET status = 'exec' WHERE status = 'admin'");
             $pdo->exec("UPDATE purchase_requests SET rejected_stage = 'exec' WHERE rejected_stage = 'admin'");
         }
@@ -600,6 +591,26 @@ function install_schema(PDO $pdo, $driver)
                 }
             }
             $pdo->prepare('INSERT INTO meta (k, v) VALUES (?, ?)')->execute(['fin_people', json_encode($people)]);
+        }
+        if ($v < 34) {
+            // الإصدار 34: كل زرار في الطلبات بقى له صلاحية: إلغاء الطلب والطباعة لكل اللي بيشوفوا «الطلبات»،
+            // و«قرار اللجنة» لأعضاء اللجنة الحاليين، و«تم التنفيذ» للمنفذين الحاليين، علشان محدش يخسر حاجة كان بيعملها
+            $people = json_decode((string)$pdo->query("SELECT v FROM meta WHERE k = 'fin_people'")->fetchColumn(), true) ?: [];
+            foreach (['users', 'job_titles'] as $tb) {
+                foreach ($pdo->query("SELECT id, perms FROM $tb")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                    $p = json_decode((string)$r['perms'], true) ?: [];
+                    $add = in_array('pg_purchases', $p, true) ? ['pr_cancel', 'pr_print'] : [];
+                    if ($tb === 'users' && in_array((int)$r['id'], array_map('intval', $people['committee'] ?? []), true)) {
+                        $add[] = 'fin_decide';
+                    }
+                    if ($tb === 'users' && in_array((int)$r['id'], array_map('intval', $people['executors'] ?? []), true)) {
+                        $add[] = 'fin_execute';
+                    }
+                    if ($add && array_diff($add, $p)) {
+                        $pdo->prepare("UPDATE $tb SET perms = ? WHERE id = ?")->execute([json_encode(array_values(array_unique(array_merge($p, $add)))), $r['id']]);
+                    }
+                }
+            }
         }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;
@@ -1014,11 +1025,11 @@ function seed_job_titles(PDO $pdo)
     }
     $st = $pdo->prepare('INSERT INTO job_titles (name, perms, sort, created_at) VALUES (?, ?, ?, ?)');
     $i = 0;
-    $base = ['pg_purchases', 'pr_add', 'ec_add', 'maint_request'];
+    $base = ['pg_purchases', 'pr_add', 'ec_add', 'pr_cancel', 'pr_print', 'maint_request'];
     foreach ([
-        'موظف' => array_merge($base, ['pg_mycustody', 'maint_request']),
-        'مدير' => array_merge($base, ['pg_mycustody', 'maint_request', 'pg_assets', 'pg_hrorg', 'fin_approve']),
-        'IT' => array_merge($base, ['pg_mycustody', 'maint_request', 'pg_dashboard', 'pg_assets', 'assets_all', 'pg_maint', 'item_add', 'item_edit', 'handover', 'ret', 'transfer', 'ack_upload', 'item_status', 'maint_handle', 'excel_export']),
+        'موظف' => array_merge($base, ['pg_mycustody']),
+        'مدير' => array_merge($base, ['pg_mycustody', 'pg_assets', 'pg_hrorg', 'fin_approve']),
+        'IT' => array_merge($base, ['pg_mycustody', 'pg_dashboard', 'pg_assets', 'assets_all', 'pg_maint', 'item_add', 'item_edit', 'handover', 'ret', 'transfer', 'ack_upload', 'item_status', 'maint_handle', 'excel_export']),
         'مسؤول عهد' => array_merge($base, ['pg_dashboard', 'pg_assets', 'assets_all', 'pg_data', 'item_add', 'item_edit', 'handover', 'ret', 'transfer', 'ack_upload', 'item_status', 'excel_export', 'excel_import']),
         'أخصائي موارد بشرية' => array_merge($base, ['pg_hrorg', 'pg_hrhire', 'pg_hrpositions', 'pg_hrleave', 'pg_hrsetup', 'hr_all', 'hr_place', 'hr_hire', 'hr_position', 'hr_leave', 'hr_docs', 'hr_export']),
         'مسؤول المستخدمين' => array_merge($base, ['pg_users', 'pg_titles', 'pg_log', 'user_save', 'user_active', 'user_delete', 'title_save']),

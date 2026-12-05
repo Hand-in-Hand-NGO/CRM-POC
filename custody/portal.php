@@ -41,7 +41,7 @@ function maint_rows($where, array $params)
         $r['managers'] = array_values(array_map(function ($id) use ($emp) { return $emp[$id] ?? ''; }, pr_managers_of($r['employee_id'])));
         $r['can_approve'] = $r['status'] === 'manager' && (($mgr && pr_is_manager_of($r)) || $super);
         $r['can_decide'] = $r['status'] === 'committee' && $decide;
-        $r['can_execute'] = in_array($r['status'], ['new', 'in_progress'], true) && ((int)$r['assigned_to'] === $me || $handle || $super);
+        $r['can_execute'] = in_array($r['status'], ['new', 'in_progress'], true) && (((int)$r['assigned_to'] === $me && can('fin_execute')) || $handle || $super);
         $r['days'] = maint_days($r['created_at'], $open || !$r['closed_at'] ? now() : $r['closed_at']);
         $r['is_open'] = $open;
         // المعاد المتوقع لانتهاء الصيانة، ومتأخر لو عدّاه والطلب لسه مفتوح
@@ -144,7 +144,7 @@ function maint_update()
 {
     $m = q_one('SELECT * FROM maintenance_requests WHERE id = ?', [in_int('id')]);
     // صلاحية «معالجة طلبات الصيانة»، أو المنفّذ اللي اللجنة أسندت له الطلب
-    if (!$m || (int)$m['assigned_to'] !== (int)current_user()['id']) {
+    if (!$m || (int)$m['assigned_to'] !== (int)current_user()['id'] || !can('fin_execute')) {
         need('maint_handle');
     }
     if (!$m) {
@@ -214,7 +214,7 @@ function maint_review_list()
     need('pg_purchases');
     $u = current_user();
     $params = [];
-    $where = [];
+    $where = ['1=1'];
     $ids = pr_scope_ids();
     if ($ids !== null) {
         $where[] = '(m.assigned_to = ?' . ($ids ? ' OR m.employee_id IN (' . implode(',', $ids) . ')' : '') . ')';
@@ -244,7 +244,7 @@ function maint_review_list()
     like_filter($where, $params, 'code', ['i.code']);
     $rows = maint_rows(implode(' AND ', $where), $params);
     if (in_str('mine', 4) === 'appr') {
-        $rows = array_values(array_filter($rows, function ($r) { return $r['can_approve'] || $r['can_decide'] || ($r['can_execute'] && (int)$r['assigned_to'] === (int)current_user()['id']); }));
+        $rows = array_values(array_filter($rows, function ($r) { return $r['can_approve'] || $r['can_decide'] || ($r['can_execute'] && ((int)$r['assigned_to'] === (int)current_user()['id'] || is_super_role(current_user()['role']))); }));
     }
     return $rows;
 }

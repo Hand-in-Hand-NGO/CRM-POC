@@ -683,16 +683,6 @@
         }).join('') + '</div>';
     }
     // rest = لون الجزء الباقي من الشريط
-    function barTable(list, rest) {
-        if (!list.length) return '<div class="vs-chart-empty">لا توجد بيانات</div>';
-        var max = Math.max.apply(null, list.map(function (r) { return r.value; })) || 1;
-        return '<div class="bars">' + list.map(function (r) {
-            var w = Math.round(r.value / max * 100), pw = r.part !== undefined ? Math.round(r.part / max * 100) : null;
-            return '<div class="bar-row"><div class="bar-name">' + esc(r.name) + '</div><div class="vs-bar-track"><div class="vs-bar-fill bar-total' + (rest ? ' ' + rest : '') + '" style="width:' + w + '%"></div>' + (pw !== null ? '<div class="vs-bar-fill ok bar-part" style="width:' + pw + '%"></div>' : '') +
-                '</div><div class="bar-note">' + esc(r.note) + '</div></div>';
-        }).join('') + '</div>';
-    }
-
     // الحالات اللي الصنف ممكن يتنقل لها من صفحة الأصول:
     // اللي في المخزن: تسليم لموظف (بسند تسليم)، أو هالك / مفقودة. الهالك: يرجع المخزن. المفقودة: يرجّعها مدير النظام.
     // اللي مع موظف (في الخدمة): مرتجع للمخزن أو هالك أو مفقودة (بسند مرتجع للصنف ده لوحده).
@@ -1518,7 +1508,6 @@
             '<small>' + (cls.indexOf('expired') === 0 ? '<i class="fa fa-exclamation-circle"></i> ' : cls.indexOf('soon') === 0 ? '<i class="fa fa-clock-o"></i> ' : '') + esc(lifeLeftText(i.life_days_left)) + '</small>' +
             '</div>';
     }
-    function nItems(n) { return n >= 3 && n <= 10 ? 'أصناف' : 'صنف'; }
     function lifeToggle() {
         return fToggle('life', 'العمر الافتراضي', [['', 'الكل', 'all'], ['alert', 'قارب على الانتهاء أو خارجه', 'off'], ['soon', 'قارب على الانتهاء', 'on'], ['expired', 'انتهى', 'off'], ['none', 'بدون عمر محدد', 'all']], '');
     }
@@ -2165,7 +2154,13 @@
         }).join('<br>');
     }
     // سطر حالة الطلب: عند مين دلوقتي
+    // لو المستخدم الحالي (مثلًا مدير النظام) يقدر يتصرّف في الطلب، بيظهر «بانتظار إجراء منك» بدل اسم صاحب الدور
+    function youAct(r) {
+        var t = r.can_approve ? 'موافقتك كمدير' : r.can_decide ? 'قرارك في اللجنة' : (r.can_execute && (r.status === 'exec' || +r.assigned_to === +S.user.id || isAdmin())) ? 'تنفيذك' : '';
+        return t ? '<small class="you-act"><i class="fa fa-hand-o-left"></i> بانتظار ' + t + '</small>' : '';
+    }
     function prTrail(r) {
+        if (youAct(r)) return youAct(r);
         if (r.status === 'manager') return r.managers.length ? '<small class="info-label">عند: ' + esc(r.managers.join(' / ')) + '</small>' : '';
         if (r.status === 'committee') return '<small class="info-label">عند اللجنة' + (((S.meta.fin || {}).members || []).length ? ': ' + esc(S.meta.fin.members.join('، ')) : '') + '</small>';
         if (r.status === 'exec') return '<small class="info-label"><i class="fa fa-user"></i> المنفّذ: ' + esc(r.assigned_name || '—') + '</small>';
@@ -2271,7 +2266,7 @@
                 '<p><span class="info-label">' + (exp ? 'سبب المصروفات:' : 'الغرض من الطلب:') + '</span> ' + esc(r.purpose) + '</p>' +
                 '<div class="table-scroll"><table class="table table-bordered table-condensed">' + table + '</table></div>' + trail;
             modal('<i class="fa ' + K.icon + '"></i> ' + K.title + ' ' + esc(r.req_no), body, prBtns(r) +
-                '<button class="btn btn-primary btn-action" data-act="print-pr" data-id="' + r.id + '"><i class="fa fa-print"></i> طباعة للتوقيع</button> <button class="btn btn-default btn-action" data-dismiss="modal">إغلاق</button>', 'modal-lg');
+                (has('pr_print') ? '<button class="btn btn-primary btn-action" data-act="print-pr" data-id="' + r.id + '"><i class="fa fa-print"></i> طباعة للتوقيع</button> ' : '') + '<button class="btn btn-default btn-action" data-dismiss="modal">إغلاق</button>', 'modal-lg');
         });
     }
     // موافقة / رفض / تنفيذ أو صرف / إلغاء
@@ -2314,7 +2309,7 @@
             '<td>' + (r.total ? money(r.total) : '<span class="info-label">-</span>') + '</td>' +
             '<td>' + prLabel(r.status, r.status_label) + '<br>' + prTrail(r) + '</td>' +
             '<td class="nowrap"><button class="btn btn-default btn-xs" data-pr="' + r.id + '"><i class="fa fa-eye"></i> عرض</button> ' + prBtns(r, true) +
-            '<button class="btn btn-primary btn-xs" data-act="print-pr" data-id="' + r.id + '" title="طباعة للتوقيع"><i class="fa fa-print"></i></button></td></tr>';
+            (has('pr_print') ? '<button class="btn btn-primary btn-xs" data-act="print-pr" data-id="' + r.id + '" title="طباعة للتوقيع"><i class="fa fa-print"></i></button>' : '') + '</td></tr>';
     }
     function prHead(kind) {
         return '<th>رقم الطلب</th><th>التاريخ</th><th>مقدم الطلب</th><th>' + (kind === 'expense' ? 'المصروفات' : kind ? 'الأصناف المطلوبة' : 'السطور') + '</th><th>' +
@@ -2412,6 +2407,7 @@
             (r.can_execute && (+r.assigned_to === +S.user.id || isAdmin()) ? b('success', 'done', 'fa-check-circle', 'تم التنفيذ') : '');
     }
     function mrTrail(r) {
+        if (youAct(r)) return youAct(r) + (r.assigned_name && r.status !== 'done' ? '<br><small class="info-label"><i class="fa fa-user"></i> المنفّذ: ' + esc(r.assigned_name) + '</small>' : '');
         if (r.status === 'manager') return r.managers && r.managers.length ? '<small class="info-label">عند: ' + esc(r.managers.join(' / ')) + '</small>' : '';
         if (r.status === 'committee') return '<small class="info-label">عند اللجنة' + (((S.meta.fin || {}).members || []).length ? ': ' + esc(S.meta.fin.members.join('، ')) : '') + '</small>';
         if (r.assigned_name && (r.status === 'new' || r.status === 'in_progress')) return '<small class="info-label"><i class="fa fa-user"></i> المنفّذ: ' + esc(r.assigned_name) + '</small>';
@@ -2440,7 +2436,8 @@
             return api('my.custody', null, 'GET', true).then(function (d) {
                 S.myCustody = d;
                 var rows = d.requests || [];
-                if (rev) $t.html('<div class="req-mine-title">طلباتي (' + rows.length + ')</div>' + miniTable(mrHead(false), rows.slice(0, 20).map(function (r) { return mrRow(r); }), 'لا توجد طلبات صيانة بعد'));
+                var act = rows.some(function (r) { return mrBtns(r); });
+                if (rev) $t.html('<div class="req-mine-title">طلباتي (' + rows.length + ')</div>' + miniTable(mrHead(false, act), rows.slice(0, 20).map(function (r) { return mrRow(r, false, act); }), 'لا توجد طلبات صيانة بعد'));
                 return rows;
             });
         };
@@ -2450,7 +2447,8 @@
             var $c = $('#content').off().html('<div class="page-head"><h3><i class="fa fa-inbox"></i> الطلبات</h3></div>' + reqTop('maint') + '<div class="box box-table"><div class="empty"><i class="fa fa-spinner fa-spin"></i></div></div>');
             if (!S.user.employee_id) { $c.find('.box-table').html('<div class="alert alert-info" style="margin:12px"><i class="fa fa-info-circle"></i> ' + NO_EMP_MSG + '</div>'); return; }
             loadMine($c).then(function (rows) {
-                $c.find('.box-table').html('<div class="table-toolbar"><span class="records">عدد السجلات: ' + rows.length + '</span></div>' + miniTable(mrHead(false), rows.map(function (r) { return mrRow(r); }), 'لا توجد طلبات صيانة بعد'));
+                var act = rows.some(function (r) { return mrBtns(r); });
+                $c.find('.box-table').html('<div class="table-toolbar"><span class="records">عدد السجلات: ' + rows.length + '</span></div>' + miniTable(mrHead(false, act), rows.map(function (r) { return mrRow(r, false, act); }), 'لا توجد طلبات صيانة بعد'));
             });
             return;
         }
@@ -2591,8 +2589,8 @@
             };
             var $c = $('#content').off().html('<div class="page-head"><h3><i class="fa fa-cog"></i> إعدادات الطلبات</h3><div class="page-actions"><button class="btn btn-success btn-action" id="flSave"><i class="fa fa-check"></i> حفظ</button></div></div>' +
                 '<div class="alert alert-info small"><i class="fa fa-info-circle"></i> دورة كل طلب (صيانة، شراء، استرداد): <b>المدير المباشر</b> ← <b>اللجنة</b> (يكفي قرار عضو واحد: يوافق أو يرفض بملاحظاته، وعند الموافقة يختار المنفّذ) ← <b>المنفّذ</b> يسجّل «تم التنفيذ».</div>' +
-                '<div class="fl-grid">' + pbox('committee', 'fa-users', 'أعضاء اللجنة', 'يرون كل الطلبات في «مراجعة طلبات الفريق»، وأي عضو منهم يتخذ قرار اللجنة') +
-                pbox('executors', 'fa-user-circle', 'منفذو الطلبات', 'يختار منهم عضو اللجنة من ينفّذ الطلب، ويرى المنفّذ الطلبات المسندة إليه ويسجّل «تم التنفيذ»') + '</div>' +
+                '<div class="fl-grid">' + pbox('committee', 'fa-users', 'أعضاء اللجنة', 'يرون كل الطلبات في «مراجعة طلبات الفريق»، وأي عضو منهم يتخذ قرار اللجنة (ويحتاج صلاحية «قرار اللجنة» من صفحة المستخدمين)') +
+                pbox('executors', 'fa-user-circle', 'منفذو الطلبات', 'يختار منهم عضو اللجنة من ينفّذ الطلب، ويرى المنفّذ الطلبات المسندة إليه ويسجّل «تم التنفيذ» (ويحتاج صلاحية «تم التنفيذ» من صفحة المستخدمين)') + '</div>' +
                 '<h4 class="req-sec-title"><i class="fa fa-list"></i> القوائم</h4><p class="info-label small">القيم التي تضيفها هنا تظهر قوائمَ اختيار في نماذج الطلبات، وفلاترَ في جداولها. تعديل قيمة أو حذفها لا يغيّر الطلبات القديمة.</p>' +
                 '<div class="fl-grid">' + Object.keys(labels).map(function (k) {
                     return '<div class="box fl-box" data-list="' + k + '"><div class="vs-group-label">' + esc(labels[k]) + '</div><p class="info-label small">' + esc(help[k] || '') + '</p>' +

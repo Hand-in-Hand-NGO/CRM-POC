@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v44';
+    var KEY = 'custody-demo-v46';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -43,7 +43,11 @@
         pg_finsettings: { section: 'finance', kind: 'page', label: 'إعدادات الطلبات' },
         pr_add: { section: 'finance', kind: 'action', label: 'تقديم طلب شراء' },
         ec_add: { section: 'finance', kind: 'action', label: 'تقديم استرداد مصروفات' },
-        fin_approve: { section: 'finance', kind: 'action', label: 'موافقة المدير المباشر' },
+        pr_cancel: { section: 'finance', kind: 'action', label: 'إلغاء طلبه قبل موافقة المدير' },
+        pr_print: { section: 'finance', kind: 'action', label: 'طباعة الطلب للتوقيع' },
+        fin_approve: { section: 'finance', kind: 'action', label: 'موافقة / رفض كمدير مباشر' },
+        fin_decide: { section: 'finance', kind: 'action', label: 'قرار اللجنة: موافقة أو رفض وإسناد لمنفّذ (لأعضاء اللجنة في إعدادات الطلبات)' },
+        fin_execute: { section: 'finance', kind: 'action', label: 'تم التنفيذ للطلبات المسندة إليه (للمنفذين في إعدادات الطلبات)' },
         fin_all: { section: 'finance', kind: 'action', label: 'مشاهدة كل الطلبات' },
         pg_hrorg: { section: 'hr', kind: 'page', label: 'الهيكل التنظيمي' },
         pg_hrhire: { section: 'hr', kind: 'page', label: 'تعيين موظف' },
@@ -95,7 +99,7 @@
         maint_categories: { label: 'نوع العطل', values: ['الجهاز لا يعمل', 'الشاشة', 'البطارية والشحن', 'لوحة المفاتيح والماوس', 'الشبكة والإنترنت', 'البرامج والنظام', 'أخرى'] }
     };
     function finLists() { var out = {}; Object.keys(FIN_LISTS).forEach(function (k) { out[k] = ((DB.fin_lists || {})[k] || FIN_LISTS[k].values).slice(); }); return out; }
-    var BASIC_PERMS = ['pg_mycustody', 'maint_request', 'pg_purchases', 'pr_add', 'ec_add'];
+    var BASIC_PERMS = ['pg_mycustody', 'maint_request', 'pg_purchases', 'pr_add', 'ec_add', 'pr_cancel', 'pr_print'];
     var TERMS_OUT = 'أقر أنا الموقع أدناه بأنني استلمت العهدة الموضحة بهذا السند بحالة جيدة وصالحة للاستخدام، وأتعهد بالمحافظة عليها واستخدامها في أغراض العمل فقط، وعدم التصرف فيها بالبيع أو الإعارة، وردها عند طلبها أو عند انتهاء علاقتي بالعمل، وأتحمل قيمتها في حالة فقدها أو تلفها نتيجة الإهمال.';
     var TERMS_IN = 'تم استلام العهدة الموضحة بهذا السند من الموظف بالحالة المذكورة قرين كل صنف.';
 
@@ -104,15 +108,6 @@
     function now() { var d = new Date(); return today() + ' ' + pad(d.getHours(), 2) + ':' + pad(d.getMinutes(), 2) + ':' + pad(d.getSeconds(), 2); }
     function token() { var s = ''; for (var i = 0; i < 40; i++) s += '0123456789abcdef'[Math.floor(Math.random() * 16)]; return s; }
 
-    function fakeSignature(name) {
-        var c = document.createElement('canvas'); c.width = 260; c.height = 100;
-        var x = c.getContext('2d'); x.strokeStyle = '#1a3d8f'; x.lineWidth = 2.2; x.lineCap = 'round'; x.beginPath();
-        var seed = name.length;
-        x.moveTo(20, 60);
-        for (var i = 1; i < 22; i++) x.lineTo(20 + i * 10, 50 + Math.sin(i * 0.9 + seed) * 25 + Math.cos(i * 1.7) * 8);
-        x.stroke();
-        return c.toDataURL('image/png');
-    }
 
     // ------------------------------------------------------------ seed data
     function seed() {
@@ -145,7 +140,7 @@
         db.seq.users = 15;
         db.users.forEach(function (u) { u.email = u.role === 'admin' && u.id === 1 ? '' : u.username + '@handinhand-eg.com'; });
         // الوظائف: قوالب صلاحيات (نفس seed_job_titles في lib.php)
-        var base = ['pg_purchases', 'pr_add', 'ec_add', 'maint_request'], mine = ['pg_mycustody', 'maint_request'];
+        var base = ['pg_purchases', 'pr_add', 'ec_add', 'pr_cancel', 'pr_print', 'maint_request'], mine = ['pg_mycustody'];
         var assetsWork = ['pg_dashboard', 'pg_assets', 'assets_all', 'item_add', 'item_edit', 'handover', 'ret', 'transfer', 'ack_upload', 'item_status', 'excel_export'];
         db.titles = [['مدير', base.concat(mine, ['pg_assets', 'pg_hrorg', 'fin_approve'])],
             ['IT', base.concat(mine, assetsWork, ['pg_maint', 'maint_handle'])],
@@ -165,6 +160,9 @@
             var ps = [];
             (u.titles || []).forEach(function (tid) { db.titles.filter(function (t) { return t.id === tid; })[0].perms.forEach(function (k) { if (ps.indexOf(k) < 0) ps.push(k); }); });
             u.perms = u.employee_id ? ps : ps.filter(function (k) { return mine.indexOf(k) < 0; });
+            // أعضاء اللجنة معاهم «قرار اللجنة» والمنفذين معاهم «تم التنفيذ»
+            if (db.fin_people.committee.indexOf(u.id) >= 0) u.perms.push('fin_decide');
+            if (db.fin_people.executors.indexOf(u.id) >= 0) u.perms.push('fin_execute');
         });
         db.maint = []; db.seq.maint = 0;
         db.pr = []; db.seq.pr = 0;
@@ -373,12 +371,6 @@
         return r ? ((r.serial_no || '') + (r.brand ? ' - ' + r.brand : '')).trim() + ' (' + r.code + ')' : '';
     }
     function itemFields(it) { return { item_status: it.status, code: it.code, type: it.type, name: it.name, brand: it.brand, model: it.model, serial_no: it.serial_no, value: it.value, specs: it.specs, linked_sim_id: it.linked_sim_id || null }; }
-    // لتعديل صنف موجود من البيانات التجريبية
-    function rawCols(id) { var it = byId('items', id); return { brand: it.brand, model: it.model, serial_no: it.serial_no }; }
-    function editable(id) {
-        var it = byId('items', id);
-        return { id: id, code: it.code, purchase_date: it.purchase_date, value: it.value, item_condition: it.item_condition, status: it.status, location: it.location, notes: it.notes };
-    }
     // نفس ack_filter_sql: signed (أي توقيع) / esign / paper / pending
     function ackOk(ackAt, paperScan, ack) {
         if (ack === 'signed' || ack === 'paper') return !!(ackAt || paperScan);
@@ -396,7 +388,6 @@
     }
     function userName(id) { return (byId('users', id) || {}).name || null; }
     function docNo(type, id, date) { return (type === 'out' ? 'TS' : 'RT') + '-' + date.slice(0, 4) + '-' + pad(id, 5); }
-    function signUrl(t) { return 'sign.php?t=' + t; }
 
     // ------------------------------------------------------------ operations
     function createHandover(type, empId, date, notes) {
@@ -1311,7 +1302,7 @@
                 managers: mgrs.map(function (id) { return (byId('employees', id) || {}).name || ''; }),
                 can_approve: m.status === 'manager' && ((hrCan('fin_approve') && !!u.employee_id && mgrs.indexOf(u.employee_id) >= 0) || isSuper(u.role)),
                 can_decide: m.status === 'committee' && finCanDecide(),
-                can_execute: (m.status === 'new' || m.status === 'in_progress') && (m.assigned_to === u.id || hrCan('maint_handle')) }));
+                can_execute: (m.status === 'new' || m.status === 'in_progress') && ((m.assigned_to === u.id && hrCan('fin_execute')) || hrCan('maint_handle')) }));
         });
     }
     A['my.custody'] = function () {
@@ -1351,7 +1342,7 @@
     // نفس maint_update في portal.php: diagnose / finish / reject
     A['maint.update'] = function (p) {
         var m = byId('maint', p.id);
-        if ((!m || m.assigned_to !== sessUser().id) && !hrCan('maint_handle')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
+        if ((!m || m.assigned_to !== sessUser().id || !hrCan('fin_execute')) && !hrCan('maint_handle')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
         if (!m) fail('الطلب غير موجود', 404);
         if (!(m.status === 'new' || m.status === 'in_progress')) fail('أُغلق هذا الطلب بالفعل');
         var resp = String(p.response || '').trim().slice(0, 1000), code = byId('items', m.item_id).code;
@@ -1393,7 +1384,7 @@
             var e = byId('employees', m.employee_id), it = byId('items', m.item_id);
             return likeOk(p, 'emp', [e.name, e.code]) && likeOk(p, 'code', [it.code]);
         });
-        if (p.mine === 'appr') rows = rows.filter(function (r) { return r.can_approve || r.can_decide || (r.can_execute && r.assigned_to === u.id); });
+        if (p.mine === 'appr') rows = rows.filter(function (r) { return r.can_approve || r.can_decide || (r.can_execute && (r.assigned_to === u.id || isSuper(u.role))); });
         return rows;
     };
     A['maint.review'] = function (p) {
@@ -1781,8 +1772,8 @@
     function finMembers() { return finPeople('committee'); }
     function finExecutors() { return finPeople('executors'); }
     function finIsMember() { return finMembers().indexOf(sessUser().id) >= 0; }
-    function finIsExecutor() { return finExecutors().indexOf(sessUser().id) >= 0; }
-    function finCanDecide() { return finIsMember() || isSuper(sessUser().role); }
+    function finIsExecutor() { return finExecutors().indexOf(sessUser().id) >= 0 && hrCan('fin_execute'); }
+    function finCanDecide() { return isSuper(sessUser().role) || (finIsMember() && hrCan('fin_decide')); }
     function finReadAssignee(p) {
         var a = +p.assigned_to;
         if (!a || finExecutors().indexOf(a) < 0) fail(finExecutors().length ? 'اختر منفّذ الطلب' : 'لم يُحدَّد منفذو الطلبات بعد. أضفهم من «إعدادات الطلبات»');
@@ -1796,7 +1787,6 @@
     }
     function finSeesAll() { return hrCan('fin_all') || finIsMember(); }
     function prManagersOf(empId) { return empId ? (hrManagerSets()[empId] || []) : []; }
-    function prManagersOfSafe(empId) { try { return prManagersOf(empId); } catch (e) { return []; } }
     function prScopeIds() {
         if (finSeesAll()) return null;
         var u = sessUser(), ids = u.employee_id ? [u.employee_id] : [], d = teamDeptIds() || [];
@@ -1816,8 +1806,8 @@
             managers: mgrs.map(function (id) { return (byId('employees', id) || {}).name || ''; }),
             can_approve: r.status === 'manager' && ((hrCan('fin_approve') && !!me && mgrs.indexOf(me) >= 0) || isSuper(u.role)),
             can_decide: r.status === 'committee' && finCanDecide(),
-            can_execute: r.status === 'exec' && (r.assigned_to === u.id || (!r.assigned_to && finIsExecutor()) || isSuper(u.role)),
-            can_cancel: r.user_id === u.id && r.status === 'manager' });
+            can_execute: r.status === 'exec' && ((r.assigned_to === u.id && hrCan('fin_execute')) || (!r.assigned_to && finIsExecutor()) || isSuper(u.role)),
+            can_cancel: r.user_id === u.id && r.status === 'manager' && hrCan('pr_cancel') });
     }
     function prSorted(list) { return list.sort(function (a, b) { return b.id - a.id; }); }
     A['pr.list'] = function (p) {
@@ -2060,29 +2050,6 @@
             if (STORAGE_OK && !soft) { location.reload(); return; }
             $('#modal').modal('hide');
             if (window.__appBoot) window.__appBoot().then(function () { $(document).trigger('demo:reloaded'); });
-        },
-        // «جرّب باسم»: تبديل المستخدم في النسخة التجريبية علشان تشوف نفس الطلب من عند كل واحد في الدورة
-        switchUser: function (uid) {
-            load();
-            var u = byId('users', uid); if (!u || !+u.active) return;
-            var page = location.hash;
-            DB.sess = { uid: u.id, imp: null, imp_started: null, ended: null }; save();
-            location.hash = page; DEMO.reload(true);
-        },
-        personas: function () {
-            load();
-            var cur = (DB.sess || {}).uid;
-            var mgrOf = {};
-            DB.users.forEach(function (u) { if (u.employee_id) prManagersOfSafe(u.employee_id).forEach(function (m) { (mgrOf[m] = mgrOf[m] || []).push(u.name.split(' ')[0]); }); });
-            return DB.users.filter(function (u) { return +u.active; }).map(function (u) {
-                var tags = [];
-                var up = userPerms(u);
-                if (((DB.fin_people || {}).committee || []).indexOf(u.id) >= 0) tags.push('عضو اللجنة');
-                if (((DB.fin_people || {}).executors || []).indexOf(u.id) >= 0) tags.push('منفّذ');
-                if (u.employee_id && mgrOf[u.employee_id]) tags.push('مدير ' + mgrOf[u.employee_id].slice(0, 2).join(' و'));
-                var tn = (u.titles || []).map(function (t) { var o = (DB.titles || []).filter(function (x) { return x.id === t; })[0]; return o ? o.name : null; }).filter(Boolean).join(' / ');
-                return { id: u.id, label: u.name + ' — ' + (isSuper(u.role) ? ROLES[u.role].replace(' (كل الصلاحيات)', '') : tn || 'مستخدم') + (tags.length ? ' · ' + tags.join('، ') : ''), current: u.id === cur };
-            });
         }
     };
 
@@ -2211,10 +2178,4 @@
     });
 })(jQuery);
 
-// «جرّب باسم»: قائمة المستخدمين في شريط النسخة التجريبية
-jQuery(function ($) {
-    var $s = $('#demoUser'); if (!$s.length) return;
-    var fill = function () { $s.html(DEMO.personas().map(function (p) { return '<option value="' + p.id + '"' + (p.current ? ' selected' : '') + '>' + $('<div>').text(p.label).html() + '</option>'; }).join('')); };
-    fill(); $(window).on('hashchange', fill); $(document).on('demo:reloaded', fill);
-});
 

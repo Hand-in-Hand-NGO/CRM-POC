@@ -115,11 +115,6 @@ function dx_spec()
     return $spec;
 }
 
-function dx_col_title(array $c)
-{
-    return $c['title'];
-}
-
 // ---------------------------------------------------------------- التصدير
 
 function dx_export_rows()
