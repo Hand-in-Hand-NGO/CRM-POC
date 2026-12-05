@@ -942,6 +942,7 @@ function handle($action)
                 'hr_money' => hr_money(),
                 'sections' => SECTIONS,
                 'maint_statuses' => MAINT_STATUSES,
+                'basic_perms' => BASIC_PERMS,
                 'pr_statuses' => PR_STATUSES,
                 'pr_kinds' => PR_KINDS,
                 'fin_lists' => fin_lists(),

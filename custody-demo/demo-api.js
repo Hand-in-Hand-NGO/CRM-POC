@@ -77,7 +77,7 @@
     var PR_STATUSES = { manager: 'بانتظار موافقة المدير', committee: 'بانتظار موافقة اللجنة', exec: 'بانتظار التنفيذ', done: 'تم التنفيذ', rejected: 'مرفوض', cancelled: 'ملغى' };
     function prStatusLabel(kind, st) { return PR_STATUSES[st] || st; }
     var HR_SUBPERMS = ['hr_salary', 'hr_structure', 'hr_place', 'hr_hire', 'hr_leave', 'hr_docs', 'hr_export', 'hr_settings'];
-    var MAINT_STATUSES = { manager: 'بانتظار موافقة المدير', committee: 'بانتظار موافقة اللجنة', 'new': 'جاري الصيانة', in_progress: 'جاري الصيانة', done: 'تمت الصيانة', rejected: 'مرفوض' };
+    var MAINT_STATUSES = { manager: 'بانتظار موافقة المدير', committee: 'بانتظار موافقة اللجنة', 'new': 'بانتظار بدء الصيانة', in_progress: 'جاري الصيانة', done: 'تمت الصيانة', rejected: 'مرفوض', cancelled: 'ملغى' };
     // نسخة من غير فلوس في الـ HR (نفس 'hr_money' => false): صلاحيات الفلوس مش موجودة لأي حد
     var HR_MONEY = false, HR_MONEY_PERMS = ['hr_salary', 'hr_settings'];
     function permsAvailable() { var o = {}; Object.keys(PERMS).forEach(function (k) { if (HR_MONEY || HR_MONEY_PERMS.indexOf(k) < 0) o[k] = PERMS[k]; }); return o; }
@@ -625,7 +625,7 @@
     }
     A['auth.me'] = function () {
         var u = sessUser(), imp = u && DB.sess.imp ? byId('users', DB.sess.imp) : null;
-        return { user: u ? { id: u.id, username: u.username, name: u.name, role: u.role, perms: userPerms(u), employee_id: u.employee_id || null, must_change: 0 } : null, perms: permsAvailable(), hr_money: HR_MONEY, sections: SECTIONS, maint_statuses: MAINT_STATUSES, pr_statuses: PR_STATUSES, pr_kinds: PR_KINDS, fin: u ? finMe() : null, fin_lists: finLists(), fin_list_labels: (function () { var o = {}; Object.keys(FIN_LISTS).forEach(function (k) { o[k] = FIN_LISTS[k].label; }); return o; })(),
+        return { user: u ? { id: u.id, username: u.username, name: u.name, role: u.role, perms: userPerms(u), employee_id: u.employee_id || null, must_change: 0 } : null, perms: permsAvailable(), hr_money: HR_MONEY, sections: SECTIONS, maint_statuses: MAINT_STATUSES, basic_perms: BASIC_PERMS, pr_statuses: PR_STATUSES, pr_kinds: PR_KINDS, fin: u ? finMe() : null, fin_lists: finLists(), fin_list_labels: (function () { var o = {}; Object.keys(FIN_LISTS).forEach(function (k) { o[k] = FIN_LISTS[k].label; }); return o; })(),
             impersonator: imp ? { id: imp.id, name: imp.name } : null, csrf: 'demo', session: sessionInfo(),
             app_name: 'الأصول الإلكترونية', org_name: 'Hand in Hand', statuses: STATUSES, manual_statuses: MANUAL, conditions: CONDITIONS, roles: ROLES, role_desc: ROLE_DESC, today: today(), life_warn_months: LIFE_WARN_MONTHS, types: TYPES, scan_limits: SCAN_LIMITS,
             active_types: Object.keys(activeTypes()), used_types: Object.keys(TYPES).filter(function (t) { return activeTypes()[t] || DB.items.some(function (i) { return i.type === t; }); }) };
@@ -1298,7 +1298,8 @@
                 managers: mgrs.map(function (id) { return (byId('employees', id) || {}).name || ''; }),
                 can_approve: m.status === 'manager' && ((hrCan('fin_approve') && !!u.employee_id && mgrs.indexOf(u.employee_id) >= 0) || hrCan('req_admin')),
                 can_decide: m.status === 'committee' && finCanDecide(),
-                can_execute: (m.status === 'new' || m.status === 'in_progress') && ((m.assigned_to === u.id && hrCan('fin_execute')) || hrCan('maint_handle')) }));
+                can_execute: (m.status === 'new' || m.status === 'in_progress') && ((m.assigned_to === u.id && hrCan('fin_execute')) || hrCan('maint_handle') || hrCan('req_admin')),
+                can_cancel: m.status === 'manager' && m.requested_by === u.id && hrCan('pr_cancel') }));
         });
     }
     A['my.custody'] = function () {
@@ -1326,7 +1327,7 @@
     A['maint.list'] = function (p) {
         var st = str(p.status, 16);
         return maintRows(function (m) {
-            if (m.status === 'manager' || m.status === 'committee') return false;
+            if (m.status === 'manager' || m.status === 'committee' || m.status === 'cancelled') return false;
             if (st === 'open' && !(m.status === 'new' || m.status === 'in_progress')) return false;
             if (st === 'closed' && !(m.status === 'done' || m.status === 'rejected')) return false;
             if (MAINT_STATUSES[st] && m.status !== st) return false;
@@ -1375,7 +1376,7 @@
             if (st === 'pending' && ['manager', 'committee'].indexOf(m.status) < 0) return false;
             if (st === 'open' && MAINT_OPEN.indexOf(m.status) < 0) return false;
             if (st === 'work' && ['new', 'in_progress'].indexOf(m.status) < 0) return false;
-            if (['manager', 'committee', 'done', 'rejected'].indexOf(st) >= 0 && m.status !== st) return false;
+            if (['manager', 'committee', 'new', 'in_progress', 'done', 'rejected', 'cancelled'].indexOf(st) >= 0 && m.status !== st) return false;
             if (p.category && m.category !== p.category) return false;
             var e = byId('employees', m.employee_id), it = byId('items', m.item_id);
             return likeOk(p, 'emp', [e.name, e.code]) && likeOk(p, 'code', [it.code]);
@@ -1400,6 +1401,9 @@
             if (note.length < 3) fail('اكتب سبب الرفض');
             if (r.can_decide) $.extend(m, { committee_user_id: u.id, committee_at: now(), committee_note: note });
             $.extend(m, { status: 'rejected', response: note, rejected_by: u.id, rejected_stage: m.status, closed_at: now() }); msg = 'رفض طلب صيانة';
+        } else if (op === 'cancel') {
+            if (!r.can_cancel) fail(m.status === 'manager' ? 'لا يمكنك إلغاء هذا الطلب: الإلغاء لصاحب الطلب ممن لديه صلاحية «إلغاء طلبه قبل موافقة المدير»' : 'لا يمكن إلغاء الطلب بعد موافقة المدير');
+            $.extend(m, { status: 'cancelled', closed_at: now() }, note ? { response: note } : {}); msg = 'إلغاء طلب صيانة';
         } else if (op === 'done') {
             if (!r.can_execute) fail('لا يمكنك تنفيذ هذا الطلب');
             $.extend(m, { status: 'done', handled_by: u.id, response: note || m.response, closed_at: now(), started_at: m.started_at || now() });
@@ -1887,7 +1891,7 @@
             if (r.can_decide) $.extend(raw, { committee_user_id: u.id, committee_at: now(), committee_note: note });
             $.extend(raw, { status: 'rejected', rejected_by: u.id, rejected_at: now(), reject_reason: note, rejected_stage: raw.status }); msg = 'رفض ' + r.kind_label;
         } else if (op === 'done') { if (!r.can_execute) fail('لا يمكنك تنفيذ هذا الطلب'); $.extend(raw, { status: 'done', done_by: u.id, done_at: now(), done_note: note }); msg = 'تنفيذ ' + r.kind_label; }
-        else if (op === 'cancel') { if (!r.can_cancel) fail('لا يمكن إلغاء الطلب بعد موافقة المدير'); raw.status = 'cancelled'; msg = 'إلغاء ' + r.kind_label; }
+        else if (op === 'cancel') { if (!r.can_cancel) fail(r.status === 'manager' ? 'لا يمكنك إلغاء هذا الطلب: الإلغاء لصاحب الطلب ممن لديه صلاحية «إلغاء طلبه قبل موافقة المدير»' : 'لا يمكن إلغاء الطلب بعد موافقة المدير'); raw.status = 'cancelled'; msg = 'إلغاء ' + r.kind_label; }
         else fail('إجراء غير معروف');
         raw.updated_at = now();
         log(msg, 'purchase', raw.id, raw.req_no + (note ? ' — ' + note : ''));

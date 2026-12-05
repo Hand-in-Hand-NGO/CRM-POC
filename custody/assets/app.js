@@ -1876,7 +1876,7 @@
         var rows = S.usersRows || [];
         var u = id ? (rows.filter(function (r) { return r.id == id; })[0] || {}) : from ? { active: 1, role: 'user', perms: userPerms(from).filter(function (p) { return p !== 'pg_mycustody' && p !== 'maint_request'; }), titles: (from.titles || []).slice() } : { active: 1, role: 'user', perms: [], titles: [] };
         var self = id && +u.id === +S.user.id, titles = S.titles || [];
-        var basic = ['pg_mycustody', 'maint_request', 'pg_purchases', 'pg_expenses', 'pr_add', 'ec_add'];
+        var basic = S.meta.basic_perms || [];
         var off = function (k) { return self || (!has(k) && basic.indexOf(k) < 0); };
         var yn = function (name, on, dis) {
             return '<div class="btn-group yn" data-yn="' + name + '"><button type="button" class="btn btn-default' + (on ? ' active' : '') + '" data-v="1"' + (dis ? ' disabled' : '') + '>نعم</button><button type="button" class="btn btn-default' + (!on ? ' active' : '') + '" data-v="0"' + (dis ? ' disabled' : '') + '>لا</button></div>';
@@ -1968,7 +1968,7 @@
     };
     function titleForm(t) {
         t = t || { name: '', perms: [], users_count: 0 };
-        var basic = ['pg_mycustody', 'maint_request', 'pg_purchases', 'pg_expenses', 'pr_add', 'ec_add'];
+        var basic = S.meta.basic_perms || [];
         var off = function (k) { return !has(k) && basic.indexOf(k) < 0; };
         var body = '<form id="titleForm"><div class="cms-row"><div class="cms-cell"><label class="cms-lbl">اسم الوظيفة <span class="text-danger">*</span></label><input class="form-control" name="name" required value="' + esc(t.name) + '" placeholder="مثال: Call Centre Agent"></div><div class="cms-cell"></div></div>' +
             permPanelsHtml(t.perms, off) +
@@ -1987,7 +1987,7 @@
     // ------------------------------------------------------------ "عهدتي": صفحة الموظف (العهدة اللي معاه وطلبات الصيانة)
 
     function maintLabel(st, txt) {
-        var cls = { manager: 'warning', committee: 'info', 'new': 'primary', in_progress: 'primary', done: 'success', rejected: 'danger' }[st] || 'default';
+        var cls = { manager: 'warning', committee: 'info', 'new': 'primary', in_progress: 'primary', done: 'success', rejected: 'danger', cancelled: 'default' }[st] || 'default';
         return '<span class="label label-' + cls + '">' + esc(txt || S.meta.maint_statuses[st] || st) + '</span>';
     }
 
@@ -2405,7 +2405,8 @@
         var b = function (cls, op, icon, txt) { return '<button class="btn btn-' + cls + ' btn-xs" data-mr-op="' + op + '" data-id="' + r.id + '"><i class="fa ' + icon + '"></i> ' + txt + '</button> '; };
         return (r.can_approve ? b('success', 'approve', 'fa-check', 'موافقة') + b('danger', 'reject', 'fa-ban', 'رفض') : '') +
             (r.can_decide ? b('primary', 'decide', 'fa-gavel', 'قرار اللجنة') : '') +
-            (r.can_execute && (+r.assigned_to === +S.user.id || has('req_admin')) ? b('success', 'done', 'fa-check-circle', 'تم التنفيذ') : '');
+            (r.can_execute && (+r.assigned_to === +S.user.id || has('req_admin')) ? b('success', 'done', 'fa-check-circle', 'تم التنفيذ') : '') +
+            (r.can_cancel ? b('default', 'cancel', 'fa-times', 'إلغاء الطلب') : '');
     }
     function mrTrail(r) {
         if (youAct(r)) return youAct(r) + (r.assigned_name && r.status !== 'done' ? '<br><small class="info-label"><i class="fa fa-user"></i> المنفّذ: ' + esc(r.assigned_name) + '</small>' : '');
@@ -2457,7 +2458,7 @@
             title: 'الطلبات', icon: 'fa-inbox', action: 'maint.review_list',
             before: reqTop('maint'),
             filters:
-                fToggle('status', 'حالة الطلب', [['', 'الكل', 'all'], ['pending', 'بانتظار الموافقة', 'off'], ['work', 'جاري الصيانة', 'on'], ['done', 'تمت الصيانة', 'on'], ['rejected', 'مرفوض', 'off']], '') +
+                fToggle('status', 'حالة الطلب', [['', 'الكل', 'all'], ['pending', 'بانتظار الموافقة', 'off'], ['work', 'قيد التنفيذ', 'on'], ['done', 'تمت الصيانة', 'on'], ['rejected', 'مرفوض', 'off'], ['cancelled', 'ملغى', 'off']], '') +
                 fToggle('mine', 'الطلبات', [['', 'كل طلبات الفريق', 'all'], ['appr', 'بانتظار إجراء مني', 'off']], ''),
             moreFilters:
                 fSelect('category', 'نوع العطل', options(finList('maint_categories'), '', 'الكل')) +
@@ -2514,6 +2515,7 @@
         var cfg = {
             approve: ['<i class="fa fa-check"></i> الموافقة على طلب الصيانة', 'ملاحظة (اختياري)', false, 'success', 'موافقة', 'وافقت على الطلب وأُرسل إلى اللجنة'],
             reject: ['<i class="fa fa-ban"></i> رفض طلب الصيانة', 'سبب الرفض *', true, 'danger', 'رفض الطلب', 'رُفض الطلب'],
+            cancel: ['<i class="fa fa-times"></i> إلغاء طلب الصيانة', 'سبب الإلغاء (اختياري)', false, 'danger', 'إلغاء الطلب', 'أُلغي طلب الصيانة'],
             done: ['<i class="fa fa-check-circle"></i> تم التنفيذ', 'ما تم (اختياري): العطل وما أُصلح', false, 'success', 'تم التنفيذ', 'سُجِّل تنفيذ طلب الصيانة']
         }[op];
         var $m = modal(cfg[0], '<form id="mrOpForm"><div class="form-group"><label>' + cfg[1] + '</label><textarea class="form-control" name="note" rows="3" maxlength="1000"' + (cfg[2] ? ' required minlength="3"' : '') + '></textarea></div></form>',
