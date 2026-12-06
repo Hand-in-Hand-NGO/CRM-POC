@@ -1032,6 +1032,12 @@ a.item-chip.item-link:hover { text-decoration: none; border-color: currentColor;
 /* عمود العقد: تاريخ الانتهاء والمتبقي معًا */
 .ct-cell { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; line-height: 1.3; }
 .ct-cell .ct-end { font-size: 12px; white-space: nowrap; }
+/* عهدتي: اختيار الموظف لمن لديه «عرض عهدة أي موظف» */
+.page-head .my-pick { display: flex; align-items: center; gap: 8px; min-width: 320px; max-width: 460px; flex: 1; }
+.page-head .my-pick label { margin: 0; white-space: nowrap; font-weight: normal; color: var(--vs-text-dim, #62697a); }
+.page-head .my-pick .select2-container, .page-head .my-pick select { flex: 1; }
+.page-head .my-pick .select2-container { min-width: 0; }
+@media (max-width: 600px) { .page-head .my-pick { min-width: 0; width: 100%; max-width: none; flex-wrap: wrap; } .page-head .my-pick .select2-container { width: 100% !important; flex-basis: 100%; } }
 
 .demo-badge{background:#ff6a00;color:#fff;border-radius:10px;padding:2px 10px;font-size:11px;font-weight:700;margin-left:6px}
 </style>
@@ -1674,7 +1680,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v47';
+    var KEY = 'custody-demo-v48';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -1705,6 +1711,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         item_status: { section: 'system', kind: 'action', label: 'تغيير الحالة (هالك / مفقود)' },
         item_restore: { section: 'system', kind: 'action', label: 'إرجاع المفقود للمخزن' },
         maint_request: { section: 'system', kind: 'action', label: 'طلب صيانة (من عهدتي)' },
+        mycustody_all: { section: 'system', kind: 'action', label: 'عهدتي: عرض عهدة أي موظف والتصرف فيها' },
         maint_handle: { section: 'system', kind: 'action', label: 'الرد على طلب الصيانة وإنهاؤه' },
         excel_export: { section: 'system', kind: 'action', label: 'تصدير Excel' },
         excel_import: { section: 'system', kind: 'action', label: 'استيراد Excel' },
@@ -2959,8 +2966,12 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
     };
 
     // ------------------------------------------------------------ "عهدتي" وطلبات الصيانة (نفس portal.php)
-    function portalEmployee() {
-        var u = sessUser(), e = u.employee_id ? byId('employees', u.employee_id) : null;
+    // نفس portal_employee: employee_id لمن لديه «عرض عهدة أي موظف»
+    function portalEmployee(p, optional) {
+        var u = sessUser(), other = +((p || {}).employee_id || 0);
+        if (other && hrCan('mycustody_all')) { var o = byId('employees', other); if (!o || !+o.active) fail('الموظف غير موجود أو موقوف'); return o; }
+        var e = u.employee_id ? byId('employees', u.employee_id) : null;
+        if (!e && optional && hrCan('mycustody_all')) return null;
         if (!e) fail('حسابك غير مرتبط ببيانات موظف. تواصل مع مسؤول العهد', 403);
         if (!+e.active) fail('بيانات الموظف الخاصة بك موقوفة. تواصل مع مسؤول العهد', 403);
         return e;
@@ -2984,27 +2995,30 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
                 can_cancel: m.status === 'manager' && m.requested_by === u.id && hrCan('pr_cancel') }));
         });
     }
-    A['my.custody'] = function () {
-        var e = portalEmployee();
+    A['my.custody'] = function (p) {
+        var e = portalEmployee(p, true), u = sessUser();
+        var all = hrCan('mycustody_all') ? DB.employees.filter(function (x) { return +x.active; }).map(function (x) { return { id: x.id, name: x.name, code: x.code, department: x.department }; }).sort(function (a, b) { return a.name.localeCompare(b.name, 'ar'); }) : null;
+        if (!e) return { employee: null, items: [], requests: [], employees: all, self: false };
         var items = DB.custody.filter(function (c) { return c.employee_id === e.id && !c.in_handover_id; }).reverse().map(function (c) {
             var ho = byId('handovers', c.out_handover_id);
             return decorate($.extend({}, c, itemFields(byId('items', c.item_id)), { item_name: byId('items', c.item_id).name, out_doc_no: ho.doc_no, out_ack_at: ho.ack_at, out_paper_on: ho.paper_signed_on,
                 open_requests: DB.maint.filter(function (m) { return m.custody_id === c.id && MAINT_OPEN.indexOf(m.status) >= 0; }).length }));
         });
-        return { employee: { name: e.name, code: e.code, department: e.department, job_title: e.job_title }, items: items,
+        return { employee: { id: e.id, name: e.name, code: e.code, department: e.department, job_title: e.job_title }, items: items, employees: all, self: e.id === u.employee_id,
             requests: maintRows(function (m) { return m.employee_id === e.id; }) };
     };
     A['my.maintenance_add'] = function (p) {
-        var e = portalEmployee(), c = byId('custody', p.custody_id);
-        if (!c || c.employee_id !== e.id || c.in_handover_id) fail('هذا الجهاز ليس في عهدتك حاليًا، حدّث الصفحة');
-        if (byId('items', c.item_id).status === ST_SIGN) fail('هذا الجهاز ما زال بانتظار توقيعك على إقرار الاستلام الورقي. بعد أن يرفع مسؤول العهد الإقرار الموقّع يمكنك طلب الصيانة');
+        var e = portalEmployee(p), c = byId('custody', p.custody_id), self = e.id === sessUser().employee_id;
+        if (!hrCan(self ? 'maint_request' : 'mycustody_all')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
+        if (!c || c.employee_id !== e.id || c.in_handover_id) fail(self ? 'هذا الجهاز ليس في عهدتك حاليًا، حدّث الصفحة' : 'هذا الجهاز ليس في عهدة الموظف حاليًا، حدّث الصفحة');
+        if (byId('items', c.item_id).status === ST_SIGN) fail(self ? 'هذا الجهاز ما زال بانتظار توقيعك على إقرار الاستلام الورقي. بعد أن يرفع مسؤول العهد الإقرار الموقّع يمكنك طلب الصيانة' : 'هذا الجهاز ما زال بانتظار توقيع الموظف على إقرار الاستلام الورقي. بعد رفع الإقرار الموقّع يمكن طلب الصيانة');
         var problem = String(p.problem || '').trim().slice(0, 1000);
         if (problem.length < 5) fail('اكتب المشكلة بالتفصيل (5 أحرف على الأقل)');
         if (DB.maint.some(function (m) { return m.custody_id === c.id && MAINT_OPEN.indexOf(m.status) >= 0; })) fail('يوجد طلب صيانة مفتوح لهذا الجهاز بالفعل، تابعه من تبويب «طلبات الصيانة»');
         var id = nextId('maint'), mst = prManagersOf(e.id).length ? 'manager' : 'committee';
         DB.maint.push({ id: id, item_id: c.item_id, employee_id: e.id, custody_id: c.id, requested_by: sessUser().id, problem: problem, category: str(p.category, 100) || null, status: mst, response: '', fault: null, expected_days: null, started_at: null, handled_by: null, created_at: now(), updated_at: null, closed_at: null });
         log('طلب صيانة', 'maintenance', id, byId('items', c.item_id).code + ' — ' + e.name + ' — ' + MAINT_STATUSES[mst]);
-        return A['my.custody']();
+        return A['my.custody'](p);
     };
     A['maint.list'] = function (p) {
         var st = str(p.status, 16);
@@ -3597,7 +3611,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         'sync.version': 'login', 'auth.change_password': 'login', 'auth.impersonate': 'user_impersonate', 'export': 'login', 'items.save': ['item_add', 'item_edit'],
         'items.restore': 'item_restore', 'items.set_status': 'item_status', 'items.delete': 'item_delete',
         'custody.assign': 'handover', 'custody.return': 'ret', 'custody.transfer': 'transfer', 'handovers.paper_upload': 'ack_upload',
-        'my.custody': ['pg_mycustody', 'maint_request'], 'my.maintenance_add': 'maint_request', 'maint.list': 'pg_maint', 'maint.update': 'login', 'maint.review_list': 'pg_purchases', 'maint.review': 'pg_purchases', 'fin.settings': 'pg_finsettings',
+        'my.custody': ['pg_mycustody', 'maint_request', 'mycustody_all'], 'my.maintenance_add': ['maint_request', 'mycustody_all'], 'maint.list': 'pg_maint', 'maint.update': 'login', 'maint.review_list': 'pg_purchases', 'maint.review': 'pg_purchases', 'fin.settings': 'pg_finsettings',
         'users.employee_options': 'user_save', 'users.list': 'pg_users', 'titles.list': ['pg_titles', 'pg_users'], 'titles.save': 'title_save', 'titles.delete': 'title_save',
         'users.save': 'user_save', 'users.set_active': 'user_active', 'users.delete': 'user_delete', 'log.list': 'pg_log',
         'types.list': 'pg_types', 'types.save': 'pg_types', 'types.delete': 'pg_types', 'types.reorder': 'pg_types',
@@ -3956,7 +3970,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
 
     // كل صفحة تابعة لأنهي قسم وأنهي صلاحية
     // كل صفحة تابعة لأنهي نظام، وبتظهر بصلاحية «الصفحة» بتاعتها
-    var VIEW_ACCESS = { dashboard: ['system', 'pg_dashboard'], custody: ['system', 'pg_assets'], mycustody: ['system', 'pg_mycustody'], maintenance: ['system', 'pg_maint'],
+    var VIEW_ACCESS = { dashboard: ['system', 'pg_dashboard'], custody: ['system', 'pg_assets'], mycustody: ['system', ['pg_mycustody', 'mycustody_all']], maintenance: ['system', 'pg_maint'],
         data: ['system', 'pg_data'], types: ['system', 'pg_types'],
         purchases: ['finance', 'pg_purchases'], expenses: ['finance', 'pg_purchases'], finsettings: ['finance', 'pg_finsettings'],
         hrorg: ['hr', 'pg_hrorg'], hrhire: ['hr', 'pg_hrhire'], hrpositions: ['hr', 'pg_hrpositions'], hrleave: ['hr', 'pg_hrleave'], hrsetup: ['hr', 'pg_hrsetup'],
@@ -3971,11 +3985,11 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         users: { icon: 'fa-user-secret', color: '#7b5ea7', home: 'users', desc: 'إضافة المستخدمين وتحديد صلاحيات كل مستخدم، وسجل العمليات' },
         hr: { icon: 'fa-sitemap', color: '#f96a74', home: 'hrorg', desc: 'كل الموظفين: الهيكل التنظيمي والتسكين، والتعيين وإخلاء الطرف، وملف الموظف والعقود' }
     };
-    // "عهدتي" محتاجة الحساب يكون مربوط بموظف
+    // "عهدتي" محتاجة الحساب يكون مربوط بموظف، إلا لمن لديه «عرض عهدة أي موظف»
     function canView(v) {
         if (!VIEW_ACCESS[v]) return true;
         var p = VIEW_ACCESS[v][1];
-        return ($.isArray(p) ? p.some(has) : has(p)) && (v !== 'mycustody' || !!S.user.employee_id);
+        return ($.isArray(p) ? p.some(has) : has(p)) && (v !== 'mycustody' || !!S.user.employee_id || has('mycustody_all'));
     }
     // الأقسام اللي المستخدم يقدر يدخلها، وأول صفحة مسموحة في كل قسم
     function mySections() {
@@ -5904,12 +5918,24 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
     views.mycustody = function () {
         current = { reload: function () { return views.mycustody(); } };
         $('#content').html('<div class="empty"><i class="fa fa-spinner fa-spin"></i></div>');
-        api('my.custody', null, 'GET').then(function (d) {
-            var e = d.employee;
-            var html = '<div class="page-head"><h3><i class="fa fa-id-badge"></i> عهدتي</h3></div>' +
+        api('my.custody', S.myEmp ? { employee_id: S.myEmp } : null, 'GET').then(function (d) {
+            var e = d.employee, self = d.self;
+            // «عرض عهدة أي موظف»: اختيار الموظف (الافتراضي عهدتي أنا)
+            var pick = d.employees ? '<div class="my-pick"><label for="myEmpPick"><i class="fa fa-users"></i> عرض عهدة:</label><select id="myEmpPick" class="form-control">' +
+                (S.user.employee_id ? '' : '<option value="">-- اختر موظفًا --</option>') +
+                d.employees.map(function (x) { var me = +x.id === +S.user.employee_id; return '<option value="' + x.id + '"' + ((e && +x.id === +e.id) ? ' selected' : '') + '>' + esc((me ? 'عهدتي — ' : '') + x.name + (x.code ? ' (' + x.code + ')' : '') + (x.department ? ' — ' + x.department : '')) + '</option>'; }).join('') +
+                '</select></div>' : '';
+            var head = '<div class="page-head"><h3><i class="fa fa-id-badge"></i> عهدتي</h3>' + pick + '</div>';
+            var bind = function ($c) {
+                var $s = $c.find('#myEmpPick');
+                if ($s.length && $.fn.select2) $s.select2({ dir: 'rtl', width: '100%' });
+                $s.on('change', function () { var v = +$(this).val() || null; S.myEmp = v && v !== +S.user.employee_id ? v : null; views.mycustody(); });
+            };
+            if (!e) { bind($('#content').off().html(head + '<div class="box-table empty"><i class="fa fa-hand-o-up"></i> اختر موظفًا لعرض عهدته وطلباته</div>')); return; }
+            var html = head +
                 '<div class="my-head"><div><b>' + esc(e.name) + '</b>' + (e.code ? ' <span class="info-label">(' + esc(e.code) + ')</span>' : '') + '</div>' +
                 '<div class="info-label">' + esc([e.job_title, e.department].filter(Boolean).join(' — ')) + '</div>' +
-                '<div class="my-count"><span>' + d.items.length + '</span> صنف في عهدتك</div></div>';
+                '<div class="my-count"><span>' + d.items.length + '</span> صنف في ' + (self ? 'عهدتك' : 'عهدته') + '</div></div>';
             html += d.items.length ? '<div class="my-items">' + d.items.map(function (it) {
                 var spec = typeDef(it.type) ? typeDef(it.type).fields.filter(function (f) { return f.key !== 'accessories' && f.key !== 'serial_no'; }).map(function (f) {
                     var v = specCell(it, f.key);
@@ -5917,20 +5943,23 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
                 }).join('') : '';
                 return '<div class="my-item"><div class="my-item-head">' + typeBadge(it) + ' ' + itemLink(it.item_id, '<b>' + esc(it.item_name) + '</b>') + ' ' + statusLabel(it.item_status) + '<span class="my-code" dir="ltr">' + esc(it.code) + '</span></div>' +
                     '<div class="my-item-body"><div><span class="info-label">' + esc(keyLabel(it.type)) + ':</span> <span dir="ltr">' + esc(it.serial_no || '-') + '</span></div>' + spec +
-                    (it.accessories_text ? '<div><span class="info-label">الملحقات التي استلمتها:</span> ' + esc(it.accessories_text) + '</div>' : '') +
+                    (it.accessories_text ? '<div><span class="info-label">' + (self ? 'الملحقات التي استلمتها' : 'الملحقات المستلمة') + ':</span> ' + esc(it.accessories_text) + '</div>' : '') +
                     '<div><span class="info-label">تاريخ الاستلام:</span> ' + dt(it.assigned_at) + ' · <span class="info-label">السند:</span> <span dir="ltr">' + esc(it.out_doc_no) + '</span></div>' +
                     '<div class="my-ack">' + ackLabel(it.out_ack_at, it.out_paper_on) + '</div></div>' +
-                    '<div class="my-item-foot">' + (it.item_status === ST.sign ? '<span class="info-label"><i class="fa fa-pencil"></i> وقّع على إقرار الاستلام الورقي لدى مسؤول العهد، وبعدها يمكنك طلب الصيانة</span>'
+                    '<div class="my-item-foot">' + (it.item_status === ST.sign ? '<span class="info-label"><i class="fa fa-pencil"></i> ' + (self ? 'وقّع على إقرار الاستلام الورقي لدى مسؤول العهد، وبعدها يمكنك طلب الصيانة' : 'بانتظار توقيع الموظف على إقرار الاستلام الورقي') + '</span>'
                         : +it.open_requests ? '<span class="label label-warning"><i class="fa fa-wrench"></i> يوجد طلب صيانة مفتوح</span>'
-                        : has('maint_request') ? '<button class="btn btn-danger btn-sm btn-action" data-maint="' + it.id + '"><i class="fa fa-wrench"></i> طلب صيانة</button>' : '') + '</div></div>';
-            }).join('') + '</div>' : '<div class="box-table empty">لا توجد أصناف في عهدتك حاليًا</div>';
-            html += '<div class="vs-chart-card my-requests"><div class="vs-group-label"><i class="fa fa-wrench"></i> طلبات الصيانة الخاصة بي</div>' +
-                (d.requests.length ? '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>تاريخ الطلب</th><th>الصنف</th><th>المشكلة</th><th>رد الـ IT</th><th>مدة الصيانة المتوقعة</th><th>الحالة</th></tr></thead><tbody>' +
+                        : has(self ? 'maint_request' : 'mycustody_all') ? '<button class="btn btn-danger btn-sm btn-action" data-maint="' + it.id + '"><i class="fa fa-wrench"></i> طلب صيانة</button>' : '') + '</div></div>';
+            }).join('') + '</div>' : '<div class="box-table empty">لا توجد أصناف في ' + (self ? 'عهدتك' : 'عهدته') + ' حاليًا</div>';
+            // أزرار الطلب (إلغاء، موافقة المدير، قرار اللجنة، التنفيذ) حسب صلاحيات المستخدم، مثل صفحة الطلبات
+            var acts = d.requests.some(function (r) { return mrBtns(r).trim(); });
+            html += '<div class="vs-chart-card my-requests"><div class="vs-group-label"><i class="fa fa-wrench"></i> ' + (self ? 'طلبات الصيانة الخاصة بي' : 'طلبات صيانة الموظف') + '</div>' +
+                (d.requests.length ? '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>تاريخ الطلب</th><th>الصنف</th><th>المشكلة</th><th>رد الـ IT</th><th>مدة الصيانة المتوقعة</th><th>الحالة</th>' + (acts ? '<th>الإجراءات</th>' : '') + '</tr></thead><tbody>' +
                     d.requests.map(function (r) {
                         return '<tr><td class="nowrap">' + maintDateCell(r) + '</td><td>' + itemLink(r.item_id, esc(r.item_name) + '<br><small class="info-label" dir="ltr">' + esc(r.code) + '</small>', r.id) + '</td><td class="details-cell">' + (r.category ? '<span class="label label-default cat-label">' + esc(r.category) + '</span><br>' : '') + esc(r.problem) +
-                            '</td><td class="details-cell">' + maintReplyCell(r) + '</td><td class="nowrap">' + maintPlanCell(r) + '</td><td>' + maintLabel(r.status, r.status_label) + '</td></tr>';
+                            '</td><td class="details-cell">' + maintReplyCell(r) + '</td><td class="nowrap">' + maintPlanCell(r) + '</td><td>' + maintLabel(r.status, r.status_label) + '<br>' + mrTrail(r) + '</td>' + (acts ? '<td class="nowrap">' + mrBtns(r) + '</td>' : '') + '</tr>';
                     }).join('') + '</tbody></table></div>' : '<div class="info-label">لا توجد طلبات صيانة.</div>') + '</div>';
             var $c = $('#content').off().html(html);
+            bind($c);
             $c.on('click', '[data-maint]', function () {
                 var it = d.items.filter(function (x) { return +x.id === +$(this).data('maint'); }.bind(this))[0];
                 var body = '<form id="maintForm"><p>الجهاز: <b>' + esc(it.item_name) + '</b> <span dir="ltr" class="info-label">' + esc(it.code) + (it.serial_no ? ' — ' + esc(it.serial_no) : '') + '</span></p>' +
@@ -5941,8 +5970,8 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
                     var $f = $m.find('#maintForm');
                     if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
                     var v = formData($f), $b = $(this).prop('disabled', true);
-                    api('my.maintenance_add', { custody_id: it.id, problem: v.problem, category: v.category || '' }).then(function () {
-                        $m.modal('hide'); toast('قُدِّم طلب الصيانة وأُرسل لمديرك المباشر'); views.mycustody();
+                    api('my.maintenance_add', $.extend({ custody_id: it.id, problem: v.problem, category: v.category || '' }, self ? {} : { employee_id: e.id })).then(function () {
+                        $m.modal('hide'); toast(self ? 'قُدِّم طلب الصيانة وأُرسل لمديرك المباشر' : 'قُدِّم طلب الصيانة باسم ' + e.name); views.mycustody();
                     }).always(function () { $b.prop('disabled', false); });
                 });
             });

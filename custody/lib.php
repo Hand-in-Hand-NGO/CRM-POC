@@ -46,6 +46,7 @@ const PERMS = [
     'item_status' => ['section' => 'system', 'kind' => 'action', 'label' => 'تغيير الحالة (هالك / مفقود)'],
     'item_restore' => ['section' => 'system', 'kind' => 'action', 'label' => 'إرجاع المفقود للمخزن'],
     'maint_request' => ['section' => 'system', 'kind' => 'action', 'label' => 'طلب صيانة (من عهدتي)'],
+    'mycustody_all' => ['section' => 'system', 'kind' => 'action', 'label' => 'عهدتي: عرض عهدة أي موظف والتصرف فيها'],
     'maint_handle' => ['section' => 'system', 'kind' => 'action', 'label' => 'الرد على طلب الصيانة وإنهاؤه'],
     'excel_export' => ['section' => 'system', 'kind' => 'action', 'label' => 'تصدير Excel'],
     'excel_import' => ['section' => 'system', 'kind' => 'action', 'label' => 'استيراد Excel'],
@@ -189,7 +190,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 35;
+const SCHEMA_VERSION = 36;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -615,6 +616,18 @@ function install_schema(PDO $pdo, $driver)
             foreach ($pdo->query("SELECT id, employee_id FROM users WHERE role <> 'user'")->fetchAll(PDO::FETCH_ASSOC) as $u) {
                 // «عهدتي» تتطلب ربط الحساب بموظف
                 $st->execute([json_encode(array_values(array_diff(array_keys(PERMS), $u['employee_id'] ? [] : ['pg_mycustody']))), $u['id']]);
+            }
+        }
+        if ($v < 36) {
+            // صلاحية جديدة «عهدتي: عرض عهدة أي موظف»: تُضاف لمن معه كل الصلاحيات الأخرى (حساب الأدمن)
+            $others = array_diff(array_keys(PERMS), ['mycustody_all', 'pg_mycustody', 'maint_request']);
+            $st = $pdo->prepare('UPDATE users SET perms = ? WHERE id = ?');
+            foreach ($pdo->query("SELECT id, perms FROM users")->fetchAll(PDO::FETCH_ASSOC) as $u) {
+                $p = json_decode((string)$u['perms'], true) ?: [];
+                if (!array_diff($others, $p) && !in_array('mycustody_all', $p, true)) {
+                    $p[] = 'mycustody_all';
+                    $st->execute([json_encode(array_values($p)), $u['id']]);
+                }
             }
         }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");

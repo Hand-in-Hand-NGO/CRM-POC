@@ -5,11 +5,23 @@
 const MAINT_OPEN = ['manager', 'committee', 'new', 'in_progress'];
 
 // الموظف المربوط بالحساب الحالي (صفحة «عهدتي» أو «طلب صيانة» من صفحة الطلبات، والموظف نشط)
-function portal_employee()
+// employee_id: لمن لديه «عهدتي: عرض عهدة أي موظف» يفتح عهدة موظف آخر
+function portal_employee($optional = false)
 {
-    need_any(['pg_mycustody', 'maint_request']);
+    need_any(['pg_mycustody', 'maint_request', 'mycustody_all']);
     $u = current_user();
+    $other = in_int('employee_id');
+    if ($other && can('mycustody_all')) {
+        $e = q_one('SELECT * FROM employees WHERE id = ?', [$other]);
+        if (!$e || !(int)$e['active']) {
+            fail('الموظف غير موجود أو موقوف');
+        }
+        return $e;
+    }
     $e = $u['employee_id'] ? q_one('SELECT * FROM employees WHERE id = ?', [$u['employee_id']]) : null;
+    if (!$e && $optional && can('mycustody_all')) {
+        return null;
+    }
     if (!$e) {
         fail('حسابك غير مرتبط ببيانات موظف. تواصل مع مسؤول العهد', 403);
     }
@@ -61,14 +73,21 @@ function maint_rows($where, array $params)
 // صفحة "عهدتي": بيانات الموظف، والعهدة اللي معاه دلوقتي، وطلبات الصيانة بتاعته
 function my_custody()
 {
-    $e = portal_employee();
+    $e = portal_employee(true);
+    // قائمة الموظفين لمن لديه «عرض عهدة أي موظف»
+    $all = can('mycustody_all') ? q_all('SELECT id, name, code, department FROM employees WHERE active = 1 ORDER BY name') : null;
+    if (!$e) {
+        return ['employee' => null, 'items' => [], 'requests' => [], 'employees' => $all, 'self' => false];
+    }
     $items = decorate_items(q_all("SELECT c.*, i.code, i.type, i.name AS item_name, i.status AS item_status, i.brand, i.model, i.serial_no, i.value, i.specs, i.linked_sim_id,
             ho.doc_no AS out_doc_no, ho.ack_at AS out_ack_at, ho.paper_signed_on AS out_paper_on,
             (SELECT COUNT(*) FROM maintenance_requests m WHERE m.custody_id = c.id AND m.status IN ('manager', 'committee', 'new', 'in_progress')) AS open_requests
         FROM custody c JOIN items i ON i.id = c.item_id JOIN handovers ho ON ho.id = c.out_handover_id
         WHERE c.employee_id = ? AND c.in_handover_id IS NULL ORDER BY c.assigned_at DESC, c.id DESC", [$e['id']]));
     return [
-        'employee' => ['name' => $e['name'], 'code' => $e['code'], 'department' => $e['department'], 'job_title' => $e['job_title']],
+        'employee' => ['id' => (int)$e['id'], 'name' => $e['name'], 'code' => $e['code'], 'department' => $e['department'], 'job_title' => $e['job_title']],
+        'employees' => $all,
+        'self' => (int)$e['id'] === (int)current_user()['employee_id'],
         'items' => $items,
         'requests' => maint_rows('m.employee_id = ?', [$e['id']]),
     ];
@@ -76,18 +95,19 @@ function my_custody()
 
 function my_maintenance_add()
 {
-    need('maint_request');
     $e = portal_employee();
+    $self = (int)$e['id'] === (int)current_user()['employee_id'];
+    need($self ? 'maint_request' : 'mycustody_all');
     $c = q_one('SELECT * FROM custody WHERE id = ?', [in_int('custody_id')]);
     if (!$c || (int)$c['employee_id'] !== (int)$e['id'] || $c['in_handover_id']) {
-        fail('هذا الجهاز ليس في عهدتك حاليًا، حدّث الصفحة');
+        fail($self ? 'هذا الجهاز ليس في عهدتك حاليًا، حدّث الصفحة' : 'هذا الجهاز ليس في عهدة الموظف حاليًا، حدّث الصفحة');
     }
     $problem = trim(mb_substr((string)in('problem', ''), 0, 1000));
     if (mb_strlen($problem) < 5) {
         fail('اكتب المشكلة بالتفصيل (5 أحرف على الأقل)');
     }
     if (q_val('SELECT status FROM items WHERE id = ?', [$c['item_id']]) === ST_SIGN) {
-        fail('هذا الجهاز ما زال بانتظار توقيعك على إقرار الاستلام الورقي. بعد أن يرفع مسؤول العهد الإقرار الموقّع يمكنك طلب الصيانة');
+        fail($self ? 'هذا الجهاز ما زال بانتظار توقيعك على إقرار الاستلام الورقي. بعد أن يرفع مسؤول العهد الإقرار الموقّع يمكنك طلب الصيانة' : 'هذا الجهاز ما زال بانتظار توقيع الموظف على إقرار الاستلام الورقي. بعد رفع الإقرار الموقّع يمكن طلب الصيانة');
     }
     if (q_val("SELECT COUNT(*) FROM maintenance_requests WHERE custody_id = ? AND status IN ('manager', 'committee', 'new', 'in_progress')", [$c['id']])) {
         fail('يوجد طلب صيانة مفتوح لهذا الجهاز بالفعل، تابعه من تبويب «طلبات الصيانة»');
