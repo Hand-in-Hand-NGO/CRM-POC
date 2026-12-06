@@ -724,11 +724,9 @@
     // صفحة الأصول: كل أصول المؤسسة في جدول واحد. اللي اتسلّم لموظف بيبان معاه سند التسليم والتوقيع واسم الموظف في عمود «العهدة»،
     // واللي مااتسلّمش لحد بيبان «لا يوجد (ملكية المؤسسة)»
     views.custody = function () {
-        var selectable = has('ret') || has('transfer');
-        var check = selectable ? '<th><input type="checkbox" class="check-all"></th>' : '';
         current = listView({
             title: 'الأصول', icon: 'fa-cubes', action: 'items.list', tabs: true,
-            actions: has('handover') ? '<button class="btn btn-success btn-action" data-act="assign"><i class="fa fa-share"></i> تسليم عهدة</button>' : '',
+            // لا أزرار عامة (تسليم عهدة / ارتجاع المحدد / نقل المحدد): كل إجراء من عمود «إجراءات» في صف الأصل
             // زرار «إضافة <الصنف>» بيظهر تحت الفلاتر لما تفتح تبويب الصنف نفسه، مش زرار لكل صنف فوق
             tabAction: function (t) {
                 return has('item_add') && t ? '<button class="btn btn-primary btn-action" data-act="item-edit" data-type="' + t + '"><i class="fa fa-plus"></i> إضافة ' + esc(typeDef(t).label) + '</button>' : '';
@@ -748,13 +746,11 @@
                 fText('doc', 'سند التسليم', 'رقم السند', true) +
                 ackToggle() +
                 fToggle('kind', 'العهدة', [['', 'الكل', 'all'], ['custody', 'مع موظفين', 'on'], ['org', 'لا يوجد (ملكية المؤسسة)', 'off']], ''),
-            toolbar: (has('ret') ? '<button class="btn btn-warning btn-sm btn-action" data-act="return-selected"><i class="fa fa-undo"></i> ارتجاع المحدد</button> ' : '') +
-                (has('transfer') ? '<button class="btn btn-primary btn-sm btn-action" data-act="transfer-selected"><i class="fa fa-random"></i> نقل المحدد لموظف آخر</button> ' : '') +
-                (has('excel_export') ? '<button class="btn btn-success btn-sm btn-action" data-export="items"><i class="fa fa-file-excel-o"></i> Excel</button>' : ''),
+            toolbar: (has('excel_export') ? '<button class="btn btn-success btn-sm btn-action" data-export="items"><i class="fa fa-file-excel-o"></i> Excel</button>' : ''),
             head: function (t) {
                 // العهدة بعد الصنف مباشرة، وبلا عمود «الحالة الفنية» حاليًا
-                return check + '<th>كود الأصل</th>' + (t ? '<th>الصنف</th><th>العهدة</th>' + typeHeads(t) : '<th>النوع</th><th>الصنف</th><th>العهدة</th><th>' + keyLabel('') + '</th><th>المواصفات والملحقات</th>') +
-                    '<th>القيمة</th><th>العمر الافتراضي</th><th>الحالة</th><th>سند التسليم</th><th>إجراءات</th>';
+                return '<th>كود الأصل</th>' + (t ? '<th>الصنف</th><th>العهدة</th>' + typeHeads(t) : '<th>النوع</th><th>الصنف</th><th>العهدة</th><th>' + keyLabel('') + '</th><th>المواصفات والملحقات</th>') +
+                    '<th>القيمة <small>(جنيه مصري)</small></th><th>العمر الافتراضي</th><th>الحالة</th><th>سند التسليم</th><th>إجراءات</th>';
             },
             row: function (i, t) {
                 var held = !!i.holder_id, open = held && !+i.pending_return, lost = i.status === ST.lost, inMaint = i.status === ST.maint;
@@ -765,7 +761,6 @@
                     (i.status_at ? '<small class="st-sub st-date"><i class="fa fa-calendar-o"></i> <bdi>' + esc(String(i.status_at).slice(0, 10)) + '</bdi></small>' : ''), to = statusTargets(i);
                 return '<tr class="' + (lost ? 'row-lost' : i.life_alert ? 'row-life-' + i.life_state : '') + '">' +
  
-                    (selectable ? '<td>' + (open ? '<input type="checkbox" class="row-check" value="' + i.custody_id + '" data-emp="' + i.holder_id + '"' + (inMaint ? ' disabled title="الجهاز قيد الصيانة، ولا يمكن إرجاعه أو نقله حتى ينتهي قسم الـ IT"' : '') + '>' : '') + '</td>' : '') +
                     '<td class="key"><a href="#" data-act="item" data-id="' + i.id + '">' + esc(i.code) + '</a></td>' +
                     (t ? '<td>' + esc(i.name) + '</td>' + holder + typeCells(i, t)
                         : '<td>' + typeBadge(i) + '</td><td>' + esc(i.name) + '</td>' + holder + '<td dir="ltr">' + esc(i.serial_no || '-') + '</td><td class="details-cell">' + itemDetails(i) + '</td>') +
@@ -779,34 +774,24 @@
                         // «تسليم» للي في المخزن، و«استلام» مكانه للي مع موظف (سند مرتجع للمخزن)
                         (to.indexOf(ST.service) >= 0 ? '<button class="btn btn-success btn-xs" data-act="assign" data-item="' + i.id + '"><i class="fa fa-share"></i> تسليم</button> ' : '') +
                         (held && to.indexOf(ST.store) >= 0 ? '<button class="btn btn-warning btn-xs" data-st-to="' + esc(ST.store) + '" data-id="' + i.id + '" title="استلام الصنف من الموظف بسند مرتجع إلى المخزن"><i class="fa fa-reply"></i> استلام</button> ' : '') +
+                        // نقل لموظف آخر: سند مرتجع من الحالي وسند تسليم للجديد
+                        (open && i.status === ST.service && has('transfer') ? '<button class="btn btn-primary btn-xs" data-transfer="' + i.id + '" title="نقل الصنف لموظف آخر"><i class="fa fa-random"></i> نقل</button> ' : '') +
                         (!held && to.indexOf(ST.store) >= 0 ? '<button class="btn btn-default btn-xs" data-st-to="' + esc(ST.store) + '" data-id="' + i.id + '"><i class="fa fa-archive"></i> إرجاع للمخزن</button> ' : '') +
                         (to.indexOf(ST.scrap) >= 0 ? '<button class="btn btn-danger btn-xs" data-st-to="' + esc(ST.scrap) + '" data-id="' + i.id + '"' + (held ? ' title="استلام من الموظف بسند مرتجع، ويصبح هالكًا بعد التوقيع"' : '') + '><i class="fa fa-chain-broken"></i> هالك</button> ' : '') +
                         (to.indexOf(ST.lost) >= 0 ? '<button class="btn btn-default btn-xs" data-st-to="' + esc(ST.lost) + '" data-id="' + i.id + '"' + (held ? ' title="بسند مرتجع من الموظف، ويصبح مفقودًا بعد التوقيع"' : '') + '><i class="fa fa-question-circle"></i> مفقود</button> ' : '') +
                         (has('item_delete') && !held ? '<button class="btn btn-danger btn-xs" data-act="item-delete" data-id="' + i.id + '"><i class="fa fa-trash"></i></button>' : '')) + '</td></tr>';
             },
             init: function ($c) {
-                $c.on('change', '.check-all', function () { $c.find('.row-check:not(:disabled)').prop('checked', this.checked); });
                 // تغيير الحالة من أزرار «إجراءات»: استلام / إرجاع للمخزن / هالك / مفقود
                 var rowOf = function (id) { return current.rows().filter(function (r) { return +r.id === +id; })[0]; };
                 $c.on('click', '[data-st-to]', function () { var r = rowOf($(this).data('id')); if (r) changeStatus(r, $(this).data('st-to')); });
+                $c.on('click', '[data-transfer]', function () {
+                    var r = rowOf($(this).data('transfer'));
+                    if (r) returnDialog([$.extend({}, r, { id: r.custody_id, item_id: r.id, item_name: r.name, item_status: r.status, employee_id: r.holder_id, employee_name: r.holder_name })], true);
+                });
             }
         });
     };
-
-    // الأصول المحددة للمرتجع أو النقل (لازم تكون مع موظف واحد)
-    function selectedCustody() {
-        var ids = [], emp = null, mixed = false;
-        $('#content .row-check:checked').each(function () {
-            ids.push(+this.value);
-            if (emp !== null && emp !== $(this).data('emp')) mixed = true;
-            emp = $(this).data('emp');
-        });
-        if (!ids.length) { toast('حدد الأصناف أولًا', 'warning'); return null; }
-        if (mixed) { toast('حدد أصناف موظف واحد فقط', 'warning'); return null; }
-        return current.rows().filter(function (r) { return ids.indexOf(+r.custody_id) >= 0; }).map(function (r) {
-            return $.extend({}, r, { id: r.custody_id, item_id: r.id, item_name: r.name, item_status: r.status, employee_id: r.holder_id, employee_name: r.holder_name });
-        });
-    }
 
     // ------------------------------------------------------------ إعدادات الأصناف (أنواع الأصناف وحقولها)
 
@@ -3349,8 +3334,6 @@
                 });
                 break;
             case 'hr-profile': hrEmpCard(id); break;
-            case 'return-selected': var r = selectedCustody(); if (r) returnDialog(r, false); break;
-            case 'transfer-selected': var t = selectedCustody(); if (t) returnDialog(t, true); break;
         }
     });
 
