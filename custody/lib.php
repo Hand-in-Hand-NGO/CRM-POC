@@ -189,7 +189,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 35;
+const SCHEMA_VERSION = 37;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -617,6 +617,33 @@ function install_schema(PDO $pdo, $driver)
                 $st->execute([json_encode(array_values(array_diff(array_keys(PERMS), $u['employee_id'] ? [] : ['pg_mycustody']))), $u['id']]);
             }
         }
+        if ($v < 37) {
+            // الإصدار 37 (36 استُخدم في تعديل أُلغي، فقد تكون قاعدة البيانات عليه بالفعل): تاريخ الحالة الحالية للصنف (يظهر تحت الحالة في صفحة الأصول). القديم يُستنتج من السجل:
+            // مع موظف = تاريخ التسليم، في الصيانة = بدء الصيانة، غير ذلك = آخر إرجاع أو آخر تغيير يدوي من السجل، وإلا تاريخ الإضافة
+            try {
+                $pdo->query('SELECT status_at FROM items LIMIT 1');
+            } catch (PDOException $e) {
+                $pdo->exec('ALTER TABLE items ADD COLUMN status_at VARCHAR(19)');
+            }
+            $one = function ($sql, $args) use ($pdo) { $st = $pdo->prepare($sql); $st->execute($args); return $st->fetchColumn() ?: null; };
+            $set = $pdo->prepare('UPDATE items SET status_at = ? WHERE id = ?');
+            foreach ($pdo->query('SELECT id, status, created_at FROM items')->fetchAll(PDO::FETCH_ASSOC) as $it) {
+                $c = $pdo->prepare('SELECT assigned_at, returned_at, in_handover_id FROM custody WHERE item_id = ? ORDER BY id DESC LIMIT 1');
+                $c->execute([$it['id']]);
+                $c = $c->fetch(PDO::FETCH_ASSOC);
+                if ($it['status'] === ST_MAINT && ($m = $one("SELECT started_at FROM maintenance_requests WHERE item_id = ? AND status = 'in_progress' ORDER BY id DESC LIMIT 1", [$it['id']]))) {
+                    $at = $m;
+                } elseif ($c && !$c['in_handover_id']) {
+                    $at = $c['assigned_at'];
+                } else {
+                    // آخر إرجاع، أو آخر تغيير حالة يدوي (هالك / مفقود / إرجاع للمخزن) أيهما أحدث
+                    $log = $one("SELECT MAX(created_at) FROM activity_log WHERE entity = 'item' AND entity_id = ? AND action IN ('تغيير حالة صنف', 'إرجاع صنف مفقود للمخزن')", [$it['id']]);
+                    $ret = $c ? ($c['returned_at'] ?: null) : null;
+                    $at = max((string)$log, (string)$ret) ?: $it['created_at'];
+                }
+                $set->execute([$at, $it['id']]);
+            }
+        }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;
     }
@@ -672,6 +699,10 @@ function q_val($sql, $params = [])
 
 function insert($table, array $row)
 {
+    // تاريخ حالة الصنف من يوم إضافته
+    if ($table === 'items' && !isset($row['status_at'])) {
+        $row['status_at'] = $row['created_at'] ?? now();
+    }
     $cols = array_keys($row);
     $sql = "INSERT INTO $table (" . implode(', ', $cols) . ') VALUES (' . implode(', ', array_fill(0, count($cols), '?')) . ')';
     q($sql, array_values($row));
@@ -680,6 +711,10 @@ function insert($table, array $row)
 
 function update($table, $id, array $row)
 {
+    // أي تغيير لحالة الصنف يسجّل تاريخه (تاريخ الحالة في صفحة الأصول)
+    if ($table === 'items' && isset($row['status']) && !isset($row['status_at']) && q_val('SELECT status FROM items WHERE id = ?', [$id]) !== $row['status']) {
+        $row['status_at'] = now();
+    }
     $set = implode(', ', array_map(function ($c) {
         return "$c = ?";
     }, array_keys($row)));
@@ -860,7 +895,7 @@ function pending_return_sql($c = 'c', $i = 'i')
 
 function ack_status_text($ackAt, $paperOn)
 {
-    return $paperOn ? 'موقّع (الإقرار مرفوع)' : ($ackAt ? 'موقّع (قديم)' : 'بانتظار التوقيع');
+    return $paperOn || $ackAt ? 'تم التوقيع' : 'جاري التوقيع';
 }
 
 // شرط SQL لفلتر التوقيع: signed / pending

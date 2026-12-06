@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v47';
+    var KEY = 'custody-demo-v48';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -328,7 +328,23 @@
     function load() { var d = null; if (STORAGE_OK || !DB) { try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) { d = null; } } if (d && (STORAGE_OK || !DB)) DB = d; else if (!DB) seed(); rebuildTypes(); }
     function rebuildTypes() { TYPES = {}; DB.types.forEach(function (t) { TYPES[t.key] = t.def; }); }
     // لو الحفظ فشل (التخزين ممنوع أو المساحة خلصت) بنكمل بالبيانات اللي في الذاكرة ومن غير reload، علشان مفيش حاجة تضيع
-    function save() { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { STORAGE_OK = false; } }
+    // نفس status_at في السيرفر: أي تغيير لحالة الصنف يسجّل تاريخه (update() في lib.php)، والقديم يُستنتج من السجل (ترحيل v37)
+    function statusAtGuess(it) {
+        var m = it.status === ST_MAINT ? DB.maint.filter(function (x) { return x.item_id === it.id && x.status === 'in_progress'; }).pop() : null;
+        if (m && m.started_at) return m.started_at;
+        var c = DB.custody.filter(function (x) { return x.item_id === it.id; }).pop();
+        if (c && !c.in_handover_id) return c.assigned_at;
+        var lg = DB.log.filter(function (l) { return l.entity === 'item' && l.entity_id === it.id && (l.action === 'تغيير حالة صنف' || l.action === 'إرجاع صنف مفقود للمخزن'); }).map(function (l) { return l.created_at; }).sort().pop() || '';
+        var ret = (c && c.returned_at) || '';
+        return (lg > ret ? lg : ret) || it.created_at;
+    }
+    function stampStatuses() {
+        (DB.items || []).forEach(function (it) {
+            if (it._st === undefined) { it.status_at = it.status_at || statusAtGuess(it); it._st = it.status; }
+            else if (it._st !== it.status) { it.status_at = now(); it._st = it.status; }
+        });
+    }
+    function save() { stampStatuses(); try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { STORAGE_OK = false; } }
     function nextId(t) { DB.seq[t] = (DB.seq[t] || 0) + 1; return DB.seq[t]; }
     function byId(t, id) { id = +id; for (var i = 0; i < DB[t].length; i++) if (DB[t][i].id === id) return DB[t][i]; return null; }
     function log(action, entity, id, details, anon) {
@@ -376,7 +392,7 @@
         return true;
     }
     function ackText(ackAt, paperOn) {
-        return paperOn ? 'موقّع (الإقرار مرفوع)' : (ackAt ? 'موقّع (قديم)' : 'بانتظار التوقيع');
+        return paperOn || ackAt ? 'تم التوقيع' : 'جاري التوقيع';
     }
     // نفس serial_heading في lib.php
     function serialHeading(types) {

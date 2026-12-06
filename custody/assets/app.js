@@ -185,7 +185,7 @@
         var html = statusLabel(r.item_status), sub = '';
         if (+r.pending_return) sub = 'مرتجع بسند <a href="#" data-act="handover" data-id="' + r.in_handover_id + '">' + esc(r.in_doc_no) + '</a> — سيصبح «' + esc(r.return_status) + '» بعد رفع الإقرار الموقّع';
         else if (r.in_handover_id) { html = '<span class="label label-default">أُرجع</span>'; sub = dt(r.returned_at) + ' بسند <a href="#" data-act="handover" data-id="' + r.in_handover_id + '">' + esc(r.in_doc_no) + '</a> · حاليًا: ' + esc(r.item_status); }
-        else if (r.item_status === ST.sign) sub = 'بانتظار توقيع إقرار الاستلام';
+        else if (r.item_status === ST.sign && !r.no_sign_sub) sub = 'بانتظار توقيع إقرار الاستلام';
         return html + (sub ? '<small class="st-sub">' + sub + '</small>' : '');
     }
     // خلية «العهدة»: الموظف اللي معاه الأصل وإدارته، أو «لا يوجد (ملكية المؤسسة)»
@@ -197,10 +197,12 @@
     function isAssigned(s) { return s === ST.sign || s === ST.service || s === ST.maint; }
 
     // التوقيع ورقي بس: السند موقّع لما الإقرار الموقّع يترفع عليه (at = توقيع قديم قبل إلغاء التوقيع الإلكتروني)
-    function ackLabel(at, paper) {
-        if (paper) return '<span class="label label-paper" title="تاريخ التوقيع ' + esc(paper) + '"><i class="fa fa-file-pdf-o"></i> موقّع — الإقرار مرفوع</span>';
-        if (at) return '<span class="label label-success" title="' + esc(at) + '"><i class="fa fa-check"></i> موقّع (قديم)</span>';
-        return '<span class="label label-warning"><i class="fa fa-clock-o"></i> بانتظار التوقيع</span>';
+    // حالة توقيع السند بمسميين موحّدين: «جاري التوقيع» و«تم التوقيع». withDate: تاريخ التوقيع تحته
+    function ackLabel(at, paper, withDate) {
+        var on = paper || at;
+        if (!on) return '<span class="label label-warning"><i class="fa fa-clock-o"></i> جاري التوقيع</span>';
+        var d = String(paper || at).slice(0, 10);
+        return '<span class="label label-paper" title="تاريخ التوقيع ' + esc(d) + '"><i class="fa fa-check"></i> تم التوقيع</span>' + (withDate ? '<small class="st-sub"><bdi>' + esc(d) + '</bdi></small>' : '');
     }
 
     function fmtSize(b) {
@@ -323,7 +325,7 @@
     }
 
     function ackToggle() {
-        return fToggle('ack', 'توقيع الموظف', [['', 'الكل', 'all'], ['signed', 'موقّع (الإقرار مرفوع)', 'on'], ['pending', 'بانتظار التوقيع', 'off']], '');
+        return fToggle('ack', 'توقيع الموظف', [['', 'الكل', 'all'], ['signed', 'تم التوقيع', 'on'], ['pending', 'جاري التوقيع', 'off']], '');
     }
 
     // ------------------------------------------------------------ فلاتر المواصفات (الحقول اللي متعلّم عليها «فلتر» في إعدادات الأصناف)
@@ -751,12 +753,14 @@
                 (has('excel_export') ? '<button class="btn btn-success btn-sm btn-action" data-export="items"><i class="fa fa-file-excel-o"></i> Excel</button>' : ''),
             head: function (t) {
                 return check + '<th>كود الأصل</th>' + (t ? '<th>الصنف</th>' + typeHeads(t) : '<th>النوع</th><th>الصنف</th><th>' + keyLabel('') + '</th><th>المواصفات والملحقات</th>') +
-                    '<th>القيمة</th><th>العمر الافتراضي</th><th>الحالة الفنية</th><th>الحالة</th><th>تاريخ التسليم</th><th>سند التسليم</th><th>التوقيع</th><th>العهدة</th><th>إجراءات</th>';
+                    '<th>القيمة</th><th>العمر الافتراضي</th><th>الحالة الفنية</th><th>الحالة</th><th>سند التسليم</th><th>العهدة</th><th>إجراءات</th>';
             },
             row: function (i, t) {
                 var held = !!i.holder_id, open = held && !+i.pending_return, lost = i.status === ST.lost, inMaint = i.status === ST.maint;
                 // عمود الحالة للعرض فقط، وكل تغيير للحالة من «إجراءات»
-                var st = held ? custodyStatusCell($.extend({}, i, { item_status: i.status })) : statusLabel(i.status), to = statusTargets(i);
+                // وتحت الحالة تاريخها (من يوم ما الصنف أخذ حالته الحالية)
+                var st = (held ? custodyStatusCell($.extend({}, i, { item_status: i.status, no_sign_sub: 1 })) : statusLabel(i.status)) +
+                    (i.status_at ? '<small class="st-sub st-date"><i class="fa fa-calendar-o"></i> <bdi>' + esc(String(i.status_at).slice(0, 10)) + '</bdi></small>' : ''), to = statusTargets(i);
                 return '<tr class="' + (lost ? 'row-lost' : i.life_alert ? 'row-life-' + i.life_state : '') + '">' +
  
                     (selectable ? '<td>' + (open ? '<input type="checkbox" class="row-check" value="' + i.custody_id + '" data-emp="' + i.holder_id + '"' + (inMaint ? ' disabled title="الجهاز قيد الصيانة، ولا يمكن إرجاعه أو نقله حتى ينتهي قسم الـ IT"' : '') + '>' : '') + '</td>' : '') +
@@ -764,9 +768,8 @@
                     (t ? '<td>' + esc(i.name) + '</td>' + typeCells(i, t)
                         : '<td>' + typeBadge(i) + '</td><td>' + esc(i.name) + '</td><td dir="ltr">' + esc(i.serial_no || '-') + '</td><td class="details-cell">' + itemDetails(i) + '</td>') +
                     '<td>' + money(i.value) + '</td><td>' + lifeCell(i) + '</td><td>' + esc(i.item_condition) + '</td><td>' + st + '</td>' +
-                    '<td>' + (held ? esc(i.assigned_at) : '-') + '</td>' +
-                    '<td>' + (held ? '<a href="#" data-act="handover" data-id="' + i.out_handover_id + '">' + esc(i.out_doc_no) + '</a>' : '-') + '</td>' +
-                    '<td>' + (held ? ackLabel(i.out_ack_at, i.out_paper_on) : '-') + '</td>' +
+                    // سند التسليم، وتحته «جاري التوقيع» أو «تم التوقيع» وتاريخ التوقيع
+                    '<td class="doc-cell">' + (held ? '<a href="#" data-act="handover" data-id="' + i.out_handover_id + '">' + esc(i.out_doc_no) + '</a><br>' + ackLabel(i.out_ack_at, i.out_paper_on, true) : '-') + '</td>' +
                     '<td class="holder-cell">' + holderCell(i.holder_id, i.holder_name, i.holder_department) + '</td>' +
                     '<td class="nowrap"><button class="btn btn-default btn-xs" data-act="item" data-id="' + i.id + '"><i class="fa fa-history"></i> السجل</button> ' +
                     // المفقودة: مفيش أي إجراء غير إن مدير النظام يرجعها للمخزن

@@ -151,7 +151,8 @@ return [
         specs TEXT,
         notes TEXT,
         created_at VARCHAR(19) NOT NULL,
-        linked_sim_id INT
+        linked_sim_id INT,
+        status_at VARCHAR(19)
     ){TBL}",
 
     // أنواع الأصناف وحقول كل نوع، بتتعدّل من صفحة "إعدادات الأصناف". types.json هو البداية بس
