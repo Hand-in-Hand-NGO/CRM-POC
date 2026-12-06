@@ -3379,8 +3379,12 @@
         current = null;
         // القائمة الجانبية فيها صفحات القسم الحالي بس، والشاشة الرئيسية من غير قائمة
         $('body').toggleClass('on-home', name === 'home');
-        $('#menu li[data-section]').each(function () { $(this).toggle($(this).data('section') === sec && canView($(this).data('view'))); });
-        $('#menu .menu-home, #btnHome').toggle(secs.length > 1);
+        $('#menu li[data-section]').each(function () { $(this).toggle($(this).data('section') === sec && canView($(this).data('view')) && !$(this).hasClass('in-gear')); });
+        // إعدادات القسم: زر ترس أعلى القائمة بجوار «الشاشة الرئيسية» بدل بند في القائمة
+        var sv = { system: 'types', finance: 'finsettings', hr: 'hrsetup' }[sec], gear = !!sv && canView(sv);
+        $('#menuGear').toggle(gear).attr({ href: gear ? '#' + sv : '#', title: gear ? $('#menu li[data-view="' + sv + '"] span').text() : '' }).toggleClass('active', gear && name === sv);
+        $('#menu .menu-home').toggle(secs.length > 1 || gear);
+        $('#menu .menu-home > .mh-link, #btnHome').toggle(secs.length > 1);
         $('#headerSection').text(sec ? '— ' + S.meta.sections[sec] : '');
         $('#menu li').removeClass('active').filter('[data-view="' + name + '"]').addClass('active');
         $('#modal').modal('hide');

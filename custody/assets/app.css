@@ -712,3 +712,10 @@ a.item-chip.item-link:hover { text-decoration: none; border-color: currentColor;
 /* عمود العقد: تاريخ الانتهاء والمتبقي معًا */
 .ct-cell { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; line-height: 1.3; }
 .ct-cell .ct-end { font-size: 12px; white-space: nowrap; }
+/* زر إعدادات القسم (ترس) أعلى القائمة الجانبية بجوار «الشاشة الرئيسية» */
+.sidebar-menu > li.menu-home { position: relative; min-height: 44px; }
+.sidebar-menu > li.menu-home > a.mh-link { padding-left: 54px; }
+.sidebar-menu > li.menu-home > a.menu-gear { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; padding: 0 !important; display: flex; align-items: center; justify-content: center;
+  border-radius: 6px; border: 1px solid rgba(255, 255, 255, .15); color: #b8c7ce; font-size: 17px; transition: background .15s, color .15s; }
+.sidebar-menu > li.menu-home > a.menu-gear:hover, .sidebar-menu > li.menu-home > a.menu-gear.active { background: rgba(255, 255, 255, .12); color: #fff; border-color: rgba(255, 255, 255, .35); }
+.sidebar-menu > li.menu-home > a.menu-gear .fa { width: auto; margin: 0; }
