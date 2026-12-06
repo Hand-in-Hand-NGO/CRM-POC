@@ -743,9 +743,3 @@ a.item-chip.item-link:hover { text-decoration: none; border-color: currentColor;
 
 /* كارت بلا رقم إجمالي (الصيانة): العنوان مكان الرقم */
 .kpi-split.no-total .lbl { grid-row: 1 / span 2; font-size: 14px; font-weight: 700; color: var(--vs-text); }
-/* رقم صغير على الشمال داخل كارت (خارج العمر الافتراضي داخل إجمالي الأصول) */
-.vs-kpi { position: relative; }
-.vs-kpi .kpi-side { position: absolute; left: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 12px;
-  font-size: 11px; color: var(--kc); background: color-mix(in srgb, var(--kc) 10%, #fff); border: 1px solid color-mix(in srgb, var(--kc) 35%, #fff); cursor: pointer; white-space: nowrap; }
-.vs-kpi .kpi-side b { font-size: 13px; }
-.vs-kpi .kpi-side:hover { background: color-mix(in srgb, var(--kc) 18%, #fff); }

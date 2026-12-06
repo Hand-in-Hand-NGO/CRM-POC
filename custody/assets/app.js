@@ -623,7 +623,6 @@
                 (has('handover') ? '<button class="btn btn-primary btn-action" data-act="assign"><i class="fa fa-plus"></i> تسليم عهدة جديدة</button>' : '') + '</div></div>';
             var dashTypes = typeKeys().filter(function (t) { return activeKeys().indexOf(t) >= 0 || d.by_type.some(function (x) { return x.type === t && x.total > 0; }); });
             setMaintBadge(d.maint_new);
-            var lifeExp = d.by_life.reduce(function (a, r) { return a + r.expired; }, 0);
             // كارت مقسوم: رقم إجمالي، وتحته أجزاؤه كل جزء بلونه (مع الموظفين = في الخدمة + جاري التوقيع، هالك + مفقودة)
             // total = null: كارت بعنوان فقط وأجزاء غير قابلة للجمع (الصيانة: أجهزة جاري صيانتها + طلبات مفتوحة)
             // الجزء: [العدد، الاسم، الأيقونة، اللون، الحالة] أو بعدها [الصفحة، الفلتر] لجزء يفتح صفحة أخرى
@@ -637,11 +636,9 @@
                     }).join('') + '</span></div>';
             };
             var sv = st[ST.service] || 0, sg = st[ST.sign] || 0, sc = st[ST.scrap] || 0, lo = st[ST.lost] || 0;
-            // الترتيب: الصف الأول العدد والأماكن والقيمة، والتاني الصيانة وطلباتها جنب بعض، والهالك والمفقود، والعمر الافتراضي
+            // الترتيب: الصف الأول العدد والأماكن والقيمة، والتاني الصيانة وطلباتها جنب بعض، والهالك والمفقود
             html += '<div class="vs-kpi-grid kpi-6">' +
-                // إجمالي الأصول، وعلى الشمال رقم صغير «خارج العمر الافتراضي»
-                kpi(d.items_total, 'إجمالي الأصول', 'fa-cubes', '#custody', {}, DASH_C.total).replace('</a>',
-                    (lifeExp ? '<span class="kpi-side" role="link" tabindex="0" data-go="#custody" data-go-preset=\'' + esc(JSON.stringify({ life: 'expired' })) + '\' title="عرض الأصول خارج العمر الافتراضي" style="--kc:' + DASH_C.lifeOut + '"><i class="fa fa-hourglass-end"></i> <b>' + lifeExp + '</b> خارج العمر الافتراضي</span>' : '') + '</a>') +
+                kpi(d.items_total, 'إجمالي الأصول', 'fa-cubes', '#custody', {}, DASH_C.total) +
                 split(sv + sg, 'مع الموظفين', 'fa-user', DASH_C.service, [[sv, 'في الخدمة', 'fa-check', DASH_C.service, ST.service], [sg, 'جاري التوقيع', 'fa-pencil', DASH_C.sign, ST.sign]]) +
                 kpi(st[ST.store] || 0, 'في المخزن', 'fa-archive', '#custody', { status: ST.store }, DASH_C.store) +
                 kpi(money(d.assets_value), 'قيمة الأصول', 'fa-money', '#custody', {}, DASH_C.value, 'ج.م') +
@@ -656,11 +653,6 @@
                 stackTable(d.by_type.map(function (c) {
                     var other = (+c.sign || 0) + (+c.maint || 0);
                     return { name: c.name, segs: [seg(+c.service, 'في الخدمة', DASH_C.service), seg(+c.store, 'في المخزن', DASH_C.store), seg(other, 'أخرى (جاري التوقيع / الصيانة)', DASH_C.other)] };
-                })) + '</div>';
-            // العمر الافتراضي لكل نوع: داخل العمر الافتراضي / خارجه
-            html += '<div class="vs-chart-card"><div class="vs-group-label">العمر الافتراضي حسب النوع</div>' +
-                stackTable(d.by_life.filter(function (c) { return c.within + c.expired; }).map(function (c) {
-                    return { name: c.name, segs: [seg(c.within, 'داخل العمر', DASH_C.lifeIn), seg(c.expired, 'خارج العمر', DASH_C.lifeOut)] };
                 })) + '</div>';
             html += '<div class="vs-chart-card"><div class="vs-group-label">الأصول حسب القسم</div>' + stackTable(d.by_department.map(function (c) {
                 return { name: c.name, segs: [seg(+c.n, +c.n === 1 ? 'صنف' : 'أصناف', DASH_C.store)], extra: money(c.value) + ' ج.م' };
