@@ -571,9 +571,20 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .rs-list { max-width: 520px; margin-bottom: 10px; } .rs-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; } .rs-row .rs-in { flex: 1; }
 /* ---------- شكل الشجرة كفلتر ---------- */
 .org-box { padding-top: 10px; }
+/* الشجرة وعلى يمينها رقمان صغيران (عدد الموظفين والإدارات) */
+.org-body { display: flex; align-items: flex-start; gap: 12px; }
+.org-body .org-scroll { flex: 1 1 auto; min-width: 0; }
+.hr-mini { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; padding-top: 4px; }
+.hr-mini-stat { display: flex; align-items: baseline; gap: 6px; padding: 5px 10px; background: #fff; border: 1px solid var(--vs-border); border-radius: 6px; color: var(--vs-text); text-decoration: none !important; font-size: 12px; white-space: nowrap; transition: border-color .15s; }
+.hr-mini-stat:hover { border-color: var(--vs-accent); color: var(--vs-text); }
+.hr-mini-stat .num { font-size: 15px; font-weight: 700; color: var(--hih-primary); }
+.hr-mini-stat .lbl { color: var(--vs-text-dim); }
+@media (max-width: 600px) {
+    .org-body { flex-direction: column; align-items: stretch; }
+    .org-body .org-scroll { width: 100%; }
+    .hr-mini { flex-direction: row; align-self: flex-start; padding-top: 0; }
+}
 .org-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px 10px; margin-bottom: 8px; border-bottom: 1px solid #eef0f3; }
-.org-bar .ob-hint { color: var(--vs-text-dim); font-size: 12px; }
-.org-bar .ob-hint .fa { color: var(--vs-accent); }
 .ob-chip { display: inline-flex; align-items: center; gap: 6px; background: #eef6fd; color: #0b6fb0; border: 1px solid #cfe3f3; border-radius: 999px; padding: 3px 12px; font-size: 12px; font-weight: 700; }
 .ob-chip.all { background: #effaf2; color: #1f8a46; border-color: #c9ebd3; }
 .org-tree li::before, .org-tree li::after, .org-tree ul ul::before { border-color: #c7d0db !important; }

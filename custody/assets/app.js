@@ -2795,17 +2795,17 @@
     function drawHrOrg() {
         var placed = S.hr.employees.filter(function (e) { return e.dept_id; }), sal = has('hr_salary');
         if (!S.hrSel || !hrDept(S.hrSel)) S.hrSel = hrRoot().id;
-        var k = function (n, l, href) { return '<a class="vs-kpi' + (n ? '' : ' zero') + '" href="' + (href || '#hrorg') + '"><span class="num">' + n + '</span><span class="lbl">' + l + '</span></a>'; };
+        var k = function (n, l) { return '<a class="hr-mini-stat" href="#hrorg"><span class="num">' + n + '</span> <span class="lbl">' + l + '</span></a>'; };
         var html = '<div class="page-head"><h3><i class="fa fa-sitemap"></i> الهيكل التنظيمي</h3><div class="page-actions">' +
             (has('hr_hire') && canView('hrhire') ? '<a class="btn btn-success btn-action" href="#hrhire"><i class="fa fa-user-plus"></i> تعيين موظف</a> ' : '') +
             (has('hr_position') && canView('hrpositions') ? '<a class="btn btn-primary btn-action" href="#hrpositions"><i class="fa fa-plus-square-o"></i> إضافة وظيفة</a> ' : '') +
             '</div></div>' +
-            // فوق الشجرة: عدد الموظفين والإدارات بس
-            '<div class="vs-kpi-grid hr-kpis">' + k(placed.length, 'الموظفين') + k(S.hr.depts.length, 'إدارة وقسم') + '</div>' +
-            '<div class="box org-box"><div class="org-bar"><span class="ob-hint"><i class="fa fa-hand-pointer-o"></i> الشجرة هي الفلتر: اضغط على المؤسسة أو أي إدارة لعرض موظفيها في الجدول بالأسفل</span>' +
+            '<div class="box org-box"><div class="org-bar">' +
             '<span class="ob-cur">' + (S.hrSel === hrRoot().id ? '<span class="ob-chip all"><i class="fa fa-users"></i> معروض: ' + (hrIsOrg(hrRoot()) ? 'كل موظفي المؤسسة' : esc(hrRoot().name)) + '</span>'
                 : '<span class="ob-chip"><i class="fa fa-filter"></i> معروض: ' + esc(hrDept(S.hrSel).name) + ' وما تحتها</span> <button type="button" class="btn btn-default btn-xs btn-action" data-hr-dept="' + hrRoot().id + '"><i class="fa fa-times"></i> عرض الكل</button>') + '</span></div>' +
-            '<div class="org-scroll"><div class="org-tree"><ul>' + hrBranch(hrRoot()) + '</ul></div></div></div>';
+            // على يمين الشجرة: عدد الموظفين والإدارات، صغيرين
+            '<div class="org-body"><div class="hr-mini">' + k(placed.length, 'الموظفين') + k(S.hr.depts.length, 'إدارة وقسم') + '</div>' +
+            '<div class="org-scroll"><div class="org-tree"><ul>' + hrBranch(hrRoot()) + '</ul></div></div></div></div>';
         // موظفين الإدارة المختارة (وكل الأقسام اللي تحتها)
         // نشط / غير نشط / الكل
         var show = S.hrShow || 'active', src = show === 'inactive' ? S.hr.former : show === 'all' ? S.hr.employees.concat(S.hr.former) : S.hr.employees;
