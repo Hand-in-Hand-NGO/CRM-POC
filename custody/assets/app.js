@@ -2972,12 +2972,16 @@
                     '<div class="form-group"><label>ملاحظات</label><input class="form-control" id="ctNotes" placeholder="مثال: تجديد بنفس الشروط"></div>' +
                     (has('hr_docs') ? '<button class="btn btn-success btn-action" id="ctSave"><i class="fa fa-upload"></i> حفظ العقد</button>' : '') + '</div>' +
                     '<div class="col-md-7"><div class="vs-group-label">تاريخ العقود (' + e.contracts.length + ' عقد، ' + Math.max(0, e.contracts.length - 1) + ' تجديد)</div>' +
-                    (e.contracts.length ? '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>#</th><th>النوع</th><th>من</th><th>إلى</th><th>المدة</th><th>العقد الموقّع</th><th>رفعه</th><th></th></tr></thead><tbody>' +
+                    (e.contracts.length ? '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>#</th><th>النوع</th><th>المدة</th><th>العقد</th><th></th></tr></thead><tbody>' +
                         e.contracts.slice().reverse().map(function (x, i) {
                             var cur = x.id === c.current_id;
-                            return '<tr class="' + (cur ? 'success' : '') + '"><td>' + (e.contracts.length - i) + '</td><td>' + esc(x.kind) + (cur ? ' <span class="label label-primary">الحالي</span>' : '') + '</td><td><bdi>' + esc(x.start_date) + '</bdi></td><td>' + (x.end_date ? '<bdi>' + esc(x.end_date) + '</bdi>' : 'غير محدد') + '</td>' +
-                                '<td>' + (x.end_date ? esc(lifeText(monthsBetween(x.start_date, addDays(x.end_date, 1))) || 'أقل من شهر') : '-') + '</td>' +
-                                '<td>' + (x.has_file ? '<a href="' + hrFileUrl('contract', x.id) + '" target="_blank"><i class="fa fa-file-pdf-o"></i> عرض</a>' : '-') + '</td><td><small>' + esc(x.uploaded_by_name || '') + '<br>' + dt(x.uploaded_at) + '</small></td>' +
+                            return '<tr class="' + (cur ? 'success' : '') + '"><td>' + (e.contracts.length - i) + '</td><td>' + esc(x.kind) + (cur ? ' <span class="label label-primary">الحالي</span>' : '') + '</td>' +
+                                // المدة: من — إلى في سطر، وطولها تحتهما
+                                '<td><span class="nowrap">' + (x.end_date ? '<bdi>' + esc(x.start_date) + '</bdi> — <bdi>' + esc(x.end_date) + '</bdi>' : 'من <bdi>' + esc(x.start_date) + '</bdi>') + '</span><br><small class="info-label">' +
+                                (x.end_date ? esc(lifeText(monthsBetween(x.start_date, addDays(x.end_date, 1))) || 'أقل من شهر') : 'غير محدد المدة') + '</small></td>' +
+                                // العقد: رابط الملف، ومن رفعه ومتى تحته
+                                '<td>' + (x.has_file ? '<a href="' + hrFileUrl('contract', x.id) + '" target="_blank"><i class="fa fa-file-pdf-o"></i> عرض</a>' : '-') +
+                                (x.uploaded_by_name || x.uploaded_at ? '<br><small class="info-label">رفعه ' + esc(x.uploaded_by_name || '') + (x.uploaded_at ? ' — ' + dt(x.uploaded_at) : '') + '</small>' : '') + '</td>' +
                                 '<td>' + (i === 0 && has('hr_docs') ? '<button class="btn btn-danger btn-xs" data-ct-del="' + x.id + '" title="حذف (إذا رُفع بالخطأ)"><i class="fa fa-trash"></i></button>' : '') + '</td></tr>';
                         }).join('') + '</tbody></table></div>' : '<p class="info-label">لا يوجد عقد مرفوع لهذا الموظف بعد.</p>') + '</div></div>';
             }
