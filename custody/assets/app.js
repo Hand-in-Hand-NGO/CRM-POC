@@ -82,7 +82,7 @@
 
     // كل صفحة تابعة لأنهي قسم وأنهي صلاحية
     // كل صفحة تابعة لأنهي نظام، وبتظهر بصلاحية «الصفحة» بتاعتها
-    var VIEW_ACCESS = { dashboard: ['system', 'pg_dashboard'], custody: ['system', 'pg_assets'], mycustody: ['system', 'pg_mycustody'], maintenance: ['system', 'pg_maint'],
+    var VIEW_ACCESS = { dashboard: ['system', 'pg_dashboard'], custody: ['system', 'pg_assets'], mycustody: ['system', 'pg_mycustody'], maintenance: ['finance', 'pg_maint'],
         data: ['system', 'pg_data'], types: ['system', 'pg_types'],
         purchases: ['finance', 'pg_purchases'], expenses: ['finance', 'pg_purchases'], finsettings: ['finance', 'pg_finsettings'],
         hrorg: ['hr', 'pg_hrorg'], hrhire: ['hr', 'pg_hrhire'], hrpositions: ['hr', 'pg_hrpositions'], hrleave: ['hr', 'pg_hrleave'], hrsetup: ['hr', 'pg_hrsetup'],
@@ -93,7 +93,7 @@
     function canReadAssets() { return ASSETS_READ.some(has); }
     var SECTION_INFO = {
         system: { icon: 'fa-briefcase', color: '#0093e9', home: 'dashboard', desc: 'كل أصول المؤسسة، والعهد مع الموظفين (تسليم ومرتجع)، ولوحة المتابعة، و«عهدتي» للموظف' },
-        finance: { icon: 'fa-shopping-cart', color: '#ff6a00', home: 'purchases', desc: 'طلبات الشراء واسترداد المصروفات: موافقة المدير المباشر، ثم اللجنة، ثم التنفيذ أو الصرف، وطباعة الطلب للتوقيع' },
+        finance: { icon: 'fa-shopping-cart', color: '#ff6a00', home: 'purchases', desc: 'طلبات الشراء واسترداد المصروفات والصيانة، وصفحة الـ IT لمتابعة الصيانة: موافقة المدير المباشر، ثم اللجنة، ثم التنفيذ أو الصرف، وطباعة الطلب للتوقيع' },
         users: { icon: 'fa-user-secret', color: '#7b5ea7', home: 'users', desc: 'إضافة المستخدمين وتحديد صلاحيات كل مستخدم، وسجل العمليات' },
         hr: { icon: 'fa-sitemap', color: '#f96a74', home: 'hrorg', desc: 'كل الموظفين: الهيكل التنظيمي والتسكين، والتعيين وإخلاء الطرف، وملف الموظف والعقود' }
     };
