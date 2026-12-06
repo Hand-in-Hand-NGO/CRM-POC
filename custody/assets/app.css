@@ -417,6 +417,11 @@ form.filters .spec-filters .filter-item { max-width: none; }
 .hr-legend { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 2px 0; }
 tr.hr-mgr > td { background: #f7fbfe; }
 tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697a; font-size: 12.5px; padding: 4px 8px !important; }
+/* جدول الهيكل: كل إدارة بنفس لونها في الشجرة */
+tr.hr-sub.hr-colored > td { background: var(--dl) !important; color: var(--dc); border-right: 4px solid var(--dc) !important; }
+.table > tbody > tr.hr-sub > td { text-align: right; }
+tr.hr-sub > td small { font-weight: 400; opacity: .8; }
+tr.hr-colored:not(.hr-sub) > td:first-child { box-shadow: inset -4px 0 0 var(--dc); }
 .hr-item { border: 1px solid #e2e5ea; border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; align-items: center; }
 .hr-item.sel { border-color: #0093e9; background: #f3f9fe; }
 .hr-item code { background: none; color: #62697a; }

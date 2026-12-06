@@ -2796,10 +2796,7 @@
         var placed = S.hr.employees.filter(function (e) { return e.dept_id; }), sal = has('hr_salary');
         if (!S.hrSel || !hrDept(S.hrSel)) S.hrSel = hrRoot().id;
         var k = function (n, l) { return '<a class="hr-mini-stat" href="#hrorg"><span class="num">' + n + '</span> <span class="lbl">' + l + '</span></a>'; };
-        var html = '<div class="page-head"><h3><i class="fa fa-sitemap"></i> الهيكل التنظيمي</h3><div class="page-actions">' +
-            (has('hr_hire') && canView('hrhire') ? '<a class="btn btn-success btn-action" href="#hrhire"><i class="fa fa-user-plus"></i> تعيين موظف</a> ' : '') +
-            (has('hr_position') && canView('hrpositions') ? '<a class="btn btn-primary btn-action" href="#hrpositions"><i class="fa fa-plus-square-o"></i> إضافة وظيفة</a> ' : '') +
-            '</div></div>' +
+        var html = '<div class="page-head"><h3><i class="fa fa-sitemap"></i> الهيكل التنظيمي</h3></div>' +
             '<div class="box org-box"><div class="org-bar">' +
             '<span class="ob-cur">' + (S.hrSel === hrRoot().id ? '<span class="ob-chip all"><i class="fa fa-users"></i> معروض: ' + (hrIsOrg(hrRoot()) ? 'كل موظفي المؤسسة' : esc(hrRoot().name)) + '</span>'
                 : '<span class="ob-chip"><i class="fa fa-filter"></i> معروض: ' + esc(hrDept(S.hrSel).name) + ' وما تحتها</span> <button type="button" class="btn btn-default btn-xs btn-action" data-hr-dept="' + hrRoot().id + '"><i class="fa fa-times"></i> عرض الكل</button>') + '</span></div>' +
@@ -2813,9 +2810,11 @@
         var rows = ids.map(function (id) {
             var list = src.filter(function (e) { return e.dept_id === id; });
             if (!list.length) return '';
-            return (id !== d.id ? '<tr class="hr-sub"><td colspan="' + cols + '">' + esc(hrDept(id).name) + '</td></tr>' : '') + list.map(function (e) {
+            var dd = hrDept(id), dc = hrColor(dd), cs = hrColorStyle(dc), cc = dc ? ' hr-colored' : '';
+            // عنوان الإدارة بنفس لون الشجرة (إلا موظفي المؤسسة مباشرة لما تكون هي المعروضة)
+            return (id !== d.id || dd.parent_id ? '<tr class="hr-sub' + cc + '"' + cs + '><td colspan="' + cols + '"><i class="fa fa-building-o"></i> ' + esc(dd.name) + ' <small>(' + list.length + ')</small></td></tr>' : '') + list.map(function (e) {
                 var dm = hrDirect(e);
-                return '<tr class="' + (+e.active ? (+e.is_manager ? 'hr-mgr' : '') : 'row-returned') + '"><td><a href="#" data-hr-emp="' + e.id + '"><b>' + esc(e.name) + '</b></a>' + (+e.is_manager ? ' <small class="info-label">(مدير)</small>' : '') + '</td><td>' + esc(e.title || '-') + '</td><td>' + (dm ? esc(dm.name) : '-') + '</td>' +
+                return '<tr class="' + (+e.active ? (+e.is_manager ? 'hr-mgr' : '') : 'row-returned') + cc + '"' + cs + '><td><a href="#" data-hr-emp="' + e.id + '"><b>' + esc(e.name) + '</b></a>' + (+e.is_manager ? ' <small class="info-label">(مدير)</small>' : '') + '</td><td>' + esc(e.title || '-') + '</td><td>' + (dm ? esc(dm.name) : '-') + '</td>' +
                     (sal ? '<td>' + money(e.salary) + '</td><td><b>' + hrNum(e.social + e.health) + '</b><br><small class="info-label">اجتماعي ' + hrNum(e.social) + (e.social_custom ? '*' : '') + ' · صحي ' + hrNum(e.health) + (e.health_custom ? '*' : '') + '</small></td>' +
                         '<td><b>' + hrNum(e.total) + '</b> ج.م</td>' : '') +
                     '<td>' + dt(e.hire_date || '') + '</td><td>' + contractPill(e.contract) + '</td><td>' + hrPill(+e.active ? e.hr_status : (e.hr_status === 'ترك العمل' ? 'ترك العمل' : 'موقوف')) +
@@ -2828,7 +2827,8 @@
         html += '<div class="box box-table"><div class="table-toolbar"><span class="records"><b>' + esc(hrIsOrg(d) ? 'كل موظفي المؤسسة' : d.name) + '</b> — ' + people.length + ' موظف ' +
             '<span class="btn-group hr-show">' + showBtn('active', 'نشط', 'success') + showBtn('inactive', 'غير نشط', 'danger') + showBtn('all', 'الكل', 'primary') + '</span></span><span class="toolbar-extra">' +
             (has('hr_export') ? '<button type="button" class="btn btn-success btn-sm btn-action" data-hr-export="1"><i class="fa fa-file-excel-o"></i> Excel</button> ' : '') +
-            (has('hr_hire') ? '<a class="btn btn-success btn-sm btn-action" href="#hrhire" data-hr-hire-dept="' + d.id + '"><i class="fa fa-user-plus"></i> ' + (hrIsOrg(d) ? 'تعيين موظف' : 'تعيين في هذه الإدارة') + '</a>' : '') + '</span></div>' +
+            (has('hr_hire') && canView('hrhire') ? '<a class="btn btn-success btn-sm btn-action" href="#hrhire" data-hr-hire-dept="' + d.id + '"><i class="fa fa-user-plus"></i> ' + (hrIsOrg(d) ? 'تعيين موظف' : 'تعيين في هذه الإدارة') + '</a> ' : '') +
+            (has('hr_position') && canView('hrpositions') ? '<a class="btn btn-primary btn-sm btn-action" href="#hrpositions"><i class="fa fa-plus-square-o"></i> إضافة وظيفة</a>' : '') + '</span></div>' +
             '<div class="table-scroll"><table class="table table-bordered data-table"><thead><tr><th>الموظف</th><th>المسمى الوظيفي</th><th>المدير المباشر</th>' + (sal ? '<th>المرتب</th><th>التأمينات</th><th>التكلفة الشهرية</th>' : '') +
             '<th>تاريخ التعيين</th><th>العقد</th><th>الحالة</th><th>العهدة</th></tr></thead><tbody>' + (rows || '<tr><td colspan="' + cols + '" class="empty">' + (show === 'inactive' ? 'لا يوجد موظفون غير نشطين في هذه الإدارة' : 'لا يوجد موظفون في هذه الإدارة بعد') + '</td></tr>') + '</tbody>' +
             (sal && people.length && show === 'active' ? '<tfoot><tr><th colspan="3">الإجمالي</th><th>' + hrNum(t.salary) + '</th><th>' + hrNum(t.social + t.health) + '</th><th>' + hrNum(t.total) + ' ج.م</th><th colspan="4"></th></tr></tfoot>' : '') + '</table></div>' +
