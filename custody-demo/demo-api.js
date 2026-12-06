@@ -747,12 +747,21 @@
 
     A['items.list'] = itemRows;
     A['items.get'] = function (p) {
+        // نفس items.get في api.php: نطاق الرؤية حسب المكان الذي فُتح منه الأصل
         var i = byId('items', p.id); if (!i) fail('الصنف غير موجود', 404);
-        if (teamEmployeeIds()) { var hr = itemRows({}).filter(function (r) { return r.id === i.id; })[0]; if (!hr) fail('ليست لديك صلاحية لهذا الإجراء', 403); }
+        var hc = DB.custody.filter(function (c) { return c.item_id === i.id && (!c.in_handover_id || pendingReturn(c)); }).pop(), holder = hc ? hc.employee_id : 0;
+        var full = ASSETS_READ.some(hrCan), scope, u = sessUser();
+        if (full) scope = teamEmployeeIds();
+        else {
+            scope = hrCan('pg_hrorg') ? teamEmployeeIds('hr') : (u.employee_id ? [u.employee_id] : []);
+            if (scope !== null && scope.indexOf(holder) < 0) scope = maintItemScope(+p.maint, i.id);
+        }
+        if ((!full && !holder) || (scope !== null && (!holder || scope.indexOf(holder) < 0))) fail('ليست لديك صلاحية لهذا الإجراء', 403);
         return {
+            can_docs: full,
             item: $.extend(decorate(i), lifeInfo(i)),
             linked_by: (function () { var d = DB.items.filter(function (x) { return x.linked_sim_id === i.id; })[0]; return d ? { id: d.id, code: d.code, name: d.name, type: d.type } : null; })(),
-            history: DB.custody.filter(function (c) { return c.item_id === i.id; }).reverse().map(function (c) {
+            history: DB.custody.filter(function (c) { return c.item_id === i.id && (full || scope === null || scope.indexOf(c.employee_id) >= 0); }).reverse().map(function (c) {
                 var e = byId('employees', c.employee_id);
                 return $.extend({}, c, { employee_name: e.name, department: e.department, out_doc_no: byId('handovers', c.out_handover_id).doc_no, in_doc_no: c.in_handover_id ? byId('handovers', c.in_handover_id).doc_no : null });
             })
@@ -1796,6 +1805,13 @@
         return ids;
     }
     function prCanSee(r) { var ids = prScopeIds(), me = sessUser().id; return ids === null || r.user_id === me || r.assigned_to === me || (r.employee_id && ids.indexOf(r.employee_id) >= 0); }
+    // نفس maint_item_scope في portal.php
+    function maintItemScope(mid, itemId) {
+        if (!mid || !hrCan('pg_purchases')) return [];
+        var m = DB.maint.filter(function (x) { return x.id === mid && x.item_id === itemId; })[0]; if (!m) return [];
+        var ids = prScopeIds(), me = sessUser().id;
+        return ids === null || ids.indexOf(m.employee_id) >= 0 || m.assigned_to === me || m.requested_by === me ? [m.employee_id] : [];
+    }
     function prAfterManager() { return 'committee'; }
     function prRow(r) {
         var e = r.employee_id ? byId('employees', r.employee_id) : null, u = sessUser(), me = u.employee_id, m = r.maint_id ? byId('maint', r.maint_id) : null, it = m ? byId('items', m.item_id) : null;
@@ -1903,7 +1919,7 @@
     var PUBLIC = { 'auth.me': 1, 'auth.session': 1, 'auth.login': 1, 'auth.logout': 1, 'auth.stop_impersonation': 1 };
     // الصلاحية المطلوبة لكل إجراء (اللي مش موجود هنا = الدخول على نظام الأصول)
     // الصلاحية المطلوبة لكل إجراء (نفس need() في api.php). مصفوفة = أي واحدة منهم، 'login' = أي حد داخل
-    var NEED = { 'lookups': ASSETS_READ, 'items.list': ASSETS_READ, 'items.get': ASSETS_READ, 'items.status_counts': ASSETS_READ, 'employees.get': ASSETS_READ, 'handovers.get': ASSETS_READ,
+    var NEED = { 'lookups': ASSETS_READ, 'items.list': ASSETS_READ, 'items.get': 'login', 'items.status_counts': ASSETS_READ, 'employees.get': ASSETS_READ, 'handovers.get': ASSETS_READ,
         'items.ref_options': ASSETS_READ, 'custody.list': ASSETS_READ, 'handovers.list': ASSETS_READ, 'employees.list': ASSETS_READ.concat(['pg_hrorg']), 'dashboard': 'pg_dashboard',
         'sync.version': 'login', 'auth.change_password': 'login', 'auth.impersonate': 'user_impersonate', 'export': 'login', 'items.save': ['item_add', 'item_edit'],
         'items.restore': 'item_restore', 'items.set_status': 'item_status', 'items.delete': 'item_delete',

@@ -703,3 +703,12 @@ tr.hr-colored:not(.hr-sub) > td:first-child { box-shadow: inset -4px 0 0 var(--d
 .req-tab-badge { background: #f96a74; margin-right: 4px; }
 .fl-people .rs-row select { flex: 1; }
 .you-act { color: #e67e22; font-weight: 700; }
+
+/* الأصل قابل للضغط من أي مكان: يفتح نافذة تفاصيله */
+a.item-link { color: inherit; text-decoration: none; cursor: pointer; }
+a.item-link:hover, a.item-link:focus { color: var(--vs-primary, #2f6fb0); text-decoration: underline; }
+a.item-link:hover small, a.item-link:hover code { color: inherit; }
+a.item-chip.item-link:hover { text-decoration: none; border-color: currentColor; }
+/* عمود العقد: تاريخ الانتهاء والمتبقي معًا */
+.ct-cell { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; line-height: 1.3; }
+.ct-cell .ct-end { font-size: 12px; white-space: nowrap; }

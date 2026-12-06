@@ -1167,26 +1167,41 @@ function handle($action)
             return items_query();
 
         case 'items.get':
-            need_view_team();
+            // تفاصيل الأصل تُفتح من أي مكان يظهر فيه، بحدود ما يراه المستخدم:
+            // - نظام الأصول: كل الأصول (أو أصول فريقه للمدير)
+            // - غير ذلك: الأصل الذي في عهدة موظف ضمن نطاقه في الـ HR، أو في عهدته هو، أو جهاز طلب صيانة يراه في «الطلبات»
+            need('login');
             $id = in_int('id');
             $item = q_one('SELECT * FROM items WHERE id = ?', [$id]);
             if (!$item) {
                 fail('الصنف غير موجود', 404);
             }
-            // المدير: الأصل اللي مع حد من فريقه بس
-            if (($team = team_employee_ids()) !== null) {
-                $holder = q_val('SELECT c.employee_id FROM custody c JOIN items it ON it.id = c.item_id WHERE c.item_id = ? AND (c.in_handover_id IS NULL OR ' . pending_return_sql('c', 'it') . ') ORDER BY c.id DESC LIMIT 1', [$id]);
-                if (!$holder || !in_array((int)$holder, $team, true)) {
-                    fail('ليست لديك صلاحية لهذا الإجراء', 403);
+            $holder = (int)q_val('SELECT c.employee_id FROM custody c JOIN items it ON it.id = c.item_id WHERE c.item_id = ? AND (c.in_handover_id IS NULL OR ' . pending_return_sql('c', 'it') . ') ORDER BY c.id DESC LIMIT 1', [$id]);
+            $full = can_any(ASSETS_READ);
+            if ($full) {
+                $scope = team_employee_ids();
+            } else {
+                $me = current_user();
+                $scope = can('pg_hrorg') ? team_employee_ids('hr') : ($me['employee_id'] ? [(int)$me['employee_id']] : []);
+                if ($scope !== null && !in_array($holder, $scope, true)) {
+                    $scope = maint_item_scope(in_int('maint'), $id);
                 }
+            }
+            // صنف بلا عهدة (المخزن) لا يظهر إلا في نظام الأصول
+            if ((!$full && !$holder) || ($scope !== null && (!$holder || !in_array($holder, $scope, true)))) {
+                fail('ليست لديك صلاحية لهذا الإجراء', 403);
             }
             return [
                 'item' => array_merge(decorate_item($item), life_info($item)),
                 // للشريحة: الجهاز المرتبطة به
                 'linked_by' => q_one('SELECT id, code, name, type FROM items WHERE linked_sim_id = ?', [$id]),
-                'history' => q_all('SELECT c.*, e.name AS employee_name, e.department, ho.doc_no AS out_doc_no, hi.doc_no AS in_doc_no
+                // سجل التداول: الموظفون الذين في نطاقه فقط، وفتح السندات لنظام الأصول
+                'history' => array_values(array_filter(q_all('SELECT c.*, e.name AS employee_name, e.department, ho.doc_no AS out_doc_no, hi.doc_no AS in_doc_no
                     FROM custody c JOIN employees e ON e.id = c.employee_id JOIN handovers ho ON ho.id = c.out_handover_id
-                    LEFT JOIN handovers hi ON hi.id = c.in_handover_id WHERE c.item_id = ? ORDER BY c.id DESC', [$id]),
+                    LEFT JOIN handovers hi ON hi.id = c.in_handover_id WHERE c.item_id = ? ORDER BY c.id DESC', [$id]), function ($c) use ($scope, $full) {
+                    return $full || $scope === null || in_array((int)$c['employee_id'], $scope, true);
+                })),
+                'can_docs' => $full,
             ];
 
         case 'items.save':

@@ -209,6 +209,23 @@ function maint_update()
     return ['ok' => true];
 }
 
+// جهاز طلب صيانة يراه المستخدم في «الطلبات» (نفس نطاق maint_review_list، أو صاحب الطلب أو منفّذه):
+// يرجع [الموظف صاحب العهدة] لفتح تفاصيل الجهاز من الطلب، أو [] لو مش ظاهر له
+function maint_item_scope($maintId, $itemId)
+{
+    if (!$maintId || !can('pg_purchases')) {
+        return [];
+    }
+    $m = q_one('SELECT employee_id, assigned_to, requested_by FROM maintenance_requests WHERE id = ? AND item_id = ?', [$maintId, $itemId]);
+    if (!$m) {
+        return [];
+    }
+    $me = (int)current_user()['id'];
+    $ids = pr_scope_ids();
+    $ok = $ids === null || in_array((int)$m['employee_id'], $ids, true) || (int)$m['assigned_to'] === $me || (int)$m['requested_by'] === $me;
+    return $ok ? [(int)$m['employee_id']] : [];
+}
+
 // «مراجعة طلبات الفريق» في تبويب الصيانة: المدير طلبات اللي تحته، واللجنة (ومشاهدة كل الطلبات) الكل، والمنفّذ اللي اتسندت له
 function maint_review_list()
 {

@@ -244,7 +244,7 @@
 
     function modal(title, body, footer, size) {
         var $m = $('#modal');
-        $m.removeData('handover hfp');
+        $m.removeData('handover hfp reopen');
         $m.find('.select2-hidden-accessible').select2('destroy');
         var bs = $m.data('bs.modal');
         if (bs) { bs.options.backdrop = true; bs.options.keyboard = true; }
@@ -1111,7 +1111,7 @@
             '</div><div><span class="info-label">التاريخ:</span> ' + dt(h.doc_date) + '</div><div><span class="info-label">بواسطة:</span> ' + esc(h.created_by_name || '') + '</div></div>' +
             '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>#</th>' + typeTh() + '<th>كود الأصل</th><th>الصنف</th><th>' + keyLabel('') + '</th><th>المواصفات والملحقات</th><th>الحالة</th><th>ملاحظات</th></tr></thead><tbody>' +
             h.items.map(function (it, n) {
-                return '<tr><td>' + (n + 1) + '</td>' + typeTd(it) + '<td>' + esc(it.code) + '</td><td>' + esc(it.name) + '</td><td dir="ltr">' + esc(it.serial_no || '-') + '</td><td class="details-cell">' + itemDetails(it) + '</td><td>' + esc(out ? it.condition_out : it.condition_in) +
+                return '<tr><td>' + (n + 1) + '</td>' + typeTd(it) + '<td>' + itemLink(it.item_id, esc(it.code)) + '</td><td>' + itemLink(it.item_id, esc(it.name)) + '</td><td dir="ltr">' + esc(it.serial_no || '-') + '</td><td class="details-cell">' + itemDetails(it) + '</td><td>' + esc(out ? it.condition_out : it.condition_in) +
                     '</td><td>' + esc((out ? it.notes_out : it.notes_in) || '') + '</td></tr>';
             }).join('') + '</tbody></table></div>' +
             (h.notes ? '<p><span class="info-label">ملاحظات:</span> ' + esc(h.notes) + '</p>' : '');
@@ -1129,6 +1129,7 @@
         var footer = '<button class="btn btn-default btn-action" data-act="print-h" data-id="' + h.id + '" title="النموذج الأصلي للطباعة والتوقيع، وليس النسخة الموقّعة"><i class="fa fa-print"></i> طباعة نموذج الإقرار</button>' +
             '<button class="btn btn-default btn-action" data-dismiss="modal">إغلاق</button>';
         var $m = modal('<i class="fa fa-file-text-o"></i> ' + (out ? 'سند تسليم عهدة' : 'سند مرتجع عهدة') + ' ' + esc(h.doc_no), body, footer, 'modal-lg');
+        $m.data('reopen', function () { showHandover(h.id); });
         // علشان التحديث التلقائي يعرف إن تفاصيل السند ده مفتوحة
         $m.data('handover', h.id).data('hfp', handoverPrint(h));
     }
@@ -1510,8 +1511,13 @@
         return fToggle('life', 'العمر الافتراضي', [['', 'الكل', 'all'], ['alert', 'قارب على الانتهاء أو خارجه', 'off'], ['soon', 'قارب على الانتهاء', 'on'], ['expired', 'انتهى', 'off'], ['none', 'بدون عمر محدد', 'all']], '');
     }
 
-    function itemCard(id) {
-        api('items.get', { id: id }, 'GET').then(function (d) {
+    // اسم/كود الأصل قابل للضغط من أي مكان يظهر فيه: يفتح نافذة تفاصيل الأصل (mreq = رقم طلب الصيانة إن فُتح من طلب)
+    function itemLink(id, html, mreq) {
+        return id ? '<a href="#" class="item-link" data-act="item" data-id="' + (+id) + '"' + (mreq ? ' data-mreq="' + (+mreq) + '"' : '') + ' title="تفاصيل الأصل">' + html + '</a>' : html;
+    }
+    function itemCard(id, opt) {
+        opt = opt || {};
+        api('items.get', $.extend({ id: id }, opt.mreq ? { maint: opt.mreq } : {}), 'GET').then(function (d) {
             var i = d.item;
             var spec = typeDef(i.type).fields.map(function (f) {
                 var v = specCell(i, f.key);
@@ -1524,16 +1530,22 @@
                     ['ينتهي في', '<bdi>' + esc(i.life_end) + '</bdi>']]
                     .map(function (x) { return '<span><span class="info-label">' + x[0] + ':</span> ' + (x[0] === 'العمر الافتراضي' ? esc(x[1]) : x[1]) + '</span>'; }).join('') +
                 '</div>' + lifeCell(i) + '</div>' : '';
+            // فتح السند لمن لديه نظام الأصول فقط، وغيره يرى رقم السند نصًا
+            var doc = function (hid, no) { return d.can_docs ? '<a href="#" data-act="handover" data-id="' + hid + '">' + esc(no) + '</a>' : esc(no || '-'); };
             var linked = d.linked_by ? '<p><span class="info-label"><i class="fa ' + typeDef(d.linked_by.type).icon + '"></i> مرتبطة بالجهاز:</span> <a href="#" data-act="item" data-id="' + d.linked_by.id + '">' +
                 esc(d.linked_by.code + ' — ' + d.linked_by.name) + '</a></p>' : '';
             var body = '<div class="emp-info">' + typeBadge(i) + ' ' + info + ' ' + statusLabel(i.status) + '</div><div class="emp-info spec-info">' + spec + '</div>' + linked + life + (i.notes ? '<p><span class="info-label">ملاحظات:</span> ' + esc(i.notes) + '</p>' : '') +
                 '<div class="vs-group-label">سجل التداول</div><div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>الموظف</th><th>القسم</th><th>تاريخ التسليم</th><th>الحالة</th><th>سند التسليم</th><th>تاريخ المرتجع</th><th>الحالة</th><th>سند المرتجع</th></tr></thead><tbody>' +
                 (d.history.length ? d.history.map(function (c) {
                     return '<tr><td>' + esc(c.employee_name) + '</td><td>' + esc(c.department || '-') + '</td><td>' + esc(c.assigned_at) + '</td><td>' + esc(c.condition_out || '') +
-                        '</td><td><a href="#" data-act="handover" data-id="' + c.out_handover_id + '">' + esc(c.out_doc_no) + '</a></td><td>' + esc(c.returned_at || '-') + '</td><td>' + esc(c.condition_in || '-') +
-                        '</td><td>' + (c.in_handover_id ? '<a href="#" data-act="handover" data-id="' + c.in_handover_id + '">' + esc(c.in_doc_no) + '</a>' : '-') + '</td></tr>';
+                        '</td><td>' + doc(c.out_handover_id, c.out_doc_no) + '</td><td>' + esc(c.returned_at || '-') + '</td><td>' + esc(c.condition_in || '-') +
+                        '</td><td>' + (c.in_handover_id ? doc(c.in_handover_id, c.in_doc_no) : '-') + '</td></tr>';
                 }).join('') : '<tr><td colspan="8" class="empty">لم يُسلَّم هذا الصنف لأي موظف بعد</td></tr>') + '</tbody></table></div>';
-            modal('<i class="fa fa-cube"></i> ' + esc(i.code + ' — ' + i.name), body, undefined, 'modal-lg');
+            var back = opt.back;
+            var $m = modal('<i class="fa fa-cube"></i> ' + esc(i.code + ' — ' + i.name), body,
+                (back ? '<button class="btn btn-default btn-action" id="itemBack"><i class="fa fa-arrow-right"></i> رجوع</button>' : '') + '<button class="btn btn-default btn-action" data-dismiss="modal">إغلاق</button>', 'modal-lg');
+            $m.data('reopen', function () { itemCard(id, opt); });
+            if (back) $m.find('#itemBack').one('click', back);
         });
     }
 
@@ -2029,7 +2041,7 @@
                     var v = specCell(it, f.key);
                     return v === '-' ? '' : '<div><span class="info-label">' + esc(f.label) + ':</span> ' + v + '</div>';
                 }).join('') : '';
-                return '<div class="my-item"><div class="my-item-head">' + typeBadge(it) + ' <b>' + esc(it.item_name) + '</b> ' + statusLabel(it.item_status) + '<span class="my-code" dir="ltr">' + esc(it.code) + '</span></div>' +
+                return '<div class="my-item"><div class="my-item-head">' + typeBadge(it) + ' ' + itemLink(it.item_id, '<b>' + esc(it.item_name) + '</b>') + ' ' + statusLabel(it.item_status) + '<span class="my-code" dir="ltr">' + esc(it.code) + '</span></div>' +
                     '<div class="my-item-body"><div><span class="info-label">' + esc(keyLabel(it.type)) + ':</span> <span dir="ltr">' + esc(it.serial_no || '-') + '</span></div>' + spec +
                     (it.accessories_text ? '<div><span class="info-label">الملحقات التي استلمتها:</span> ' + esc(it.accessories_text) + '</div>' : '') +
                     '<div><span class="info-label">تاريخ الاستلام:</span> ' + dt(it.assigned_at) + ' · <span class="info-label">السند:</span> <span dir="ltr">' + esc(it.out_doc_no) + '</span></div>' +
@@ -2041,7 +2053,7 @@
             html += '<div class="vs-chart-card my-requests"><div class="vs-group-label"><i class="fa fa-wrench"></i> طلبات الصيانة الخاصة بي</div>' +
                 (d.requests.length ? '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>تاريخ الطلب</th><th>الصنف</th><th>المشكلة</th><th>رد الـ IT</th><th>مدة الصيانة المتوقعة</th><th>الحالة</th></tr></thead><tbody>' +
                     d.requests.map(function (r) {
-                        return '<tr><td class="nowrap">' + maintDateCell(r) + '</td><td>' + esc(r.item_name) + '<br><small class="info-label" dir="ltr">' + esc(r.code) + '</small></td><td class="details-cell">' + (r.category ? '<span class="label label-default cat-label">' + esc(r.category) + '</span><br>' : '') + esc(r.problem) +
+                        return '<tr><td class="nowrap">' + maintDateCell(r) + '</td><td>' + itemLink(r.item_id, esc(r.item_name) + '<br><small class="info-label" dir="ltr">' + esc(r.code) + '</small>', r.id) + '</td><td class="details-cell">' + (r.category ? '<span class="label label-default cat-label">' + esc(r.category) + '</span><br>' : '') + esc(r.problem) +
                             '</td><td class="details-cell">' + maintReplyCell(r) + '</td><td class="nowrap">' + maintPlanCell(r) + '</td><td>' + maintLabel(r.status, r.status_label) + '</td></tr>';
                     }).join('') + '</tbody></table></div>' : '<div class="info-label">لا توجد طلبات صيانة.</div>') + '</div>';
             var $c = $('#content').off().html(html);
@@ -2082,7 +2094,7 @@
                 else if (r.status === 'in_progress') acts = '<button class="btn btn-success btn-xs" data-mop="finish" data-id="' + r.id + '"><i class="fa fa-check-circle"></i> تم إنهاء الصيانة</button> <button class="btn btn-default btn-xs" data-mop="diagnose" data-id="' + r.id + '"><i class="fa fa-pencil"></i> تعديل الرد والمدة</button>';
                 return '<tr class="' + (r.status === 'new' ? 'row-maint' : r.late ? 'row-late' : '') + '"><td>' + r.id + '</td><td class="nowrap">' + maintDateCell(r, true) + '</td>' +
                     '<td>' + esc(r.employee_name) + '<br><small class="info-label">' + esc(r.department || '') + '</small></td>' +
-                    '<td>' + esc(r.code) + '<br><small>' + esc(r.item_name) + '</small><br><small class="info-label" dir="ltr">' + esc(r.serial_no || '') + '</small></td>' +
+                    '<td>' + itemLink(r.item_id, esc(r.code) + '<br><small>' + esc(r.item_name) + '</small>', r.id) + '<br><small class="info-label" dir="ltr">' + esc(r.serial_no || '') + '</small></td>' +
                     '<td class="details-cell">' + (r.category ? '<span class="label label-default cat-label">' + esc(r.category) + '</span><br>' : '') + esc(r.problem) + '</td>' +
                     '<td class="details-cell">' + maintReplyCell(r) + '</td>' +
                     '<td class="nowrap">' + maintPlanCell(r) + '</td>' +
@@ -2423,7 +2435,7 @@
         var hot = withAct && (r.can_approve || r.can_decide || (r.can_execute && +r.assigned_to === +S.user.id));
         return '<tr class="' + (hot ? 'row-maint' : '') + '"><td class="nowrap">' + maintDateCell(r) + '</td>' +
             (withEmp ? '<td>' + esc(r.employee_name) + '<br><small class="info-label">' + esc(r.department || '') + '</small></td>' : '') +
-            '<td>' + esc(r.item_name) + '<br><small class="info-label" dir="ltr">' + esc(r.code) + '</small></td>' +
+            '<td>' + itemLink(r.item_id, esc(r.item_name) + '<br><small class="info-label" dir="ltr">' + esc(r.code) + '</small>', r.id) + '</td>' +
             '<td class="details-cell">' + (r.category ? '<span class="label label-default cat-label">' + esc(r.category) + '</span><br>' : '') + esc(r.problem) + '</td>' +
             '<td class="details-cell">' + maintReplyCell(r) + (r.committee_note ? '<br><small class="info-label">اللجنة (' + esc(r.committee_user_name || '') + '): ' + esc(r.committee_note) + '</small>' : '') + '</td>' +
             '<td class="nowrap">' + maintPlanCell(r) + '</td><td>' + maintLabel(r.status, r.status_label) + '<br>' + mrTrail(r) + '</td>' +
@@ -2696,7 +2708,7 @@
     function hrChip(i) {
         // الصنف وحالته مكتوبة بين قوسين (من غير ألوان)
         var st = +i.pending_return ? 'مرتجع جاري التوقيع' : i.status;
-        return '<span class="item-chip" title="' + esc(i.name) + '"><code dir="ltr">' + esc(i.code) + '</code>' + esc(String(i.name).split(' ').slice(0, 2).join(' ')) + ' <small class="chip-st">(' + esc(st) + ')</small></span>';
+        return '<a href="#" class="item-chip item-link" data-act="item" data-id="' + (+i.item_id) + '" title="' + esc(i.name) + ' — تفاصيل الأصل"><code dir="ltr">' + esc(i.code) + '</code>' + esc(String(i.name).split(' ').slice(0, 2).join(' ')) + ' <small class="chip-st">(' + esc(st) + ')</small></a>';
     }
     function hrDeptOptions(selected, placeholder, exclude) {
         var out = placeholder !== undefined ? '<option value="">' + esc(placeholder) + '</option>' : '', list = S.hr ? S.hr.depts : (S.lookups.dept_tree || []);
@@ -2846,17 +2858,18 @@
         var note = +i.pending_return ? 'مرتجع، سيصبح «' + esc(i.return_status) + '» بعد رفع إقرار المرتجع' + link(i.in_handover_id, 'فتح سند المرتجع')
             : i.status === ST.sign ? 'بانتظار رفع إقرار الاستلام الموقّع' + link(i.out_handover_id, 'فتح سند التسليم')
             : i.status === ST.maint ? 'مع الـ IT في الصيانة' : link(i.out_handover_id, 'سند التسليم');
-        return '<div class="hr-item"><div>' + typeBadge(i) + ' <b>' + esc(i.name) + '</b> <code dir="ltr">' + esc(i.code) + '</code></div><div>' + statusLabel(i.status) + ' <small class="info-label">' + note + '</small></div></div>';
+        return '<div class="hr-item"><div>' + typeBadge(i) + ' ' + itemLink(i.item_id, '<b>' + esc(i.name) + '</b> <code dir="ltr">' + esc(i.code) + '</code>') + '</div><div>' + statusLabel(i.status) + ' <small class="info-label">' + note + '</small></div></div>';
     }
     // ---------- بروفايل الموظف: البيانات، العقود، الأوراق، العهدة، السجل
     function hrFileUrl(kind, id) { return 'api.php?action=hr.file&kind=' + kind + '&id=' + id; }
+    // العقد: تاريخ الانتهاء دائمًا، وتحته المتبقي (أو منذ متى انتهى) بلون حسب القرب
     function contractPill(c) {
         if (!c || c.state === 'none') return '<span class="label label-default">لا يوجد عقد</span>';
         if (c.state === 'open') return '<span class="label label-info">غير محدد المدة</span>';
-        var d = Math.abs(+c.days_left), days = d === 1 ? 'يوم' : d === 2 ? 'يومين' : d + (d <= 10 ? ' أيام' : ' يوم');
-        if (c.state === 'expired') return '<span class="label label-danger"><i class="fa fa-exclamation-circle"></i> انتهى منذ ' + days + '</span>';
-        if (c.state === 'soon') return '<span class="label label-warning"><i class="fa fa-clock-o"></i> باقي ' + days + '</span>';
-        return '<span class="label label-success">حتى <bdi>' + esc(c.end_date) + '</bdi></span>';
+        var d = Math.abs(+c.days_left), left = d < 60 ? (d === 1 ? 'يوم' : d === 2 ? 'يومين' : d + (d <= 10 ? ' أيام' : ' يوم')) : lifeText(Math.floor(d / 30.44));
+        var cls = c.state === 'expired' ? 'danger' : c.state === 'soon' ? 'warning' : 'success';
+        var rest = c.state === 'expired' ? '<i class="fa fa-exclamation-circle"></i> انتهى منذ ' + left : (+c.days_left === 0 ? 'ينتهي اليوم' : 'المتبقي ' + left);
+        return '<span class="ct-cell"><span class="ct-end">' + (c.state === 'expired' ? 'انتهى في' : 'ينتهي في') + ' <bdi>' + esc(c.end_date) + '</bdi></span><span class="label label-' + cls + '">' + rest + '</span></span>';
     }
     function tenureText(t) { if (!t) return '-'; var m = t.years * 12 + t.months; return m ? lifeText(m) : (t.days ? t.days + ' يوم' : 'من اليوم'); }
     function monthsBetween(a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 864e5 / 30.44); }
@@ -2922,7 +2935,6 @@
             (has('hr_leave') && e.dept_id && e.hr_status === 'نشط' ? '<a class="btn btn-warning btn-action" href="#hrleave" data-hr-leave-emp="' + e.id + '"><i class="fa fa-user-times"></i> إنهاء الخدمة</a> ' : '') +
             (has('hr_place') && !(e.custody_history || []).length ? '<button class="btn btn-danger btn-action" data-act="employee-delete" data-id="' + e.id + '" title="حذف موظف أُضيف بالخطأ"><i class="fa fa-trash"></i></button>' : '') + '</div></div>' +
             '<div class="box profile-head"><div class="ph-main"><div class="ph-avatar">' + esc(e.name.trim().charAt(0)) + '</div><div><h2>' + esc(e.name) + ' ' + hrPill(e.hr_status) + '</h2>' +
-            '<div class="info-label">' + esc(e.title || 'بدون مسمى') + ' — ' + esc(hrDeptName(e.dept_id)) + (e.code ? ' — <span dir="ltr">' + esc(e.code) + '</span>' : '') + '</div>' +
             '<div class="ph-acc">' + (e.account ? '<i class="fa fa-user-circle"></i> حساب الدخول: <b dir="ltr">' + esc(e.account.username) + '</b>' + (+e.account.active ? '' : ' <span class="label label-default">موقوف</span>') : '<i class="fa fa-user-o"></i> <span class="info-label">غير مرتبط بحساب مستخدم</span>') + '</div></div></div>' +
             '<div class="vs-kpi-grid ph-tiles">' + tile(esc(tenureText(e.tenure)), 'مدة الخدمة' + (e.hire_date ? ' (من <bdi>' + esc(e.hire_date) + '</bdi>)' : '')) +
             tile(contractPill(c), 'العقد الحالي' + (c.start_date ? ' (من <bdi>' + esc(c.start_date) + '</bdi>)' : '')) +
@@ -3010,7 +3022,7 @@
             hist.map(function (h) {
                 var st = +h.pending_return ? '<span class="label label-warning">مرتجع جاري التوقيع</span>' : h.in_handover_id ? '<span class="label label-default">أُرجع</span>'
                     : h.status === ST.sign ? '<span class="label label-info">جاري توقيع الاستلام</span>' : '<span class="label label-success">في عهدته</span>' + (h.status === ST.maint ? ' <small class="info-label">(في الصيانة)</small>' : '');
-                return '<tr class="' + (h.in_handover_id && !+h.pending_return ? 'row-returned' : '') + '"><td>' + typeBadge(h) + ' ' + esc(h.name) + '</td><td dir="ltr">' + esc(h.code) + '</td><td><bdi>' + esc(h.assigned_at) + '</bdi></td><td>' + doc(h.out_handover_id, h.out_doc_no) + '</td>' +
+                return '<tr class="' + (h.in_handover_id && !+h.pending_return ? 'row-returned' : '') + '"><td>' + typeBadge(h) + ' ' + itemLink(h.item_id, esc(h.name)) + '</td><td dir="ltr">' + itemLink(h.item_id, esc(h.code)) + '</td><td><bdi>' + esc(h.assigned_at) + '</bdi></td><td>' + doc(h.out_handover_id, h.out_doc_no) + '</td>' +
                     '<td>' + (h.returned_at ? '<bdi>' + esc(h.returned_at) + '</bdi>' : '-') + '</td><td>' + doc(h.in_handover_id, h.in_doc_no) + '</td><td>' + st + '</td></tr>';
             }).join('') + '</tbody></table></div>';
     }
@@ -3314,7 +3326,7 @@
             case 'print-emp': openPrint('print.php?emp=' + id); break;
             case 'print-pr': openPrint('print.php?pr=' + id); break;
             case 'employee': employeeCard(id); break;
-            case 'item': itemCard(id); break;
+            case 'item': itemCard(id, { mreq: $t.data('mreq'), back: $t.closest('#modal').data('reopen') }); break;
             case 'item-edit': itemForm(id, $t.data('type')); break;
             case 'employee-edit': employeeForm(id); break;
             case 'user-edit': userForm(id); break;
