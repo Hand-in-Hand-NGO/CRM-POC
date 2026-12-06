@@ -3022,7 +3022,7 @@
         if (open) html += '<div class="vs-group-label">في عهدته حاليًا</div>' + e.items.map(hrItemLine).join('');
         html += '<div class="vs-group-label"><i class="fa fa-history"></i> سجل العهدة (' + hist.length + ')</div>';
         if (!hist.length) return html + '<p class="info-label">لا يوجد سجل عهدة.</p>';
-        return html + '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>الصنف</th><th>كود الأصل</th><th>تاريخ الاستلام</th><th>سند التسليم</th><th>تاريخ الإرجاع</th><th>سند المرتجع</th><th>الحالة</th></tr></thead><tbody>' +
+        return html + '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>الصنف</th><th>كود الأصل</th><th>تاريخ الاستلام</th><th>سند التسليم</th><th>تاريخ الإرجاع</th><th>سند الإرجاع</th><th>الحالة</th></tr></thead><tbody>' +
             hist.map(function (h) {
                 var st = +h.pending_return ? '<span class="label label-warning">مرتجع جاري التوقيع</span>' : h.in_handover_id ? '<span class="label label-default">أُرجع</span>'
                     : h.status === ST.sign ? '<span class="label label-info">جاري توقيع الاستلام</span>' : '<span class="label label-success">في عهدته</span>' + (h.status === ST.maint ? ' <small class="info-label">(في الصيانة)</small>' : '');
