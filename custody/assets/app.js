@@ -752,11 +752,13 @@
                 (has('transfer') ? '<button class="btn btn-primary btn-sm btn-action" data-act="transfer-selected"><i class="fa fa-random"></i> نقل المحدد لموظف آخر</button> ' : '') +
                 (has('excel_export') ? '<button class="btn btn-success btn-sm btn-action" data-export="items"><i class="fa fa-file-excel-o"></i> Excel</button>' : ''),
             head: function (t) {
-                return check + '<th>كود الأصل</th>' + (t ? '<th>الصنف</th>' + typeHeads(t) : '<th>النوع</th><th>الصنف</th><th>' + keyLabel('') + '</th><th>المواصفات والملحقات</th>') +
-                    '<th>القيمة</th><th>العمر الافتراضي</th><th>الحالة الفنية</th><th>الحالة</th><th>سند التسليم</th><th>العهدة</th><th>إجراءات</th>';
+                // العهدة بعد الصنف مباشرة، وبلا عمود «الحالة الفنية» حاليًا
+                return check + '<th>كود الأصل</th>' + (t ? '<th>الصنف</th><th>العهدة</th>' + typeHeads(t) : '<th>النوع</th><th>الصنف</th><th>العهدة</th><th>' + keyLabel('') + '</th><th>المواصفات والملحقات</th>') +
+                    '<th>القيمة</th><th>العمر الافتراضي</th><th>الحالة</th><th>سند التسليم</th><th>إجراءات</th>';
             },
             row: function (i, t) {
                 var held = !!i.holder_id, open = held && !+i.pending_return, lost = i.status === ST.lost, inMaint = i.status === ST.maint;
+                var holder = '<td class="holder-cell">' + holderCell(i.holder_id, i.holder_name, i.holder_department) + '</td>';
                 // عمود الحالة للعرض فقط، وكل تغيير للحالة من «إجراءات»
                 // وتحت الحالة تاريخها (من يوم ما الصنف أخذ حالته الحالية)
                 var st = (held ? custodyStatusCell($.extend({}, i, { item_status: i.status, no_sign_sub: 1 })) : statusLabel(i.status)) +
@@ -765,12 +767,11 @@
  
                     (selectable ? '<td>' + (open ? '<input type="checkbox" class="row-check" value="' + i.custody_id + '" data-emp="' + i.holder_id + '"' + (inMaint ? ' disabled title="الجهاز قيد الصيانة، ولا يمكن إرجاعه أو نقله حتى ينتهي قسم الـ IT"' : '') + '>' : '') + '</td>' : '') +
                     '<td class="key"><a href="#" data-act="item" data-id="' + i.id + '">' + esc(i.code) + '</a></td>' +
-                    (t ? '<td>' + esc(i.name) + '</td>' + typeCells(i, t)
-                        : '<td>' + typeBadge(i) + '</td><td>' + esc(i.name) + '</td><td dir="ltr">' + esc(i.serial_no || '-') + '</td><td class="details-cell">' + itemDetails(i) + '</td>') +
-                    '<td>' + money(i.value) + '</td><td>' + lifeCell(i) + '</td><td>' + esc(i.item_condition) + '</td><td>' + st + '</td>' +
+                    (t ? '<td>' + esc(i.name) + '</td>' + holder + typeCells(i, t)
+                        : '<td>' + typeBadge(i) + '</td><td>' + esc(i.name) + '</td>' + holder + '<td dir="ltr">' + esc(i.serial_no || '-') + '</td><td class="details-cell">' + itemDetails(i) + '</td>') +
+                    '<td>' + money(i.value) + '</td><td>' + lifeCell(i) + '</td><td>' + st + '</td>' +
                     // سند التسليم، وتحته «جاري التوقيع» أو «تم التوقيع» وتاريخ التوقيع
                     '<td class="doc-cell">' + (held ? '<a href="#" data-act="handover" data-id="' + i.out_handover_id + '">' + esc(i.out_doc_no) + '</a><br>' + ackLabel(i.out_ack_at, i.out_paper_on, true) : '-') + '</td>' +
-                    '<td class="holder-cell">' + holderCell(i.holder_id, i.holder_name, i.holder_department) + '</td>' +
                     '<td class="nowrap"><button class="btn btn-default btn-xs" data-act="item" data-id="' + i.id + '"><i class="fa fa-history"></i> السجل</button> ' +
                     // المفقودة: مفيش أي إجراء غير إن مدير النظام يرجعها للمخزن
                     (lost ? (has('item_restore') ? '<button class="btn btn-default btn-xs" data-act="item-restore" data-id="' + i.id + '" data-code="' + esc(i.code) + '"><i class="fa fa-undo"></i> إرجاع للمخزن</button>' : '') :
