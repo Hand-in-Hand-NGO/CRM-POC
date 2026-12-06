@@ -886,7 +886,6 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .org-node.org-top { width: 240px; background: linear-gradient(135deg, #0093e9, #13a8a8); color: #fff; border: 0; text-align: center; align-items: center; }
 .org-node.org-top .dn { font-size: 14px; }
 .org-node.org-top .dn .fa { color: #fff; }
-.org-node.org-top .org-sub { font-size: 11px; opacity: .9; }
 .org-node.org-top.sel { box-shadow: 0 0 0 3px #cfe8fa; }
 .rs-list { max-width: 520px; margin-bottom: 10px; } .rs-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; } .rs-row .rs-in { flex: 1; }
 /* ---------- شكل الشجرة كفلتر ---------- */
@@ -6596,7 +6595,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
     // الشجرة: الإدارة في مربع، وتحتها مديرها في مربع لوحده، وتحت المدير موظفين الإدارة والأقسام اللي تحتها
     function hrNode(d) {
         if (hrIsOrg(d)) return '<button type="button" class="org-node root org-top' + (S.hrSel === d.id ? ' sel' : '') + '" data-hr-dept="' + d.id + '" title="كل موظفي المؤسسة">' +
-            '<span class="dn"><i class="fa fa-university"></i> ' + esc(S.meta.org_name || d.name) + '</span><span class="org-sub">' + (S.hrSel === d.id ? '<i class="fa fa-check-circle"></i> معروض: كل الموظفين' : '<i class="fa fa-filter"></i> اضغط لعرض كل الموظفين') + '</span></button>';
+            '<span class="dn"><i class="fa fa-university"></i> ' + esc(S.meta.org_name || d.name) + '</span></button>';
         var c = hrColor(d);
         var on = S.hrSel === d.id;
         return '<button type="button" class="org-node' + (d.parent_id ? '' : ' root') + (c ? ' colored' : '') + (on ? ' sel' : '') + '" data-hr-dept="' + d.id + '"' + hrColorStyle(c) + ' title="' + (on ? 'معروض في الجدول' : 'اضغط لعرض موظفي ' + esc(d.name)) + '">' +

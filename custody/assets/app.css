@@ -566,7 +566,6 @@ tr.hr-sub > td { background: #eef0f3 !important; font-weight: 700; color: #62697
 .org-node.org-top { width: 240px; background: linear-gradient(135deg, #0093e9, #13a8a8); color: #fff; border: 0; text-align: center; align-items: center; }
 .org-node.org-top .dn { font-size: 14px; }
 .org-node.org-top .dn .fa { color: #fff; }
-.org-node.org-top .org-sub { font-size: 11px; opacity: .9; }
 .org-node.org-top.sel { box-shadow: 0 0 0 3px #cfe8fa; }
 .rs-list { max-width: 520px; margin-bottom: 10px; } .rs-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; } .rs-row .rs-in { flex: 1; }
 /* ---------- شكل الشجرة كفلتر ---------- */
