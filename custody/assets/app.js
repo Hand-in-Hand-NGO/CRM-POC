@@ -3014,12 +3014,10 @@
 
     // العهدة في البروفايل: اللي معاه دلوقتي + تاريخ كل اللي استلمه ورجّعه (التسليم نفسه من سيستم الأصول)
     function profileCustody(e) {
-        var hist = e.custody_history || [], open = e.items.length;
+        var hist = e.custody_history || [];
         var doc = function (hid, no) { return hid ? (has('pg_assets') ? '<a href="#" data-act="handover" data-id="' + hid + '">' + esc(no) + '</a>' : esc(no)) : '-'; };
-        var html = '<div class="alert alert-' + (open ? 'warning' : 'success') + '"><i class="fa fa-' + (open ? 'briefcase' : 'check-circle') + '"></i> ' +
-            (open ? 'في عهدته <b>' + open + '</b> صنف لم يُرجَع بعد. لا يكتمل إخلاء الطرف إلا بعد إرجاع كل العهدة بسند مرتجع ورفع إقراره الموقّع.' : (hist.length ? 'سلّم كل العهدة التي استلمها.' : 'لم يستلم أي عهدة بعد.')) +
-            (e.dept_id && e.hr_status === 'نشط' ? ' <span class="info-label">يتم تسليم العهدة من نظام الأصول.</span>' : '') + '</div>';
-        if (open) html += '<div class="vs-group-label">في عهدته حاليًا</div>' + e.items.map(hrItemLine).join('');
+        // بلا مربع ملخص وبلا قائمة «في عهدته حاليًا»: الجدول يعرض الحالي والسابق
+        var html = '';
         html += '<div class="vs-group-label"><i class="fa fa-history"></i> سجل العهدة (' + hist.length + ')</div>';
         if (!hist.length) return html + '<p class="info-label">لا يوجد سجل عهدة.</p>';
         return html + '<div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>الصنف</th><th>كود الأصل</th><th>تاريخ الاستلام</th><th>سند التسليم</th><th>تاريخ الإرجاع</th><th>سند الإرجاع</th><th>الحالة</th></tr></thead><tbody>' +
