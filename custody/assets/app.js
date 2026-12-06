@@ -1,4 +1,4 @@
-/* الأصول الإلكترونية — واجهة الاستخدام (jQuery + Bootstrap 3) */
+/* HIH ERP — واجهة الاستخدام (jQuery + Bootstrap 3) */
 (function ($) {
     'use strict';
 

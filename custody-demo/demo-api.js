@@ -644,7 +644,7 @@
         var u = sessUser(), imp = u && DB.sess.imp ? byId('users', DB.sess.imp) : null;
         return { user: u ? { id: u.id, username: u.username, name: u.name, role: u.role, perms: userPerms(u), employee_id: u.employee_id || null, must_change: 0 } : null, perms: permsAvailable(), hr_money: HR_MONEY, sections: SECTIONS, maint_statuses: MAINT_STATUSES, basic_perms: BASIC_PERMS, pr_statuses: PR_STATUSES, pr_kinds: PR_KINDS, fin: u ? finMe() : null, fin_lists: finLists(), fin_list_labels: (function () { var o = {}; Object.keys(FIN_LISTS).forEach(function (k) { o[k] = FIN_LISTS[k].label; }); return o; })(),
             impersonator: imp ? { id: imp.id, name: imp.name } : null, csrf: 'demo', session: sessionInfo(),
-            app_name: 'الأصول الإلكترونية', org_name: 'Hand in Hand', statuses: STATUSES, manual_statuses: MANUAL, conditions: CONDITIONS, roles: ROLES, role_desc: ROLE_DESC, today: today(), life_warn_months: LIFE_WARN_MONTHS, types: TYPES, scan_limits: SCAN_LIMITS,
+            app_name: 'HIH ERP', org_name: 'Hand in Hand', statuses: STATUSES, manual_statuses: MANUAL, conditions: CONDITIONS, roles: ROLES, role_desc: ROLE_DESC, today: today(), life_warn_months: LIFE_WARN_MONTHS, types: TYPES, scan_limits: SCAN_LIMITS,
             active_types: Object.keys(activeTypes()), used_types: Object.keys(TYPES).filter(function (t) { return activeTypes()[t] || DB.items.some(function (i) { return i.type === t; }); }) };
     };
     A['auth.session'] = function () {
@@ -2050,7 +2050,7 @@
     var css = function () { return $('#app-css').text(); };
 
     function signPageHtml(h, body) {
-        return '<div class="sign-wrap"><div class="sign-head"><i class="fa fa-briefcase"></i><div><div class="sign-org">Hand in Hand</div><div class="sign-title">الأصول الإلكترونية</div></div></div>' +
+        return '<div class="sign-wrap"><div class="sign-head"><i class="fa fa-briefcase"></i><div><div class="sign-org">Hand in Hand</div><div class="sign-title">HIH ERP</div></div></div>' +
             '<div class="panel panel-primary"><div class="panel-heading"><b>' + (h.type === 'out' ? 'سند تسليم عهدة' : 'سند مرتجع عهدة') + '</b><span class="pull-left">' + h.doc_no + '</span></div><div class="panel-body">' + body + '</div></div></div>';
     }
 
@@ -2207,7 +2207,7 @@
             (h && h.paper_scan_id ? '<div class="alert alert-info no-print paper-note"><i class="fa fa-info-circle"></i> هذا <b>نموذج الإقرار الأصلي</b> كما أنشأه النظام، وبدون توقيع الموظف الورقي. ' +
                 'النسخة الموقّعة ورقيًا (بتاريخ <span class="d">' + h.paper_signed_on + '</span>) محفوظة على السند: افتحها من تفاصيل السند بزر «عرض الإقرار الموقّع».</div>' : '') +
             '<div class="sheet">' +
-            '<div class="sheet-head"><div><div class="sheet-org">Hand in Hand</div><div class="info-label">الأصول الإلكترونية</div></div><h2>' + title + '</h2><div class="sheet-meta">' +
+            '<div class="sheet-head"><div><div class="sheet-org">Hand in Hand</div><div class="info-label">HIH ERP</div></div><h2>' + title + '</h2><div class="sheet-meta">' +
             (h ? '<div><span class="info-label">رقم السند:</span> <b>' + h.doc_no + '</b></div><div><span class="info-label">التاريخ:</span> <span class="d">' + h.doc_date + '</span></div>' : '<div><span class="info-label">تاريخ الطباعة:</span> <span class="d">' + today() + '</span></div>') +
             '</div></div><table class="table table-bordered sheet-info"><tr><td><span class="info-label">اسم الموظف:</span> <b>' + e(emp.name) + '</b></td><td><span class="info-label">الكود:</span> ' + e(emp.code || '-') +
             '</td><td><span class="info-label">الرقم القومي:</span> ' + e(emp.national_id || '-') + '</td></tr><tr><td><span class="info-label">القسم:</span> ' + e(emp.department || '-') + '</td><td colspan="2"><span class="info-label">الوظيفة:</span> ' + e(emp.job_title || '-') + '</td></tr></table>';
