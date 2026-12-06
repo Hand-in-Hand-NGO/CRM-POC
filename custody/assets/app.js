@@ -2349,14 +2349,12 @@
             $c.find('[data-rtb]').each(function () { var n = c[$(this).data('rtb')]; $(this).text(n || '').toggle(!!n); });
         });
     }
+    // ملخص ما ينتظر إجراءً من المستخدم: سطر لكل نوع، رقم واضح ثم الوصف (بدون جملة طويلة)
     function reqTodo($c, cnts, onShow) {
-        var cnt = function (x) { return x === 1 ? 'طلب واحد' : x === 2 ? 'طلبان' : x + (x <= 10 ? ' طلبات' : ' طلبًا'); };
-        var parts = [];
-        if (cnts.ap) parts.push('<b>' + cnt(cnts.ap) + '</b> بانتظار موافقتك كمدير مباشر');
-        if (cnts.de) parts.push('<b>' + cnt(cnts.de) + '</b> بانتظار قرارك في اللجنة');
-        if (cnts.ex) parts.push('<b>' + cnt(cnts.ex) + '</b> مُسند إليك للتنفيذ (زر «تم التنفيذ»)');
-        $c.find('.pr-todo').html(parts.length ? '<div class="alert alert-warning pr-todo-bar"><i class="fa fa-bell"></i> لديك ' + parts.join('، و') +
-            ' <button type="button" class="btn btn-warning btn-sm btn-action" id="prTodo"><i class="fa fa-filter"></i> اعرضها فقط</button></div>' : '');
+        var rows = [['ap', 'fa-user', 'بانتظار موافقتك كمدير مباشر'], ['de', 'fa-gavel', 'بانتظار قرارك في اللجنة'], ['ex', 'fa-cogs', 'مُسند إليك للتنفيذ']].filter(function (x) { return cnts[x[0]]; });
+        $c.find('.pr-todo').html(rows.length ? '<div class="alert alert-warning pr-todo-bar"><div class="todo-list">' + rows.map(function (x) {
+            return '<div class="todo-row"><span class="todo-n">' + cnts[x[0]] + '</span><span class="todo-u">' + (cnts[x[0]] === 1 ? 'طلب' : 'طلبات') + '</span><i class="fa ' + x[1] + '"></i> ' + x[2] + '</div>';
+        }).join('') + '</div><button type="button" class="btn btn-warning btn-sm btn-action" id="prTodo"><i class="fa fa-filter"></i> اعرضها فقط</button></div>' : '');
         $c.off('click.todo').on('click.todo', '#prTodo', onShow);
     }
     function miniTable(head, rows, empty) {

@@ -982,6 +982,11 @@ tr.hr-colored:not(.hr-sub) > td:first-child { box-shadow: inset -4px 0 0 var(--d
 .kpi-split .kpi-parts a b, .kpi-split .kpi-parts a .fa { color: var(--kc); }
 .pr-todo-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .pr-todo-bar #prTodo { margin-right: auto; }
+.pr-todo-bar .todo-list { display: flex; flex-direction: column; gap: 6px; }
+.pr-todo-bar .todo-row { display: flex; align-items: center; gap: 6px; }
+.pr-todo-bar .todo-n { min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; background: #8a6d3b; color: #fff; font-weight: bold; display: inline-flex; align-items: center; justify-content: center; }
+.pr-todo-bar .todo-u { font-weight: bold; margin-left: 4px; }
+.pr-todo-bar .todo-row .fa { opacity: .7; width: 14px; text-align: center; }
 /* رسوم لوحة المتابعة: شريط سميك والرقم جوه كل جزء، والأرقام تحته بنفس الألوان */
 .sbar-row { margin-bottom: 14px; }
 .sbar-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; font-size: 13px; }
@@ -6260,14 +6265,12 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
             $c.find('[data-rtb]').each(function () { var n = c[$(this).data('rtb')]; $(this).text(n || '').toggle(!!n); });
         });
     }
+    // ملخص ما ينتظر إجراءً من المستخدم: سطر لكل نوع، رقم واضح ثم الوصف (بدون جملة طويلة)
     function reqTodo($c, cnts, onShow) {
-        var cnt = function (x) { return x === 1 ? 'طلب واحد' : x === 2 ? 'طلبان' : x + (x <= 10 ? ' طلبات' : ' طلبًا'); };
-        var parts = [];
-        if (cnts.ap) parts.push('<b>' + cnt(cnts.ap) + '</b> بانتظار موافقتك كمدير مباشر');
-        if (cnts.de) parts.push('<b>' + cnt(cnts.de) + '</b> بانتظار قرارك في اللجنة');
-        if (cnts.ex) parts.push('<b>' + cnt(cnts.ex) + '</b> مُسند إليك للتنفيذ (زر «تم التنفيذ»)');
-        $c.find('.pr-todo').html(parts.length ? '<div class="alert alert-warning pr-todo-bar"><i class="fa fa-bell"></i> لديك ' + parts.join('، و') +
-            ' <button type="button" class="btn btn-warning btn-sm btn-action" id="prTodo"><i class="fa fa-filter"></i> اعرضها فقط</button></div>' : '');
+        var rows = [['ap', 'fa-user', 'بانتظار موافقتك كمدير مباشر'], ['de', 'fa-gavel', 'بانتظار قرارك في اللجنة'], ['ex', 'fa-cogs', 'مُسند إليك للتنفيذ']].filter(function (x) { return cnts[x[0]]; });
+        $c.find('.pr-todo').html(rows.length ? '<div class="alert alert-warning pr-todo-bar"><div class="todo-list">' + rows.map(function (x) {
+            return '<div class="todo-row"><span class="todo-n">' + cnts[x[0]] + '</span><span class="todo-u">' + (cnts[x[0]] === 1 ? 'طلب' : 'طلبات') + '</span><i class="fa ' + x[1] + '"></i> ' + x[2] + '</div>';
+        }).join('') + '</div><button type="button" class="btn btn-warning btn-sm btn-action" id="prTodo"><i class="fa fa-filter"></i> اعرضها فقط</button></div>' : '');
         $c.off('click.todo').on('click.todo', '#prTodo', onShow);
     }
     function miniTable(head, rows, empty) {

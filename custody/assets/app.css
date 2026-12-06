@@ -662,6 +662,11 @@ tr.hr-colored:not(.hr-sub) > td:first-child { box-shadow: inset -4px 0 0 var(--d
 .kpi-split .kpi-parts a b, .kpi-split .kpi-parts a .fa { color: var(--kc); }
 .pr-todo-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .pr-todo-bar #prTodo { margin-right: auto; }
+.pr-todo-bar .todo-list { display: flex; flex-direction: column; gap: 6px; }
+.pr-todo-bar .todo-row { display: flex; align-items: center; gap: 6px; }
+.pr-todo-bar .todo-n { min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; background: #8a6d3b; color: #fff; font-weight: bold; display: inline-flex; align-items: center; justify-content: center; }
+.pr-todo-bar .todo-u { font-weight: bold; margin-left: 4px; }
+.pr-todo-bar .todo-row .fa { opacity: .7; width: 14px; text-align: center; }
 /* رسوم لوحة المتابعة: شريط سميك والرقم جوه كل جزء، والأرقام تحته بنفس الألوان */
 .sbar-row { margin-bottom: 14px; }
 .sbar-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; font-size: 13px; }
