@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v48';
+    var KEY = 'custody-demo-v47';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -32,7 +32,6 @@
         item_status: { section: 'system', kind: 'action', label: 'تغيير الحالة (هالك / مفقود)' },
         item_restore: { section: 'system', kind: 'action', label: 'إرجاع المفقود للمخزن' },
         maint_request: { section: 'system', kind: 'action', label: 'طلب صيانة (من عهدتي)' },
-        mycustody_all: { section: 'system', kind: 'action', label: 'عهدتي: عرض عهدة أي موظف والتصرف فيها' },
         maint_handle: { section: 'system', kind: 'action', label: 'الرد على طلب الصيانة وإنهاؤه' },
         excel_export: { section: 'system', kind: 'action', label: 'تصدير Excel' },
         excel_import: { section: 'system', kind: 'action', label: 'استيراد Excel' },
@@ -1287,12 +1286,8 @@
     };
 
     // ------------------------------------------------------------ "عهدتي" وطلبات الصيانة (نفس portal.php)
-    // نفس portal_employee: employee_id لمن لديه «عرض عهدة أي موظف»
-    function portalEmployee(p, optional) {
-        var u = sessUser(), other = +((p || {}).employee_id || 0);
-        if (other && hrCan('mycustody_all')) { var o = byId('employees', other); if (!o || !+o.active) fail('الموظف غير موجود أو موقوف'); return o; }
-        var e = u.employee_id ? byId('employees', u.employee_id) : null;
-        if (!e && optional && hrCan('mycustody_all')) return null;
+    function portalEmployee() {
+        var u = sessUser(), e = u.employee_id ? byId('employees', u.employee_id) : null;
         if (!e) fail('حسابك غير مرتبط ببيانات موظف. تواصل مع مسؤول العهد', 403);
         if (!+e.active) fail('بيانات الموظف الخاصة بك موقوفة. تواصل مع مسؤول العهد', 403);
         return e;
@@ -1316,30 +1311,27 @@
                 can_cancel: m.status === 'manager' && m.requested_by === u.id && hrCan('pr_cancel') }));
         });
     }
-    A['my.custody'] = function (p) {
-        var e = portalEmployee(p, true), u = sessUser();
-        var all = hrCan('mycustody_all') ? DB.employees.filter(function (x) { return +x.active; }).map(function (x) { return { id: x.id, name: x.name, code: x.code, department: x.department }; }).sort(function (a, b) { return a.name.localeCompare(b.name, 'ar'); }) : null;
-        if (!e) return { employee: null, items: [], requests: [], employees: all, self: false };
+    A['my.custody'] = function () {
+        var e = portalEmployee();
         var items = DB.custody.filter(function (c) { return c.employee_id === e.id && !c.in_handover_id; }).reverse().map(function (c) {
             var ho = byId('handovers', c.out_handover_id);
             return decorate($.extend({}, c, itemFields(byId('items', c.item_id)), { item_name: byId('items', c.item_id).name, out_doc_no: ho.doc_no, out_ack_at: ho.ack_at, out_paper_on: ho.paper_signed_on,
                 open_requests: DB.maint.filter(function (m) { return m.custody_id === c.id && MAINT_OPEN.indexOf(m.status) >= 0; }).length }));
         });
-        return { employee: { id: e.id, name: e.name, code: e.code, department: e.department, job_title: e.job_title }, items: items, employees: all, self: e.id === u.employee_id,
+        return { employee: { name: e.name, code: e.code, department: e.department, job_title: e.job_title }, items: items,
             requests: maintRows(function (m) { return m.employee_id === e.id; }) };
     };
     A['my.maintenance_add'] = function (p) {
-        var e = portalEmployee(p), c = byId('custody', p.custody_id), self = e.id === sessUser().employee_id;
-        if (!hrCan(self ? 'maint_request' : 'mycustody_all')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
-        if (!c || c.employee_id !== e.id || c.in_handover_id) fail(self ? 'هذا الجهاز ليس في عهدتك حاليًا، حدّث الصفحة' : 'هذا الجهاز ليس في عهدة الموظف حاليًا، حدّث الصفحة');
-        if (byId('items', c.item_id).status === ST_SIGN) fail(self ? 'هذا الجهاز ما زال بانتظار توقيعك على إقرار الاستلام الورقي. بعد أن يرفع مسؤول العهد الإقرار الموقّع يمكنك طلب الصيانة' : 'هذا الجهاز ما زال بانتظار توقيع الموظف على إقرار الاستلام الورقي. بعد رفع الإقرار الموقّع يمكن طلب الصيانة');
+        var e = portalEmployee(), c = byId('custody', p.custody_id);
+        if (!c || c.employee_id !== e.id || c.in_handover_id) fail('هذا الجهاز ليس في عهدتك حاليًا، حدّث الصفحة');
+        if (byId('items', c.item_id).status === ST_SIGN) fail('هذا الجهاز ما زال بانتظار توقيعك على إقرار الاستلام الورقي. بعد أن يرفع مسؤول العهد الإقرار الموقّع يمكنك طلب الصيانة');
         var problem = String(p.problem || '').trim().slice(0, 1000);
         if (problem.length < 5) fail('اكتب المشكلة بالتفصيل (5 أحرف على الأقل)');
         if (DB.maint.some(function (m) { return m.custody_id === c.id && MAINT_OPEN.indexOf(m.status) >= 0; })) fail('يوجد طلب صيانة مفتوح لهذا الجهاز بالفعل، تابعه من تبويب «طلبات الصيانة»');
         var id = nextId('maint'), mst = prManagersOf(e.id).length ? 'manager' : 'committee';
         DB.maint.push({ id: id, item_id: c.item_id, employee_id: e.id, custody_id: c.id, requested_by: sessUser().id, problem: problem, category: str(p.category, 100) || null, status: mst, response: '', fault: null, expected_days: null, started_at: null, handled_by: null, created_at: now(), updated_at: null, closed_at: null });
         log('طلب صيانة', 'maintenance', id, byId('items', c.item_id).code + ' — ' + e.name + ' — ' + MAINT_STATUSES[mst]);
-        return A['my.custody'](p);
+        return A['my.custody']();
     };
     A['maint.list'] = function (p) {
         var st = str(p.status, 16);
@@ -1932,7 +1924,7 @@
         'sync.version': 'login', 'auth.change_password': 'login', 'auth.impersonate': 'user_impersonate', 'export': 'login', 'items.save': ['item_add', 'item_edit'],
         'items.restore': 'item_restore', 'items.set_status': 'item_status', 'items.delete': 'item_delete',
         'custody.assign': 'handover', 'custody.return': 'ret', 'custody.transfer': 'transfer', 'handovers.paper_upload': 'ack_upload',
-        'my.custody': ['pg_mycustody', 'maint_request', 'mycustody_all'], 'my.maintenance_add': ['maint_request', 'mycustody_all'], 'maint.list': 'pg_maint', 'maint.update': 'login', 'maint.review_list': 'pg_purchases', 'maint.review': 'pg_purchases', 'fin.settings': 'pg_finsettings',
+        'my.custody': ['pg_mycustody', 'maint_request'], 'my.maintenance_add': 'maint_request', 'maint.list': 'pg_maint', 'maint.update': 'login', 'maint.review_list': 'pg_purchases', 'maint.review': 'pg_purchases', 'fin.settings': 'pg_finsettings',
         'users.employee_options': 'user_save', 'users.list': 'pg_users', 'titles.list': ['pg_titles', 'pg_users'], 'titles.save': 'title_save', 'titles.delete': 'title_save',
         'users.save': 'user_save', 'users.set_active': 'user_active', 'users.delete': 'user_delete', 'log.list': 'pg_log',
         'types.list': 'pg_types', 'types.save': 'pg_types', 'types.delete': 'pg_types', 'types.reorder': 'pg_types',
