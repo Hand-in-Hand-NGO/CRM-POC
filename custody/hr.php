@@ -573,33 +573,7 @@ function hr_contracts_by_employee()
 // حفظ ملف مرفوع (عقد أو مستند): PDF أو صورة، في فولدر المرفقات خارج مسار الموقع
 function hr_store_file($empId)
 {
-    $f = $_FILES['file'] ?? null;
-    if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
-        fail('اختر الملف (PDF أو صورة)');
-    }
-    if ($f['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name'])) {
-        fail('لم يُرفع الملف كاملًا، حاول مرة أخرى');
-    }
-    $max = (int)cfg('scan_max_file_mb') * 1048576;
-    if ($f['size'] <= 0 || $f['size'] > $max) {
-        fail('يجب أن يكون حجم الملف أقل من ' . cfg('scan_max_file_mb') . ' ميجا');
-    }
-    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']);
-    $ext = ['application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png'][$mime] ?? null;
-    if (!$ext) {
-        fail('يجب أن يكون الملف PDF أو صورة JPG / PNG');
-    }
-    $rel = 'hr/' . (int)$empId;
-    $dir = attachments_dir() . '/' . $rel;
-    if (!is_dir($dir) && !@mkdir($dir, 0750, true)) {
-        fail('تعذر إنشاء مجلد ملفات الموظفين على الخادم', 500);
-    }
-    $name = bin2hex(random_bytes(12)) . '.' . $ext;
-    if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) {
-        fail('تعذر حفظ الملف على الخادم', 500);
-    }
-    $orig = trim(mb_substr(basename((string)$f['name']), 0, 150)) ?: ('file.' . $ext);
-    return ['file' => "$rel/$name", 'file_name' => $orig, 'mime' => $mime, 'size' => (int)$f['size']];
+    return store_upload('hr/' . (int)$empId);
 }
 
 function hr_file_meta(array $r)

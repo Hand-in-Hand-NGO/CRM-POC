@@ -982,6 +982,17 @@ tr.hr-colored:not(.hr-sub) > td:first-child { box-shadow: inset -4px 0 0 var(--d
 .kpi-split .kpi-parts a b, .kpi-split .kpi-parts a .fa { color: var(--kc); }
 .pr-todo-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .pr-todo-bar #prTodo { margin-right: auto; }
+.pr-sec-title { font-weight: bold; margin: 16px 0 8px; padding-top: 10px; border-top: 1px dashed #ddd; }
+.pr-file-list { list-style: none; padding: 0; margin: 8px 0; }
+.pr-file-list li { padding: 4px 0; border-bottom: 1px solid #f0f0f0; word-break: break-all; }
+.pr-file-list li .fa { margin-left: 4px; }
+.pr-files-pick .btn { margin-bottom: 4px; }
+.pr-row-att .pr-file-list { margin: 4px 0 0; font-size: 12px; }
+.pr-row-att .pr-file-list li { padding: 2px 0; }
+.pr-items-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.pr-items-top label { margin: 0; }
+.pr-total { margin-right: auto; background: #f4f8fb; border: 1px solid #d7e3ec; border-radius: 6px; padding: 6px 14px; font-size: 15px; }
+.pr-total b { font-size: 18px; color: #1a6a9a; }
 .pr-todo-bar .todo-list { display: flex; flex-direction: column; gap: 6px; }
 .pr-todo-bar .todo-row { display: flex; align-items: center; gap: 6px; }
 .pr-todo-bar .todo-n { min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; background: #8a6d3b; color: #fff; font-weight: bold; display: inline-flex; align-items: center; justify-content: center; }
@@ -1700,7 +1711,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v48';
+    var KEY = 'custody-demo-v49';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -1738,6 +1749,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         pg_finsettings: { section: 'finance', kind: 'page', label: 'إعدادات الطلبات' },
         pr_add: { section: 'finance', kind: 'action', label: 'تقديم طلب شراء' },
         ec_add: { section: 'finance', kind: 'action', label: 'تقديم استرداد مصروفات' },
+        pr_attach: { section: 'finance', kind: 'action', label: 'إرفاق فواتير وملفات بطلبه' },
         pr_cancel: { section: 'finance', kind: 'action', label: 'إلغاء طلبه قبل موافقة المدير' },
         pr_print: { section: 'finance', kind: 'action', label: 'طباعة الطلب للتوقيع' },
         maint_handle: { section: 'finance', kind: 'action', label: 'الرد على طلب الصيانة وإنهاؤه' },
@@ -1796,7 +1808,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         maint_categories: { label: 'نوع العطل', values: ['الجهاز لا يعمل', 'الشاشة', 'البطارية والشحن', 'لوحة المفاتيح والماوس', 'الشبكة والإنترنت', 'البرامج والنظام', 'أخرى'] }
     };
     function finLists() { var out = {}; Object.keys(FIN_LISTS).forEach(function (k) { out[k] = ((DB.fin_lists || {})[k] || FIN_LISTS[k].values).slice(); }); return out; }
-    var BASIC_PERMS = ['pg_mycustody', 'maint_request', 'pg_purchases', 'pr_add', 'ec_add', 'pr_cancel', 'pr_print'];
+    var BASIC_PERMS = ['pg_mycustody', 'maint_request', 'pg_purchases', 'pr_add', 'ec_add', 'pr_attach', 'pr_cancel', 'pr_print'];
     var TERMS_OUT = 'أقر أنا الموقع أدناه بأنني استلمت العهدة الموضحة بهذا السند بحالة جيدة وصالحة للاستخدام، وأتعهد بالمحافظة عليها واستخدامها في أغراض العمل فقط، وعدم التصرف فيها بالبيع أو الإعارة، وردها عند طلبها أو عند انتهاء علاقتي بالعمل، وأتحمل قيمتها في حالة فقدها أو تلفها نتيجة الإهمال.';
     var TERMS_IN = 'تم استلام العهدة الموضحة بهذا السند من الموظف بالحالة المذكورة قرين كل صنف.';
 
@@ -1837,7 +1849,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         db.seq.users = 15;
         db.users.forEach(function (u) { u.email = u.id === 1 ? '' : u.username + '@handinhand-eg.com'; });
         // الوظائف: قوالب صلاحيات (نفس seed_job_titles في lib.php)
-        var base = ['pg_purchases', 'pr_add', 'ec_add', 'pr_cancel', 'pr_print', 'maint_request'], mine = ['pg_mycustody'];
+        var base = ['pg_purchases', 'pr_add', 'ec_add', 'pr_attach', 'pr_cancel', 'pr_print', 'maint_request'], mine = ['pg_mycustody'];
         var assetsWork = ['pg_dashboard', 'pg_assets', 'assets_all', 'item_add', 'item_edit', 'handover', 'ret', 'transfer', 'ack_upload', 'item_status', 'excel_export'];
         db.titles = [['مدير', base.concat(mine, ['pg_assets', 'pg_hrorg', 'fin_approve'])],
             ['IT', base.concat(mine, assetsWork, ['pg_maint', 'maint_handle'])],
@@ -3540,7 +3552,11 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
             can_approve: r.status === 'manager' && ((hrCan('fin_approve') && !!me && mgrs.indexOf(me) >= 0) || hrCan('req_admin')),
             can_decide: r.status === 'committee' && finCanDecide(),
             can_execute: r.status === 'exec' && ((r.assigned_to === u.id && hrCan('fin_execute')) || (!r.assigned_to && finIsExecutor()) || hrCan('req_admin')),
-            can_cancel: r.user_id === u.id && r.status === 'manager' && hrCan('pr_cancel') });
+            can_cancel: r.user_id === u.id && r.status === 'manager' && hrCan('pr_cancel'),
+            files: (DB.pr_files || []).filter(function (f) { return f.request_id === r.id; }).map(function (f) { return { id: f.id, item_id: f.item_id || null, file_name: f.file_name, mime: f.mime, size: f.size, uploaded_by: f.uploaded_by, uploaded_by_name: userName(f.uploaded_by), uploaded_at: f.uploaded_at }; }),
+            // نفس purchase.php: صاحب الطلب يضيف طالما الطلب مفتوح، ويحذف ما رفعه قبل أي موافقة
+            can_attach: r.user_id === u.id && ['manager', 'committee', 'exec'].indexOf(r.status) >= 0 && hrCan('pr_attach'),
+            can_unattach: r.user_id === u.id && ['manager', 'committee', 'exec'].indexOf(r.status) >= 0 && hrCan('pr_attach') && !r.manager_at && !r.committee_at });
     }
     function prSorted(list) { return list.sort(function (a, b) { return b.id - a.id; }); }
     A['pr.list'] = function (p) {
@@ -3577,6 +3593,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
             return { description: d, qty: q, unit: str(i.unit, 40), est_price: pr, spent_on: null, notes: str(i.notes, 500) };
         }).filter(Boolean);
         if (!items.length) fail(exp ? 'أضف مصروفًا واحدًا على الأقل' : 'أضف صنفًا واحدًا على الأقل في الطلب');
+        items.forEach(function (i) { i.id = nextId('pr_items'); });
         var maintId = exp ? null : (+p.maint_id || null);
         if (maintId) { if (!hrCan('maint_handle')) fail('ليست لديك صلاحية لهذا الإجراء', 403); if (!byId('maint', maintId)) fail('طلب الصيانة غير موجود'); }
         var emp = u.employee_id || null, status = prManagersOf(emp).length ? 'manager' : prAfterManager(), id = nextId('pr');
@@ -3584,7 +3601,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         DB.pr = DB.pr || [];
         DB.pr.push({ id: id, kind: kind, category: str(p.category, 100) || null, req_no: no, employee_id: emp, user_id: u.id, maint_id: maintId, purpose: purpose, needed_by: exp ? null : (str(p.needed_by, 10) || null), status: status, items: items, created_at: now(), updated_at: now() });
         log(PR_KINDS[kind], 'purchase', id, no + ' — ' + items.length + ' سطر' + (maintId ? ' (صيانة #' + maintId + ')' : ''));
-        return { id: id, req_no: no, status: status };
+        return { id: id, req_no: no, status: status, item_ids: items.map(function (i) { return i.id; }) };
     };
     // نفس fin_settings / fin_lists_save في purchase.php
     A['fin.settings'] = function () {
@@ -3628,6 +3645,41 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         log(msg, 'purchase', raw.id, raw.req_no + (note ? ' — ' + note : ''));
         return { ok: true, status: raw.status };
     };
+    // مرفقات الطلب (نفس pr_attach / pr_file_delete في purchase.php). الملف نفسه محفوظ في المتصفح
+    A['pr.attach'] = function (p) {
+        var r = prRow(prFind(p.id));
+        if (!r.can_attach) fail(r.user_id !== sessUser().id ? 'إرفاق الملفات لصاحب الطلب فقط' : 'لا يمكن إرفاق ملفات بطلب مغلق');
+        if (r.files.length >= 20) fail('الحد الأقصى 20 ملفًا في الطلب الواحد');
+        var itemId = +p.item_id || null, line = 0;
+        if (itemId) { r.items.forEach(function (i, n) { if (i.id === itemId) line = n + 1; }); if (!line) fail('السطر غير موجود في هذا الطلب'); }
+        var f = hrCheckFile(p._files);
+        return readDataUrl(f).then(function (url) {
+            load();
+            DB.pr_files = DB.pr_files || [];
+            var id = nextId('pr_files');
+            DB.pr_files.push({ id: id, request_id: r.id, item_id: itemId, file: 'local', file_name: f.name, mime: f.type || 'application/pdf', size: f.size, uploaded_by: sessUser().id, uploaded_at: now() });
+            putHrFile('prf', id, url);
+            log('إرفاق ملف بطلب', 'purchase', r.id, r.req_no + (line ? ' — سطر ' + line : '') + ' — ' + f.name);
+            return { id: id };
+        });
+    };
+    A['pr.file_delete'] = function (p) {
+        var f = (DB.pr_files || []).filter(function (x) { return x.id === +p.id; })[0]; if (!f) fail('الملف غير موجود', 404);
+        var r = prRow(prFind(f.request_id));
+        if (!r.can_unattach || f.uploaded_by !== sessUser().id) fail('يمكن حذف المرفق لمن رفعه قبل أي موافقة على الطلب فقط');
+        DB.pr_files = DB.pr_files.filter(function (x) { return x.id !== f.id; });
+        log('حذف مرفق من طلب', 'purchase', r.id, r.req_no + ' — ' + f.file_name);
+        return { ok: true };
+    };
+    function prFileBlobUrl(id) {
+        load();
+        var f = (DB.pr_files || []).filter(function (x) { return x.id === +id; })[0];
+        if (!f) return '#';
+        prFind(f.request_id);
+        var d = getHrFile('prf', id);
+        var blob = d ? new Blob([dataUrlToBytes(d)], { type: d.slice(5, d.indexOf(';')) }) : new Blob(['<!doctype html><meta charset="utf-8"><body dir="rtl" style="font-family:Tahoma;padding:30px">هذا الملف غير محفوظ في هذا المتصفح.</body>'], { type: 'text/html' });
+        return URL.createObjectURL(blob);
+    }
     function prByMaint(mid) { return (DB.pr || []).filter(function (r) { return r.maint_id === mid; }).map(function (r) { return { id: r.id, req_no: r.req_no, status: r.status, status_label: prStatusLabel(r.kind, r.status) }; }); }
 
     // صلاحيات نفس need() في api.php
@@ -3648,7 +3700,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         'hr.hire': 'hr_hire', 'hr.position_save': 'hr_position', 'hr.position_delete': 'hr_position', 'hr.reasons_save': 'hr_leave',
         'hr.leave_start': 'hr_leave', 'hr.leave_cancel': 'hr_leave', 'hr.offboard_check': 'hr_leave', 'hr.certify': 'hr_leave',
         'hr.user_options': ['hr_place', 'hr_hire', 'user_save'], 'hr.link_user': 'hr_place', 'hr.contract_save': 'hr_docs', 'hr.contract_delete': 'hr_docs', 'hr.doc_upload': 'hr_docs', 'hr.doc_delete': 'hr_docs',
-        'pr.list': FIN_PAGES, 'pr.get': FIN_PAGES, 'pr.action': FIN_PAGES, 'pr.save': ['pr_add', 'ec_add'], 'fin.settings_save': 'pg_finsettings' };
+        'pr.list': FIN_PAGES, 'pr.get': FIN_PAGES, 'pr.action': FIN_PAGES, 'pr.save': ['pr_add', 'ec_add'], 'pr.attach': 'pr_attach', 'pr.file_delete': 'pr_attach', 'fin.settings_save': 'pg_finsettings' };
     function need(action) {
         if (PUBLIC[action]) return;
         var u = sessUser();
@@ -3714,6 +3766,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
 
     window.DEMO = {
         hrFileUrl: function (kind, id) { return hrFileBlobUrl(kind, id); },
+        prFileUrl: function (id) { try { return prFileBlobUrl(id); } catch (e) { return '#'; } },
         exportCsv: function (url) { var p = params(url); call('export', p); },
         // بديل رابط handovers.scan_file: ملف الـ PDF المحفوظ في المتصفح
         scanUrl: function (sc) {
@@ -6097,7 +6150,9 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
             return '<tr class="pr-item"><td><input class="form-control input-sm" name="description" maxlength="500" placeholder="مثال: مواصلات لزيارة عميل بالجيزة"></td>' +
                 '<td><input class="form-control input-sm" type="date" name="spent_on" value="' + esc(S.meta.today) + '"></td>' +
                 '<td><input class="form-control input-sm" type="number" name="amount" min="0.01" step="any" dir="ltr"></td>' +
-                '<td><input class="form-control input-sm" name="notes" maxlength="500" placeholder="رقم الإيصال أو الفاتورة"></td>' + del;
+                '<td><input class="form-control input-sm" name="notes" maxlength="500" placeholder="رقم الإيصال أو الفاتورة"></td>' +
+                // فاتورة السطر نفسه (صورة أو PDF، وممكن أكتر من ملف)
+                (has('pr_attach') ? '<td class="pr-row-att"><label class="btn btn-default btn-xs btn-action" title="رفع فاتورة لهذا البيان"><i class="fa fa-paperclip"></i> فاتورة<input type="file" class="pr-row-file" multiple accept="application/pdf,image/jpeg,image/png" style="display:none"></label><ul class="pr-file-list pr-row-files"></ul></td>' : '') + del;
         }
         return '<tr class="pr-item"><td><input class="form-control input-sm" name="description" maxlength="500" value="' + esc(i.description || '') + '" placeholder="مثال: بطارية لاب توب Dell Latitude 5420"></td>' +
             '<td><input class="form-control input-sm" type="number" name="qty" min="0.01" step="any" dir="ltr" value="' + esc(i.qty || 1) + '"></td>' +
@@ -6105,46 +6160,154 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
             '<td><input class="form-control input-sm" type="number" name="est_price" min="0" step="any" dir="ltr"></td>' +
             '<td><input class="form-control input-sm" name="notes" maxlength="500"></td>' + del;
     }
+    // رابط عرض مرفق الطلب
+    function prFileUrl(id) { return DEMO.prFileUrl(id); }
+    var PR_FILE_OK = /^(application\/pdf|image\/jpeg|image\/png)$/, PR_FILE_EXT = /\.(pdf|jpe?g|png)$/i;
+    function prFileIcon(mime) { return /pdf/.test(mime || '') ? 'fa-file-pdf-o' : 'fa-file-image-o'; }
+    // رفع ملفات على الطلب واحدًا بعد الآخر: [{file, item_id}] (item_id = فاتورة سطر معيّن). بيرجّع أسماء الملفات اللي فشلت
+    function prUpload(id, list) {
+        var failed = [], d = $.Deferred(), i = 0;
+        (function next() {
+            if (i >= list.length) { d.resolve(failed); return; }
+            var x = list[i++], fd = new FormData();
+            fd.append('id', id); if (x.item_id) fd.append('item_id', x.item_id); fd.append('file', x.file);
+            api('pr.attach', fd, 'POST', false).then(next, function (msg) { failed.push(x.file.name + ': ' + msg); next(); });
+        })();
+        return d.promise();
+    }
+    // التحقق من الملفات المختارة قبل إضافتها (النوع والحجم والعدد)
+    function prPick(files, list, count) {
+        var max = ((S.meta.scan_limits || {}).file_mb || 10) * 1048576;
+        $.each(files || [], function (_, f) {
+            if (!(PR_FILE_OK.test(f.type) || PR_FILE_EXT.test(f.name))) toast('«' + f.name + '»: يجب أن يكون الملف PDF أو صورة JPG / PNG', 'danger');
+            else if (f.size > max) toast('«' + f.name + '»: حجم الملف أكبر من المسموح', 'danger');
+            else if (count() >= 20) toast('الحد الأقصى 20 ملفًا في الطلب الواحد', 'danger');
+            else list.push(f);
+        });
+    }
+    function pickedHtml(list) {
+        return list.map(function (f, n) {
+            return '<li><i class="fa ' + prFileIcon(f.type) + '"></i> ' + esc(f.name) + ' <a href="#" class="pr-unpick text-danger" data-n="' + n + '" title="إزالة"><i class="fa fa-times"></i></a></li>';
+        }).join('');
+    }
     // نموذج طلب جديد. opts.kind = purchase / expense، و opts.maint = طلب الصيانة اللي طلب الشراء مرتبط بيه (قطع غيار)
     function prForm(opts) {
         opts = opts || {};
-        var kind = opts.kind || 'purchase', K = KIND[kind], m = opts.maint, exp = kind === 'expense';
-        var head = exp ? '<th>البيان *</th><th style="width:150px">تاريخ الدفع</th><th style="width:130px">المبلغ (ج.م) *</th><th>ملاحظات</th><th></th>'
-            : '<th>الصنف (البيان)</th><th style="width:90px">الكمية</th><th style="width:100px">الوحدة</th><th style="width:120px">تكلفة الوحدة التقديرية</th><th>ملاحظات</th><th></th>';
+        var kind = opts.kind || 'purchase', K = KIND[kind], m = opts.maint, exp = kind === 'expense', attach = has('pr_attach'), picked = [];
+        var head = exp ? '<th>البيان *</th><th style="width:150px">تاريخ الدفع</th><th style="width:130px">المبلغ (ج.م) *</th><th>ملاحظات</th>' + (attach ? '<th style="width:170px">الفاتورة</th>' : '') + '<th></th>'
+            : '<th>الصنف *</th><th style="width:90px">الكمية</th><th style="width:100px">الوحدة</th><th style="width:120px">تكلفة الوحدة التقديرية</th><th>ملاحظات</th><th></th>';
         var body = '<form id="prForm">' +
             (m ? '<div class="alert alert-info small"><i class="fa fa-wrench"></i> مرتبط بطلب الصيانة <b>#' + m.id + '</b> — ' + esc(m.code) + ' ' + esc(m.item_name) + ' (' + esc(m.employee_name) + ')</div>' : '') +
             '<div class="row"><div class="col-sm-' + (exp ? 12 : 8) + ' form-group"><label>' + (exp ? 'سبب المصروفات *' : 'الغرض من الطلب *') + '</label><textarea class="form-control" name="purpose" rows="2" required minlength="3" maxlength="2000" placeholder="' +
             (exp ? 'فيمَ أُنفقت هذه المبالغ؟' : 'لماذا تحتاج هذه الأصناف؟') + '">' + esc(m ? 'قطع غيار لصيانة الجهاز ' + m.code + ' — ' + m.item_name + (m.fault ? ': ' + m.fault : '') : '') + '</textarea></div>' +
             (exp ? '' : '<div class="col-sm-4 form-group"><label>مطلوب قبل (اختياري)</label><input class="form-control" type="date" name="needed_by"></div>') + '</div>' +
             '<div class="row"><div class="col-sm-' + (exp ? 6 : 4) + ' form-group"><label>' + (exp ? 'نوع المصروف' : 'تصنيف الطلب') + '</label>' + finSelect('category', exp ? 'ec_categories' : 'pr_categories', m ? 'قطع غيار' : '') + '</div></div>' +
-            '<label>' + (exp ? 'المصروفات *' : 'الأصناف المطلوبة *') + '</label><div class="table-scroll"><table class="table table-bordered table-condensed pr-items"><thead><tr>' + head + '</tr></thead><tbody>' +
+            '<div class="pr-items-top">' + (exp ? '' : '<label>الأصناف المطلوبة *</label>') + '<div class="pr-total">' + (exp ? 'الإجمالي' : 'الإجمالي التقديري') + ': <b id="prTotal">0.00</b> <small>جنيه مصري</small></div></div>' + '<div class="table-scroll"><table class="table table-bordered table-condensed pr-items"><thead><tr>' + head + '</tr></thead><tbody>' +
             prItemRow(kind) + '</tbody></table></div>' +
             '<button type="button" class="btn btn-default btn-sm btn-action" id="prAddRow"><i class="fa fa-plus"></i> ' + (exp ? 'إضافة مصروف' : 'إضافة صنف') + '</button>' +
+            (attach && !exp ? '<div class="pr-sec-title"><i class="fa fa-paperclip"></i> المرفقات <small class="info-label">(عروض أسعار أو صور، اختياري)</small></div>' +
+                '<div class="pr-files-pick"><label class="btn btn-default btn-action"><i class="fa fa-paperclip"></i> اختيار ملفات<input type="file" id="prFiles" multiple accept="application/pdf,image/jpeg,image/png" style="display:none"></label>' +
+                '<ul class="pr-file-list" id="prPicked"></ul></div>' : '') +
             '<p class="info-label small" style="margin-top:10px">' + (S.user.employee_id ? 'يُرسَل الطلب إلى مديرك المباشر للموافقة، ثم إلى اللجنة، ثم ' + (exp ? 'يُصرف المبلغ' : 'يُنفَّذ الشراء') + '. يمكنك طباعته بعد التقديم للتوقيع' + (exp ? ' وإرفاق الإيصالات الأصلية به' : '') + '.'
                 : 'حسابك غير مرتبط بموظف، لذلك يُرسَل الطلب إلى اللجنة مباشرة.') + '</p></form>';
         var $m = modal('<i class="fa ' + K.icon + '"></i> ' + K.title + ' جديد', body,
             '<button class="btn btn-success btn-action" id="btnSave"><i class="fa fa-paper-plane"></i> تقديم الطلب</button><button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>', 'modal-lg');
+        var count = function () { var n = picked.length; $m.find('.pr-item').each(function () { n += ($(this).data('files') || []).length; }); return n; };
+        var drawPicked = function () { $m.find('#prPicked').html(pickedHtml(picked)); };
+        $m.find('#prFiles').on('change', function () { prPick(this.files, picked, count); this.value = ''; drawPicked(); });
+        $m.on('click', '#prPicked .pr-unpick', function (e) { e.preventDefault(); picked.splice(+$(this).data('n'), 1); drawPicked(); });
+        // فاتورة لكل سطر
+        $m.on('change', '.pr-row-file', function () {
+            var $tr = $(this).closest('tr'), list = $tr.data('files') || [];
+            prPick(this.files, list, count); this.value = '';
+            $tr.data('files', list).find('.pr-row-files').html(pickedHtml(list));
+        });
+        $m.on('click', '.pr-row-files .pr-unpick', function (e) {
+            e.preventDefault();
+            var $tr = $(this).closest('tr'), list = $tr.data('files') || [];
+            list.splice(+$(this).data('n'), 1); $tr.find('.pr-row-files').html(pickedHtml(list));
+        });
+        // الإجمالي بيتحدّث مع كل مبلغ بيتكتب
+        var sumUp = function () {
+            var t = 0;
+            $m.find('.pr-item').each(function () {
+                var $r = $(this);
+                t += exp ? (+$r.find('[name=amount]').val() || 0) : (+$r.find('[name=qty]').val() || 0) * (+$r.find('[name=est_price]').val() || 0);
+            });
+            $m.find('#prTotal').text(money(t));
+        };
+        $m.on('input change', '.pr-items input', sumUp);
         $m.find('#prAddRow').on('click', function () { $m.find('.pr-items tbody').append(prItemRow(kind)); $m.find('.pr-items tbody tr:last input:first').focus(); });
-        $m.find('.pr-items').on('click', '.pr-del', function () { if ($m.find('.pr-item').length > 1) $(this).closest('tr').remove(); else $(this).closest('tr').find('input').val(''); });
+        $m.find('.pr-items').on('click', '.pr-del', function () {
+            var $tr = $(this).closest('tr');
+            if ($m.find('.pr-item').length > 1) $tr.remove(); else { $tr.find('input').val(''); $tr.data('files', []).find('.pr-row-files').empty(); }
+            sumUp();
+        });
         $m.find('#btnSave').on('click', function () {
             var $f = $m.find('#prForm');
             if (!$f[0].checkValidity()) { $f[0].reportValidity(); return; }
-            var items = $m.find('.pr-item').map(function () {
-                var o = {}; $(this).find('input, select').each(function () { o[this.name] = this.value; }); return o;
-            }).get().filter(function (i) { return $.trim(i.description); });
+            var rows = $m.find('.pr-item').map(function () {
+                var o = {}; $(this).find('input[name], select[name]').each(function () { o[this.name] = this.value; });
+                return { item: o, files: $(this).data('files') || [] };
+            }).get().filter(function (x) { return $.trim(x.item.description); });
+            var items = rows.map(function (x) { return x.item; });
             if (!items.length) { toast(exp ? 'أضف مصروفًا واحدًا على الأقل' : 'أضف صنفًا واحدًا على الأقل', 'danger'); return; }
             var $b = $(this).prop('disabled', true);
             api('pr.save', { kind: kind, category: $f.find('[name=category]').val() || '', purpose: $f.find('[name=purpose]').val(), needed_by: $f.find('[name=needed_by]').val() || '', items: items, maint_id: m ? m.id : null }).then(function (d) {
-                // تفاصيل الطلب الجديد بتتفتح بعد ما النموذج يقفل خالص (علشان الخلفية المعتمة ماتعلقش)
-                S.prFlash = d.id;
-                $m.one('hidden.bs.modal', function () { prView(d.id); });
-                $m.modal('hide');
-                toast('قُدِّم الطلب ' + d.req_no + (d.status === 'manager' ? ' وأُرسل لمديرك المباشر' : d.status === 'committee' ? ' وأُرسل للجنة' : ''));
-                prBadgeRefresh();
-                if (opts.done) opts.done(d); else if (current && current.reload) current.reload();
-            }).always(function () { $b.prop('disabled', false); });
+                // فواتير السطور بنفس ترتيبها (السيرفر بيرجّع أرقام السطور بنفس الترتيب)، وبعدها المرفقات العامة
+                var up = [];
+                rows.forEach(function (x, n) { x.files.forEach(function (f) { up.push({ file: f, item_id: (d.item_ids || [])[n] }); }); });
+                picked.forEach(function (f) { up.push({ file: f }); });
+                if (up.length) $b.html('<i class="fa fa-spinner fa-spin"></i> جارٍ رفع الملفات…');
+                return (up.length ? prUpload(d.id, up) : $.Deferred().resolve([]).promise()).then(function (failed) {
+                    // تفاصيل الطلب الجديد بتتفتح بعد ما النموذج يقفل خالص (علشان الخلفية المعتمة ماتعلقش)
+                    S.prFlash = d.id;
+                    $m.one('hidden.bs.modal', function () { prView(d.id); });
+                    $m.modal('hide');
+                    toast('قُدِّم الطلب ' + d.req_no + (d.status === 'manager' ? ' وأُرسل لمديرك المباشر' : d.status === 'committee' ? ' وأُرسل للجنة' : ''));
+                    if (failed.length) toast('لم تُرفع بعض الملفات، أرفقها من تفاصيل الطلب: ' + failed.join('، '), 'danger');
+                    prBadgeRefresh();
+                    if (opts.done) opts.done(d); else if (current && current.reload) current.reload();
+                });
+            }).always(function () { $b.prop('disabled', false).html('<i class="fa fa-paper-plane"></i> تقديم الطلب'); });
         });
     }
+    // قسم المرفقات في تفاصيل الطلب: عرض لكل من يرى الطلب، وإضافة / حذف لصاحبه حسب المرحلة
+    function prFileLi(r, f, full) {
+        return '<li><a href="' + prFileUrl(f.id) + '" target="_blank"><i class="fa ' + prFileIcon(f.mime) + '"></i> ' + esc(f.file_name) + '</a>' +
+            (full ? ' <small class="info-label">' + esc(f.uploaded_by_name || '') + ' — ' + dt(f.uploaded_at.slice(0, 16)) + '</small>' : '') +
+            (r.can_unattach && f.uploaded_by === S.user.id ? ' <a href="#" class="text-danger" data-pr-unattach="' + f.id + '" data-id="' + r.id + '" title="حذف المرفق"><i class="fa fa-trash"></i></a>' : '') + '</li>';
+    }
+    // فواتير سطر معيّن في جدول تفاصيل الاسترداد، وزر إضافة فاتورة له
+    function prLineFiles(r, it) {
+        var fs = r.files.filter(function (f) { return f.item_id === it.id; });
+        return (fs.length ? '<ul class="pr-file-list">' + fs.map(function (f) { return prFileLi(r, f, false); }).join('') + '</ul>' : (r.can_attach ? '' : '-')) +
+            (r.can_attach && it.id ? '<label class="btn btn-default btn-xs btn-action"><i class="fa fa-paperclip"></i> فاتورة<input type="file" data-pr-attach="' + r.id + '" data-item="' + it.id + '" multiple accept="application/pdf,image/jpeg,image/png" style="display:none"></label>' : '');
+    }
+    // المرفقات العامة للطلب (غير المربوطة بسطر)
+    function prFilesHtml(r) {
+        var ids = r.items.map(function (i) { return i.id; }), fs = r.files.filter(function (f) { return !f.item_id || ids.indexOf(f.item_id) < 0; });
+        if (!fs.length && !(r.can_attach && r.kind !== 'expense')) return '';
+        return '<div class="pr-files"><div class="pr-sec-title"><i class="fa fa-paperclip"></i> ' + (r.kind === 'expense' ? 'مرفقات أخرى' : 'المرفقات') + ' <small class="info-label">(' + fs.length + ')</small></div>' +
+            (fs.length ? '<ul class="pr-file-list">' + fs.map(function (f) { return prFileLi(r, f, true); }).join('') + '</ul>' : '<div class="info-label small">لا توجد مرفقات بعد.</div>') +
+            (r.can_attach && r.kind !== 'expense' ? '<label class="btn btn-default btn-sm btn-action"><i class="fa fa-plus"></i> إرفاق ملفات<input type="file" data-pr-attach="' + r.id + '" multiple accept="application/pdf,image/jpeg,image/png" style="display:none"></label>' : '') + '</div>';
+    }
+    $(document).on('change', '[data-pr-attach]', function () {
+        var id = $(this).data('pr-attach'), item = $(this).data('item') || null, files = $.makeArray(this.files || []);
+        this.value = '';
+        if (!files.length) return;
+        prUpload(id, files.map(function (f) { return { file: f, item_id: item }; })).then(function (failed) {
+            if (failed.length) toast(failed.join('، '), 'danger'); else toast(files.length === 1 ? 'أُرفق الملف' : 'أُرفقت الملفات');
+            prView(id);
+            if (current && current.reload) current.reload();
+        });
+    });
+    $(document).on('click', '[data-pr-unattach]', function (e) {
+        e.preventDefault();
+        var id = $(this).data('id');
+        if (!window.confirm('حذف هذا المرفق؟')) return;
+        api('pr.file_delete', { id: $(this).data('pr-unattach') }).then(function () { toast('حُذف المرفق'); prView(id); if (current && current.reload) current.reload(); });
+    });
     function prBtns(r, xs) {
         var b = function (cls, op, icon, txt) { return '<button class="btn btn-' + cls + (xs ? ' btn-xs' : ' btn-action') + '" data-pr-op="' + op + '" data-id="' + r.id + '" data-kind="' + r.kind + '" data-stage="' + r.status + '"><i class="fa ' + icon + '"></i> ' + txt + '</button> '; };
         return (r.can_approve ? b('success', 'approve', 'fa-check', 'موافقة') + b('danger', 'reject', 'fa-ban', 'رفض') : '') +
@@ -6165,9 +6328,9 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
                         : (((S.meta.fin || {}).members || []).length ? (r.status === 'committee' ? 'بانتظار: ' : 'بعد موافقة المدير: ') + esc(S.meta.fin.members.join('، ')) : ''))) +
                     (r.status === 'rejected' ? step(true, 'fa-ban', 'رُفض الطلب', esc(r.rejected_by_name || '') + ' — ' + dt((r.rejected_at || '').slice(0, 16)) + ': ' + esc(r.reject_reason || '')) :
                         step(!!r.done_at, 'fa-check-circle', K.exec, r.done_at ? esc(r.done_by_name) + ' — ' + dt(r.done_at.slice(0, 16)) + (r.done_note ? ': ' + esc(r.done_note) : '') : r.assigned_name ? 'أُسند إلى: <b>' + esc(r.assigned_name) + '</b>' : ''))) + '</ul>';
-            var table = exp ? '<thead><tr><th>#</th><th>البيان</th><th>تاريخ الدفع</th><th>المبلغ</th><th>ملاحظات</th></tr></thead><tbody>' + r.items.map(function (i, n) {
-                return '<tr><td>' + (n + 1) + '</td><td>' + esc(i.description) + '</td><td>' + (i.spent_on ? dt(i.spent_on) : '-') + '</td><td>' + money(i.est_price) + '</td><td>' + esc(i.notes || '') + '</td></tr>';
-            }).join('') + '</tbody><tfoot><tr><th colspan="3">الإجمالي</th><th>' + money(r.total) + '</th><th></th></tr></tfoot>'
+            var table = exp ? '<thead><tr><th>#</th><th>البيان</th><th>تاريخ الدفع</th><th>المبلغ</th><th>ملاحظات</th><th>الفاتورة</th></tr></thead><tbody>' + r.items.map(function (i, n) {
+                return '<tr><td>' + (n + 1) + '</td><td>' + esc(i.description) + '</td><td>' + (i.spent_on ? dt(i.spent_on) : '-') + '</td><td>' + money(i.est_price) + '</td><td>' + esc(i.notes || '') + '</td><td class="pr-row-att">' + prLineFiles(r, i) + '</td></tr>';
+            }).join('') + '</tbody><tfoot><tr><th colspan="3">الإجمالي</th><th>' + money(r.total) + '</th><th colspan="2"></th></tr></tfoot>'
                 : '<thead><tr><th>#</th><th>الصنف</th><th>الكمية</th><th>الوحدة</th><th>تكلفة الوحدة</th><th>الإجمالي</th><th>ملاحظات</th></tr></thead><tbody>' + r.items.map(function (i, n) {
                     return '<tr><td>' + (n + 1) + '</td><td>' + esc(i.description) + '</td><td>' + qtyText(i.qty) + '</td><td>' + esc(i.unit || '-') + '</td><td>' + (i.est_price === null ? '-' : money(i.est_price)) + '</td><td>' +
                         (i.est_price === null ? '-' : money(i.qty * i.est_price)) + '</td><td>' + esc(i.notes || '') + '</td></tr>';
@@ -6177,7 +6340,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
                 (r.maint_id ? '<p><span class="info-label"><i class="fa fa-wrench"></i> مرتبط بطلب الصيانة:</span> #' + r.maint_id + ' — ' + esc(r.maint_item_code || '') + ' ' + esc(r.maint_item_name || '') + '</p>' : '') +
                 (r.category ? '<p><span class="info-label">' + (exp ? 'نوع المصروف:' : 'تصنيف الطلب:') + '</span> <b>' + esc(r.category) + '</b></p>' : '') +
                 '<p><span class="info-label">' + (exp ? 'سبب المصروفات:' : 'الغرض من الطلب:') + '</span> ' + esc(r.purpose) + '</p>' +
-                '<div class="table-scroll"><table class="table table-bordered table-condensed">' + table + '</table></div>' + trail;
+                '<div class="table-scroll"><table class="table table-bordered table-condensed">' + table + '</table></div>' + prFilesHtml(r) + trail;
             modal('<i class="fa ' + K.icon + '"></i> ' + K.title + ' ' + esc(r.req_no), body, prBtns(r) +
                 (has('pr_print') ? '<button class="btn btn-primary btn-action" data-act="print-pr" data-id="' + r.id + '"><i class="fa fa-print"></i> طباعة للتوقيع</button> ' : '') + '<button class="btn btn-default btn-action" data-dismiss="modal">إغلاق</button>', 'modal-lg');
         });

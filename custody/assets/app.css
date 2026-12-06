@@ -662,6 +662,17 @@ tr.hr-colored:not(.hr-sub) > td:first-child { box-shadow: inset -4px 0 0 var(--d
 .kpi-split .kpi-parts a b, .kpi-split .kpi-parts a .fa { color: var(--kc); }
 .pr-todo-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .pr-todo-bar #prTodo { margin-right: auto; }
+.pr-sec-title { font-weight: bold; margin: 16px 0 8px; padding-top: 10px; border-top: 1px dashed #ddd; }
+.pr-file-list { list-style: none; padding: 0; margin: 8px 0; }
+.pr-file-list li { padding: 4px 0; border-bottom: 1px solid #f0f0f0; word-break: break-all; }
+.pr-file-list li .fa { margin-left: 4px; }
+.pr-files-pick .btn { margin-bottom: 4px; }
+.pr-row-att .pr-file-list { margin: 4px 0 0; font-size: 12px; }
+.pr-row-att .pr-file-list li { padding: 2px 0; }
+.pr-items-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.pr-items-top label { margin: 0; }
+.pr-total { margin-right: auto; background: #f4f8fb; border: 1px solid #d7e3ec; border-radius: 6px; padding: 6px 14px; font-size: 15px; }
+.pr-total b { font-size: 18px; color: #1a6a9a; }
 .pr-todo-bar .todo-list { display: flex; flex-direction: column; gap: 6px; }
 .pr-todo-bar .todo-row { display: flex; align-items: center; gap: 6px; }
 .pr-todo-bar .todo-n { min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; background: #8a6d3b; color: #fff; font-weight: bold; display: inline-flex; align-items: center; justify-content: center; }

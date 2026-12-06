@@ -210,16 +210,22 @@ function pr_rows($where = '1=1', array $params = [])
     $ids = array_column($rows, 'id');
     $items = [];
     foreach (q_all("SELECT * FROM purchase_request_items WHERE request_id IN ($ph) ORDER BY id", $ids) as $it) {
-        $items[(int)$it['request_id']][] = ['description' => $it['description'], 'qty' => (float)$it['qty'], 'unit' => $it['unit'],
+        $items[(int)$it['request_id']][] = ['id' => (int)$it['id'], 'description' => $it['description'], 'qty' => (float)$it['qty'], 'unit' => $it['unit'],
             'est_price' => $it['est_price'] !== null ? (float)$it['est_price'] : null, 'spent_on' => $it['spent_on'], 'notes' => $it['notes']];
+    }
+    $files = [];
+    foreach (q_all("SELECT f.*, u.name AS uploaded_by_name FROM purchase_request_files f LEFT JOIN users u ON u.id = f.uploaded_by WHERE f.request_id IN ($ph) ORDER BY f.id", $ids) as $f) {
+        $files[(int)$f['request_id']][] = ['id' => (int)$f['id'], 'item_id' => $f['item_id'] ? (int)$f['item_id'] : null, 'file_name' => $f['file_name'], 'mime' => $f['mime'], 'size' => (int)$f['size'],
+            'uploaded_by' => (int)$f['uploaded_by'], 'uploaded_by_name' => $f['uploaded_by_name'], 'uploaded_at' => $f['uploaded_at']];
     }
     $mgrNames = array_column(q_all('SELECT id, name FROM employees'), 'name', 'id');
     $me = (int)current_user()['id'];
     $super = can('req_admin');
     $decide = fin_can_decide();
     $executor = fin_is_executor();
-    return array_map(function ($r) use ($items, $mgrNames, $me, $super, $decide, $executor) {
+    return array_map(function ($r) use ($items, $files, $mgrNames, $me, $super, $decide, $executor) {
         $r['items'] = $items[(int)$r['id']] ?? [];
+        $r['files'] = $files[(int)$r['id']] ?? [];
         $r['total'] = array_sum(array_map(function ($i) { return $i['est_price'] === null ? 0 : $i['qty'] * $i['est_price']; }, $r['items']));
         $r['kind_label'] = PR_KINDS[$r['kind']] ?? $r['kind'];
         $r['status_label'] = pr_status_label($r['kind'], $r['status']);
@@ -230,6 +236,9 @@ function pr_rows($where = '1=1', array $params = [])
         // التنفيذ: المنفّذ اللي اتسند له (والطلبات القديمة اللي مالهاش منفّذ: أي منفّذ)، ومدير النظام
         $r['can_execute'] = $r['status'] === 'exec' && ((((int)$r['assigned_to'] === $me && can('fin_execute')) || (!$r['assigned_to'] && $executor)) || $super);
         $r['can_cancel'] = $mine && $r['status'] === 'manager' && can('pr_cancel');
+        // المرفقات: صاحب الطلب يضيف طالما الطلب مفتوح، ويحذف ما رفعه قبل أي موافقة (المدير أو اللجنة)
+        $r['can_attach'] = $mine && in_array($r['status'], PR_FILE_OPEN, true) && can('pr_attach');
+        $r['can_unattach'] = $r['can_attach'] && !$r['manager_at'] && !$r['committee_at'];
         return $r;
     }, $rows);
 }
@@ -390,12 +399,88 @@ function pr_save()
         'needed_by' => $kind === 'purchase' ? in_date('needed_by') : null, 'status' => $status, 'created_at' => now(), 'updated_at' => now()]);
     $no = pr_no($kind, $id, today());
     update('purchase_requests', $id, ['req_no' => $no]);
+    $itemIds = [];
     foreach ($items as $it) {
-        insert('purchase_request_items', $it + ['request_id' => $id]);
+        $itemIds[] = insert('purchase_request_items', $it + ['request_id' => $id]);
     }
     log_activity(PR_KINDS[$kind], 'purchase', $id, $no . ' — ' . count($items) . ' سطر' . ($maintId ? ' (صيانة #' . $maintId . ')' : '') . ($status !== 'manager' ? ' — أُحيل مباشرة: ' . pr_status_label($kind, $status) : ''));
     db()->commit();
-    return ['id' => $id, 'req_no' => $no, 'status' => $status];
+    return ['id' => $id, 'req_no' => $no, 'status' => $status, 'item_ids' => $itemIds];
+}
+
+// ---------- مرفقات الطلب (فواتير، إيصالات، عروض أسعار): PDF أو صور
+const PR_FILE_OPEN = ['manager', 'committee', 'exec'];
+const PR_FILES_MAX = 20;
+
+function pr_attach()
+{
+    need('pr_attach');
+    $r = pr_get_row(in_int('id'));
+    if (!$r['can_attach']) {
+        fail((int)$r['user_id'] !== (int)current_user()['id'] ? 'إرفاق الملفات لصاحب الطلب فقط' : 'لا يمكن إرفاق ملفات بطلب مغلق');
+    }
+    if (count($r['files']) >= PR_FILES_MAX) {
+        fail('الحد الأقصى ' . PR_FILES_MAX . ' ملفًا في الطلب الواحد');
+    }
+    // فاتورة سطر معيّن (بيان) أو مرفق عام للطلب
+    $itemId = in_int('item_id') ?: null;
+    $line = null;
+    if ($itemId) {
+        foreach ($r['items'] as $n => $it) {
+            if ($it['id'] === $itemId) {
+                $line = $n + 1;
+            }
+        }
+        if (!$line) {
+            fail('السطر غير موجود في هذا الطلب');
+        }
+    }
+    $f = store_upload('requests/' . (int)$r['id']);
+    $id = insert('purchase_request_files', $f + ['request_id' => $r['id'], 'item_id' => $itemId, 'uploaded_by' => current_user()['id'], 'uploaded_at' => now()]);
+    log_activity('إرفاق ملف بطلب', 'purchase', $r['id'], $r['req_no'] . ($line ? ' — سطر ' . $line : '') . ' — ' . $f['file_name']);
+    return ['id' => $id];
+}
+
+function pr_file_row($id)
+{
+    $f = q_one('SELECT * FROM purchase_request_files WHERE id = ?', [(int)$id]);
+    if (!$f) {
+        fail('الملف غير موجود', 404);
+    }
+    return [$f, pr_get_row($f['request_id'])];
+}
+
+function pr_file_delete()
+{
+    need('pr_attach');
+    [$f, $r] = pr_file_row(in_int('id'));
+    if (!$r['can_unattach'] || (int)$f['uploaded_by'] !== (int)current_user()['id']) {
+        fail('يمكن حذف المرفق لمن رفعه قبل أي موافقة على الطلب فقط');
+    }
+    q('DELETE FROM purchase_request_files WHERE id = ?', [$f['id']]);
+    @unlink(attachments_dir() . '/' . $f['file']);
+    log_activity('حذف مرفق من طلب', 'purchase', $r['id'], $r['req_no'] . ' — ' . $f['file_name']);
+    return ['ok' => true];
+}
+
+// عرض أو تنزيل مرفق: لكل من يرى الطلب نفسه
+function pr_send_file()
+{
+    need_any(FIN_PAGES);
+    [$f] = pr_file_row(in_int('id'));
+    $path = attachments_dir() . '/' . $f['file'];
+    if (!preg_match('~^requests/\d+/[a-f0-9]+\.(pdf|jpg|png)$~', $f['file']) || !is_file($path)) {
+        fail('الملف غير موجود على الخادم', 404);
+    }
+    session_write_close();
+    $name = $f['file_name'] ?: basename($path);
+    header('Content-Type: ' . $f['mime']);
+    header('Content-Length: ' . filesize($path));
+    header('Content-Disposition: ' . (in('download') ? 'attachment' : 'inline') . '; filename="' . preg_replace('/[^A-Za-z0-9._-]+/', '-', $name) . '"; filename*=UTF-8\'\'' . rawurlencode($name));
+    header('Cache-Control: private, no-store');
+    header('X-Content-Type-Options: nosniff');
+    readfile($path);
+    exit;
 }
 
 // approve: موافقة المدير. decide: قرار عضو اللجنة (decision = approve مع المنفّذ assigned_to، أو reject).

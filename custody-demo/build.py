@@ -55,6 +55,8 @@ app = app.replace('location.reload()', 'DEMO.reload()')
 app = replace_once(app, '    function boot() {', '    window.__appBoot = boot;\n    function boot() {')
 app = replace_once(app, "function hrFileUrl(kind, id) { return 'api.php?action=hr.file&kind=' + kind + '&id=' + id; }",
                    'function hrFileUrl(kind, id) { return DEMO.hrFileUrl(kind, id); }')
+app = replace_once(app, "function prFileUrl(id) { return 'api.php?action=pr.file&id=' + id; }",
+                   'function prFileUrl(id) { return DEMO.prFileUrl(id); }')
 app = replace_once(app, "function scanUrl(sc, extra) { return 'api.php?action=handovers.scan_file&id=' + sc.id + (extra || ''); }",
                    'function scanUrl(sc, extra) { return DEMO.scanUrl(sc, extra); }')
 js = '\n;\n'.join([read(V / 'jquery.min.js'), read(V / 'bootstrap/js/bootstrap.min.js'), read(V / 'select2/select2.min.js'),

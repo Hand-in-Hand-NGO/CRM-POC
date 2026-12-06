@@ -48,7 +48,7 @@ function in_date($key, $default = null)
 
 // لازم يكون عنده صلاحية واحدة على الأقل من دول
 // صلاحيات بسيطة يقدر أي حد بيدير المستخدمين يدّيها حتى لو مش معاه
-const BASIC_PERMS = ['pg_mycustody', 'maint_request', 'pg_purchases', 'pr_add', 'ec_add', 'pr_cancel', 'pr_print'];
+const BASIC_PERMS = ['pg_mycustody', 'maint_request', 'pg_purchases', 'pr_add', 'ec_add', 'pr_attach', 'pr_cancel', 'pr_print'];
 
 function need_any(array $perms)
 {
@@ -1640,6 +1640,13 @@ function handle($action)
             return pr_save();
         case 'pr.action':
             return pr_action();
+        case 'pr.attach':
+            return pr_attach();
+        case 'pr.file_delete':
+            return pr_file_delete();
+        case 'pr.file':
+            pr_send_file();
+            break;
         case 'fin.settings_save':
             return fin_lists_save();
 
@@ -1808,7 +1815,7 @@ try {
             fail('انتهت صلاحية الصفحة، أعد تحميلها', 419);
         }
     } elseif (!in_array($action, ['auth.me', 'auth.session', 'dashboard', 'lookups', 'employees.list', 'employees.get', 'items.list', 'items.get', 'items.status_counts',
-        'custody.list', 'handovers.list', 'handovers.get', 'users.list', 'log.list', 'export', 'items.ref_options', 'types.list', 'my.custody', 'maint.list', 'titles.list', 'pr.list', 'pr.get', 'users.employee_options', 'hr.org', 'hr.profile', 'hr.user_options', 'hr.file', 'handovers.scan_file', 'sync.version',
+        'custody.list', 'handovers.list', 'handovers.get', 'users.list', 'log.list', 'export', 'items.ref_options', 'types.list', 'my.custody', 'maint.list', 'titles.list', 'pr.list', 'pr.get', 'pr.file', 'users.employee_options', 'hr.org', 'hr.profile', 'hr.user_options', 'hr.file', 'handovers.scan_file', 'sync.version',
         'data.export', 'data.template', 'data.import_report', 'fin.settings', 'maint.review_list'], true)) {
         fail('طريقة الطلب غير مسموحة', 405);
     }

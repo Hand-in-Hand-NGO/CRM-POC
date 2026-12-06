@@ -305,6 +305,18 @@ return [
         spent_on VARCHAR(10),
         notes VARCHAR(500)
     ){TBL}",
+    "CREATE TABLE IF NOT EXISTS purchase_request_files (
+        id {PK},
+        request_id INT NOT NULL,
+        item_id INT,
+        file VARCHAR(255) NOT NULL,
+        file_name VARCHAR(190),
+        mime VARCHAR(64),
+        size INT,
+        uploaded_by INT,
+        uploaded_at VARCHAR(19) NOT NULL
+    ){TBL}",
+    "CREATE INDEX idx_pr_files ON purchase_request_files (request_id)",
     "CREATE INDEX idx_pr_status ON purchase_requests (status)",
     "CREATE INDEX idx_pr_emp ON purchase_requests (employee_id)",
     "CREATE INDEX idx_pr_items ON purchase_request_items (request_id)",

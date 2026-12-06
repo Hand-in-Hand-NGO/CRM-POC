@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v48';
+    var KEY = 'custody-demo-v49';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -39,6 +39,7 @@
         pg_finsettings: { section: 'finance', kind: 'page', label: 'إعدادات الطلبات' },
         pr_add: { section: 'finance', kind: 'action', label: 'تقديم طلب شراء' },
         ec_add: { section: 'finance', kind: 'action', label: 'تقديم استرداد مصروفات' },
+        pr_attach: { section: 'finance', kind: 'action', label: 'إرفاق فواتير وملفات بطلبه' },
         pr_cancel: { section: 'finance', kind: 'action', label: 'إلغاء طلبه قبل موافقة المدير' },
         pr_print: { section: 'finance', kind: 'action', label: 'طباعة الطلب للتوقيع' },
         maint_handle: { section: 'finance', kind: 'action', label: 'الرد على طلب الصيانة وإنهاؤه' },
@@ -97,7 +98,7 @@
         maint_categories: { label: 'نوع العطل', values: ['الجهاز لا يعمل', 'الشاشة', 'البطارية والشحن', 'لوحة المفاتيح والماوس', 'الشبكة والإنترنت', 'البرامج والنظام', 'أخرى'] }
     };
     function finLists() { var out = {}; Object.keys(FIN_LISTS).forEach(function (k) { out[k] = ((DB.fin_lists || {})[k] || FIN_LISTS[k].values).slice(); }); return out; }
-    var BASIC_PERMS = ['pg_mycustody', 'maint_request', 'pg_purchases', 'pr_add', 'ec_add', 'pr_cancel', 'pr_print'];
+    var BASIC_PERMS = ['pg_mycustody', 'maint_request', 'pg_purchases', 'pr_add', 'ec_add', 'pr_attach', 'pr_cancel', 'pr_print'];
     var TERMS_OUT = 'أقر أنا الموقع أدناه بأنني استلمت العهدة الموضحة بهذا السند بحالة جيدة وصالحة للاستخدام، وأتعهد بالمحافظة عليها واستخدامها في أغراض العمل فقط، وعدم التصرف فيها بالبيع أو الإعارة، وردها عند طلبها أو عند انتهاء علاقتي بالعمل، وأتحمل قيمتها في حالة فقدها أو تلفها نتيجة الإهمال.';
     var TERMS_IN = 'تم استلام العهدة الموضحة بهذا السند من الموظف بالحالة المذكورة قرين كل صنف.';
 
@@ -138,7 +139,7 @@
         db.seq.users = 15;
         db.users.forEach(function (u) { u.email = u.id === 1 ? '' : u.username + '@handinhand-eg.com'; });
         // الوظائف: قوالب صلاحيات (نفس seed_job_titles في lib.php)
-        var base = ['pg_purchases', 'pr_add', 'ec_add', 'pr_cancel', 'pr_print', 'maint_request'], mine = ['pg_mycustody'];
+        var base = ['pg_purchases', 'pr_add', 'ec_add', 'pr_attach', 'pr_cancel', 'pr_print', 'maint_request'], mine = ['pg_mycustody'];
         var assetsWork = ['pg_dashboard', 'pg_assets', 'assets_all', 'item_add', 'item_edit', 'handover', 'ret', 'transfer', 'ack_upload', 'item_status', 'excel_export'];
         db.titles = [['مدير', base.concat(mine, ['pg_assets', 'pg_hrorg', 'fin_approve'])],
             ['IT', base.concat(mine, assetsWork, ['pg_maint', 'maint_handle'])],
@@ -1841,7 +1842,11 @@
             can_approve: r.status === 'manager' && ((hrCan('fin_approve') && !!me && mgrs.indexOf(me) >= 0) || hrCan('req_admin')),
             can_decide: r.status === 'committee' && finCanDecide(),
             can_execute: r.status === 'exec' && ((r.assigned_to === u.id && hrCan('fin_execute')) || (!r.assigned_to && finIsExecutor()) || hrCan('req_admin')),
-            can_cancel: r.user_id === u.id && r.status === 'manager' && hrCan('pr_cancel') });
+            can_cancel: r.user_id === u.id && r.status === 'manager' && hrCan('pr_cancel'),
+            files: (DB.pr_files || []).filter(function (f) { return f.request_id === r.id; }).map(function (f) { return { id: f.id, item_id: f.item_id || null, file_name: f.file_name, mime: f.mime, size: f.size, uploaded_by: f.uploaded_by, uploaded_by_name: userName(f.uploaded_by), uploaded_at: f.uploaded_at }; }),
+            // نفس purchase.php: صاحب الطلب يضيف طالما الطلب مفتوح، ويحذف ما رفعه قبل أي موافقة
+            can_attach: r.user_id === u.id && ['manager', 'committee', 'exec'].indexOf(r.status) >= 0 && hrCan('pr_attach'),
+            can_unattach: r.user_id === u.id && ['manager', 'committee', 'exec'].indexOf(r.status) >= 0 && hrCan('pr_attach') && !r.manager_at && !r.committee_at });
     }
     function prSorted(list) { return list.sort(function (a, b) { return b.id - a.id; }); }
     A['pr.list'] = function (p) {
@@ -1878,6 +1883,7 @@
             return { description: d, qty: q, unit: str(i.unit, 40), est_price: pr, spent_on: null, notes: str(i.notes, 500) };
         }).filter(Boolean);
         if (!items.length) fail(exp ? 'أضف مصروفًا واحدًا على الأقل' : 'أضف صنفًا واحدًا على الأقل في الطلب');
+        items.forEach(function (i) { i.id = nextId('pr_items'); });
         var maintId = exp ? null : (+p.maint_id || null);
         if (maintId) { if (!hrCan('maint_handle')) fail('ليست لديك صلاحية لهذا الإجراء', 403); if (!byId('maint', maintId)) fail('طلب الصيانة غير موجود'); }
         var emp = u.employee_id || null, status = prManagersOf(emp).length ? 'manager' : prAfterManager(), id = nextId('pr');
@@ -1885,7 +1891,7 @@
         DB.pr = DB.pr || [];
         DB.pr.push({ id: id, kind: kind, category: str(p.category, 100) || null, req_no: no, employee_id: emp, user_id: u.id, maint_id: maintId, purpose: purpose, needed_by: exp ? null : (str(p.needed_by, 10) || null), status: status, items: items, created_at: now(), updated_at: now() });
         log(PR_KINDS[kind], 'purchase', id, no + ' — ' + items.length + ' سطر' + (maintId ? ' (صيانة #' + maintId + ')' : ''));
-        return { id: id, req_no: no, status: status };
+        return { id: id, req_no: no, status: status, item_ids: items.map(function (i) { return i.id; }) };
     };
     // نفس fin_settings / fin_lists_save في purchase.php
     A['fin.settings'] = function () {
@@ -1929,6 +1935,41 @@
         log(msg, 'purchase', raw.id, raw.req_no + (note ? ' — ' + note : ''));
         return { ok: true, status: raw.status };
     };
+    // مرفقات الطلب (نفس pr_attach / pr_file_delete في purchase.php). الملف نفسه محفوظ في المتصفح
+    A['pr.attach'] = function (p) {
+        var r = prRow(prFind(p.id));
+        if (!r.can_attach) fail(r.user_id !== sessUser().id ? 'إرفاق الملفات لصاحب الطلب فقط' : 'لا يمكن إرفاق ملفات بطلب مغلق');
+        if (r.files.length >= 20) fail('الحد الأقصى 20 ملفًا في الطلب الواحد');
+        var itemId = +p.item_id || null, line = 0;
+        if (itemId) { r.items.forEach(function (i, n) { if (i.id === itemId) line = n + 1; }); if (!line) fail('السطر غير موجود في هذا الطلب'); }
+        var f = hrCheckFile(p._files);
+        return readDataUrl(f).then(function (url) {
+            load();
+            DB.pr_files = DB.pr_files || [];
+            var id = nextId('pr_files');
+            DB.pr_files.push({ id: id, request_id: r.id, item_id: itemId, file: 'local', file_name: f.name, mime: f.type || 'application/pdf', size: f.size, uploaded_by: sessUser().id, uploaded_at: now() });
+            putHrFile('prf', id, url);
+            log('إرفاق ملف بطلب', 'purchase', r.id, r.req_no + (line ? ' — سطر ' + line : '') + ' — ' + f.name);
+            return { id: id };
+        });
+    };
+    A['pr.file_delete'] = function (p) {
+        var f = (DB.pr_files || []).filter(function (x) { return x.id === +p.id; })[0]; if (!f) fail('الملف غير موجود', 404);
+        var r = prRow(prFind(f.request_id));
+        if (!r.can_unattach || f.uploaded_by !== sessUser().id) fail('يمكن حذف المرفق لمن رفعه قبل أي موافقة على الطلب فقط');
+        DB.pr_files = DB.pr_files.filter(function (x) { return x.id !== f.id; });
+        log('حذف مرفق من طلب', 'purchase', r.id, r.req_no + ' — ' + f.file_name);
+        return { ok: true };
+    };
+    function prFileBlobUrl(id) {
+        load();
+        var f = (DB.pr_files || []).filter(function (x) { return x.id === +id; })[0];
+        if (!f) return '#';
+        prFind(f.request_id);
+        var d = getHrFile('prf', id);
+        var blob = d ? new Blob([dataUrlToBytes(d)], { type: d.slice(5, d.indexOf(';')) }) : new Blob(['<!doctype html><meta charset="utf-8"><body dir="rtl" style="font-family:Tahoma;padding:30px">هذا الملف غير محفوظ في هذا المتصفح.</body>'], { type: 'text/html' });
+        return URL.createObjectURL(blob);
+    }
     function prByMaint(mid) { return (DB.pr || []).filter(function (r) { return r.maint_id === mid; }).map(function (r) { return { id: r.id, req_no: r.req_no, status: r.status, status_label: prStatusLabel(r.kind, r.status) }; }); }
 
     // صلاحيات نفس need() في api.php
@@ -1949,7 +1990,7 @@
         'hr.hire': 'hr_hire', 'hr.position_save': 'hr_position', 'hr.position_delete': 'hr_position', 'hr.reasons_save': 'hr_leave',
         'hr.leave_start': 'hr_leave', 'hr.leave_cancel': 'hr_leave', 'hr.offboard_check': 'hr_leave', 'hr.certify': 'hr_leave',
         'hr.user_options': ['hr_place', 'hr_hire', 'user_save'], 'hr.link_user': 'hr_place', 'hr.contract_save': 'hr_docs', 'hr.contract_delete': 'hr_docs', 'hr.doc_upload': 'hr_docs', 'hr.doc_delete': 'hr_docs',
-        'pr.list': FIN_PAGES, 'pr.get': FIN_PAGES, 'pr.action': FIN_PAGES, 'pr.save': ['pr_add', 'ec_add'], 'fin.settings_save': 'pg_finsettings' };
+        'pr.list': FIN_PAGES, 'pr.get': FIN_PAGES, 'pr.action': FIN_PAGES, 'pr.save': ['pr_add', 'ec_add'], 'pr.attach': 'pr_attach', 'pr.file_delete': 'pr_attach', 'fin.settings_save': 'pg_finsettings' };
     function need(action) {
         if (PUBLIC[action]) return;
         var u = sessUser();
@@ -2015,6 +2056,7 @@
 
     window.DEMO = {
         hrFileUrl: function (kind, id) { return hrFileBlobUrl(kind, id); },
+        prFileUrl: function (id) { try { return prFileBlobUrl(id); } catch (e) { return '#'; } },
         exportCsv: function (url) { var p = params(url); call('export', p); },
         // بديل رابط handovers.scan_file: ملف الـ PDF المحفوظ في المتصفح
         scanUrl: function (sc) {

@@ -54,6 +54,7 @@ const PERMS = [
     'pg_finsettings' => ['section' => 'finance', 'kind' => 'page', 'label' => 'إعدادات الطلبات'],
     'pr_add' => ['section' => 'finance', 'kind' => 'action', 'label' => 'تقديم طلب شراء'],
     'ec_add' => ['section' => 'finance', 'kind' => 'action', 'label' => 'تقديم استرداد مصروفات'],
+    'pr_attach' => ['section' => 'finance', 'kind' => 'action', 'label' => 'إرفاق فواتير وملفات بطلبه'],
     'pr_cancel' => ['section' => 'finance', 'kind' => 'action', 'label' => 'إلغاء طلبه قبل موافقة المدير'],
     'pr_print' => ['section' => 'finance', 'kind' => 'action', 'label' => 'طباعة الطلب للتوقيع'],
     'maint_handle' => ['section' => 'finance', 'kind' => 'action', 'label' => 'الرد على طلب الصيانة وإنهاؤه'],
@@ -189,7 +190,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 37;
+const SCHEMA_VERSION = 38;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -644,6 +645,29 @@ function install_schema(PDO $pdo, $driver)
                 $set->execute([$at, $it['id']]);
             }
         }
+        if ($v < 38) {
+            // الإصدار 38: مرفقات الطلبات (فواتير وإيصالات)، وصلاحية «إرفاق فواتير وملفات بطلبه» لكل من يقدّم طلبات
+            $pk = $driver === 'mysql' ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+            $tbl = $driver === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+            foreach (require __DIR__ . '/schema.php' as $sql) {
+                if (preg_match('/TABLE IF NOT EXISTS purchase_request_files|idx_pr_files/', $sql)) {
+                    try {
+                        $pdo->exec(str_replace(['{PK}', '{TBL}'], [$pk, $tbl], $sql));
+                    } catch (PDOException $e) {
+                        // الفهرس موجود بالفعل
+                    }
+                }
+            }
+            foreach (['users', 'job_titles'] as $tb) {
+                foreach ($pdo->query("SELECT id, perms FROM $tb")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                    $p = json_decode((string)$r['perms'], true) ?: [];
+                    if (array_intersect(['pr_add', 'ec_add'], $p) && !in_array('pr_attach', $p, true)) {
+                        $p[] = 'pr_attach';
+                        $pdo->prepare("UPDATE $tb SET perms = ? WHERE id = ?")->execute([json_encode(array_values($p)), $r['id']]);
+                    }
+                }
+            }
+        }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;
     }
@@ -1065,7 +1089,7 @@ function seed_job_titles(PDO $pdo)
     }
     $st = $pdo->prepare('INSERT INTO job_titles (name, perms, sort, created_at) VALUES (?, ?, ?, ?)');
     $i = 0;
-    $base = ['pg_purchases', 'pr_add', 'ec_add', 'pr_cancel', 'pr_print', 'maint_request'];
+    $base = ['pg_purchases', 'pr_add', 'ec_add', 'pr_attach', 'pr_cancel', 'pr_print', 'maint_request'];
     foreach ([
         'موظف' => array_merge($base, ['pg_mycustody']),
         'مدير' => array_merge($base, ['pg_mycustody', 'pg_assets', 'pg_hrorg', 'fin_approve']),
