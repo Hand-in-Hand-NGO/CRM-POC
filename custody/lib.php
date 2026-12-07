@@ -52,6 +52,7 @@ const PERMS = [
     'pg_purchases' => ['section' => 'finance', 'kind' => 'page', 'label' => 'الطلبات (شراء، استرداد، صيانة)'],
     'pg_maint' => ['section' => 'finance', 'kind' => 'page', 'label' => 'طلبات الصيانة'],
     'pg_finsettings' => ['section' => 'finance', 'kind' => 'page', 'label' => 'إعدادات الطلبات'],
+    'pg_findata' => ['section' => 'finance', 'kind' => 'page', 'label' => 'استيراد وتصدير Excel'],
     'pr_add' => ['section' => 'finance', 'kind' => 'action', 'label' => 'تقديم طلب شراء'],
     'ec_add' => ['section' => 'finance', 'kind' => 'action', 'label' => 'تقديم استرداد مصروفات'],
     'pr_attach' => ['section' => 'finance', 'kind' => 'action', 'label' => 'إرفاق فواتير وملفات بطلبه'],
@@ -63,12 +64,15 @@ const PERMS = [
     'fin_execute' => ['section' => 'finance', 'kind' => 'action', 'label' => 'تم التنفيذ للطلبات المسندة إليه (للمنفذين في إعدادات الطلبات)'],
     'fin_all' => ['section' => 'finance', 'kind' => 'action', 'label' => 'مشاهدة كل الطلبات'],
     'req_admin' => ['section' => 'finance', 'kind' => 'action', 'label' => 'التصرف في أي طلب وأي مرحلة (بدل المدير واللجنة والمنفّذ)'],
+    'fin_xl_export' => ['section' => 'finance', 'kind' => 'action', 'label' => 'تصدير بيانات Excel (نسخة كاملة)'],
+    'fin_xl_import' => ['section' => 'finance', 'kind' => 'action', 'label' => 'استيراد Excel (إضافة الجديد)'],
     // ---- نظام الـ HR
     'pg_hrorg' => ['section' => 'hr', 'kind' => 'page', 'label' => 'الهيكل التنظيمي'],
     'pg_hrhire' => ['section' => 'hr', 'kind' => 'page', 'label' => 'تعيين موظف'],
     'pg_hrpositions' => ['section' => 'hr', 'kind' => 'page', 'label' => 'الوظائف جاري التعيين'],
     'pg_hrleave' => ['section' => 'hr', 'kind' => 'page', 'label' => 'إنهاء الخدمة'],
     'pg_hrsetup' => ['section' => 'hr', 'kind' => 'page', 'label' => 'إعدادات الـ HR'],
+    'pg_hrdata' => ['section' => 'hr', 'kind' => 'page', 'label' => 'استيراد وتصدير Excel'],
     'hr_all' => ['section' => 'hr', 'kind' => 'action', 'label' => 'مشاهدة كل الموظفين (بدونها: فريقه)'],
     'hr_structure' => ['section' => 'hr', 'kind' => 'action', 'label' => 'تعديل الهيكل والإدارات'],
     'hr_place' => ['section' => 'hr', 'kind' => 'action', 'label' => 'تسكين الموظفين وتعديل بياناتهم'],
@@ -77,6 +81,9 @@ const PERMS = [
     'hr_leave' => ['section' => 'hr', 'kind' => 'action', 'label' => 'إنهاء الخدمة وإخلاء الطرف'],
     'hr_docs' => ['section' => 'hr', 'kind' => 'action', 'label' => 'العقود والأوراق'],
     'hr_export' => ['section' => 'hr', 'kind' => 'action', 'label' => 'تصدير Excel'],
+    'hr_xl_export' => ['section' => 'hr', 'kind' => 'action', 'label' => 'تصدير بيانات Excel (نسخة كاملة)'],
+    'hr_xl_import' => ['section' => 'hr', 'kind' => 'action', 'label' => 'استيراد Excel (إضافة الجديد)'],
+    'hr_xl_update' => ['section' => 'hr', 'kind' => 'action', 'label' => 'تحديث البيانات الموجودة بالجملة من Excel'],
     'hr_salary' => ['section' => 'hr', 'kind' => 'action', 'label' => 'المرتبات والتأمينات'],
     'hr_settings' => ['section' => 'hr', 'kind' => 'action', 'label' => 'نسب التأمينات'],
     // ---- المستخدمين
@@ -190,7 +197,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 38;
+const SCHEMA_VERSION = 39;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -664,6 +671,25 @@ function install_schema(PDO $pdo, $driver)
                     if (array_intersect(['pr_add', 'ec_add'], $p) && !in_array('pr_attach', $p, true)) {
                         $p[] = 'pr_attach';
                         $pdo->prepare("UPDATE $tb SET perms = ? WHERE id = ?")->execute([json_encode(array_values($p)), $r['id']]);
+                    }
+                }
+            }
+        }
+        if ($v < 39) {
+            // الإصدار 39: صفحة «استيراد وتصدير Excel» في المشتريات والـ HR. صلاحياتها لمن معه كل صلاحيات النظام نفسه حاليًا (مسؤول النظام)
+            $new = ['finance' => ['pg_findata', 'fin_xl_export', 'fin_xl_import'], 'hr' => ['pg_hrdata', 'hr_xl_export', 'hr_xl_import', 'hr_xl_update']];
+            foreach (['users', 'job_titles'] as $tb) {
+                foreach ($pdo->query("SELECT id, perms FROM $tb")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                    $p = json_decode((string)$r['perms'], true) ?: [];
+                    $add = [];
+                    foreach ($new as $sec => $keys) {
+                        $old = array_diff(array_keys(array_filter(PERMS, function ($d) use ($sec) { return $d['section'] === $sec; })), $keys, HR_MONEY_PERMS);
+                        if (!array_diff($old, $p)) {
+                            $add = array_merge($add, $keys);
+                        }
+                    }
+                    if (array_diff($add, $p)) {
+                        $pdo->prepare("UPDATE $tb SET perms = ? WHERE id = ?")->execute([json_encode(array_values(array_unique(array_merge($p, $add)))), $r['id']]);
                     }
                 }
             }

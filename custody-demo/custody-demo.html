@@ -1060,6 +1060,14 @@ a.item-chip.item-link:hover { text-decoration: none; border-color: currentColor;
   border-radius: 6px; border: 1px solid rgba(255, 255, 255, .15); color: #b8c7ce; font-size: 17px; transition: background .15s, color .15s; }
 .sidebar-menu > li.menu-home > a.menu-gear:hover, .sidebar-menu > li.menu-home > a.menu-gear.active { background: rgba(255, 255, 255, .12); color: #fff; border-color: rgba(255, 255, 255, .35); }
 .sidebar-menu > li.menu-home > a.menu-gear .fa { width: auto; margin: 0; }
+/* قائمة الترس: إعدادات النظام + استيراد وتصدير Excel */
+.sidebar-menu .gear-menu { position: absolute; top: 100%; left: 8px; right: 8px; z-index: 50; margin: 2px 0 0; padding: 4px 0; list-style: none; background: #fff; border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .28); }
+.sidebar-menu .gear-menu > li > a { display: block; padding: 10px 14px; color: #333; white-space: nowrap; text-decoration: none; border: 0; }
+.sidebar-menu .gear-menu > li > a .fa { width: 18px; text-align: center; margin-left: 10px; color: #777; }
+.sidebar-menu .gear-menu > li > a:hover, .sidebar-menu .gear-menu > li > a:focus { background: #f2f6fa; color: #111; }
+.sidebar-menu .gear-menu > li.active > a { background: #e8f2fc; color: #0b5ea8; font-weight: 700; }
+.sidebar-menu .gear-menu > li.active > a .fa { color: #0b5ea8; }
 
 /* كارت بلا رقم إجمالي (الصيانة): العنوان مكان الرقم */
 .kpi-split.no-total .lbl { grid-row: 1 / span 2; font-size: 14px; font-weight: 700; color: var(--vs-text); }
@@ -1107,20 +1115,22 @@ a.item-chip.item-link:hover { text-decoration: none; border-color: currentColor;
     </div>
     <aside class="main-sidebar">
         <ul class="sidebar-menu" id="menu">
-            <li data-view="home" class="menu-home"><a href="#home" class="mh-link"><i class="fa fa-th-large"></i> <span>الشاشة الرئيسية</span></a><a href="#" id="menuGear" class="menu-gear" style="display:none"><i class="fa fa-cog"></i></a></li>
+            <li data-view="home" class="menu-home"><a href="#home" class="mh-link"><i class="fa fa-th-large"></i> <span>الشاشة الرئيسية</span></a><a href="#" id="menuGear" class="menu-gear" style="display:none" aria-haspopup="true"><i class="fa fa-cog"></i></a><ul id="gearMenu" class="gear-menu" style="display:none"></ul></li>
             <li data-view="dashboard" data-section="system"><a href="#dashboard"><i class="fa fa-dashboard"></i> <span>لوحة المتابعة</span></a></li>
             <li data-view="mycustody" data-section="system"><a href="#mycustody"><i class="fa fa-id-badge"></i> <span>عهدتي</span></a></li>
             <li data-view="custody" data-section="system"><a href="#custody"><i class="fa fa-cubes"></i> <span>الأصول</span></a></li>
-            <li data-view="data" data-section="system"><a href="#data"><i class="fa fa-file-excel-o"></i> <span>استيراد وتصدير Excel</span></a></li>
             <li data-view="types" data-section="system" class="in-gear"><a href="#types"><i class="fa fa-sliders"></i> <span>إعدادات الأصناف</span></a></li>
+            <li data-view="data" data-section="system" class="in-gear"><a href="#data"><i class="fa fa-file-excel-o"></i> <span>استيراد وتصدير Excel</span></a></li>
             <li data-view="purchases" data-section="finance"><a href="#purchases"><i class="fa fa-inbox"></i> <span>الطلبات</span> <span class="badge pr-badge" style="display:none"></span></a></li>
             <li data-view="maintenance" data-section="finance"><a href="#maintenance"><i class="fa fa-wrench"></i> <span>طلبات الصيانة</span> <span class="badge maint-badge" style="display:none"></span></a></li>
             <li data-view="finsettings" data-section="finance" class="in-gear"><a href="#finsettings"><i class="fa fa-cog"></i> <span>إعدادات الطلبات</span></a></li>
+            <li data-view="findata" data-section="finance" class="in-gear"><a href="#findata"><i class="fa fa-file-excel-o"></i> <span>استيراد وتصدير Excel</span></a></li>
             <li data-view="hrorg" data-section="hr"><a href="#hrorg"><i class="fa fa-sitemap"></i> <span>الهيكل التنظيمي</span></a></li>
             <li data-view="hrhire" data-section="hr"><a href="#hrhire"><i class="fa fa-user-plus"></i> <span>تعيين موظف</span></a></li>
             <li data-view="hrpositions" data-section="hr"><a href="#hrpositions"><i class="fa fa-plus-square-o"></i> <span>الوظائف جاري التعيين</span></a></li>
             <li data-view="hrleave" data-section="hr"><a href="#hrleave"><i class="fa fa-user-times"></i> <span>إنهاء الخدمة وإخلاء الطرف</span></a></li>
             <li data-view="hrsetup" data-section="hr" class="in-gear"><a href="#hrsetup"><i class="fa fa-sliders"></i> <span>إعدادات الـ HR</span></a></li>
+            <li data-view="hrdata" data-section="hr" class="in-gear"><a href="#hrdata"><i class="fa fa-file-excel-o"></i> <span>استيراد وتصدير Excel</span></a></li>
             <li data-view="users" data-section="users"><a href="#users"><i class="fa fa-users"></i> <span>المستخدمين</span></a></li>
             <li data-view="titles" data-section="users"><a href="#titles"><i class="fa fa-id-card-o"></i> <span>الوظائف والصلاحيات</span></a></li>
             <li data-view="log" data-section="users"><a href="#log"><i class="fa fa-history"></i> <span>سجل العمليات</span></a></li>
@@ -1705,7 +1715,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v49';
+    var KEY = 'custody-demo-v50';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -1741,6 +1751,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         pg_purchases: { section: 'finance', kind: 'page', label: 'الطلبات (شراء، استرداد، صيانة)' },
         pg_maint: { section: 'finance', kind: 'page', label: 'طلبات الصيانة' },
         pg_finsettings: { section: 'finance', kind: 'page', label: 'إعدادات الطلبات' },
+        pg_findata: { section: 'finance', kind: 'page', label: 'استيراد وتصدير Excel' },
         pr_add: { section: 'finance', kind: 'action', label: 'تقديم طلب شراء' },
         ec_add: { section: 'finance', kind: 'action', label: 'تقديم استرداد مصروفات' },
         pr_attach: { section: 'finance', kind: 'action', label: 'إرفاق فواتير وملفات بطلبه' },
@@ -1752,11 +1763,14 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         fin_execute: { section: 'finance', kind: 'action', label: 'تم التنفيذ للطلبات المسندة إليه (للمنفذين في إعدادات الطلبات)' },
         fin_all: { section: 'finance', kind: 'action', label: 'مشاهدة كل الطلبات' },
         req_admin: { section: 'finance', kind: 'action', label: 'التصرف في أي طلب وأي مرحلة (بدل المدير واللجنة والمنفّذ)' },
+        fin_xl_export: { section: 'finance', kind: 'action', label: 'تصدير بيانات Excel (نسخة كاملة)' },
+        fin_xl_import: { section: 'finance', kind: 'action', label: 'استيراد Excel (إضافة الجديد)' },
         pg_hrorg: { section: 'hr', kind: 'page', label: 'الهيكل التنظيمي' },
         pg_hrhire: { section: 'hr', kind: 'page', label: 'تعيين موظف' },
         pg_hrpositions: { section: 'hr', kind: 'page', label: 'الوظائف جاري التعيين' },
         pg_hrleave: { section: 'hr', kind: 'page', label: 'إنهاء الخدمة' },
         pg_hrsetup: { section: 'hr', kind: 'page', label: 'إعدادات الـ HR' },
+        pg_hrdata: { section: 'hr', kind: 'page', label: 'استيراد وتصدير Excel' },
         hr_all: { section: 'hr', kind: 'action', label: 'مشاهدة كل الموظفين (بدونها: فريقه)' },
         hr_structure: { section: 'hr', kind: 'action', label: 'تعديل الهيكل والإدارات' },
         hr_place: { section: 'hr', kind: 'action', label: 'تسكين الموظفين وتعديل بياناتهم' },
@@ -1765,6 +1779,9 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         hr_leave: { section: 'hr', kind: 'action', label: 'إنهاء الخدمة وإخلاء الطرف' },
         hr_docs: { section: 'hr', kind: 'action', label: 'العقود والأوراق' },
         hr_export: { section: 'hr', kind: 'action', label: 'تصدير Excel' },
+        hr_xl_export: { section: 'hr', kind: 'action', label: 'تصدير بيانات Excel (نسخة كاملة)' },
+        hr_xl_import: { section: 'hr', kind: 'action', label: 'استيراد Excel (إضافة الجديد)' },
+        hr_xl_update: { section: 'hr', kind: 'action', label: 'تحديث البيانات الموجودة بالجملة من Excel' },
         hr_salary: { section: 'hr', kind: 'action', label: 'المرتبات والتأمينات' },
         hr_settings: { section: 'hr', kind: 'action', label: 'نسب التأمينات' },
         pg_users: { section: 'users', kind: 'page', label: 'المستخدمين' },
@@ -3693,7 +3710,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         'users.employee_options': 'user_save', 'users.list': 'pg_users', 'titles.list': ['pg_titles', 'pg_users'], 'titles.save': 'title_save', 'titles.delete': 'title_save',
         'users.save': 'user_save', 'users.set_active': 'user_active', 'users.delete': 'user_delete', 'log.list': 'pg_log',
         'types.list': 'pg_types', 'types.save': 'pg_types', 'types.delete': 'pg_types', 'types.reorder': 'pg_types',
-        'employees.delete': 'hr_place', 'employees.save': 'hr_place', 'data.import_preview': 'excel_import', 'data.import_commit': 'excel_import',
+        'employees.delete': 'hr_place', 'employees.save': 'hr_place', 'data.import_preview': ['excel_import', 'hr_xl_import', 'fin_xl_import'], 'data.import_commit': ['excel_import', 'hr_xl_import', 'fin_xl_import'],
         'hr.org': HR_PAGES, 'hr.profile': HR_PAGES, 'hr.dept_save': 'hr_structure', 'hr.dept_delete': 'hr_structure', 'hr.place': 'hr_place', 'hr.rates_save': 'hr_settings',
         'hr.hire': 'hr_hire', 'hr.position_save': 'hr_position', 'hr.position_delete': 'hr_position', 'hr.reasons_save': 'hr_leave',
         'hr.leave_start': 'hr_leave', 'hr.leave_cancel': 'hr_leave', 'hr.offboard_check': 'hr_leave', 'hr.certify': 'hr_leave',
@@ -4050,7 +4067,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
     // كل صفحة تابعة لأنهي قسم وأنهي صلاحية
     // كل صفحة تابعة لأنهي نظام، وبتظهر بصلاحية «الصفحة» بتاعتها
     var VIEW_ACCESS = { dashboard: ['system', 'pg_dashboard'], custody: ['system', 'pg_assets'], mycustody: ['system', 'pg_mycustody'], maintenance: ['finance', 'pg_maint'],
-        data: ['system', 'pg_data'], types: ['system', 'pg_types'],
+        data: ['system', 'pg_data'], types: ['system', 'pg_types'], findata: ['finance', 'pg_findata'], hrdata: ['hr', 'pg_hrdata'],
         purchases: ['finance', 'pg_purchases'], expenses: ['finance', 'pg_purchases'], finsettings: ['finance', 'pg_finsettings'],
         hrorg: ['hr', 'pg_hrorg'], hrhire: ['hr', 'pg_hrhire'], hrpositions: ['hr', 'pg_hrpositions'], hrleave: ['hr', 'pg_hrleave'], hrsetup: ['hr', 'pg_hrsetup'],
         hrprofile: ['hr', ['pg_hrorg', 'pg_hrhire', 'pg_hrpositions', 'pg_hrleave', 'pg_hrsetup']],
@@ -4922,50 +4939,75 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
     // ------------------------------------------------------------ استيراد وتصدير Excel
     // التصدير والقالب بنفس الأوراق والأعمدة. الاستيراد: معاينة على السيرفر الأول، ومفيش حفظ غير بعد التأكيد
 
-    views.data = function () {
-        current = null;
-        var admin = has('excel_update');
-        var html = '<div class="page-head"><h3><i class="fa fa-file-excel-o"></i> استيراد وتصدير Excel</h3></div><div class="dx-cards">' +
-            '<div class="dx-card"><h4><i class="fa fa-download"></i> تصدير البيانات Excel</h4>' +
-            '<p>ملف واحد يحتوي على كل بيانات النظام في أوراق منفصلة: الموظفين، والأصناف بأنواعها (' + esc(typeKeys().map(function (t) { return typeDef(t).label; }).join('، ')) +
-            ')، والعهد، والسندات وحالة توقيعها للمراجعة.</p>' +
-            '<a class="btn btn-success btn-action" href="api.php?action=data.export"><i class="fa fa-file-excel-o"></i> تصدير البيانات Excel</a></div>' +
-            '<div class="dx-card"><h4><i class="fa fa-table"></i> تحميل قالب الاستيراد</h4>' +
-            '<p>أوراق التصدير وأعمدته نفسها تمامًا بدون بيانات، ومعه ورقة «تعليمات» بها الحقول المطلوبة وصيغ التواريخ والقيم المسموحة. ويمكنك أيضًا الإضافة على ملف التصدير نفسه ورفعه.</p>' +
-            '<a class="btn btn-primary btn-action" href="api.php?action=data.template"><i class="fa fa-download"></i> تحميل قالب الاستيراد</a></div>' +
-            '<div class="dx-card"><h4><i class="fa fa-upload"></i> استيراد بيانات Excel</h4><form id="dxForm">' +
-            '<div class="form-group"><input type="file" class="form-control" id="dxFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></div>' +
-            '<div class="radio"><label><input type="radio" name="mode" value="add" checked> <b>إضافة سجلات جديدة فقط</b> — لا يتغير الموجود</label></div>' +
-            '<div class="radio' + (admin ? '' : ' disabled') + '"><label><input type="radio" name="mode" value="update"' + (admin ? '' : ' disabled') + '> إضافة وتحديث السجلات الموجودة' +
-            (admin ? '' : ' <small class="text-muted">(يتطلب صلاحية «تحديث البيانات الموجودة بالجملة من Excel»)</small>') + '</label></div>' +
-            '<button type="submit" class="btn btn-warning btn-action" id="dxPreviewBtn"><i class="fa fa-search"></i> معاينة الملف</button>' +
-            '<small class="info-label dx-note">لا يُحفظ أي شيء قبل مراجعة المعاينة والضغط على «تأكيد الاستيراد».</small></form></div></div>' +
-            '<div class="progress" id="dxProgress" style="display:none"><div class="progress-bar progress-bar-success progress-bar-striped active" style="width:0%"></div></div>' +
-            '<div id="dxResult"></div>';
-        var $c = $('#content').html(html), $res = $c.find('#dxResult');
-
-        // تغيير الملف أو الوضع بيلغي المعاينة القديمة، علشان مايتأكدش ملف أو وضع غير اللي اتعاينوا
-        $c.on('change', '#dxFile, [name=mode]', function () { $res.empty(); });
-        $c.on('submit', '#dxForm', function (e) {
-            e.preventDefault();
-            var f = $c.find('#dxFile')[0].files[0];
-            if (!f) return toast('اختر ملف Excel أولًا', 'danger');
-            if (!/\.xlsx$/i.test(f.name)) return toast('يجب أن يكون الملف Excel بصيغة xlsx', 'danger');
-            if (f.size > 10 * 1048576) return toast('حجم الملف أكبر من 10 م.ب', 'danger');
-            var fd = new FormData();
-            fd.append('file', f, f.name);
-            fd.append('mode', $c.find('[name=mode]:checked').val());
-            $res.empty();
-            var $btn = $c.find('#dxPreviewBtn').prop('disabled', true);
-            var $bar = $c.find('#dxProgress').show().find('.progress-bar').css('width', '0%').text('');
-            api.onProgress = function (r) { $bar.css('width', Math.round(r * 100) + '%').text(r < 1 ? 'جاري الرفع ' + Math.round(r * 100) + '%' : 'جاري فحص الملف…'); };
-            var req = api('data.import_preview', fd);
-            api.onProgress = null;
-            req.then(function (d) { dxRender($res, d, false); }, function (msg) {
-                $res.html('<div class="alert alert-danger"><i class="fa fa-times-circle"></i> ' + esc(msg) + '<br>لم يُحفظ أي شيء.</div>');
-            }).always(function () { $c.find('#dxProgress').hide(); $btn.prop('disabled', false); });
-        });
+    // نفس الصفحة في الأنظمة الثلاثة (من ترس الإعدادات): كل نظام بملفه وصلاحياته، والملف نسخة كاملة من بياناته
+    var DX_PAGES = {
+        assets: { sec: 'system', perms: ['excel_export', 'excel_import', 'excel_update'], desc: function () {
+            return 'ملف واحد يحتوي على كل بيانات نظام الأصول في أوراق منفصلة: الموظفين، والأصناف بأنواعها (' + esc(typeKeys().map(function (t) { return typeDef(t).label; }).join('، ')) +
+                ')، والعهد، والسندات وحالة توقيعها للمراجعة.';
+        } },
+        hr: { sec: 'hr', perms: ['hr_xl_export', 'hr_xl_import', 'hr_xl_update'], desc: function () {
+            return 'ملف واحد يحتوي على كل بيانات نظام الـ HR في أوراق منفصلة: الإدارات بشجرتها، والموظفين، والوظائف الشاغرة، والعقود والأوراق للمراجعة.';
+        } },
+        fin: { sec: 'finance', perms: ['fin_xl_export', 'fin_xl_import', null], desc: function () {
+            return 'ملف واحد يحتوي على كل بيانات المشتريات والمصروفات في أوراق منفصلة: قوائم الطلبات، واللجنة والمنفذون، والطلبات وبنودها، وطلبات الصيانة والمرفقات للمراجعة.';
+        } }
     };
+
+    function dataView(sys) {
+        return function () {
+            current = null;
+            var P = DX_PAGES[sys], q = '&sys=' + sys, canUpd = P.perms[2] && has(P.perms[2]);
+            var html = '<div class="page-head"><h3><i class="fa fa-file-excel-o"></i> استيراد وتصدير Excel</h3></div>' +
+                '<p class="info-label dx-intro"><i class="fa fa-shield"></i> «تصدير البيانات» نسخة احتياطية كاملة من بيانات ' + esc(S.meta.sections[P.sec] || '') +
+                '، ويمكن رفعها مرة أخرى من هنا. الملفات المرفقة نفسها (PDF والصور) لا تكون داخل Excel.</p><div class="dx-cards">';
+            if (has(P.perms[0])) {
+                html += '<div class="dx-card"><h4><i class="fa fa-download"></i> تصدير البيانات Excel</h4><p>' + P.desc() + '</p>' +
+                    '<a class="btn btn-success btn-action" href="api.php?action=data.export' + q + '"><i class="fa fa-file-excel-o"></i> تصدير البيانات Excel</a></div>';
+            }
+            if (has(P.perms[1])) {
+                html += '<div class="dx-card"><h4><i class="fa fa-table"></i> تحميل قالب الاستيراد</h4>' +
+                    '<p>أوراق التصدير وأعمدته نفسها تمامًا بدون بيانات، ومعه ورقة «تعليمات» بها الحقول المطلوبة وصيغ التواريخ والقيم المسموحة. ويمكنك أيضًا الإضافة على ملف التصدير نفسه ورفعه.</p>' +
+                    '<a class="btn btn-primary btn-action" href="api.php?action=data.template' + q + '"><i class="fa fa-download"></i> تحميل قالب الاستيراد</a></div>' +
+                    '<div class="dx-card"><h4><i class="fa fa-upload"></i> استيراد بيانات Excel</h4><form id="dxForm">' +
+                    '<div class="form-group"><input type="file" class="form-control" id="dxFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></div>' +
+                    '<div class="radio"><label><input type="radio" name="mode" value="add" checked> <b>إضافة سجلات جديدة فقط</b> — لا يتغير الموجود</label></div>' +
+                    (P.perms[2] ? '<div class="radio' + (canUpd ? '' : ' disabled') + '"><label><input type="radio" name="mode" value="update"' + (canUpd ? '' : ' disabled') + '> إضافة وتحديث السجلات الموجودة' +
+                        (canUpd ? '' : ' <small class="text-muted">(يتطلب صلاحية «تحديث البيانات الموجودة بالجملة من Excel»)</small>') + '</label></div>'
+                        : '<p class="info-label">الطلبات الموجودة لا تتغير من الملف: الموافقات والتنفيذ من شاشة الطلبات فقط.</p>') +
+                    '<button type="submit" class="btn btn-warning btn-action" id="dxPreviewBtn"><i class="fa fa-search"></i> معاينة الملف</button>' +
+                    '<small class="info-label dx-note">لا يُحفظ أي شيء قبل مراجعة المعاينة والضغط على «تأكيد الاستيراد».</small></form></div>';
+            }
+            html += '</div><div class="progress" id="dxProgress" style="display:none"><div class="progress-bar progress-bar-success progress-bar-striped active" style="width:0%"></div></div>' +
+                '<div id="dxResult"></div>';
+            var $c = $('#content').html(html), $res = $c.find('#dxResult');
+
+            // تغيير الملف أو الوضع بيلغي المعاينة القديمة، علشان مايتأكدش ملف أو وضع غير اللي اتعاينوا
+            $c.on('change', '#dxFile, [name=mode]', function () { $res.empty(); });
+            $c.on('submit', '#dxForm', function (e) {
+                e.preventDefault();
+                var f = $c.find('#dxFile')[0].files[0];
+                if (!f) return toast('اختر ملف Excel أولًا', 'danger');
+                if (!/\.xlsx$/i.test(f.name)) return toast('يجب أن يكون الملف Excel بصيغة xlsx', 'danger');
+                if (f.size > 10 * 1048576) return toast('حجم الملف أكبر من 10 م.ب', 'danger');
+                var fd = new FormData();
+                fd.append('file', f, f.name);
+                fd.append('mode', $c.find('[name=mode]:checked').val());
+                fd.append('sys', sys);
+                $res.empty();
+                var $btn = $c.find('#dxPreviewBtn').prop('disabled', true);
+                var $bar = $c.find('#dxProgress').show().find('.progress-bar').css('width', '0%').text('');
+                api.onProgress = function (r) { $bar.css('width', Math.round(r * 100) + '%').text(r < 1 ? 'جاري الرفع ' + Math.round(r * 100) + '%' : 'جاري فحص الملف…'); };
+                var req = api('data.import_preview', fd);
+                api.onProgress = null;
+                req.then(function (d) { dxRender($res, d, false, sys); }, function (msg) {
+                    $res.html('<div class="alert alert-danger"><i class="fa fa-times-circle"></i> ' + esc(msg) + '<br>لم يُحفظ أي شيء.</div>');
+                }).always(function () { $c.find('#dxProgress').hide(); $btn.prop('disabled', false); });
+            });
+        };
+    }
+    views.data = dataView('assets');
+    views.findata = dataView('fin');
+    views.hrdata = dataView('hr');
 
     function dxTable(heads, rows) {
         return '<div class="table-scroll"><table class="table table-bordered table-condensed dx-table"><thead><tr>' +
@@ -4983,7 +5025,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         return rows;
     }
 
-    function dxRender($box, d, done) {
+    function dxRender($box, d, done, sys) {
         var s = d.summary, t = s.totals, upd = s.mode === 'update';
         var status;
         if (done) {
@@ -5031,7 +5073,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
             if (upd) html += '<div class="checkbox dx-agree"><label><input type="checkbox" id="dxAgree"> راجعت التعديلات أعلاه، وأوافق على تغيير القيم الحالية إلى القيم الجديدة.</label></div>';
             html += '<button class="btn btn-success btn-action" id="dxCommit"><i class="fa fa-check"></i> تأكيد الاستيراد</button>';
         }
-        html += '<a class="btn btn-default btn-action" href="api.php?action=data.import_report&token=' + encodeURIComponent(d.token) + '"><i class="fa fa-download"></i> ' +
+        html += '<a class="btn btn-default btn-action" href="api.php?action=data.import_report&sys=' + sys + '&token=' + encodeURIComponent(d.token) + '"><i class="fa fa-download"></i> ' +
             (done ? 'تنزيل تقرير النتيجة' : 'تنزيل تقرير المعاينة') + '</a></div></div>';
         $box.html(html);
         $box.find('#dxCommit').on('click', function () {
@@ -5040,10 +5082,10 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
             confirmBox('سيتم حفظ ' + what + ' في النظام. متابعة؟').then(function () {
                 $('#modal').modal('hide');
                 var $b = $box.find('#dxCommit').prop('disabled', true);
-                api('data.import_commit', { token: d.token }).then(function (r) {
+                api('data.import_commit', { token: d.token, sys: sys }).then(function (r) {
                     toast('تم الاستيراد بنجاح');
                     loadLookups();
-                    dxRender($box, { token: r.token, file_name: d.file_name, summary: r.summary, result: r.result }, true);
+                    dxRender($box, { token: r.token, file_name: d.file_name, summary: r.summary, result: r.result }, true, sys);
                     $('#dxFile').val('');
                 }, function (msg) {
                     $b.prop('disabled', false);
@@ -7372,6 +7414,21 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
 
     // ------------------------------------------------------------ global actions
 
+    // ترس الإعدادات: لو فيه أكتر من صفحة بيفتح قائمتها، وأي ضغطة برّه تقفلها
+    $(document).on('click', '#menuGear', function (e) {
+        if ($(this).attr('href') !== '#') return;
+        e.preventDefault();
+        var open = !$('#gearMenu').is(':visible');
+        $('#gearMenu').toggle(open);
+        $(this).attr('aria-expanded', open ? 'true' : 'false');
+    });
+    $(document).on('click', function (e) {
+        if (!$(e.target).closest('#menuGear, #gearMenu').length) { $('#gearMenu').hide(); $('#menuGear').attr('aria-expanded', 'false'); }
+    });
+    // القائمة الجانبية بتصغر لما الماوس يخرج منها، فالقائمة الصغيرة تتقفل معاها
+    $(document).on('mouseleave', '.main-sidebar', function () { $('#gearMenu').hide(); $('#menuGear').attr('aria-expanded', 'false'); });
+    $(document).on('keydown', function (e) { if (e.key === 'Escape' && $('#gearMenu').is(':visible')) { $('#gearMenu').hide(); $('#menuGear').attr('aria-expanded', 'false').focus(); } });
+
     $(document).on('click', '[data-act]', function (e) {
         e.preventDefault();
         var $t = $(this), id = $t.data('id');
@@ -7444,9 +7501,16 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         // القائمة الجانبية فيها صفحات القسم الحالي بس، والشاشة الرئيسية من غير قائمة
         $('body').toggleClass('on-home', name === 'home');
         $('#menu li[data-section]').each(function () { $(this).toggle($(this).data('section') === sec && canView($(this).data('view')) && !$(this).hasClass('in-gear')); });
-        // إعدادات القسم: زر ترس أعلى القائمة بجوار «الشاشة الرئيسية» بدل بند في القائمة
-        var sv = { system: 'types', finance: 'finsettings', hr: 'hrsetup' }[sec], gear = !!sv && canView(sv);
-        $('#menuGear').toggle(gear).attr({ href: gear ? '#' + sv : '#', title: gear ? $('#menu li[data-view="' + sv + '"] span').text() : '' }).toggleClass('active', gear && name === sv);
+        // إعدادات القسم: زر ترس أعلى القائمة بجوار «الشاشة الرئيسية» بدل بنود في القائمة.
+        // صفحة واحدة مسموحة = الترس يفتحها على طول، وأكتر = قائمة صغيرة (الإعدادات + استيراد وتصدير Excel)
+        var $gv = $('#menu li.in-gear').filter(function () { return $(this).data('section') === sec && canView($(this).data('view')); }), gear = $gv.length > 0;
+        var one = $gv.length === 1 ? $gv.data('view') : null;
+        $('#menuGear').toggle(gear).attr({ href: one ? '#' + one : '#', title: one ? $gv.find('span').first().text() : 'الإعدادات', 'aria-expanded': 'false' })
+            .toggleClass('active', $gv.filter('[data-view="' + name + '"]').length > 0);
+        $('#gearMenu').hide().html($gv.map(function () {
+            var v = $(this).data('view');
+            return '<li' + (v === name ? ' class="active"' : '') + '><a href="#' + v + '">' + $(this).find('a').html() + '</a></li>';
+        }).get().join(''));
         $('#menu .menu-home').toggle(secs.length > 1 || gear);
         $('#menu .menu-home > .mh-link, #btnHome').toggle(secs.length > 1);
         $('#headerSection').text(sec ? '— ' + S.meta.sections[sec] : '');

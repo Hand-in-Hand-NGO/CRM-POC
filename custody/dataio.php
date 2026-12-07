@@ -13,14 +13,50 @@ class DxError extends Exception
 {
 }
 
+// ---------------------------------------------------------------- النظام الحالي (لكل نظام ملف Excel خاص بأوراقه وصلاحياته)
+// assets = نظام الأصول، hr = نظام الـ HR، fin = المشتريات والمصروفات
+const DX_SYSTEMS = [
+    'assets' => ['label' => 'نظام الأصول', 'version' => DX_VERSION, 'file' => 'assets',
+        'perms' => ['export' => 'excel_export', 'import' => 'excel_import', 'update' => 'excel_update']],
+    'hr' => ['label' => 'نظام الـ HR', 'version' => 'HR-XLSX-1', 'file' => 'hr',
+        'perms' => ['export' => 'hr_xl_export', 'import' => 'hr_xl_import', 'update' => 'hr_xl_update']],
+    'fin' => ['label' => 'المشتريات والمصروفات', 'version' => 'FIN-XLSX-1', 'file' => 'finance',
+        'perms' => ['export' => 'fin_xl_export', 'import' => 'fin_xl_import', 'update' => null]],
+];
+
+function dx_sys($set = null)
+{
+    static $sys = 'assets';
+    if ($set !== null) {
+        $sys = isset(DX_SYSTEMS[$set]) ? $set : 'assets';
+    }
+    return $sys;
+}
+
+function dx_version()
+{
+    return DX_SYSTEMS[dx_sys()]['version'];
+}
+
+function dx_perm($what)
+{
+    return DX_SYSTEMS[dx_sys()]['perms'][$what];
+}
+
 // ---------------------------------------------------------------- بنية الملف
 
 function dx_spec()
 {
-    static $spec = null;
-    if ($spec !== null) {
-        return $spec;
+    static $cache = [];
+    $sys = dx_sys();
+    if (!isset($cache[$sys])) {
+        $cache[$sys] = $sys === 'hr' ? hrx_spec() : ($sys === 'fin' ? finx_spec() : dx_spec_assets());
     }
+    return $cache[$sys];
+}
+
+function dx_spec_assets()
+{
     $ro = function ($key, $title, $width = 16, $kind = 'text') {
         return ['key' => $key, 'title' => $title . ' (للقراءة فقط)', 'head' => 'ro', 'kind' => $kind, 'width' => $width];
     };
@@ -119,6 +155,9 @@ function dx_spec()
 
 function dx_export_rows()
 {
+    if (dx_sys() !== 'assets') {
+        return dx_sys() === 'hr' ? hrx_export_rows() : finx_export_rows();
+    }
     $out = [];
     $out['employees'] = array_map(function ($e) {
         $e['active'] = $e['active'] ? 'نشط' : 'موقوف';
@@ -189,8 +228,33 @@ function dx_workbook($kind)
 function dx_write_workbook($path, $kind)
 {
     [$sheets, $counts] = dx_workbook($kind);
-    xlsx_write($path, $sheets, ['title' => cfg('app_name') . ' — ' . DX_VERSION, 'creator' => cfg('org_name')]);
+    xlsx_write($path, $sheets, ['title' => cfg('app_name') . ' — ' . dx_version(), 'creator' => cfg('org_name')]);
     return $counts;
+}
+
+// خطوات تجهيز الملف (ورقة التعليمات): العامة لكل الأنظمة، وبعدها الخاصة بكل نظام
+function dx_info_lines()
+{
+    if (dx_sys() === 'hr') {
+        return hrx_info_lines();
+    }
+    if (dx_sys() === 'fin') {
+        return finx_info_lines();
+    }
+    return [
+        '1. الشكل مطابق تمامًا لتصدير النظام: أسماء الأوراق والأعمدة وترتيبها نفسها. لا تغيّر أسماء الأوراق ولا عناوين الأعمدة ولا ترتيبها، ولا تحذف ورقة «تعليمات».',
+        '2. أضف السجلات الجديدة في صفوف جديدة أسفل البيانات. اترك الصفوف الموجودة كما هي أو احذفها من الملف، ولن تُحذف من النظام.',
+        '3. العناوين الخضراء المعلَّمة بـ * مطلوبة للسجل الجديد، والزرقاء اختيارية، والرمادية (للقراءة فقط / تلقائي) يملؤها النظام ويُتجاهل أي تعديل فيها.',
+        '4. التواريخ بالشكل 2026-10-29 (سنة-شهر-يوم). ويُقبل أيضًا 29/10/2026 أو تاريخ Excel عادي.',
+        '5. الأكواد والأرقام التسلسلية وIMEI وTID وMID وأرقام الهاتف والرقم القومي تُكتب كنص حتى لا تضيع الأصفار في أولها. الأعمدة منسّقة كنص مسبقًا، وإذا كنت تلصق من ملف آخر فاستخدم «لصق القيم فقط».',
+        '6. الربط بين الأوراق بالأكواد وليس بأرقام الصفوف: تشير العهدة إلى «كود الموظف» و«كود الأصل» أو الرقم التسلسلي، وتشير ماكينة POS إلى كود الشريحة أو رقم الخط.',
+        '7. عهدة جديدة: في ورقة «العهد» اترك «رقم سند التسليم» فارغًا. تُجمع صفوف الموظف نفسه بالتاريخ نفسه في سند تسليم واحد «بانتظار التوقيع». يجب أن يكون الصنف في «المخزن» وليس في عهدة أحد.',
+        '8. الخلية الفارغة تعني «بدون تغيير» ولا تحذف قيمة موجودة. وغياب أي سجل من الملف لا يحذفه من النظام.',
+        '9. التوقيعات وحالة التوقيع والإقرارات الموقّعة وكلمات المرور والصلاحيات لا تُستورد من الملف. ورقة «السندات» للمراجعة فقط. يتم مرتجع العهد من النظام.',
+        '10. قبل الحفظ يعرض النظام معاينة: الجديد والموجود والتعديلات والأخطاء برقم الصف والعمود. وإذا وُجد خطأ واحد لا يُحفظ أي شيء.',
+        '11. الوضع الافتراضي «إضافة سجلات جديدة فقط». تحديث السجلات الموجودة خيار منفصل لمدير النظام، ويظهر فيه كل تعديل قبل التأكيد.',
+        '12. رفع الملف نفسه مرة أخرى لا يكرر البيانات: يُعرَّف الموظف بكوده، والصنف بكوده أو برقمه التسلسلي، والعهدة بالموظف والصنف.',
+    ];
 }
 
 function dx_info_sheet($kind)
@@ -206,26 +270,13 @@ function dx_info_sheet($kind)
         }
         $rows[] = $cells;
     };
-    $add(['قالب بيانات نظام ' . cfg('app_name') . ' — ' . cfg('org_name')], XS_TITLE);
-    $add([['v' => 'إصدار القالب', 's' => XS_BOLD], DX_VERSION]);
+    $add(['قالب بيانات ' . DX_SYSTEMS[dx_sys()]['label'] . ' — ' . cfg('app_name') . ' — ' . cfg('org_name')], XS_TITLE);
+    $add([['v' => 'إصدار القالب', 's' => XS_BOLD], dx_version()]);
     $add([['v' => 'نوع الملف', 's' => XS_BOLD], $kinds[$kind] ?? $kind]);
     $add([['v' => 'تاريخ الإنشاء', 's' => XS_BOLD], now()]);
     $add([]);
     $add(['طريقة تجهيز الملف'], XS_TITLE);
-    foreach ([
-        '1. الشكل مطابق تمامًا لتصدير النظام: أسماء الأوراق والأعمدة وترتيبها نفسها. لا تغيّر أسماء الأوراق ولا عناوين الأعمدة ولا ترتيبها، ولا تحذف ورقة «تعليمات».',
-        '2. أضف السجلات الجديدة في صفوف جديدة أسفل البيانات. اترك الصفوف الموجودة كما هي أو احذفها من الملف، ولن تُحذف من النظام.',
-        '3. العناوين الخضراء المعلَّمة بـ * مطلوبة للسجل الجديد، والزرقاء اختيارية، والرمادية (للقراءة فقط / تلقائي) يملؤها النظام ويُتجاهل أي تعديل فيها.',
-        '4. التواريخ بالشكل 2026-10-29 (سنة-شهر-يوم). ويُقبل أيضًا 29/10/2026 أو تاريخ Excel عادي.',
-        '5. الأكواد والأرقام التسلسلية وIMEI وTID وMID وأرقام الهاتف والرقم القومي تُكتب كنص حتى لا تضيع الأصفار في أولها. الأعمدة منسّقة كنص مسبقًا، وإذا كنت تلصق من ملف آخر فاستخدم «لصق القيم فقط».',
-        '6. الربط بين الأوراق بالأكواد وليس بأرقام الصفوف: تشير العهدة إلى «كود الموظف» و«كود الأصل» أو الرقم التسلسلي، وتشير ماكينة POS إلى كود الشريحة أو رقم الخط.',
-        '7. عهدة جديدة: في ورقة «العهد» اترك «رقم سند التسليم» فارغًا. تُجمع صفوف الموظف نفسه بالتاريخ نفسه في سند تسليم واحد «بانتظار التوقيع». يجب أن يكون الصنف في «المخزن» وليس في عهدة أحد.',
-        '8. الخلية الفارغة تعني «بدون تغيير» ولا تحذف قيمة موجودة. وغياب أي سجل من الملف لا يحذفه من النظام.',
-        '9. التوقيعات وحالة التوقيع والإقرارات الموقّعة وكلمات المرور والصلاحيات لا تُستورد من الملف. ورقة «السندات» للمراجعة فقط. يتم مرتجع العهد من النظام.',
-        '10. قبل الحفظ يعرض النظام معاينة: الجديد والموجود والتعديلات والأخطاء برقم الصف والعمود. وإذا وُجد خطأ واحد لا يُحفظ أي شيء.',
-        '11. الوضع الافتراضي «إضافة سجلات جديدة فقط». تحديث السجلات الموجودة خيار منفصل لمدير النظام، ويظهر فيه كل تعديل قبل التأكيد.',
-        '12. رفع الملف نفسه مرة أخرى لا يكرر البيانات: يُعرَّف الموظف بكوده، والصنف بكوده أو برقمه التسلسلي، والعهدة بالموظف والصنف.',
-    ] as $line) {
+    foreach (dx_info_lines() as $line) {
         // السطر متدمج على عرض الورقة كلها وبيلف، علشان مايتقصّش في Excel
         $merges[] = [count($rows), 0, 5];
         $heights[count($rows)] = 32;
@@ -287,7 +338,7 @@ function dx_read($path)
     $version = null;
     foreach (array_slice($info ?? [], 0, 15, true) as $cells) {
         foreach ($cells as $c) {
-            if (preg_match('/^CUSTODY-XLSX-\S+$/', trim($c['v']))) {
+            if (preg_match('/^[A-Z]+-XLSX-\S+$/', trim($c['v']))) {
                 $version = trim($c['v']);
             }
         }
@@ -295,8 +346,18 @@ function dx_read($path)
     if ($version === null) {
         throw new DxError('هذا الملف ليس من قالب النظام (لا توجد ورقة «' . DX_INFO_SHEET . '» فيها إصدار القالب). نزّل «قالب الاستيراد» أو «تصدير البيانات» من النظام واملأه.');
     }
-    if ($version !== DX_VERSION) {
-        throw new DxError('إصدار القالب في الملف (' . $version . ') مختلف عن إصدار النظام (' . DX_VERSION . '). نزّل قالب جديد وانقل البيانات عليه.');
+    $prefix = function ($v) { return preg_replace('/-XLSX-.*$/', '', $v); };
+    if ($prefix($version) !== $prefix(dx_version())) {
+        $from = '';
+        foreach (DX_SYSTEMS as $d) {
+            if ($prefix($d['version']) === $prefix($version)) {
+                $from = ' (' . $d['label'] . ')';
+            }
+        }
+        throw new DxError('هذا الملف من نظام آخر' . $from . '. ارفعه من صفحة الاستيراد والتصدير الخاصة به في ' . ($from ? trim($from, ' ()') : 'نظامه') . '.');
+    }
+    if ($version !== dx_version()) {
+        throw new DxError('إصدار القالب في الملف (' . $version . ') مختلف عن إصدار النظام (' . dx_version() . '). نزّل قالب جديد وانقل البيانات عليه.');
     }
     $known = [DX_INFO_SHEET => true];
     foreach (dx_spec() as $key => $sh) {
@@ -491,6 +552,12 @@ function dx_cols_by_key($key)
 // الخطة: كل اللي هيتعمل، من غير ما يتحفظ حاجة. بتتعمل تاني وقت التأكيد على البيانات الحالية
 function dx_plan(array $data, $mode)
 {
+    if (dx_sys() === 'hr') {
+        return hrx_plan($data, $mode);
+    }
+    if (dx_sys() === 'fin') {
+        return finx_plan($data, $mode);
+    }
     $P = new DxPlan($mode);
     $P->date1904 = !empty($data['date1904']);
     $upd = $mode === 'update';
@@ -1076,7 +1143,7 @@ function dx_summary(DxPlan $P)
         'mode' => $P->mode,
         'sheets' => $sheets,
         'totals' => ['new' => $total('new'), 'same' => $total('same'), 'update' => $total('update'), 'ignored' => $total('ignored'), 'errors' => count($P->errors)],
-        'handovers' => count(dx_custody_groups($P->ops['custody'])),
+        'handovers' => isset($P->ops['custody']) ? count(dx_custody_groups($P->ops['custody'])) : 0,
         'errors' => $cut($P->errors),
         'warnings' => $P->warnings,
         'new' => $cut($P->new),
@@ -1091,6 +1158,12 @@ function dx_summary(DxPlan $P)
 
 function dx_apply(DxPlan $P, $fileName)
 {
+    if (dx_sys() === 'hr') {
+        return hrx_apply($P, $fileName) + ['handovers' => []];
+    }
+    if (dx_sys() === 'fin') {
+        return finx_apply($P, $fileName) + ['handovers' => []];
+    }
     $note = ' — استيراد Excel';
     $empIds = [];
     foreach (q_all("SELECT id, code FROM employees WHERE code IS NOT NULL AND code <> ''") as $e) {

@@ -740,6 +740,14 @@ a.item-chip.item-link:hover { text-decoration: none; border-color: currentColor;
   border-radius: 6px; border: 1px solid rgba(255, 255, 255, .15); color: #b8c7ce; font-size: 17px; transition: background .15s, color .15s; }
 .sidebar-menu > li.menu-home > a.menu-gear:hover, .sidebar-menu > li.menu-home > a.menu-gear.active { background: rgba(255, 255, 255, .12); color: #fff; border-color: rgba(255, 255, 255, .35); }
 .sidebar-menu > li.menu-home > a.menu-gear .fa { width: auto; margin: 0; }
+/* قائمة الترس: إعدادات النظام + استيراد وتصدير Excel */
+.sidebar-menu .gear-menu { position: absolute; top: 100%; left: 8px; right: 8px; z-index: 50; margin: 2px 0 0; padding: 4px 0; list-style: none; background: #fff; border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .28); }
+.sidebar-menu .gear-menu > li > a { display: block; padding: 10px 14px; color: #333; white-space: nowrap; text-decoration: none; border: 0; }
+.sidebar-menu .gear-menu > li > a .fa { width: 18px; text-align: center; margin-left: 10px; color: #777; }
+.sidebar-menu .gear-menu > li > a:hover, .sidebar-menu .gear-menu > li > a:focus { background: #f2f6fa; color: #111; }
+.sidebar-menu .gear-menu > li.active > a { background: #e8f2fc; color: #0b5ea8; font-weight: 700; }
+.sidebar-menu .gear-menu > li.active > a .fa { color: #0b5ea8; }
 
 /* كارت بلا رقم إجمالي (الصيانة): العنوان مكان الرقم */
 .kpi-split.no-total .lbl { grid-row: 1 / span 2; font-size: 14px; font-weight: 700; color: var(--vs-text); }

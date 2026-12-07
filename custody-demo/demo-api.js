@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v49';
+    var KEY = 'custody-demo-v50';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -37,6 +37,7 @@
         pg_purchases: { section: 'finance', kind: 'page', label: 'الطلبات (شراء، استرداد، صيانة)' },
         pg_maint: { section: 'finance', kind: 'page', label: 'طلبات الصيانة' },
         pg_finsettings: { section: 'finance', kind: 'page', label: 'إعدادات الطلبات' },
+        pg_findata: { section: 'finance', kind: 'page', label: 'استيراد وتصدير Excel' },
         pr_add: { section: 'finance', kind: 'action', label: 'تقديم طلب شراء' },
         ec_add: { section: 'finance', kind: 'action', label: 'تقديم استرداد مصروفات' },
         pr_attach: { section: 'finance', kind: 'action', label: 'إرفاق فواتير وملفات بطلبه' },
@@ -48,11 +49,14 @@
         fin_execute: { section: 'finance', kind: 'action', label: 'تم التنفيذ للطلبات المسندة إليه (للمنفذين في إعدادات الطلبات)' },
         fin_all: { section: 'finance', kind: 'action', label: 'مشاهدة كل الطلبات' },
         req_admin: { section: 'finance', kind: 'action', label: 'التصرف في أي طلب وأي مرحلة (بدل المدير واللجنة والمنفّذ)' },
+        fin_xl_export: { section: 'finance', kind: 'action', label: 'تصدير بيانات Excel (نسخة كاملة)' },
+        fin_xl_import: { section: 'finance', kind: 'action', label: 'استيراد Excel (إضافة الجديد)' },
         pg_hrorg: { section: 'hr', kind: 'page', label: 'الهيكل التنظيمي' },
         pg_hrhire: { section: 'hr', kind: 'page', label: 'تعيين موظف' },
         pg_hrpositions: { section: 'hr', kind: 'page', label: 'الوظائف جاري التعيين' },
         pg_hrleave: { section: 'hr', kind: 'page', label: 'إنهاء الخدمة' },
         pg_hrsetup: { section: 'hr', kind: 'page', label: 'إعدادات الـ HR' },
+        pg_hrdata: { section: 'hr', kind: 'page', label: 'استيراد وتصدير Excel' },
         hr_all: { section: 'hr', kind: 'action', label: 'مشاهدة كل الموظفين (بدونها: فريقه)' },
         hr_structure: { section: 'hr', kind: 'action', label: 'تعديل الهيكل والإدارات' },
         hr_place: { section: 'hr', kind: 'action', label: 'تسكين الموظفين وتعديل بياناتهم' },
@@ -61,6 +65,9 @@
         hr_leave: { section: 'hr', kind: 'action', label: 'إنهاء الخدمة وإخلاء الطرف' },
         hr_docs: { section: 'hr', kind: 'action', label: 'العقود والأوراق' },
         hr_export: { section: 'hr', kind: 'action', label: 'تصدير Excel' },
+        hr_xl_export: { section: 'hr', kind: 'action', label: 'تصدير بيانات Excel (نسخة كاملة)' },
+        hr_xl_import: { section: 'hr', kind: 'action', label: 'استيراد Excel (إضافة الجديد)' },
+        hr_xl_update: { section: 'hr', kind: 'action', label: 'تحديث البيانات الموجودة بالجملة من Excel' },
         hr_salary: { section: 'hr', kind: 'action', label: 'المرتبات والتأمينات' },
         hr_settings: { section: 'hr', kind: 'action', label: 'نسب التأمينات' },
         pg_users: { section: 'users', kind: 'page', label: 'المستخدمين' },
@@ -1989,7 +1996,7 @@
         'users.employee_options': 'user_save', 'users.list': 'pg_users', 'titles.list': ['pg_titles', 'pg_users'], 'titles.save': 'title_save', 'titles.delete': 'title_save',
         'users.save': 'user_save', 'users.set_active': 'user_active', 'users.delete': 'user_delete', 'log.list': 'pg_log',
         'types.list': 'pg_types', 'types.save': 'pg_types', 'types.delete': 'pg_types', 'types.reorder': 'pg_types',
-        'employees.delete': 'hr_place', 'employees.save': 'hr_place', 'data.import_preview': 'excel_import', 'data.import_commit': 'excel_import',
+        'employees.delete': 'hr_place', 'employees.save': 'hr_place', 'data.import_preview': ['excel_import', 'hr_xl_import', 'fin_xl_import'], 'data.import_commit': ['excel_import', 'hr_xl_import', 'fin_xl_import'],
         'hr.org': HR_PAGES, 'hr.profile': HR_PAGES, 'hr.dept_save': 'hr_structure', 'hr.dept_delete': 'hr_structure', 'hr.place': 'hr_place', 'hr.rates_save': 'hr_settings',
         'hr.hire': 'hr_hire', 'hr.position_save': 'hr_position', 'hr.position_delete': 'hr_position', 'hr.reasons_save': 'hr_leave',
         'hr.leave_start': 'hr_leave', 'hr.leave_cancel': 'hr_leave', 'hr.offboard_check': 'hr_leave', 'hr.certify': 'hr_leave',

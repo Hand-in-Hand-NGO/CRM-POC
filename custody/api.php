@@ -2,6 +2,8 @@
 require __DIR__ . '/lib.php';
 require __DIR__ . '/scans.php';
 require __DIR__ . '/dataio.php';
+require __DIR__ . '/hrio.php';
+require __DIR__ . '/finio.php';
 require __DIR__ . '/types.php';
 require __DIR__ . '/portal.php';
 require __DIR__ . '/hr.php';
@@ -780,7 +782,7 @@ function dx_meta_load($token)
 {
     $base = dx_base($token);
     $meta = is_file($base . '.json') ? json_decode((string)file_get_contents($base . '.json'), true) : null;
-    if (!$meta || ((int)$meta['user_id'] !== (int)current_user()['id'] && !can('excel_update'))) {
+    if (!$meta || ($meta['sys'] ?? 'assets') !== dx_sys() || ((int)$meta['user_id'] !== (int)current_user()['id'] && !(dx_perm('update') && can(dx_perm('update'))))) {
         fail('ملف الاستيراد غير موجود أو انتهت صلاحيته. ارفع الملف مرة أخرى', 404);
     }
     return $meta;
@@ -815,12 +817,13 @@ function dx_counts_text(array $summary)
 
 function dx_import_preview()
 {
-    need('excel_import');
+    need(dx_perm('import'));
     dx_need_lib();
-    $mode = in('mode') === 'update' ? 'update' : 'add';
+    // المشتريات مافيهاش تحديث بالجملة (dx_perm = null): الاستيراد فيها إضافة فقط
+    $mode = in('mode') === 'update' && dx_perm('update') ? 'update' : 'add';
     if ($mode === 'update') {
         // تحديث السجلات الموجودة بالجملة
-        need('excel_update');
+        need(dx_perm('update'));
     }
     $f = $_FILES['file'] ?? null;
     if (!$f || is_array($f['name'])) {
@@ -847,29 +850,29 @@ function dx_import_preview()
         [$P, $summary] = dx_preview_file($base . '.xlsx', $mode);
     } catch (DxError $e) {
         @unlink($base . '.xlsx');
-        log_activity('استيراد Excel مرفوض', 'data', null, $name . ' — ' . $e->getMessage());
+        log_activity('استيراد Excel مرفوض', 'data', null, DX_SYSTEMS[dx_sys()]['label'] . ' — ' . $name . ' — ' . $e->getMessage());
         fail($e->getMessage());
     }
     $u = current_user();
     dx_meta_save([
-        'token' => $token, 'user_id' => (int)$u['id'], 'user_name' => $u['name'], 'file_name' => $name, 'size' => (int)$f['size'],
+        'token' => $token, 'sys' => dx_sys(), 'user_id' => (int)$u['id'], 'user_name' => $u['name'], 'file_name' => $name, 'size' => (int)$f['size'],
         'sha256' => hash_file('sha256', $base . '.xlsx'), 'mode' => $mode, 'created_at' => now(), 'status' => 'preview',
         'fingerprint' => dx_fingerprint($P), 'summary' => $summary, 'errors_all' => $P->errors,
     ]);
     if ($P->errors) {
-        log_activity('استيراد Excel مرفوض', 'data', null, $name . ' — ' . count($P->errors) . ' خطأ، ولم يُحفظ أي شيء');
+        log_activity('استيراد Excel مرفوض', 'data', null, DX_SYSTEMS[dx_sys()]['label'] . ' — ' . $name . ' — ' . count($P->errors) . ' خطأ، ولم يُحفظ أي شيء');
     }
     return ['token' => $token, 'file_name' => $name, 'summary' => $summary];
 }
 
 function dx_import_commit()
 {
-    need('excel_import');
+    need(dx_perm('import'));
     dx_need_lib();
     $meta = dx_meta_load(in_str('token', 64));
     $base = dx_base($meta['token']);
     if ($meta['mode'] === 'update') {
-        need('excel_update');
+        need(dx_perm('update'));
     }
     // علشان الضغط مرتين أو من تابين مايستوردش الملف مرتين
     $lock = fopen($base . '.lock', 'c');
@@ -902,7 +905,7 @@ function dx_import_commit()
     }
     try {
         $result = dx_apply($P, $meta['file_name']);
-        log_activity('استيراد بيانات Excel', 'data', null, $meta['file_name'] . ' — ' . ($meta['mode'] === 'update' ? 'إضافة وتحديث' : 'إضافة فقط') . ' — ' .
+        log_activity('استيراد بيانات Excel', 'data', null, DX_SYSTEMS[dx_sys()]['label'] . ' — ' . $meta['file_name'] . ' — ' . ($meta['mode'] === 'update' ? 'إضافة وتحديث' : 'إضافة فقط') . ' — ' .
             dx_counts_text($summary) . ($result['handovers'] ? ' — سندات: ' . implode('، ', $result['handovers']) : ''));
         db()->commit();
     } catch (Throwable $e) {
@@ -916,7 +919,7 @@ function dx_import_commit()
         $meta['status'] = 'failed';
         $meta['fail_msg'] = $msg;
         dx_meta_save($meta);
-        log_activity('استيراد Excel فشل', 'data', null, $meta['file_name'] . ' — ' . $msg . ' — لم يُحفظ أي شيء');
+        log_activity('استيراد Excel فشل', 'data', null, DX_SYSTEMS[dx_sys()]['label'] . ' — ' . $meta['file_name'] . ' — ' . $msg . ' — لم يُحفظ أي شيء');
         fail('فشل الاستيراد ولم يُحفظ أي شيء: ' . $msg, 409);
     }
     $meta['status'] = 'done';
@@ -1696,25 +1699,30 @@ function handle($action)
         // ---------- ملف Excel موحّد لكل البيانات (تصدير / قالب / استيراد)
         case 'data.export':
         case 'data.template':
-            need($action === 'data.export' ? 'excel_export' : 'excel_import');
+            dx_sys(in_str('sys', 8) ?: 'assets');
+            need(dx_perm($action === 'data.export' ? 'export' : 'import'));
             dx_need_lib();
             $tpl = $action === 'data.template';
             $tmp = tempnam(dx_imports_dir(), 'x');
             $counts = dx_write_workbook($tmp, $tpl ? 'template' : 'export');
-            log_activity($tpl ? 'تحميل قالب الاستيراد' : 'تصدير بيانات Excel', 'data', null, $tpl ? DX_VERSION : implode('، ', array_map(function ($k, $n) {
+            log_activity($tpl ? 'تحميل قالب الاستيراد' : 'تصدير بيانات Excel', 'data', null, DX_SYSTEMS[dx_sys()]['label'] . ' — ' . ($tpl ? dx_version() : implode('، ', array_map(function ($k, $n) {
                 return dx_spec()[$k]['name'] . ' ' . $n;
-            }, array_keys($counts), $counts)));
-            dx_send_xlsx($tmp, $tpl ? 'custody-import-template.xlsx' : 'custody-data-' . date('Y-m-d-His') . '.xlsx');
+            }, array_keys($counts), $counts))));
+            $fn = DX_SYSTEMS[dx_sys()]['file'];
+            dx_send_xlsx($tmp, $tpl ? $fn . '-import-template.xlsx' : $fn . '-data-' . date('Y-m-d-His') . '.xlsx');
             break;
 
         case 'data.import_preview':
+            dx_sys(in_str('sys', 8) ?: 'assets');
             return dx_import_preview();
 
         case 'data.import_commit':
+            dx_sys(in_str('sys', 8) ?: 'assets');
             return dx_import_commit();
 
         case 'data.import_report':
-            need('excel_import');
+            dx_sys(in_str('sys', 8) ?: 'assets');
+            need(dx_perm('import'));
             dx_need_lib();
             $meta = dx_meta_load(in('token'));
             $tmp = tempnam(dx_imports_dir(), 'x');

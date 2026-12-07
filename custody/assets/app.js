@@ -83,7 +83,7 @@
     // كل صفحة تابعة لأنهي قسم وأنهي صلاحية
     // كل صفحة تابعة لأنهي نظام، وبتظهر بصلاحية «الصفحة» بتاعتها
     var VIEW_ACCESS = { dashboard: ['system', 'pg_dashboard'], custody: ['system', 'pg_assets'], mycustody: ['system', 'pg_mycustody'], maintenance: ['finance', 'pg_maint'],
-        data: ['system', 'pg_data'], types: ['system', 'pg_types'],
+        data: ['system', 'pg_data'], types: ['system', 'pg_types'], findata: ['finance', 'pg_findata'], hrdata: ['hr', 'pg_hrdata'],
         purchases: ['finance', 'pg_purchases'], expenses: ['finance', 'pg_purchases'], finsettings: ['finance', 'pg_finsettings'],
         hrorg: ['hr', 'pg_hrorg'], hrhire: ['hr', 'pg_hrhire'], hrpositions: ['hr', 'pg_hrpositions'], hrleave: ['hr', 'pg_hrleave'], hrsetup: ['hr', 'pg_hrsetup'],
         hrprofile: ['hr', ['pg_hrorg', 'pg_hrhire', 'pg_hrpositions', 'pg_hrleave', 'pg_hrsetup']],
@@ -955,50 +955,75 @@
     // ------------------------------------------------------------ استيراد وتصدير Excel
     // التصدير والقالب بنفس الأوراق والأعمدة. الاستيراد: معاينة على السيرفر الأول، ومفيش حفظ غير بعد التأكيد
 
-    views.data = function () {
-        current = null;
-        var admin = has('excel_update');
-        var html = '<div class="page-head"><h3><i class="fa fa-file-excel-o"></i> استيراد وتصدير Excel</h3></div><div class="dx-cards">' +
-            '<div class="dx-card"><h4><i class="fa fa-download"></i> تصدير البيانات Excel</h4>' +
-            '<p>ملف واحد يحتوي على كل بيانات النظام في أوراق منفصلة: الموظفين، والأصناف بأنواعها (' + esc(typeKeys().map(function (t) { return typeDef(t).label; }).join('، ')) +
-            ')، والعهد، والسندات وحالة توقيعها للمراجعة.</p>' +
-            '<a class="btn btn-success btn-action" href="api.php?action=data.export"><i class="fa fa-file-excel-o"></i> تصدير البيانات Excel</a></div>' +
-            '<div class="dx-card"><h4><i class="fa fa-table"></i> تحميل قالب الاستيراد</h4>' +
-            '<p>أوراق التصدير وأعمدته نفسها تمامًا بدون بيانات، ومعه ورقة «تعليمات» بها الحقول المطلوبة وصيغ التواريخ والقيم المسموحة. ويمكنك أيضًا الإضافة على ملف التصدير نفسه ورفعه.</p>' +
-            '<a class="btn btn-primary btn-action" href="api.php?action=data.template"><i class="fa fa-download"></i> تحميل قالب الاستيراد</a></div>' +
-            '<div class="dx-card"><h4><i class="fa fa-upload"></i> استيراد بيانات Excel</h4><form id="dxForm">' +
-            '<div class="form-group"><input type="file" class="form-control" id="dxFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></div>' +
-            '<div class="radio"><label><input type="radio" name="mode" value="add" checked> <b>إضافة سجلات جديدة فقط</b> — لا يتغير الموجود</label></div>' +
-            '<div class="radio' + (admin ? '' : ' disabled') + '"><label><input type="radio" name="mode" value="update"' + (admin ? '' : ' disabled') + '> إضافة وتحديث السجلات الموجودة' +
-            (admin ? '' : ' <small class="text-muted">(يتطلب صلاحية «تحديث البيانات الموجودة بالجملة من Excel»)</small>') + '</label></div>' +
-            '<button type="submit" class="btn btn-warning btn-action" id="dxPreviewBtn"><i class="fa fa-search"></i> معاينة الملف</button>' +
-            '<small class="info-label dx-note">لا يُحفظ أي شيء قبل مراجعة المعاينة والضغط على «تأكيد الاستيراد».</small></form></div></div>' +
-            '<div class="progress" id="dxProgress" style="display:none"><div class="progress-bar progress-bar-success progress-bar-striped active" style="width:0%"></div></div>' +
-            '<div id="dxResult"></div>';
-        var $c = $('#content').html(html), $res = $c.find('#dxResult');
-
-        // تغيير الملف أو الوضع بيلغي المعاينة القديمة، علشان مايتأكدش ملف أو وضع غير اللي اتعاينوا
-        $c.on('change', '#dxFile, [name=mode]', function () { $res.empty(); });
-        $c.on('submit', '#dxForm', function (e) {
-            e.preventDefault();
-            var f = $c.find('#dxFile')[0].files[0];
-            if (!f) return toast('اختر ملف Excel أولًا', 'danger');
-            if (!/\.xlsx$/i.test(f.name)) return toast('يجب أن يكون الملف Excel بصيغة xlsx', 'danger');
-            if (f.size > 10 * 1048576) return toast('حجم الملف أكبر من 10 م.ب', 'danger');
-            var fd = new FormData();
-            fd.append('file', f, f.name);
-            fd.append('mode', $c.find('[name=mode]:checked').val());
-            $res.empty();
-            var $btn = $c.find('#dxPreviewBtn').prop('disabled', true);
-            var $bar = $c.find('#dxProgress').show().find('.progress-bar').css('width', '0%').text('');
-            api.onProgress = function (r) { $bar.css('width', Math.round(r * 100) + '%').text(r < 1 ? 'جاري الرفع ' + Math.round(r * 100) + '%' : 'جاري فحص الملف…'); };
-            var req = api('data.import_preview', fd);
-            api.onProgress = null;
-            req.then(function (d) { dxRender($res, d, false); }, function (msg) {
-                $res.html('<div class="alert alert-danger"><i class="fa fa-times-circle"></i> ' + esc(msg) + '<br>لم يُحفظ أي شيء.</div>');
-            }).always(function () { $c.find('#dxProgress').hide(); $btn.prop('disabled', false); });
-        });
+    // نفس الصفحة في الأنظمة الثلاثة (من ترس الإعدادات): كل نظام بملفه وصلاحياته، والملف نسخة كاملة من بياناته
+    var DX_PAGES = {
+        assets: { sec: 'system', perms: ['excel_export', 'excel_import', 'excel_update'], desc: function () {
+            return 'ملف واحد يحتوي على كل بيانات نظام الأصول في أوراق منفصلة: الموظفين، والأصناف بأنواعها (' + esc(typeKeys().map(function (t) { return typeDef(t).label; }).join('، ')) +
+                ')، والعهد، والسندات وحالة توقيعها للمراجعة.';
+        } },
+        hr: { sec: 'hr', perms: ['hr_xl_export', 'hr_xl_import', 'hr_xl_update'], desc: function () {
+            return 'ملف واحد يحتوي على كل بيانات نظام الـ HR في أوراق منفصلة: الإدارات بشجرتها، والموظفين، والوظائف الشاغرة، والعقود والأوراق للمراجعة.';
+        } },
+        fin: { sec: 'finance', perms: ['fin_xl_export', 'fin_xl_import', null], desc: function () {
+            return 'ملف واحد يحتوي على كل بيانات المشتريات والمصروفات في أوراق منفصلة: قوائم الطلبات، واللجنة والمنفذون، والطلبات وبنودها، وطلبات الصيانة والمرفقات للمراجعة.';
+        } }
     };
+
+    function dataView(sys) {
+        return function () {
+            current = null;
+            var P = DX_PAGES[sys], q = '&sys=' + sys, canUpd = P.perms[2] && has(P.perms[2]);
+            var html = '<div class="page-head"><h3><i class="fa fa-file-excel-o"></i> استيراد وتصدير Excel</h3></div>' +
+                '<p class="info-label dx-intro"><i class="fa fa-shield"></i> «تصدير البيانات» نسخة احتياطية كاملة من بيانات ' + esc(S.meta.sections[P.sec] || '') +
+                '، ويمكن رفعها مرة أخرى من هنا. الملفات المرفقة نفسها (PDF والصور) لا تكون داخل Excel.</p><div class="dx-cards">';
+            if (has(P.perms[0])) {
+                html += '<div class="dx-card"><h4><i class="fa fa-download"></i> تصدير البيانات Excel</h4><p>' + P.desc() + '</p>' +
+                    '<a class="btn btn-success btn-action" href="api.php?action=data.export' + q + '"><i class="fa fa-file-excel-o"></i> تصدير البيانات Excel</a></div>';
+            }
+            if (has(P.perms[1])) {
+                html += '<div class="dx-card"><h4><i class="fa fa-table"></i> تحميل قالب الاستيراد</h4>' +
+                    '<p>أوراق التصدير وأعمدته نفسها تمامًا بدون بيانات، ومعه ورقة «تعليمات» بها الحقول المطلوبة وصيغ التواريخ والقيم المسموحة. ويمكنك أيضًا الإضافة على ملف التصدير نفسه ورفعه.</p>' +
+                    '<a class="btn btn-primary btn-action" href="api.php?action=data.template' + q + '"><i class="fa fa-download"></i> تحميل قالب الاستيراد</a></div>' +
+                    '<div class="dx-card"><h4><i class="fa fa-upload"></i> استيراد بيانات Excel</h4><form id="dxForm">' +
+                    '<div class="form-group"><input type="file" class="form-control" id="dxFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></div>' +
+                    '<div class="radio"><label><input type="radio" name="mode" value="add" checked> <b>إضافة سجلات جديدة فقط</b> — لا يتغير الموجود</label></div>' +
+                    (P.perms[2] ? '<div class="radio' + (canUpd ? '' : ' disabled') + '"><label><input type="radio" name="mode" value="update"' + (canUpd ? '' : ' disabled') + '> إضافة وتحديث السجلات الموجودة' +
+                        (canUpd ? '' : ' <small class="text-muted">(يتطلب صلاحية «تحديث البيانات الموجودة بالجملة من Excel»)</small>') + '</label></div>'
+                        : '<p class="info-label">الطلبات الموجودة لا تتغير من الملف: الموافقات والتنفيذ من شاشة الطلبات فقط.</p>') +
+                    '<button type="submit" class="btn btn-warning btn-action" id="dxPreviewBtn"><i class="fa fa-search"></i> معاينة الملف</button>' +
+                    '<small class="info-label dx-note">لا يُحفظ أي شيء قبل مراجعة المعاينة والضغط على «تأكيد الاستيراد».</small></form></div>';
+            }
+            html += '</div><div class="progress" id="dxProgress" style="display:none"><div class="progress-bar progress-bar-success progress-bar-striped active" style="width:0%"></div></div>' +
+                '<div id="dxResult"></div>';
+            var $c = $('#content').html(html), $res = $c.find('#dxResult');
+
+            // تغيير الملف أو الوضع بيلغي المعاينة القديمة، علشان مايتأكدش ملف أو وضع غير اللي اتعاينوا
+            $c.on('change', '#dxFile, [name=mode]', function () { $res.empty(); });
+            $c.on('submit', '#dxForm', function (e) {
+                e.preventDefault();
+                var f = $c.find('#dxFile')[0].files[0];
+                if (!f) return toast('اختر ملف Excel أولًا', 'danger');
+                if (!/\.xlsx$/i.test(f.name)) return toast('يجب أن يكون الملف Excel بصيغة xlsx', 'danger');
+                if (f.size > 10 * 1048576) return toast('حجم الملف أكبر من 10 م.ب', 'danger');
+                var fd = new FormData();
+                fd.append('file', f, f.name);
+                fd.append('mode', $c.find('[name=mode]:checked').val());
+                fd.append('sys', sys);
+                $res.empty();
+                var $btn = $c.find('#dxPreviewBtn').prop('disabled', true);
+                var $bar = $c.find('#dxProgress').show().find('.progress-bar').css('width', '0%').text('');
+                api.onProgress = function (r) { $bar.css('width', Math.round(r * 100) + '%').text(r < 1 ? 'جاري الرفع ' + Math.round(r * 100) + '%' : 'جاري فحص الملف…'); };
+                var req = api('data.import_preview', fd);
+                api.onProgress = null;
+                req.then(function (d) { dxRender($res, d, false, sys); }, function (msg) {
+                    $res.html('<div class="alert alert-danger"><i class="fa fa-times-circle"></i> ' + esc(msg) + '<br>لم يُحفظ أي شيء.</div>');
+                }).always(function () { $c.find('#dxProgress').hide(); $btn.prop('disabled', false); });
+            });
+        };
+    }
+    views.data = dataView('assets');
+    views.findata = dataView('fin');
+    views.hrdata = dataView('hr');
 
     function dxTable(heads, rows) {
         return '<div class="table-scroll"><table class="table table-bordered table-condensed dx-table"><thead><tr>' +
@@ -1016,7 +1041,7 @@
         return rows;
     }
 
-    function dxRender($box, d, done) {
+    function dxRender($box, d, done, sys) {
         var s = d.summary, t = s.totals, upd = s.mode === 'update';
         var status;
         if (done) {
@@ -1064,7 +1089,7 @@
             if (upd) html += '<div class="checkbox dx-agree"><label><input type="checkbox" id="dxAgree"> راجعت التعديلات أعلاه، وأوافق على تغيير القيم الحالية إلى القيم الجديدة.</label></div>';
             html += '<button class="btn btn-success btn-action" id="dxCommit"><i class="fa fa-check"></i> تأكيد الاستيراد</button>';
         }
-        html += '<a class="btn btn-default btn-action" href="api.php?action=data.import_report&token=' + encodeURIComponent(d.token) + '"><i class="fa fa-download"></i> ' +
+        html += '<a class="btn btn-default btn-action" href="api.php?action=data.import_report&sys=' + sys + '&token=' + encodeURIComponent(d.token) + '"><i class="fa fa-download"></i> ' +
             (done ? 'تنزيل تقرير النتيجة' : 'تنزيل تقرير المعاينة') + '</a></div></div>';
         $box.html(html);
         $box.find('#dxCommit').on('click', function () {
@@ -1073,10 +1098,10 @@
             confirmBox('سيتم حفظ ' + what + ' في النظام. متابعة؟').then(function () {
                 $('#modal').modal('hide');
                 var $b = $box.find('#dxCommit').prop('disabled', true);
-                api('data.import_commit', { token: d.token }).then(function (r) {
+                api('data.import_commit', { token: d.token, sys: sys }).then(function (r) {
                     toast('تم الاستيراد بنجاح');
                     loadLookups();
-                    dxRender($box, { token: r.token, file_name: d.file_name, summary: r.summary, result: r.result }, true);
+                    dxRender($box, { token: r.token, file_name: d.file_name, summary: r.summary, result: r.result }, true, sys);
                     $('#dxFile').val('');
                 }, function (msg) {
                     $b.prop('disabled', false);
@@ -3405,6 +3430,21 @@
 
     // ------------------------------------------------------------ global actions
 
+    // ترس الإعدادات: لو فيه أكتر من صفحة بيفتح قائمتها، وأي ضغطة برّه تقفلها
+    $(document).on('click', '#menuGear', function (e) {
+        if ($(this).attr('href') !== '#') return;
+        e.preventDefault();
+        var open = !$('#gearMenu').is(':visible');
+        $('#gearMenu').toggle(open);
+        $(this).attr('aria-expanded', open ? 'true' : 'false');
+    });
+    $(document).on('click', function (e) {
+        if (!$(e.target).closest('#menuGear, #gearMenu').length) { $('#gearMenu').hide(); $('#menuGear').attr('aria-expanded', 'false'); }
+    });
+    // القائمة الجانبية بتصغر لما الماوس يخرج منها، فالقائمة الصغيرة تتقفل معاها
+    $(document).on('mouseleave', '.main-sidebar', function () { $('#gearMenu').hide(); $('#menuGear').attr('aria-expanded', 'false'); });
+    $(document).on('keydown', function (e) { if (e.key === 'Escape' && $('#gearMenu').is(':visible')) { $('#gearMenu').hide(); $('#menuGear').attr('aria-expanded', 'false').focus(); } });
+
     $(document).on('click', '[data-act]', function (e) {
         e.preventDefault();
         var $t = $(this), id = $t.data('id');
@@ -3477,9 +3517,16 @@
         // القائمة الجانبية فيها صفحات القسم الحالي بس، والشاشة الرئيسية من غير قائمة
         $('body').toggleClass('on-home', name === 'home');
         $('#menu li[data-section]').each(function () { $(this).toggle($(this).data('section') === sec && canView($(this).data('view')) && !$(this).hasClass('in-gear')); });
-        // إعدادات القسم: زر ترس أعلى القائمة بجوار «الشاشة الرئيسية» بدل بند في القائمة
-        var sv = { system: 'types', finance: 'finsettings', hr: 'hrsetup' }[sec], gear = !!sv && canView(sv);
-        $('#menuGear').toggle(gear).attr({ href: gear ? '#' + sv : '#', title: gear ? $('#menu li[data-view="' + sv + '"] span').text() : '' }).toggleClass('active', gear && name === sv);
+        // إعدادات القسم: زر ترس أعلى القائمة بجوار «الشاشة الرئيسية» بدل بنود في القائمة.
+        // صفحة واحدة مسموحة = الترس يفتحها على طول، وأكتر = قائمة صغيرة (الإعدادات + استيراد وتصدير Excel)
+        var $gv = $('#menu li.in-gear').filter(function () { return $(this).data('section') === sec && canView($(this).data('view')); }), gear = $gv.length > 0;
+        var one = $gv.length === 1 ? $gv.data('view') : null;
+        $('#menuGear').toggle(gear).attr({ href: one ? '#' + one : '#', title: one ? $gv.find('span').first().text() : 'الإعدادات', 'aria-expanded': 'false' })
+            .toggleClass('active', $gv.filter('[data-view="' + name + '"]').length > 0);
+        $('#gearMenu').hide().html($gv.map(function () {
+            var v = $(this).data('view');
+            return '<li' + (v === name ? ' class="active"' : '') + '><a href="#' + v + '">' + $(this).find('a').html() + '</a></li>';
+        }).get().join(''));
         $('#menu .menu-home').toggle(secs.length > 1 || gear);
         $('#menu .menu-home > .mh-link, #btnHome').toggle(secs.length > 1);
         $('#headerSection').text(sec ? '— ' + S.meta.sections[sec] : '');
