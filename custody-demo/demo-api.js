@@ -1844,6 +1844,8 @@
     function prRow(r) {
         var e = r.employee_id ? byId('employees', r.employee_id) : null, u = sessUser(), me = u.employee_id, m = r.maint_id ? byId('maint', r.maint_id) : null, it = m ? byId('items', m.item_id) : null;
         var mgrs = prManagersOf(r.employee_id);
+        var owner = r.user_id === u.id && ['manager', 'committee', 'exec'].indexOf(r.status) >= 0 && hrCan('pr_attach');
+        var canExec = r.status === 'exec' && ((r.assigned_to === u.id && hrCan('fin_execute')) || (!r.assigned_to && finIsExecutor()) || hrCan('req_admin'));
         var items = (r.items || []).map(function (i) { return $.extend({ spent_on: null }, i); });
         return $.extend({}, r, { items: items, employee_name: e ? e.name : null, employee_code: e ? e.code : null, department: e ? e.department : null, job_title: e ? e.job_title : null,
             user_name: userName(r.user_id), manager_user_name: userName(r.manager_user_id), done_by_name: userName(r.done_by), rejected_by_name: userName(r.rejected_by), committee_user_name: userName(r.committee_user_id), assigned_name: userName(r.assigned_to),
@@ -1852,12 +1854,12 @@
             managers: mgrs.map(function (id) { return (byId('employees', id) || {}).name || ''; }),
             can_approve: r.status === 'manager' && ((hrCan('fin_approve') && !!me && mgrs.indexOf(me) >= 0) || hrCan('req_admin')),
             can_decide: r.status === 'committee' && finCanDecide(),
-            can_execute: r.status === 'exec' && ((r.assigned_to === u.id && hrCan('fin_execute')) || (!r.assigned_to && finIsExecutor()) || hrCan('req_admin')),
+            can_execute: canExec,
             can_cancel: r.user_id === u.id && r.status === 'manager' && hrCan('pr_cancel'),
             files: (DB.pr_files || []).filter(function (f) { return f.request_id === r.id; }).map(function (f) { return { id: f.id, item_id: f.item_id || null, file_name: f.file_name, mime: f.mime, size: f.size, uploaded_by: f.uploaded_by, uploaded_by_name: userName(f.uploaded_by), uploaded_at: f.uploaded_at }; }),
-            // نفس purchase.php: صاحب الطلب يضيف طالما الطلب مفتوح، ويحذف ما رفعه قبل أي موافقة
-            can_attach: r.user_id === u.id && ['manager', 'committee', 'exec'].indexOf(r.status) >= 0 && hrCan('pr_attach'),
-            can_unattach: r.user_id === u.id && ['manager', 'committee', 'exec'].indexOf(r.status) >= 0 && hrCan('pr_attach') && !r.manager_at && !r.committee_at });
+            // نفس purchase.php: المنفّذ المسند إليه يرفع ويحذف ما رفعه أثناء التنفيذ، وصاحب الطلب يضيف طالما الطلب مفتوح ويحذف قبل أي موافقة
+            can_attach: owner || canExec,
+            can_unattach: (owner && !r.manager_at && !r.committee_at) || canExec });
     }
     function prSorted(list) { return list.sort(function (a, b) { return b.id - a.id; }); }
     A['pr.list'] = function (p) {
@@ -1949,7 +1951,7 @@
     // مرفقات الطلب (نفس pr_attach / pr_file_delete في purchase.php). الملف نفسه محفوظ في المتصفح
     A['pr.attach'] = function (p) {
         var r = prRow(prFind(p.id));
-        if (!r.can_attach) fail(r.user_id !== sessUser().id ? 'إرفاق الملفات لصاحب الطلب فقط' : 'لا يمكن إرفاق ملفات بطلب مغلق');
+        if (!r.can_attach) fail(['manager', 'committee', 'exec'].indexOf(r.status) >= 0 ? 'إرفاق الفواتير للمنفّذ المسند إليه الطلب أثناء التنفيذ، أو لصاحب الطلب' : 'لا يمكن إرفاق ملفات بطلب مغلق');
         if (r.files.length >= 20) fail('الحد الأقصى 20 ملفًا في الطلب الواحد');
         var itemId = +p.item_id || null, line = 0;
         if (itemId) { r.items.forEach(function (i, n) { if (i.id === itemId) line = n + 1; }); if (!line) fail('السطر غير موجود في هذا الطلب'); }
@@ -1967,7 +1969,7 @@
     A['pr.file_delete'] = function (p) {
         var f = (DB.pr_files || []).filter(function (x) { return x.id === +p.id; })[0]; if (!f) fail('الملف غير موجود', 404);
         var r = prRow(prFind(f.request_id));
-        if (!r.can_unattach || f.uploaded_by !== sessUser().id) fail('يمكن حذف المرفق لمن رفعه قبل أي موافقة على الطلب فقط');
+        if (!r.can_unattach || f.uploaded_by !== sessUser().id) fail('يحذف المرفق من رفعه فقط: المنفّذ قبل «تم التنفيذ»، وصاحب الطلب قبل أي موافقة');
         DB.pr_files = DB.pr_files.filter(function (x) { return x.id !== f.id; });
         log('حذف مرفق من طلب', 'purchase', r.id, r.req_no + ' — ' + f.file_name);
         return { ok: true };
@@ -2001,7 +2003,7 @@
         'hr.hire': 'hr_hire', 'hr.position_save': 'hr_position', 'hr.position_delete': 'hr_position', 'hr.reasons_save': 'hr_leave',
         'hr.leave_start': 'hr_leave', 'hr.leave_cancel': 'hr_leave', 'hr.offboard_check': 'hr_leave', 'hr.certify': 'hr_leave',
         'hr.user_options': ['hr_place', 'hr_hire', 'user_save'], 'hr.link_user': 'hr_place', 'hr.contract_save': 'hr_docs', 'hr.contract_delete': 'hr_docs', 'hr.doc_upload': 'hr_docs', 'hr.doc_delete': 'hr_docs',
-        'pr.list': FIN_PAGES, 'pr.get': FIN_PAGES, 'pr.action': FIN_PAGES, 'pr.save': ['pr_add', 'ec_add'], 'pr.attach': 'pr_attach', 'pr.file_delete': 'pr_attach', 'fin.settings_save': 'pg_finsettings' };
+        'pr.list': FIN_PAGES, 'pr.get': FIN_PAGES, 'pr.action': FIN_PAGES, 'pr.save': ['pr_add', 'ec_add'], 'pr.attach': ['pr_attach', 'fin_execute', 'req_admin'], 'pr.file_delete': ['pr_attach', 'fin_execute', 'req_admin'], 'fin.settings_save': 'pg_finsettings' };
     function need(action) {
         if (PUBLIC[action]) return;
         var u = sessUser();

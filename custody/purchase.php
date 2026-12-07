@@ -236,9 +236,11 @@ function pr_rows($where = '1=1', array $params = [])
         // التنفيذ: المنفّذ اللي اتسند له (والطلبات القديمة اللي مالهاش منفّذ: أي منفّذ)، ومدير النظام
         $r['can_execute'] = $r['status'] === 'exec' && ((((int)$r['assigned_to'] === $me && can('fin_execute')) || (!$r['assigned_to'] && $executor)) || $super);
         $r['can_cancel'] = $mine && $r['status'] === 'manager' && can('pr_cancel');
-        // المرفقات: صاحب الطلب يضيف طالما الطلب مفتوح، ويحذف ما رفعه قبل أي موافقة (المدير أو اللجنة)
-        $r['can_attach'] = $mine && in_array($r['status'], PR_FILE_OPEN, true) && can('pr_attach');
-        $r['can_unattach'] = $r['can_attach'] && !$r['manager_at'] && !$r['committee_at'];
+        // المرفقات (الفواتير غير إلزامية): المنفّذ المسند إليه (ومن له «التصرف في أي طلب») يرفع فواتير الشراء أثناء التنفيذ
+        // ويحذف ما رفعه قبل «تم التنفيذ». وصاحب الطلب يضيف طالما الطلب مفتوح، ويحذف ما رفعه قبل أي موافقة
+        $owner = $mine && in_array($r['status'], PR_FILE_OPEN, true) && can('pr_attach');
+        $r['can_attach'] = $owner || $r['can_execute'];
+        $r['can_unattach'] = ($owner && !$r['manager_at'] && !$r['committee_at']) || $r['can_execute'];
         return $r;
     }, $rows);
 }
@@ -414,10 +416,10 @@ const PR_FILES_MAX = 20;
 
 function pr_attach()
 {
-    need('pr_attach');
+    need_any(['pr_attach', 'fin_execute', 'req_admin']);
     $r = pr_get_row(in_int('id'));
     if (!$r['can_attach']) {
-        fail((int)$r['user_id'] !== (int)current_user()['id'] ? 'إرفاق الملفات لصاحب الطلب فقط' : 'لا يمكن إرفاق ملفات بطلب مغلق');
+        fail(in_array($r['status'], PR_FILE_OPEN, true) ? 'إرفاق الفواتير للمنفّذ المسند إليه الطلب أثناء التنفيذ، أو لصاحب الطلب' : 'لا يمكن إرفاق ملفات بطلب مغلق');
     }
     if (count($r['files']) >= PR_FILES_MAX) {
         fail('الحد الأقصى ' . PR_FILES_MAX . ' ملفًا في الطلب الواحد');
@@ -452,10 +454,10 @@ function pr_file_row($id)
 
 function pr_file_delete()
 {
-    need('pr_attach');
+    need_any(['pr_attach', 'fin_execute', 'req_admin']);
     [$f, $r] = pr_file_row(in_int('id'));
     if (!$r['can_unattach'] || (int)$f['uploaded_by'] !== (int)current_user()['id']) {
-        fail('يمكن حذف المرفق لمن رفعه قبل أي موافقة على الطلب فقط');
+        fail('يحذف المرفق من رفعه فقط: المنفّذ قبل «تم التنفيذ»، وصاحب الطلب قبل أي موافقة');
     }
     q('DELETE FROM purchase_request_files WHERE id = ?', [$f['id']]);
     @unlink(attachments_dir() . '/' . $f['file']);
