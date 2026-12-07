@@ -958,14 +958,14 @@
     // نفس الصفحة في الأنظمة الثلاثة (من ترس الإعدادات): كل نظام بملفه وصلاحياته، والملف نسخة كاملة من بياناته
     var DX_PAGES = {
         assets: { sec: 'system', perms: ['excel_export', 'excel_import', 'excel_update'], desc: function () {
-            return 'ملف واحد يحتوي على كل بيانات نظام الأصول في أوراق منفصلة: الموظفين، والأصناف بأنواعها (' + esc(typeKeys().map(function (t) { return typeDef(t).label; }).join('، ')) +
+            return 'ملف واحد يحتوي على كل بيانات «الأصول» في أوراق منفصلة: الموظفين، والأصناف بأنواعها (' + esc(typeKeys().map(function (t) { return typeDef(t).label; }).join('، ')) +
                 ')، والعهد، والسندات وحالة توقيعها للمراجعة.';
         } },
         hr: { sec: 'hr', perms: ['hr_xl_export', 'hr_xl_import', 'hr_xl_update'], desc: function () {
-            return 'ملف واحد يحتوي على كل بيانات نظام الـ HR في أوراق منفصلة: الإدارات بشجرتها، والموظفين، والوظائف الشاغرة، والعقود والأوراق للمراجعة.';
+            return 'ملف واحد يحتوي على كل بيانات «HR» في أوراق منفصلة: الإدارات بشجرتها، والموظفين، والوظائف الشاغرة، والعقود والأوراق للمراجعة.';
         } },
         fin: { sec: 'finance', perms: ['fin_xl_export', 'fin_xl_import', null], desc: function () {
-            return 'ملف واحد يحتوي على كل بيانات المشتريات والمصروفات في أوراق منفصلة: قوائم الطلبات، واللجنة والمنفذون، والطلبات وبنودها، وطلبات الصيانة والمرفقات للمراجعة.';
+            return 'ملف واحد يحتوي على كل بيانات «الطلبات» في أوراق منفصلة: قوائم الطلبات، واللجنة والمنفذون، والطلبات وبنودها، وطلبات الصيانة والمرفقات للمراجعة.';
         } }
     };
 
@@ -1472,7 +1472,7 @@
                     : '<span class="text-warning"><i class="fa fa-wrench"></i> ' + d.open_requests + ' طلب صيانة مفتوح عند الـ IT</span>') : '') + '</div>' + body;
             // يستلم عهدة بس الموظف المتعيّن من نظام الـ HR (له إدارة وحالته نشط)
             var hired = +e.active && e.dept_id && e.hr_status === 'نشط';
-            if (!hired) body = '<div class="alert alert-warning"><i class="fa fa-info-circle"></i> ' + (e.hr_status === 'إخلاء طرف' ? 'الموظف في إخلاء طرف: لا يستلم عهدة جديدة، ويجب أن يُرجع ما معه قبل شهادة إخلاء الطرف.' : 'الموظف غير معيَّن حاليًا في نظام الـ HR، لذا لا يمكنه استلام عهدة.') + '</div>' + body;
+            if (!hired) body = '<div class="alert alert-warning"><i class="fa fa-info-circle"></i> ' + (e.hr_status === 'إخلاء طرف' ? 'الموظف في إخلاء طرف: لا يستلم عهدة جديدة، ويجب أن يُرجع ما معه قبل شهادة إخلاء الطرف.' : 'الموظف غير معيَّن حاليًا في «HR»، لذا لا يمكنه استلام عهدة.') + '</div>' + body;
             var footer = (has('handover') && hired ? '<button class="btn btn-success btn-action" data-act="assign" data-emp="' + e.id + '" data-emp-name="' + esc(e.name) + '"><i class="fa fa-share"></i> تسليم عهدة</button>' : '') +
                 (has('ret') && active.length ? '<button class="btn btn-warning btn-action" id="empReturn"><i class="fa fa-undo"></i> ارتجاع المحدد</button>' : '') +
                 (has('transfer') && active.length ? '<button class="btn btn-primary btn-action" id="empTransfer"><i class="fa fa-random"></i> نقل المحدد</button>' : '') +
@@ -1717,7 +1717,7 @@
 
     // ------------------------------------------------------------ المستخدمين والصلاحيات (نفس شكل صفحة المستخدمين في الـ CMS)
     // صندوق لكل نظام، وجواه «الصفحات» (تظهر له في القائمة) و«الإجراءات» (يقدر يعملها). الأسماء من S.meta.perms
-    var PERM_SECTIONS = [['system', 'نظام الأصول'], ['finance', 'المشتريات والمصروفات'], ['hr', 'نظام الـ HR'], ['users', 'المستخدمين']];
+    var PERM_SECTIONS = [['system', 'الأصول'], ['finance', 'الطلبات'], ['hr', 'HR'], ['users', 'المستخدمين']];
     // يقدر يتعامل مع المستخدم ده؟ (مالوش صلاحيات أكتر مني) — نفس guard_user في lib.php
     function canTouch(u) { return userPerms(u).every(function (k) { return has(k) || !S.meta.perms[k]; }); }
     function userPerms(u) { return (u.perms || []).filter(function (p) { return S.meta.perms[p]; }); }
@@ -3162,7 +3162,7 @@
             if (H.step < HIRE_STEPS.length - 1) { H.step++; drawHire(); return; }
             var $b = $(this).prop('disabled', true), d = H.d;
             api('hr.hire', { position_id: d.position_id || '', name: d.name, national_id: d.national_id, phone: d.phone, code: d.code, dept_id: d.dept_id, title: d.title, salary: has('hr_salary') ? d.salary : '', hire_date: d.hire_date }).then(function (r) {
-                toast('تم تعيين ' + d.name + ' في ' + hrDeptName(+d.dept_id) + '، ويمكنه استلام عهدته من نظام الأصول');
+                toast('تم تعيين ' + d.name + ' في ' + hrDeptName(+d.dept_id) + '، ويمكنه استلام عهدته من «الأصول»');
                 S.hireDraft = null; S.hrSel = +d.dept_id; S.hrOpenAfter = r.employee_id;
                 location.hash = 'hrorg';
             }).always(function () { $b.prop('disabled', false); });
@@ -3210,7 +3210,7 @@
         if (H.step === 2) {
             b = '<div class="emp-info">' + [['الاسم', d.name], ['الإدارة', hrDeptName(+d.dept_id)], ['المسمى', d.title + (d.position_id ? ' (وظيفة جاري التعيين عليها)' : '')], ['تاريخ التعيين', d.hire_date], ['الموبايل', d.phone || '-']].map(function (x) { return '<span><span class="info-label">' + x[0] + ':</span> ' + esc(x[1]) + '</span>'; }).join('') +
                 (has('hr_salary') ? '<span><span class="info-label">المرتب:</span> ' + money(d.salary) + '</span>' : '') + '</div>' +
-                '<div class="alert alert-info">بعد الحفظ: <b>يُعيَّن الموظف فورًا ويصبح «نشطًا»</b> في الشجرة، ويظهر في نظام الأصول ليسلّمه مسؤول العهد عهدته (الحاسوب المحمول وغيره). ويُسجَّل ما يستلمه في ملفه هنا. ويمكنك رفع عقد العمل الموقّع وأوراقه من ملفه في أي وقت.</div>';
+                '<div class="alert alert-info">بعد الحفظ: <b>يُعيَّن الموظف فورًا ويصبح «نشطًا»</b> في الشجرة، ويظهر في «الأصول» ليسلّمه مسؤول العهد عهدته (الحاسوب المحمول وغيره). ويُسجَّل ما يستلمه في ملفه هنا. ويمكنك رفع عقد العمل الموقّع وأوراقه من ملفه في أي وقت.</div>';
         }
         $('#content').html('<div class="page-head"><h3><i class="fa fa-user-plus"></i> تعيين موظف جديد</h3></div><div class="box"><div class="hire-steps">' +
             HIRE_STEPS.map(function (s, n) { return '<span class="hire-step' + (n === H.step ? ' on' : n < H.step ? ' ok' : '') + '"><span class="n">' + (n + 1) + '</span> ' + s + '</span>'; }).join('') + '</div>' + b +
@@ -3311,13 +3311,13 @@
             var unsignedOut = e.items.filter(function (i) { return i.status === ST.sign && !+i.pending_return; }).length;
             var why = []; if (e.items.length) why.push('ما زال معه ' + e.items.length + ' عهدة'); if (!done) why.push('توجد بنود لم تُغلق بعد');
             html += '<div class="box"><div class="vs-group-label">إخلاء طرف: ' + esc(e.name) + ' ' + hrPill(e.hr_status) + ' <small class="info-label">' + esc(e.title || '') + ' — ' + esc(hrDeptName(e.dept_id)) + ' — آخر يوم ' + dt(off.last_day || '') + '</small></div><div class="row"><div class="col-md-7">' +
-                '<div class="vs-group-label">1. مرتجع العهد (بنفس مسار نظام الأصول)</div>' +
+                '<div class="vs-group-label">1. مرتجع العهد (بنفس مسار «الأصول»)</div>' +
                 (e.items.length ? e.items.map(function (i) {
                     var act2 = has('ret') && i.status !== ST.maint && !+i.pending_return ? '<button class="btn btn-warning btn-xs btn-action" data-hr-return="' + i.custody_id + '"><i class="fa fa-undo"></i> ' + (i.status === ST.sign ? 'إلغاء التسليم' : 'عمل مرتجع') + '</button>' : '';
                     return hrItemLine(i).replace(/<\/div>$/, (act2 ? ' ' + act2 : '') + '</div>');
                 }).join('') : '<div class="alert alert-success">أُعيدت كل العهد.</div>') +
                 (has('ret') && returnable + unsignedOut > 1 ? '<button class="btn btn-warning btn-sm btn-action" data-hr-return="all"><i class="fa fa-undo"></i> مرتجع كل العهد مرة واحدة</button>' : '') +
-                (!has('ret') && e.items.length ? '<p class="info-label small">يُنفّذ مسؤول العهد المرتجع من نظام الأصول (صلاحية «تسليم ومرتجع ونقل»).</p>' : '') +
+                (!has('ret') && e.items.length ? '<p class="info-label small">يُنفّذ مسؤول العهد المرتجع من «الأصول» (صلاحية «تسليم ومرتجع ونقل»).</p>' : '') +
                 '<p class="info-label small">«عمل مرتجع» يُنشئ سند مرتجع وتصبح العهدة «جاري التوقيع». وعند رفع إقرار المرتجع الموقّع على السند، تصبح في المخزن أو هالكة أو مفقودة.</p></div>' +
                 '<div class="col-md-5"><div class="vs-group-label">2. بنود إخلاء الطرف</div><div class="hr-checks">' + Object.keys(S.hr.offboard).map(function (k) {
                     return '<label class="hr-check' + (checks[k] ? ' done' : '') + '"><input type="checkbox" data-hr-off="' + k + '"' + (checks[k] ? ' checked' : '') + '> ' + esc(S.hr.offboard[k]) + '</label>';
@@ -3393,7 +3393,7 @@
                 fg(5, 'تابعة لـ', '<select class="form-control" id="newDeptParent">' + hrDeptOptions(hrRoot().id) + '</select>') +
                 '<div class="col-sm-2 form-group"><label>&nbsp;</label><button class="btn btn-success btn-block btn-action" id="addDept"><i class="fa fa-plus"></i> إضافة للشجرة</button></div></div>' +
                 '<div class="table-scroll"><table class="table table-bordered table-condensed hr-edit"><thead><tr><th>المستوى</th><th>اسم الإدارة</th><th>تابعة لـ</th><th>مدير الإدارة</th><th>اللون في الشجرة</th><th>الموظفين</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-                '<p class="info-label small">يُحفظ أي تغيير ويظهر في الشجرة فورًا. نقل إدارة تحت إدارة أخرى ينقل معها أقسامها وموظفيها. يُختار المدير من موظفي الإدارة نفسها، ومنه يُحدَّد «المدير المباشر» لباقي موظفيها. واسم الإدارة هو نفسه «القسم» في نظام الأصول.</p>';
+                '<p class="info-label small">يُحفظ أي تغيير ويظهر في الشجرة فورًا. نقل إدارة تحت إدارة أخرى ينقل معها أقسامها وموظفيها. يُختار المدير من موظفي الإدارة نفسها، ومنه يُحدَّد «المدير المباشر» لباقي موظفيها. واسم الإدارة هو نفسه «القسم» في «الأصول.</p>';
         }
         if (S.hrTab === 'place') {
             var sal = has('hr_salary'), list = S.hr.employees.slice().sort(function (a, b) { return (!!a.dept_id - !!b.dept_id) || a.name.localeCompare(b.name, 'ar'); });

@@ -16,11 +16,11 @@ class DxError extends Exception
 // ---------------------------------------------------------------- النظام الحالي (لكل نظام ملف Excel خاص بأوراقه وصلاحياته)
 // assets = نظام الأصول، hr = نظام الـ HR، fin = المشتريات والمصروفات
 const DX_SYSTEMS = [
-    'assets' => ['label' => 'نظام الأصول', 'version' => DX_VERSION, 'file' => 'assets',
+    'assets' => ['label' => 'الأصول', 'version' => DX_VERSION, 'file' => 'assets',
         'perms' => ['export' => 'excel_export', 'import' => 'excel_import', 'update' => 'excel_update']],
-    'hr' => ['label' => 'نظام الـ HR', 'version' => 'HR-XLSX-1', 'file' => 'hr',
+    'hr' => ['label' => 'HR', 'version' => 'HR-XLSX-1', 'file' => 'hr',
         'perms' => ['export' => 'hr_xl_export', 'import' => 'hr_xl_import', 'update' => 'hr_xl_update']],
-    'fin' => ['label' => 'المشتريات والمصروفات', 'version' => 'FIN-XLSX-1', 'file' => 'finance',
+    'fin' => ['label' => 'الطلبات', 'version' => 'FIN-XLSX-1', 'file' => 'finance',
         'perms' => ['export' => 'fin_xl_export', 'import' => 'fin_xl_import', 'update' => null]],
 ];
 
@@ -611,7 +611,7 @@ function dx_plan(array $data, $mode)
         }
         $active = $v['active'] === '' ? null : ($v['active'] === 'نشط' ? 1 : 0);
         if ($v['department'] !== '' && !isset($deptByName[$v['department']])) {
-            $P->err('employees', $n, 'department', 'القسم «' . $v['department'] . '» غير موجود في شجرة الإدارات. أضفه من نظام الـ HR أولًا');
+            $P->err('employees', $n, 'department', 'القسم «' . $v['department'] . '» غير موجود في شجرة الإدارات. أضفه من «HR» أولًا');
             continue;
         }
         $ex = null;
@@ -630,7 +630,7 @@ function dx_plan(array $data, $mode)
                 $ex = $codeless[$v['name']][0];
             }
             if (!$ex) {
-                $P->err('employees', $n, 'code', 'كود الموظف مطلوب. إذا كان الموظف مسجلًا في النظام بدون كود، فأضف له كودًا من ملفه في نظام الـ HR أولًا');
+                $P->err('employees', $n, 'code', 'كود الموظف مطلوب. إذا كان الموظف مسجلًا في النظام بدون كود، فأضف له كودًا من ملفه في «HR» أولًا');
                 continue;
             }
         }
@@ -1065,7 +1065,7 @@ function dx_plan(array $data, $mode)
             continue;
         }
         if (empty($emp['hired'])) {
-            $P->err('custody', $n, 'employee_code', 'الموظف ' . $emp['name'] . ' لم يُعيَّن بعد من نظام الـ HR (ليس له إدارة أو غير نشط)، ولا يمكنه استلام عهدة');
+            $P->err('custody', $n, 'employee_code', 'الموظف ' . $emp['name'] . ' لم يُعيَّن بعد من «HR» (ليس له إدارة أو غير نشط)، ولا يمكنه استلام عهدة');
             continue;
         }
         if (!$item) {

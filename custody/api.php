@@ -160,7 +160,7 @@ function save_employee()
     need('hr_place');
     $id = in_int('id');
     if (!$id || !q_val('SELECT id FROM employees WHERE id = ?', [$id])) {
-        fail('يُعيَّن الموظف الجديد من «تعيين موظف» في نظام الـ HR');
+        fail('يُعيَّن الموظف الجديد من «تعيين موظف» في «HR»');
     }
     $row = [
         'code' => in_str('code', 64),
@@ -592,7 +592,7 @@ function do_assign($employeeId, array $lines, $date, $notes)
         fail('هذا الموظف في إخلاء طرف، ولا يمكنه استلام عهدة جديدة');
     }
     if (empty($emp['dept_id']) || ($emp['hr_status'] ?? '') !== 'نشط') {
-        fail('هذا الموظف لم يُعيَّن بعد من نظام الـ HR، ولا يمكنه استلام عهدة قبل التعيين');
+        fail('هذا الموظف لم يُعيَّن بعد من «HR»، ولا يمكنه استلام عهدة قبل التعيين');
     }
     if (!$lines) {
         fail('اختر صنفًا واحدًا على الأقل');

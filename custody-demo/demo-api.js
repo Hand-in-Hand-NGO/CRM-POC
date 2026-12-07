@@ -80,7 +80,7 @@
         user_impersonate: { section: 'users', kind: 'action', label: 'الدخول باسم مستخدم آخر' }
     };
     var DEPT_COLORS = ['#0093e9', '#31c860', '#ff6a00', '#7b5ea7', '#f96a74', '#13a8a8', '#c99a06', '#5a6b7b', '#e91e63', '#3f51b5'];
-    var SECTIONS = { system: 'نظام الأصول', hr: 'نظام الـ HR', finance: 'المشتريات والمصروفات', users: 'المستخدمين' };
+    var SECTIONS = { system: 'الأصول', hr: 'HR', finance: 'الطلبات', users: 'المستخدمين' };
     var PR_KINDS = { purchase: 'طلب شراء', expense: 'استرداد مصروفات' };
     var PR_STATUSES = { manager: 'بانتظار موافقة المدير', committee: 'بانتظار موافقة اللجنة', exec: 'بانتظار التنفيذ', done: 'تم التنفيذ', rejected: 'مرفوض', cancelled: 'ملغى' };
     function prStatusLabel(kind, st) { return PR_STATUSES[st] || st; }
@@ -424,7 +424,7 @@
         if (!emp) fail('اختر الموظف');
         if (!+emp.active) fail('هذا الموظف موقوف');
         if (emp.hr_status === 'إخلاء طرف') fail('هذا الموظف في إخلاء طرف، ولا يمكنه استلام عهدة جديدة');
-        if (!emp.dept_id || emp.hr_status !== 'نشط') fail('هذا الموظف لم يُعيَّن بعد من نظام الـ HR، ولا يمكنه استلام عهدة قبل التعيين');
+        if (!emp.dept_id || emp.hr_status !== 'نشط') fail('هذا الموظف لم يُعيَّن بعد من «HR»، ولا يمكنه استلام عهدة قبل التعيين');
         if (!lines.length) fail('اختر صنفًا واحدًا على الأقل');
         lines.forEach(function (l) {
             var it = byId('items', l.item_id);
@@ -751,7 +751,7 @@
     // بيانات الموظفين بقت مسؤولية نظام الـ HR: هنا تعديل بيانات موظف موجود بس، والجديد من «تعيين موظف»
     A['employees.save'] = function (p) {
         var id = +p.id || 0;
-        if (!id || !byId('employees', id)) fail('يُعيَّن الموظف الجديد من «تعيين موظف» في نظام الـ HR');
+        if (!id || !byId('employees', id)) fail('يُعيَّن الموظف الجديد من «تعيين موظف» في «HR»');
         var row = { code: str(p.code, 64), name: str(p.name), national_id: str(p.national_id, 32), job_title: str(p.job_title), branch: str(p.branch),
             phone: str(p.phone, 32), email: str(p.email), notes: str(p.notes, 2000) };
         if (p.active !== undefined) row.active = +p.active ? 1 : 0;
