@@ -607,8 +607,12 @@
             if (p.condition && r.item_condition !== p.condition) return false;
             if (p.department && r.holder_department !== p.department) return false;
             if (p.ack && (!r.custody_id || !ackOk(r.out_ack_at, r._out_paper, p.ack))) return false;
-            if (p.from && (!r.assigned_at || r.assigned_at < p.from)) return false;
-            if (p.to && (!r.assigned_at || r.assigned_at > p.to)) return false;
+            // تاريخ الحالة والقيمة (نفس items_query)
+            var sd = String(r.status_at || '').slice(0, 10);
+            if (p.from && (!sd || sd < p.from)) return false;
+            if (p.to && (!sd || sd > p.to)) return false;
+            if (str(p.val_from) !== '' && !isNaN(+p.val_from) && !(+r.value >= +p.val_from)) return false;
+            if (str(p.val_to) !== '' && !isNaN(+p.val_to) && !(+r.value <= +p.val_to)) return false;
             if (!likeOk(p, 'code', [r.code]) || !likeOk(p, 'serial', [r.serial_no]) || !likeOk(p, 'item', [r.name, r.brand, r.model, JSON.stringify(r.specs || {})])) return false;
             if (str(p.holder) && (!r.holder_id || !likeOk(p, 'holder', [r.holder_name, r.holder_code]))) return false;
             if (str(p.doc) && (!r.custody_id || !likeOk(p, 'doc', [r.out_doc_no, r.in_doc_no]))) return false;

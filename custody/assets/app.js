@@ -324,6 +324,12 @@
             '<button type="button" class="btn btn-danger f-clear-dates" title="مسح"><i class="fa fa-times"></i> مسح</button></div></div>', 'fw-dates');
     }
 
+    // فلتر رقمي من / إلى (الأسماء: <prefix>_from و <prefix>_to)
+    function fRange(label, prefix) {
+        return fItem(label, '<div class="filter-inline"><div class="filter-field f-dates"><span class="info-label">من</span><input class="form-control" type="number" min="0" step="any" dir="ltr" name="' + prefix + '_from">' +
+            '<span class="info-label">إلى</span><input class="form-control" type="number" min="0" step="any" dir="ltr" name="' + prefix + '_to"></div>' +
+            '<div class="btn-group"><button type="button" class="btn btn-danger f-clear-dates" title="مسح"><i class="fa fa-times"></i> مسح</button></div></div>', 'fw-dates');
+    }
     function ackToggle() {
         return fToggle('ack', 'توقيع الموظف', [['', 'الكل', 'all'], ['signed', 'تم التوقيع', 'on'], ['pending', 'جاري التوقيع', 'off']], '');
     }
@@ -569,7 +575,7 @@
             $(this).closest('label').addClass('active');
             load();
         });
-        $c.on('change', 'form.filters select:not(.sf), form.filters input[type=date]:not(.sf)', function () { load(); });
+        $c.on('change', 'form.filters select:not(.sf), form.filters input[type=date]:not(.sf), form.filters input[type=number]:not(.sf)', function () { load(); });
         // فلاتر المواصفات بتفلتر البيانات اللي اتحمّلت على طول من غير ما تكلّم السيرفر
         var sfTimer;
         var sfApply = function () { countFilters(); page = 0; drawTabs(); draw(); };
@@ -728,16 +734,17 @@
                 fText('holder', 'الموظف', 'اسم الموظف أو كوده') +
                 fSelect('department', 'الإدارة', options(S.lookups.departments, '', 'كل الإدارات')),
             moreFilters:
+                // بنفس ترتيب أعمدة الجدول: كل فلتر قصاده عمود
                 fText('code', 'كود الأصل', 'مثال: LT-00012', true) +
                 fText('item', 'الصنف', 'الماركة أو الموديل أو أي مواصفة') +
+                fToggle('kind', 'العهدة', [['', 'الكل', 'all'], ['custody', 'مع موظفين', 'on'], ['org', 'لا يوجد (ملكية المؤسسة)', 'off']], '') +
                 fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true) +
+                fRange('القيمة (جنيه مصري)', 'val') +
                 lifeToggle() +
-                fSelect('condition', 'الحالة الفنية', options(S.meta.conditions, '', 'كل الحالات الفنية')) +
                 fSelect('status', 'الحالة', options(S.meta.statuses, '', 'كل الحالات')) +
-                fDates('تاريخ التسليم') +
+                fDates('تاريخ الحالة') +
                 fText('doc', 'سند التسليم', 'رقم السند', true) +
-                ackToggle() +
-                fToggle('kind', 'العهدة', [['', 'الكل', 'all'], ['custody', 'مع موظفين', 'on'], ['org', 'لا يوجد (ملكية المؤسسة)', 'off']], ''),
+                ackToggle(),
             toolbar: (has('excel_export') ? '<button class="btn btn-success btn-sm btn-action" data-export="items"><i class="fa fa-file-excel-o"></i> Excel</button>' : ''),
             head: function (t) {
                 // العهدة بعد الصنف مباشرة، وبلا عمود «الحالة الفنية» حاليًا

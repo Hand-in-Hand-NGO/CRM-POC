@@ -289,13 +289,23 @@ function items_query()
     if ($w = ack_filter_sql(in('ack', ''), 'ho')) {
         $where[] = 'c.id IS NOT NULL AND ' . $w;
     }
+    // تاريخ الحالة (اللي ظاهر تحت الحالة في الجدول)
     if ($from = in_date('from')) {
-        $where[] = 'c.assigned_at >= ?';
+        $where[] = 'substr(i.status_at, 1, 10) >= ?';
         $params[] = $from;
     }
     if ($to = in_date('to')) {
-        $where[] = 'c.assigned_at <= ?';
+        $where[] = 'substr(i.status_at, 1, 10) <= ?';
         $params[] = $to;
+    }
+    // القيمة من / إلى
+    if (($vf = in_str('val_from', 20)) !== '' && is_numeric($vf)) {
+        $where[] = 'i.value >= ?';
+        $params[] = (float)$vf;
+    }
+    if (($vt = in_str('val_to', 20)) !== '' && is_numeric($vt)) {
+        $where[] = 'i.value <= ?';
+        $params[] = (float)$vt;
     }
     // المدير: الأصول اللي مع فريقه بس (هو ومن تحته)
     if (($team = team_employee_ids()) !== null) {
