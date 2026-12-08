@@ -1702,6 +1702,7 @@
         .ms-sheet .ms-fsin input{width:62px}
         .ms-sheet .ms-fsin select{width:58px}
         .ms-fstxt{font-size:18px;font-weight:bold;margin-top:4px;min-height:22px}
+        .ms-fstxt small{font-size:13px;color:#555;font-weight:bold}
         .ms-tissue{flex:1}
         .ms-tt{font-weight:bold;font-size:13px;margin-bottom:6px}
         .ms-scale{display:flex;justify-content:space-between;max-width:380px}
@@ -3381,13 +3382,18 @@
                 }).join('') : '<tr><td colspan="' + cols.length + '">لم يتم العثور علي أي نتائج</td></tr>');
             }
             // ===== تقرير القياسات: entered as a form (one sheet per amputation level) instead of uploading a file =====
+            // standard sizes only: EUR + suggested finished sock circumference (cm), rounded to whole numbers (.5 rounds up)
             var SHOE_CHART = {
-                women: [['4', '35', '2.5', 21.25], ['4.5', '', '3', 22], ['5', '36', '3.5', 22], ['5.5', '', '4', 22.5], ['6', '37', '4.5', 23], ['6.5', '38', '5', 23.5], ['7', '', '5.5', 23.75], ['7.5', '39', '6', 24], ['8', '40', '6.5', 24.5], ['8.5', '41', '7', 25], ['9', '', '7.5', 25.5], ['9.5', '42', '8', 25.75], ['10', '43', '8.5', 26.26], ['10.5', '', '9', 26.75], ['11', '44', '9.5', 27], ['11.5', '', '10', 27.5], ['12', '45', '10.5', 28]],
-                men: [['6', '39', '5.5', 24], ['6.5', '', '6', 24], ['7', '40', '6.5', 24.5], ['7.5', '41', '7', 25], ['8', '', '7.5', 25.5], ['8.5', '42', '8', 26], ['9', '43', '8.5', 26], ['9.5', '', '9', 26.5], ['10', '44', '9.5', 27], ['10.5', '', '10', 27.5], ['11', '45', '10.5', 28], ['11.5', '', '11', 28.5], ['12', '46', '11.5', 29], ['12.5', '47', '12', 29], ['13', '', '12.5', 29.5]]
+                women: [[35, 19], [36, 19], [37, 19], [38, 20], [39, 21], [40, 21], [41, 22], [42, 23], [43, 23], [44, 24], [45, 24]],
+                men: [[39, 21], [40, 21], [41, 22], [42, 23], [43, 23], [44, 24], [45, 24], [46, 25], [47, 26]]
             };
+            function shoeCirc(eur, g) {
+                var row = SHOE_CHART[g === 'F' ? 'women' : 'men'].filter(function (r) { return r[0] === +eur; })[0];
+                return row ? row[1] : '';
+            }
             $('#msChart').html(['women', 'men'].map(function (g) {
-                return '<table data-g="' + g + '"><caption>' + (g === 'women' ? 'Women' : 'Men') + '</caption><thead><tr><th>US</th><th>EUR</th><th>UK</th><th>Foot Length (cm)</th></tr></thead><tbody>' +
-                    SHOE_CHART[g].map(function (r) { return '<tr data-cm="' + r[3] + '"><td>' + r[0] + '</td><td>' + (r[1] || '—') + '</td><td>' + r[2] + '</td><td>' + r[3] + '</td></tr>'; }).join('') + '</tbody></table>';
+                return '<table data-g="' + g + '"><caption>' + (g === 'women' ? 'Women' : 'Men') + '</caption><thead><tr><th>EUR</th><th>Circumference (cm)</th></tr></thead><tbody>' +
+                    SHOE_CHART[g].map(function (r) { return '<tr data-eur="' + r[0] + '"><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('') + '</tbody></table>';
             }).join(''));
 
             // ---- drawing helpers (no right / left: only the limb's lengths and circumferences matter) ----
@@ -3416,7 +3422,7 @@
             function notesB(label) { return '<div class="ms-notes"><div class="ms-lbl">' + (label || 'Notes:') + '</div><textarea data-k="notes"></textarea></div>'; }
             function footB(label) {
                 return '<div class="ms-foot"><svg width="58" height="132" viewBox="0 0 60 140"><g fill="#222"><path d="M31,138 C15,138 11,121 13,101 C15,81 9,64 11,47 C13,30 23,22 35,24 C47,26 53,38 51,57 C49,77 45,93 47,111 C49,129 45,138 31,138 Z"/><ellipse cx="41" cy="11" rx="7" ry="8"/><ellipse cx="29" cy="9" rx="4.6" ry="5.4"/><ellipse cx="20" cy="12" rx="4" ry="4.7"/><ellipse cx="13" cy="17.5" rx="3.5" ry="4"/><ellipse cx="7.5" cy="24.5" rx="3" ry="3.4"/></g></svg>' +
-                    '<div><div class="ms-fs">' + (label || 'Foot Size:') + '</div><div class="ms-fsin"><input type="number" step="0.25" min="0" data-k="footLen" placeholder="cm"><select data-k="footWidth"><option></option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>EE</option><option>F</option></select></div>' +
+                    '<div><div class="ms-fs">' + (label || 'Foot Size:') + '</div><div class="ms-fsin"><input type="number" step="1" min="0" data-k="footLen" placeholder="EUR"><select data-k="footWidth"><option></option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>EE</option><option>F</option></select></div>' +
                     '<div class="ms-fstxt"></div><button type="button" class="btn btn-default btn-xs ms-edit-only ms-chart-btn" dir="rtl"><i class="fa fa-table"></i> جدول مقاسات القدم</button></div></div>';
             }
             function tissueB() {
@@ -3475,7 +3481,7 @@
                     rings: { dir: 'v', a: 122, b: 206, L: [[120, 34], [160, 37], [196, 52], [208, 66]], R: [[120, 116], [160, 113], [196, 106], [208, 94]], cols: ['Compressed Circ.', 'Uncompressed Circ.'] },
                     warn: function (v) { return ['medial', 'lateral', 'posterior', 'anterior'].filter(function (k) { return v[k] !== '' && v[k] != null && +v[k] < 10; }); },
                     fake: function (f) {
-                        return { thigh: f(40, 48), leg: f(44, 52), medial: f(9, 24), lateral: f(18, 32), posterior: f(14, 28), anterior: f(16, 30), tissue: String(Math.floor(f(0, 5.4))), footLen: f(24, 27.5), footWidth: 'D', rings: FR(f, 3 + Math.floor(f(0, 3)), f(44, 56), 3.5, true) };
+                        return { thigh: f(40, 48), leg: f(44, 52), medial: f(9, 24), lateral: f(18, 32), posterior: f(14, 28), anterior: f(16, 30), tissue: String(Math.floor(f(0, 5.4))), footLen: Math.round(f(39, 45)), footWidth: 'D', rings: FR(f, 3 + Math.floor(f(0, 3)), f(44, 56), 3.5, true) };
                     }
                 },
                 // تحت الركبة
@@ -3507,7 +3513,7 @@
                         if (v.floor !== '' && v.floor != null && +v.floor < 12) w.push('floor');
                         return w;
                     },
-                    fake: function (f) { var leg = f(44, 50), st = f(9, 16); return { leg: leg, stump: st, floor: f2(leg - st), rings: FR(f, 2 + Math.floor(f(0, 2)), f(34, 38), 2, false), socketCirc: f(26, 32), footLen: f(23, 27), footWidth: 'D' }; }
+                    fake: function (f) { var leg = f(44, 50), st = f(9, 16); return { leg: leg, stump: st, floor: f2(leg - st), rings: FR(f, 2 + Math.floor(f(0, 2)), f(34, 38), 2, false), socketCirc: f(26, 32), footLen: Math.round(f(39, 45)), footWidth: 'D' }; }
                 },
                 // مشط القدم (بتر جزئي بالقدم) — مبني على رسمة القدم في الورقة
                 pf: {
@@ -3529,7 +3535,7 @@
                             '<div class="ms-bottom">' + footB('Unaffected Foot Size:') + '</div>';
                     },
                     rings: { dir: 'v', a: 44, b: 388, L: [[40, 70], [120, 65], [200, 64], [280, 66], [330, 49], [362, 44], [394, 44]], R: [[40, 130], [120, 132], [200, 128], [280, 124], [300, 140], [340, 152], [394, 152]], cols: ['Circ.'] },
-                    fake: function (f) { return { rings: [{ t: 0.03, c: f(20, 26) }, { t: 0.63, c: f(19, 24) }, { t: 0.92, c: f(28, 34) }], height: f(22, 30), resFoot: f(10, 17), pfLevel: 'Transmetatarsal', footLen: f(23, 27), footWidth: 'D' }; }
+                    fake: function (f) { return { rings: [{ t: 0.03, c: f(20, 26) }, { t: 0.63, c: f(19, 24) }, { t: 0.92, c: f(28, 34) }], height: f(22, 30), resFoot: f(10, 17), pfLevel: 'Transmetatarsal', footLen: Math.round(f(39, 45)), footWidth: 'D' }; }
                 },
                 // تحت الكوع — Kwawu
                 be: {
@@ -3716,10 +3722,10 @@
                 $('#msBody [data-k]').each(function () { $(this).closest('.ms-in').toggleClass('ms-warn', w.indexOf($(this).data('k')) >= 0); });
                 $('#msFootnote').toggleClass('ms-warn', w.length > 0);
                 var fl = v.footLen, fw = v.footWidth;
-                $('#msBody .ms-fstxt').text(fl ? fl + (fw ? ' ' + fw : '') : '');
-                var g = msState.head.gender;
+                var g = msState.head.gender, fc = fl ? shoeCirc(fl, g) : '';
+                $('#msBody .ms-fstxt').html(fl ? esc(fl + (fw ? ' ' + fw : '')) + (fc ? ' <small>· Circ. ' + fc + ' cm</small>' : '') : '');
                 $('#msChart table').each(function () { $(this).toggleClass('ms-dim', !!g && $(this).data('g') !== (g === 'F' ? 'women' : 'men')); });
-                $('#msChart tbody tr').each(function () { $(this).toggleClass('ms-sel', !!fl && +$(this).data('cm') === +fl); });
+                $('#msChart tbody tr').each(function () { $(this).toggleClass('ms-sel', !!fl && +$(this).data('eur') === +fl && !$(this).closest('table').hasClass('ms-dim')); });
             }
             function msCollect() {
                 var d = { tpl: msState.tpl, head: $.extend({}, msState.head), values: msValues() };
@@ -3830,7 +3836,7 @@
             });
             $('#measureModal').on('click', '.ms-chart-btn', function () { $('#msChart').slideToggle(150); });
             $('#msChart').on('click', 'tbody tr', function () {
-                $('#msBody [data-k=footLen]').val($(this).data('cm'));
+                $('#msBody [data-k=footLen]').val($(this).data('eur'));
                 msCheck();
             });
             function updateMeasureStatus() {
