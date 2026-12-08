@@ -33,20 +33,9 @@ page_head(cfg('app_name'));
         <button class="btn btn-link sidebar-toggle" id="sidebarToggle"><i class="fa fa-bars"></i></button>
         <span class="logo"><i class="fa fa-briefcase"></i> <?= h(cfg('app_name')) ?></span>
         <a class="btn btn-link header-home" id="btnHome" href="#home" title="الشاشة الرئيسية"><i class="fa fa-th-large"></i> <span class="hidden-xs">الرئيسية</span></a>
-        <span class="header-section" id="headerSection"></span>
-        <div class="header-user">
-            <i class="fa fa-user-circle"></i> <span id="userName"></span>
-            <button class="btn btn-link btn-sm" id="btnChangePw" title="تغيير كلمة المرور"><i class="fa fa-key"></i></button>
-            <button class="btn btn-link btn-sm" id="btnLogout" title="خروج"><i class="fa fa-sign-out"></i></button>
-        </div>
-    </header>
-    <div class="imp-bar" id="impBar" style="display:none">
-        <span><i class="fa fa-user-secret"></i> أنت تستخدم النظام باسم: <b id="impName"></b></span>
-        <button class="btn btn-default btn-xs btn-action" id="btnStopImp"><i class="fa fa-arrow-right"></i> العودة لحساب المدير</button>
-    </div>
-    <aside class="main-sidebar">
-        <ul class="sidebar-menu" id="menu">
-            <li data-view="home" class="menu-home"><a href="#home" class="mh-link"><i class="fa fa-th-large"></i> <span>الشاشة الرئيسية</span></a><a href="#" id="menuGear" class="menu-gear" style="display:none" aria-haspopup="true"><i class="fa fa-cog"></i></a><ul id="gearMenu" class="gear-menu" style="display:none"></ul></li>
+        <span class="header-section" id="headerSection"></span><span class="badge pr-badge hdr-badge" style="display:none"></span>
+        <ul class="header-nav" id="menu">
+            <li class="menu-home"><a href="#" id="menuGear" class="menu-gear" style="display:none" aria-haspopup="true"><i class="fa fa-cog"></i></a><ul id="gearMenu" class="gear-menu" style="display:none"></ul></li>
             <li data-view="dashboard" data-section="system"><a href="#dashboard"><i class="fa fa-dashboard"></i> <span>لوحة المتابعة</span></a></li>
             <li data-view="mycustody" data-section="system"><a href="#mycustody"><i class="fa fa-id-badge"></i> <span>عهدتي</span></a></li>
             <li data-view="custody" data-section="system"><a href="#custody"><i class="fa fa-cubes"></i> <span>الأصول</span></a></li>
@@ -65,7 +54,16 @@ page_head(cfg('app_name'));
             <li data-view="titles" data-section="users"><a href="#titles"><i class="fa fa-id-card-o"></i> <span>الوظائف والصلاحيات</span></a></li>
             <li data-view="log" data-section="users"><a href="#log"><i class="fa fa-history"></i> <span>سجل العمليات</span></a></li>
         </ul>
-    </aside>
+        <div class="header-user">
+            <i class="fa fa-user-circle"></i> <span id="userName"></span>
+            <button class="btn btn-link btn-sm" id="btnChangePw" title="تغيير كلمة المرور"><i class="fa fa-key"></i></button>
+            <button class="btn btn-link btn-sm" id="btnLogout" title="خروج"><i class="fa fa-sign-out"></i></button>
+        </div>
+    </header>
+    <div class="imp-bar" id="impBar" style="display:none">
+        <span><i class="fa fa-user-secret"></i> أنت تستخدم النظام باسم: <b id="impName"></b></span>
+        <button class="btn btn-default btn-xs btn-action" id="btnStopImp"><i class="fa fa-arrow-right"></i> العودة لحساب المدير</button>
+    </div>
     <main class="content-wrapper" id="content"></main>
 </div>
 

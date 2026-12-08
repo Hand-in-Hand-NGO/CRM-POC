@@ -121,9 +121,6 @@ body { direction: rtl; text-align: right; }
     border-color: var(--hih-box-border);
 }
 .main-header a, .main-header .navbar .nav > li > a, .modal-title { color: var(--hih-header-text) !important; }
-.main-sidebar { background: var(--hih-sidebar); }
-.main-sidebar .sidebar-menu > li > a { color: var(--hih-sidebar-text); }
-.main-sidebar .sidebar-menu > li:hover > a, .main-sidebar .sidebar-menu > li.active > a { background: var(--hih-sidebar-active); color: #fff; }
 
 .box-content { background: var(--hih-box-bg); border: 1px solid var(--hih-box-border); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
 
@@ -350,18 +347,11 @@ a { color: var(--hih-primary); }
 .header-user { margin-right: auto; display: flex; align-items: center; gap: 4px; color: var(--hih-header-text); }
 .header-user .btn-link { color: var(--hih-header-text); font-size: 15px; }
 
-.main-sidebar { position: fixed; top: 50px; bottom: 0; right: 0; width: 50px; z-index: 1020; overflow: hidden; transition: width .2s; }
-.main-sidebar:hover { width: 220px; box-shadow: -4px 0 14px rgba(0,0,0,.2); }
-.sidebar-menu { list-style: none; margin: 0; padding: 0; }
-.sidebar-menu > li > a { display: block; white-space: nowrap; padding: 13px 16px; border-right: 3px solid transparent; text-decoration: none; }
-.sidebar-menu > li.active > a { border-right-color: var(--hih-primary); }
-.sidebar-menu > li > a .fa { width: 18px; text-align: center; margin-left: 12px; font-size: 15px; }
-.content-wrapper { margin: 50px 50px 0 0; padding: 15px; min-height: calc(100vh - 50px); }
+.content-wrapper { margin: 50px 0 0 0; padding: 15px; min-height: calc(100vh - 50px); }
 
 /* الدخول كمستخدم: شريط دائم أسفل الهيدر */
 .imp-bar { position: fixed; top: 50px; right: 0; left: 0; z-index: 1025; min-height: 38px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 5px 15px; background: var(--hih-warning); color: #fff; font-weight: 600; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
 .imp-bar .btn { font-weight: 600; }
-.impersonating .main-sidebar { top: 88px; }
 .impersonating .content-wrapper { margin-top: 88px; }
 
 .page-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
@@ -477,12 +467,9 @@ a.vs-kpi:hover { border-color: var(--vs-accent); }
     .bar-row { grid-template-columns: 90px 1fr 110px; }
 }
 @media (max-width: 767px) {
-    .main-header .sidebar-toggle { display: inline-block; }
+    body.has-pages .main-header .sidebar-toggle { display: inline-block; }
     .main-header .logo { font-size: 13px; }
     #userName { display: none; }
-    .main-sidebar { width: 0; }
-    .main-sidebar:hover { width: 0; box-shadow: none; }
-    .sidebar-open .main-sidebar { width: 220px; box-shadow: -4px 0 14px rgba(0,0,0,.2); }
     .content-wrapper { margin-right: 0; padding: 10px; }
     .filters .form-control { width: 100% !important; }
 }
@@ -626,8 +613,6 @@ form.filters .filter-actions { padding-top: 4px; border-top: 1px solid var(--hih
 .header-home { color: var(--hih-header-text) !important; font-weight: 700; padding: 6px 10px; border-radius: 10px; }
 .header-home:hover { background: rgba(255, 255, 255, .6); text-decoration: none; }
 .header-section { color: var(--hih-header-text); font-weight: 600; font-size: 13px; }
-body.on-home .main-sidebar { display: none; }
-body.on-home .content-wrapper { margin-right: 0; }
 .home-wrap { max-width: 1100px; margin: 50px auto 30px; text-align: center; }
 .home-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; }
 .home-tile { --tile: var(--hih-primary); width: 300px; background: #fff; border: 1px solid var(--vs-border); border-top: 5px solid var(--tile); border-radius: 14px;
@@ -1053,21 +1038,33 @@ a.item-chip.item-link:hover { text-decoration: none; border-color: currentColor;
 /* عمود العقد: تاريخ الانتهاء والمتبقي معًا */
 .ct-cell { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; line-height: 1.3; }
 .ct-cell .ct-end { font-size: 12px; white-space: nowrap; }
-/* زر إعدادات القسم (ترس) أعلى القائمة الجانبية بجوار «الشاشة الرئيسية» */
-.sidebar-menu > li.menu-home { position: relative; min-height: 44px; }
-.sidebar-menu > li.menu-home > a.mh-link { padding-left: 54px; }
-.sidebar-menu > li.menu-home > a.menu-gear { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; padding: 0 !important; display: flex; align-items: center; justify-content: center;
-  border-radius: 6px; border: 1px solid rgba(255, 255, 255, .15); color: #b8c7ce; font-size: 17px; transition: background .15s, color .15s; }
-.sidebar-menu > li.menu-home > a.menu-gear:hover, .sidebar-menu > li.menu-home > a.menu-gear.active { background: rgba(255, 255, 255, .12); color: #fff; border-color: rgba(255, 255, 255, .35); }
-.sidebar-menu > li.menu-home > a.menu-gear .fa { width: auto; margin: 0; }
+/* مفيش قائمة جانبية: صفحات القسم روابط في الهيدر جنب اسمه، وترس الإعدادات جنب الاسم على طول */
+.hdr-badge { background: var(--hih-danger, #e74c3c); }
+/* عدّاد «الطلبات» جنب اسم القسم لما الطلبات صفحة واحدة (من غير روابط في الهيدر) */
+body:not([data-sec="finance"]) .hdr-badge, body.has-pages .hdr-badge { display: none !important; }
+.header-nav { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 4px; min-width: 0; }
+.header-nav > li > a { display: flex; align-items: center; gap: 6px; white-space: nowrap; padding: 6px 10px; border-radius: 6px; color: var(--hih-header-text); text-decoration: none; font-size: 13px; }
+.header-nav > li > a:hover { background: rgba(0, 0, 0, .06); }
+.header-nav > li.active > a { background: var(--hih-primary); color: #fff; }
+.header-nav > li.menu-home { position: relative; order: -1; }
+.header-nav a.menu-gear { width: 32px; height: 32px; padding: 0; justify-content: center; border: 1px solid rgba(0, 0, 0, .15); background: rgba(255, 255, 255, .6); font-size: 16px; }
+.header-nav a.menu-gear:hover, .header-nav a.menu-gear.active { background: #fff; border-color: var(--hih-primary); color: var(--hih-primary); }
 /* قائمة الترس: إعدادات النظام + استيراد وتصدير Excel */
-.sidebar-menu .gear-menu { position: absolute; top: 100%; left: 8px; right: 8px; z-index: 50; margin: 2px 0 0; padding: 4px 0; list-style: none; background: #fff; border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .28); }
-.sidebar-menu .gear-menu > li > a { display: block; padding: 10px 14px; color: #333; white-space: nowrap; text-decoration: none; border: 0; }
-.sidebar-menu .gear-menu > li > a .fa { width: 18px; text-align: center; margin-left: 10px; color: #777; }
-.sidebar-menu .gear-menu > li > a:hover, .sidebar-menu .gear-menu > li > a:focus { background: #f2f6fa; color: #111; }
-.sidebar-menu .gear-menu > li.active > a { background: #e8f2fc; color: #0b5ea8; font-weight: 700; }
-.sidebar-menu .gear-menu > li.active > a .fa { color: #0b5ea8; }
+.header-nav .gear-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 1040; min-width: 220px; margin: 0; padding: 4px 0; list-style: none; background: #fff; border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .22); }
+.header-nav .gear-menu > li > a { display: block; padding: 10px 14px; color: #333; white-space: nowrap; text-decoration: none; }
+.header-nav .gear-menu > li > a .fa { width: 18px; text-align: center; margin-left: 10px; color: #777; }
+.header-nav .gear-menu > li > a:hover, .header-nav .gear-menu > li > a:focus { background: #f2f6fa; color: #111; }
+.header-nav .gear-menu > li.active > a { background: #e8f2fc; color: #0b5ea8; font-weight: 700; }
+.header-nav .gear-menu > li.active > a .fa { color: #0b5ea8; }
+@media (max-width: 767px) {
+    /* الموبايل: روابط الصفحات قائمة بتنزل من زرار ☰ */
+    .header-nav > li[data-section] { display: none !important; }
+    body.has-pages.sidebar-open .header-nav { position: fixed; top: 50px; right: 0; left: 0; z-index: 1035; flex-direction: column; align-items: stretch; gap: 0; padding: 6px; background: #fff; box-shadow: 0 8px 18px rgba(0, 0, 0, .18); }
+    body.has-pages.sidebar-open .header-nav > li[data-section]:not([style*="none"]) { display: block !important; }
+    body.has-pages.sidebar-open .header-nav > li.menu-home { order: 0; padding: 4px; }
+    .header-nav .gear-menu { right: auto; left: 0; }
+}
 
 /* كارت بلا رقم إجمالي (الصيانة): العنوان مكان الرقم */
 .kpi-split.no-total .lbl { grid-row: 1 / span 2; font-size: 14px; font-weight: 700; color: var(--vs-text); }
@@ -1102,20 +1099,9 @@ a.item-chip.item-link:hover { text-decoration: none; border-color: currentColor;
         <button class="btn btn-link sidebar-toggle" id="sidebarToggle"><i class="fa fa-bars"></i></button>
         <span class="logo"><i class="fa fa-briefcase"></i> HIH ERP</span>
         <a class="btn btn-link header-home" id="btnHome" href="#home" title="الشاشة الرئيسية"><i class="fa fa-th-large"></i> <span class="hidden-xs">الرئيسية</span></a>
-        <span class="header-section" id="headerSection"></span>
-        <div class="header-user"><span class="demo-badge">نسخة تجريبية</span><button class="btn btn-link btn-sm" onclick="if(confirm('إرجاع البيانات التجريبية للبداية؟'))DEMO.reset()" title="إعادة ضبط البيانات"><i class="fa fa-undo"></i></button>
-            <i class="fa fa-user-circle"></i> <span id="userName"></span>
-            <button class="btn btn-link btn-sm" id="btnChangePw" title="تغيير كلمة المرور"><i class="fa fa-key"></i></button>
-            <button class="btn btn-link btn-sm" id="btnLogout" title="خروج"><i class="fa fa-sign-out"></i></button>
-        </div>
-    </header>
-    <div class="imp-bar" id="impBar" style="display:none">
-        <span><i class="fa fa-user-secret"></i> أنت تستخدم النظام باسم: <b id="impName"></b></span>
-        <button class="btn btn-default btn-xs btn-action" id="btnStopImp"><i class="fa fa-arrow-right"></i> العودة لحساب المدير</button>
-    </div>
-    <aside class="main-sidebar">
-        <ul class="sidebar-menu" id="menu">
-            <li data-view="home" class="menu-home"><a href="#home" class="mh-link"><i class="fa fa-th-large"></i> <span>الشاشة الرئيسية</span></a><a href="#" id="menuGear" class="menu-gear" style="display:none" aria-haspopup="true"><i class="fa fa-cog"></i></a><ul id="gearMenu" class="gear-menu" style="display:none"></ul></li>
+        <span class="header-section" id="headerSection"></span><span class="badge pr-badge hdr-badge" style="display:none"></span>
+        <ul class="header-nav" id="menu">
+            <li class="menu-home"><a href="#" id="menuGear" class="menu-gear" style="display:none" aria-haspopup="true"><i class="fa fa-cog"></i></a><ul id="gearMenu" class="gear-menu" style="display:none"></ul></li>
             <li data-view="dashboard" data-section="system"><a href="#dashboard"><i class="fa fa-dashboard"></i> <span>لوحة المتابعة</span></a></li>
             <li data-view="mycustody" data-section="system"><a href="#mycustody"><i class="fa fa-id-badge"></i> <span>عهدتي</span></a></li>
             <li data-view="custody" data-section="system"><a href="#custody"><i class="fa fa-cubes"></i> <span>الأصول</span></a></li>
@@ -1134,7 +1120,16 @@ a.item-chip.item-link:hover { text-decoration: none; border-color: currentColor;
             <li data-view="titles" data-section="users"><a href="#titles"><i class="fa fa-id-card-o"></i> <span>الوظائف والصلاحيات</span></a></li>
             <li data-view="log" data-section="users"><a href="#log"><i class="fa fa-history"></i> <span>سجل العمليات</span></a></li>
         </ul>
-    </aside>
+        <div class="header-user"><span class="demo-badge">نسخة تجريبية</span><button class="btn btn-link btn-sm" onclick="if(confirm('إرجاع البيانات التجريبية للبداية؟'))DEMO.reset()" title="إعادة ضبط البيانات"><i class="fa fa-undo"></i></button>
+            <i class="fa fa-user-circle"></i> <span id="userName"></span>
+            <button class="btn btn-link btn-sm" id="btnChangePw" title="تغيير كلمة المرور"><i class="fa fa-key"></i></button>
+            <button class="btn btn-link btn-sm" id="btnLogout" title="خروج"><i class="fa fa-sign-out"></i></button>
+        </div>
+    </header>
+    <div class="imp-bar" id="impBar" style="display:none">
+        <span><i class="fa fa-user-secret"></i> أنت تستخدم النظام باسم: <b id="impName"></b></span>
+        <button class="btn btn-default btn-xs btn-action" id="btnStopImp"><i class="fa fa-arrow-right"></i> العودة لحساب المدير</button>
+    </div>
     <main class="content-wrapper" id="content"></main>
 </div>
 
@@ -3083,7 +3078,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
             if (MAINT_STATUSES[st] && m.status !== st) return false;
             var e = byId('employees', m.employee_id), it = byId('items', m.item_id);
             if (p.category && m.category !== p.category) return false;
-            return likeOk(p, 'emp', [e.name, e.code]) && likeOk(p, 'code', [it.code]) && likeOk(p, 'serial', [it.serial_no]);
+            return likeOk(p, 'emp', [e.name, e.code]) && likeOk(p, 'code', [it.code]) && likeOk(p, 'serial', [it.serial_no]) && reqEmpOk(p, m.employee_id) && reqDateOk(p, m.created_at);
         }).filter(function (r) { return p.late !== '1' || r.late; }).map(function (r) { r.purchases = prByMaint(r.id); return r; });
     };
     // نفس maint_update في portal.php: diagnose / finish / reject
@@ -3129,7 +3124,8 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
             if (['manager', 'committee', 'new', 'in_progress', 'done', 'rejected', 'cancelled'].indexOf(st) >= 0 && m.status !== st) return false;
             if (p.category && m.category !== p.category) return false;
             var e = byId('employees', m.employee_id), it = byId('items', m.item_id);
-            return likeOk(p, 'emp', [e.name, e.code]) && likeOk(p, 'code', [it.code]);
+            if (+p.assigned_to && m.assigned_to !== +p.assigned_to) return false;
+            return likeOk(p, 'emp', [e.name, e.code]) && likeOk(p, 'code', [it.code]) && reqEmpOk(p, m.employee_id) && reqDateOk(p, m.created_at);
         });
         if (p.mine === 'appr') rows = rows.filter(function (r) { return r.can_approve || r.can_decide || (r.can_execute && (r.assigned_to === u.id || hrCan('req_admin'))); });
         return rows;
@@ -3574,6 +3570,30 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
             can_attach: owner || canExec,
             can_unattach: (owner && !r.manager_at && !r.committee_at) || canExec });
     }
+    // نفس req_emp_filters في purchase.php: الموظف والإدارة (بكل اللي تحتها)
+    function reqEmpOk(p, empId) {
+        if (+p.emp_id && empId !== +p.emp_id) return false;
+        if (+p.dept_id) { var e = empId ? byId('employees', empId) : null; if (!e || hrSubtree(+p.dept_id).indexOf(e.dept_id) < 0) return false; }
+        return true;
+    }
+    function reqDateOk(p, at) { at = String(at || '').slice(0, 10); return !(p.from && at < p.from) && !(p.to && at > p.to); }
+    // نفس fin_filter_options في purchase.php
+    A['fin.filter_options'] = function (p) {
+        var ids;
+        if (p.for === 'it') { if (!hrCan('pg_maint')) fail('ليست لديك صلاحية لهذا الإجراء', 403); ids = null; } else { if (!FIN_PAGES.some(hrCan)) fail('ليست لديك صلاحية لهذا الإجراء', 403); ids = prScopeIds(); }
+        var emps = DB.employees.slice().sort(function (a, b) { return (+b.active - +a.active) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); }), deptIds;
+        if (ids === null) deptIds = DB.depts.map(function (d) { return d.id; });
+        else {
+            var me = sessUser().id, set = ids.slice();
+            (DB.pr || []).forEach(function (r) { if (r.employee_id && (r.user_id === me || r.assigned_to === me)) set.push(r.employee_id); });
+            DB.maint.forEach(function (m) { if (m.employee_id && (m.requested_by === me || m.assigned_to === me)) set.push(m.employee_id); });
+            emps = emps.filter(function (e) { return set.indexOf(e.id) >= 0; });
+            deptIds = managerDeptIds();
+        }
+        var path = function (d) { var n = []; for (var x = d, seen = {}; x && !seen[x.id]; x = x.parent_id ? hrDeptRow(x.parent_id) : null) { seen[x.id] = 1; n.unshift(x.name); } return n.join(' / '); };
+        return { employees: emps.map(function (e) { return { id: e.id, name: e.name, code: e.code, active: +e.active }; }),
+            departments: deptIds.map(function (id) { var d = hrDeptRow(id); return d ? { id: id, name: path(d) } : null; }).filter(Boolean).sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; }) };
+    };
     function prSorted(list) { return list.sort(function (a, b) { return b.id - a.id; }); }
     A['pr.list'] = function (p) {
         var st = str(p.status, 16), q = str(p.q).toLowerCase(), uid = sessUser().id;
@@ -3584,9 +3604,8 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
             if (p.mine === '1' && r.user_id !== uid) return false;
             if (p.mine === 'team' && r.user_id === uid && !hrCan('req_admin')) return false;
             if (p.category && r.category !== p.category) return false;
-            if (p.from && r.created_at.slice(0, 10) < p.from) return false;
-            if (p.to && r.created_at.slice(0, 10) > p.to) return false;
-            return true;
+            if (+p.assigned_to && r.assigned_to !== +p.assigned_to) return false;
+            return reqEmpOk(p, r.employee_id) && reqDateOk(p, r.created_at);
         }).slice()).map(prRow);
         if (q) rows = rows.filter(function (r) { return [r.req_no, r.employee_name, r.user_name, r.purpose].concat(r.items.map(function (i) { return i.description; })).join(' ').toLowerCase().indexOf(q) >= 0; });
         if (p.mine === 'appr') rows = rows.filter(function (r) { return r.can_approve || r.can_decide || r.can_execute; });
@@ -3707,7 +3726,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         'sync.version': 'login', 'auth.change_password': 'login', 'auth.impersonate': 'user_impersonate', 'export': 'login', 'items.save': ['item_add', 'item_edit'],
         'items.restore': 'item_restore', 'items.set_status': 'item_status', 'items.delete': 'item_delete',
         'custody.assign': 'handover', 'custody.return': 'ret', 'custody.transfer': 'transfer', 'handovers.paper_upload': 'ack_upload',
-        'my.custody': ['pg_mycustody', 'maint_request'], 'my.maintenance_add': 'maint_request', 'maint.list': 'pg_maint', 'maint.update': 'login', 'maint.review_list': 'pg_purchases', 'maint.review': 'pg_purchases', 'fin.settings': 'pg_finsettings',
+        'my.custody': ['pg_mycustody', 'maint_request'], 'my.maintenance_add': 'maint_request', 'maint.list': 'pg_maint', 'maint.update': 'login', 'maint.review_list': 'pg_purchases', 'fin.filter_options': 'login', 'maint.review': 'pg_purchases', 'fin.settings': 'pg_finsettings',
         'users.employee_options': 'user_save', 'users.list': 'pg_users', 'titles.list': ['pg_titles', 'pg_users'], 'titles.save': 'title_save', 'titles.delete': 'title_save',
         'users.save': 'user_save', 'users.set_active': 'user_active', 'users.delete': 'user_delete', 'log.list': 'pg_log',
         'types.list': 'pg_types', 'types.save': 'pg_types', 'types.delete': 'pg_types', 'types.reorder': 'pg_types',
@@ -4404,7 +4423,8 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         html += '<div class="box box-table"><div class="table-toolbar"><span class="records"></span><span class="toolbar-extra">' + (cfg.toolbar || '') + '</span></div>' +
             '<div class="table-scroll"><table class="table table-bordered table-hover data-table"><thead><tr></tr></thead><tbody></tbody></table></div>' +
             '<div class="pager-wrap"></div></div>';
-        var $c = $('#content').html(html);
+        // off(): التبويبات بترسم الصفحة تاني من غير route، فمن غيرها الأزرار بتتربط مرتين («المزيد من الفلاتر» يفتح ويقفل في نفس الضغطة)
+        var $c = $('#content').off().html(html);
         var all = [], rows = [], page = 0;
         // تبويبات النوع: تعرض في الجدول أصناف النوع المختار فقط بأعمدته الخاصة
         var tab = cfg.tabs ? (S.tabs[tabKey] || '') : '';
@@ -6076,16 +6096,20 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
     // ------------------------------------------------------------ "طلبات الصيانة": موظف الـ IT بيحدد العطل والمدة وينهي الصيانة
     views.maintenance = function () {
         S.reqTab = 'it';
+        var o = reqOpts('it', views.maintenance);
+        if (!o) return;
         current = listView({
             title: 'الطلبات', icon: 'fa-inbox', action: 'maint.list',
             before: reqTabsHtml('it'),
             filters:
                 fToggle('status', 'حالة الطلب', [['open', 'جاري الصيانة', 'on'], ['closed', 'تمت الصيانة', 'off'], ['', 'الكل', 'all']], 'open') +
-                fToggle('late', 'المتأخر عن المدة المتوقعة', [['', 'الكل', 'all'], ['1', 'المتأخر فقط', 'off']], '') +
+                fToggle('late', 'المتأخر عن المدة المتوقعة', [['', 'الكل', 'all'], ['1', 'المتأخر فقط', 'off']], ''),
+            moreFilters:
+                reqEmpFilters(o) +
                 fSelect('category', 'نوع العطل', options(finList('maint_categories'), '', 'الكل')) +
-                fText('emp', 'الموظف', 'اسم الموظف أو كوده') +
                 fText('code', 'كود الأصل', 'مثال: LT-00012', true) +
-                fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true),
+                fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true) +
+                fDates('تاريخ الطلب'),
             head: '<th>#</th><th>تاريخ الطلب</th><th>الموظف</th><th>الصنف</th><th>المشكلة (من الموظف)</th><th>رد الـ IT</th><th>مدة الصيانة المتوقعة</th><th>الحالة</th><th>إجراءات</th>',
             row: function (r) {
                 var acts = '';
@@ -6450,6 +6474,26 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
     // الدورة للثلاثة: المدير المباشر ← اللجنة (عضو واحد يوافق أو يرفض ويسند لمنفّذ) ← المنفّذ يسجّل «تم التنفيذ»
     function canMaintReq() { return has('maint_request'); }
     function isReviewer() { return !!(S.meta.fin || {}).reviewer; }
+    // اختيارات فلاتر «الطلبات» (الموظفين والإدارات في نطاق المستخدم، من السيرفر): f = req أو it.
+    // بترجع الاختيارات لو اتحملت، وإلا بتحمّلها وتنادي again (بتتمسح مع كل فتح للصفحة من route)
+    function reqOpts(f, again) {
+        S.reqOpts = S.reqOpts || {};
+        if (S.reqOpts[f]) return S.reqOpts[f];
+        var hash = location.hash, opts = S.reqOpts;
+        api('fin.filter_options', { for: f }, 'GET', true).then(function (d) { opts[f] = d; }, function () { opts[f] = { employees: [], departments: [] }; })
+            .always(function () { if (location.hash === hash && S.reqOpts === opts) again(); });
+        $('#content').off().html('<div class="empty"><i class="fa fa-spinner fa-spin"></i></div>');
+        return null;
+    }
+    // فلاتر الموظف والإدارة (والمنفّذ): القائمة بتظهر لما يكون فيها أكتر من اختيار (الموظف العادي بيشوف طلباته هو بس)
+    function reqEmpFilters(o, withExec) {
+        var emps = o.employees.map(function (e) { return { value: e.id, text: e.name + (e.code ? ' — ' + e.code : '') + (+e.active ? '' : ' (انتهت خدمته)') }; });
+        var depts = o.departments.map(function (d) { return { value: d.id, text: d.name }; });
+        var ex = withExec ? ((S.meta.fin || {}).executors || []).map(function (u) { return { value: u.id, text: u.name }; }) : [];
+        return (emps.length > 1 ? fSelect('emp_id', 'الموظف', options(emps, '', 'الكل')) : '') +
+            (depts.length > 1 ? fSelect('dept_id', 'الإدارة', options(depts, '', 'الكل')) : '') +
+            (ex.length ? fSelect('assigned_to', 'المنفّذ', options(ex, '', 'الكل')) : '');
+    }
     var NO_EMP_MSG = 'حسابك غير مرتبط ببيانات موظف، لذلك لا توجد أجهزة في عهدتك لطلب صيانة لها. اطلب من الـ HR ربط حسابك بموظف من صفحة المستخدمين.';
     var REQ_TYPES = {
         maint: { icon: 'fa-wrench', tab: 'طلبات الصيانة', btn: 'تقديم طلب صيانة', sub: 'لجهاز في عهدتك: يوافق مديرك، ثم اللجنة، ثم يصل إلى المنفّذ', cls: 'rc-maint', can: canMaintReq },
@@ -6499,7 +6543,8 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
     }
     // تبويب الشراء / الاسترداد
     function prListView(kind) {
-        var K = KIND[kind], rev = isReviewer();
+        var K = KIND[kind], rev = isReviewer(), o = reqOpts('req', function () { prListView(kind); });
+        if (!o) return;
         current = listView({
             title: 'الطلبات', icon: 'fa-inbox', action: 'pr.list',
             before: reqTop(kind),
@@ -6507,6 +6552,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
                 '<input type="hidden" name="kind" value="' + kind + '">' + prStatusToggle(kind) +
                 (rev ? fToggle('mine', 'الطلبات', [['team', 'كل طلبات الفريق', 'all'], ['appr', 'بانتظار إجراء مني', 'off']], 'team') : '<input type="hidden" name="mine" value="1">'),
             moreFilters:
+                reqEmpFilters(o, rev) +
                 fSelect('category', kind === 'expense' ? 'نوع المصروف' : 'تصنيف الطلب', options(finList(kind === 'expense' ? 'ec_categories' : 'pr_categories'), '', 'الكل')) +
                 fText('q', 'بحث', 'رقم الطلب أو اسم الموظف أو البيان') +
                 fDates('تاريخ الطلب'),
@@ -6584,6 +6630,8 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
             });
             return;
         }
+        var o = reqOpts('req', reqMaintView);
+        if (!o) return;
         current = listView({
             title: 'الطلبات', icon: 'fa-inbox', action: 'maint.review_list',
             before: reqTop('maint'),
@@ -6591,8 +6639,9 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
                 fToggle('status', 'حالة الطلب', [['', 'الكل', 'all'], ['pending', 'بانتظار الموافقة', 'off'], ['work', 'قيد التنفيذ', 'on'], ['done', 'تمت الصيانة', 'on'], ['rejected', 'مرفوض', 'off'], ['cancelled', 'ملغى', 'off']], '') +
                 fToggle('mine', 'الطلبات', [['', 'كل طلبات الفريق', 'all'], ['appr', 'بانتظار إجراء مني', 'off']], ''),
             moreFilters:
+                reqEmpFilters(o, true) +
                 fSelect('category', 'نوع العطل', options(finList('maint_categories'), '', 'الكل')) +
-                fText('emp', 'الموظف', 'اسم الموظف أو كوده') + fText('code', 'كود الأصل', 'مثال: LT-00012'),
+                fText('code', 'كود الأصل', 'مثال: LT-00012', true) + fDates('تاريخ الطلب'),
             head: mrHead(true, true),
             row: function (r) { return mrRow(r, true, true); },
             drawn: function ($c) {
@@ -7449,7 +7498,6 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         if (!$(e.target).closest('#menuGear, #gearMenu').length) { $('#gearMenu').hide(); $('#menuGear').attr('aria-expanded', 'false'); }
     });
     // القائمة الجانبية بتصغر لما الماوس يخرج منها، فالقائمة الصغيرة تتقفل معاها
-    $(document).on('mouseleave', '.main-sidebar', function () { $('#gearMenu').hide(); $('#menuGear').attr('aria-expanded', 'false'); });
     $(document).on('keydown', function (e) { if (e.key === 'Escape' && $('#gearMenu').is(':visible')) { $('#gearMenu').hide(); $('#menuGear').attr('aria-expanded', 'false').focus(); } });
 
     $(document).on('click', '[data-act]', function (e) {
@@ -7514,6 +7562,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
 
     function route() {
         var secs = mySections(), name = location.hash.slice(1);
+        S.reqOpts = {};
         // «سجل الأصناف» بقى جزء من صفحة «الأصول»
         if (name === 'items') { location.replace('#custody'); return; }
         // من غير صفحة محددة: الشاشة الرئيسية، ولو قسم واحد بس مسموح يدخله على طول
@@ -7523,7 +7572,11 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         current = null;
         // القائمة الجانبية فيها صفحات القسم الحالي بس، والشاشة الرئيسية من غير قائمة
         $('body').toggleClass('on-home', name === 'home');
-        $('#menu li[data-section]').each(function () { $(this).toggle($(this).data('section') === sec && canView($(this).data('view')) && !$(this).hasClass('in-gear')); });
+        // صفحات القسم في الهيدر جنب اسمه (مفيش قائمة جانبية). صفحة واحدة بس = مفيش روابط، اسم القسم كفاية
+        var $pages = $('#menu li[data-section]').filter(function () { return $(this).data('section') === sec && canView($(this).data('view')) && !$(this).hasClass('in-gear'); });
+        $('#menu li[data-section]').hide();
+        if ($pages.length > 1) $pages.show();
+        $('body').toggleClass('has-pages', $pages.length > 1).attr('data-sec', sec || '');
         // إعدادات القسم: زر ترس أعلى القائمة بجوار «الشاشة الرئيسية» بدل بنود في القائمة.
         // صفحة واحدة مسموحة = الترس يفتحها على طول، وأكتر = قائمة صغيرة (الإعدادات + استيراد وتصدير Excel)
         var $gv = $('#menu li.in-gear').filter(function () { return $(this).data('section') === sec && canView($(this).data('view')); }), gear = $gv.length > 0;
@@ -7534,8 +7587,8 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
             var v = $(this).data('view');
             return '<li' + (v === name ? ' class="active"' : '') + '><a href="#' + v + '">' + $(this).find('a').html() + '</a></li>';
         }).get().join(''));
-        $('#menu .menu-home').toggle(secs.length > 1 || gear);
-        $('#menu .menu-home > .mh-link, #btnHome').toggle(secs.length > 1);
+        $('#menu .menu-home').toggle(gear);
+        $('#btnHome').toggle(secs.length > 1);
         $('#headerSection').text(sec ? '— ' + S.meta.sections[sec] : '');
         // «تنفيذ الصيانة» تبويب جوه «الطلبات»
         $('#menu li').removeClass('active').filter('[data-view="' + (name === 'maintenance' ? 'purchases' : name) + '"]').addClass('active');

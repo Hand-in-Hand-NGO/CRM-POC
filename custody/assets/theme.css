@@ -86,9 +86,6 @@ body { direction: rtl; text-align: right; }
     border-color: var(--hih-box-border);
 }
 .main-header a, .main-header .navbar .nav > li > a, .modal-title { color: var(--hih-header-text) !important; }
-.main-sidebar { background: var(--hih-sidebar); }
-.main-sidebar .sidebar-menu > li > a { color: var(--hih-sidebar-text); }
-.main-sidebar .sidebar-menu > li:hover > a, .main-sidebar .sidebar-menu > li.active > a { background: var(--hih-sidebar-active); color: #fff; }
 
 .box-content { background: var(--hih-box-bg); border: 1px solid var(--hih-box-border); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
 

@@ -125,6 +125,15 @@ function maint_list()
     like_filter($where, $params, 'emp', ['e.name', 'e.code']);
     like_filter($where, $params, 'code', ['i.code']);
     like_filter($where, $params, 'serial', ['i.serial_no']);
+    req_emp_filters($where, $params, 'm.employee_id');
+    if ($from = in_date('from')) {
+        $where[] = 'm.created_at >= ?';
+        $params[] = $from;
+    }
+    if ($to = in_date('to')) {
+        $where[] = 'm.created_at <= ?';
+        $params[] = $to . ' 23:59:59';
+    }
     $rows = maint_rows(implode(' AND ', $where), $params);
     if (in('late') === '1') {
         $rows = array_values(array_filter($rows, function ($r) {
@@ -260,6 +269,19 @@ function maint_review_list()
     }
     like_filter($where, $params, 'emp', ['e.name', 'e.code']);
     like_filter($where, $params, 'code', ['i.code']);
+    req_emp_filters($where, $params, 'm.employee_id');
+    if ($a = in_int('assigned_to')) {
+        $where[] = 'm.assigned_to = ?';
+        $params[] = $a;
+    }
+    if ($from = in_date('from')) {
+        $where[] = 'm.created_at >= ?';
+        $params[] = $from;
+    }
+    if ($to = in_date('to')) {
+        $where[] = 'm.created_at <= ?';
+        $params[] = $to . ' 23:59:59';
+    }
     $rows = maint_rows(implode(' AND ', $where), $params);
     if (in_str('mine', 4) === 'appr') {
         $rows = array_values(array_filter($rows, function ($r) { return $r['can_approve'] || $r['can_decide'] || ($r['can_execute'] && ((int)$r['assigned_to'] === (int)current_user()['id'] || can('req_admin'))); }));

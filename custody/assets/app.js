@@ -419,7 +419,8 @@
         html += '<div class="box box-table"><div class="table-toolbar"><span class="records"></span><span class="toolbar-extra">' + (cfg.toolbar || '') + '</span></div>' +
             '<div class="table-scroll"><table class="table table-bordered table-hover data-table"><thead><tr></tr></thead><tbody></tbody></table></div>' +
             '<div class="pager-wrap"></div></div>';
-        var $c = $('#content').html(html);
+        // off(): التبويبات بترسم الصفحة تاني من غير route، فمن غيرها الأزرار بتتربط مرتين («المزيد من الفلاتر» يفتح ويقفل في نفس الضغطة)
+        var $c = $('#content').off().html(html);
         var all = [], rows = [], page = 0;
         // تبويبات النوع: تعرض في الجدول أصناف النوع المختار فقط بأعمدته الخاصة
         var tab = cfg.tabs ? (S.tabs[tabKey] || '') : '';
@@ -2091,16 +2092,20 @@
     // ------------------------------------------------------------ "طلبات الصيانة": موظف الـ IT بيحدد العطل والمدة وينهي الصيانة
     views.maintenance = function () {
         S.reqTab = 'it';
+        var o = reqOpts('it', views.maintenance);
+        if (!o) return;
         current = listView({
             title: 'الطلبات', icon: 'fa-inbox', action: 'maint.list',
             before: reqTabsHtml('it'),
             filters:
                 fToggle('status', 'حالة الطلب', [['open', 'جاري الصيانة', 'on'], ['closed', 'تمت الصيانة', 'off'], ['', 'الكل', 'all']], 'open') +
-                fToggle('late', 'المتأخر عن المدة المتوقعة', [['', 'الكل', 'all'], ['1', 'المتأخر فقط', 'off']], '') +
+                fToggle('late', 'المتأخر عن المدة المتوقعة', [['', 'الكل', 'all'], ['1', 'المتأخر فقط', 'off']], ''),
+            moreFilters:
+                reqEmpFilters(o) +
                 fSelect('category', 'نوع العطل', options(finList('maint_categories'), '', 'الكل')) +
-                fText('emp', 'الموظف', 'اسم الموظف أو كوده') +
                 fText('code', 'كود الأصل', 'مثال: LT-00012', true) +
-                fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true),
+                fText('serial', keyLabel(''), 'اكتب الرقم كله أو جزء منه', true) +
+                fDates('تاريخ الطلب'),
             head: '<th>#</th><th>تاريخ الطلب</th><th>الموظف</th><th>الصنف</th><th>المشكلة (من الموظف)</th><th>رد الـ IT</th><th>مدة الصيانة المتوقعة</th><th>الحالة</th><th>إجراءات</th>',
             row: function (r) {
                 var acts = '';
@@ -2465,6 +2470,26 @@
     // الدورة للثلاثة: المدير المباشر ← اللجنة (عضو واحد يوافق أو يرفض ويسند لمنفّذ) ← المنفّذ يسجّل «تم التنفيذ»
     function canMaintReq() { return has('maint_request'); }
     function isReviewer() { return !!(S.meta.fin || {}).reviewer; }
+    // اختيارات فلاتر «الطلبات» (الموظفين والإدارات في نطاق المستخدم، من السيرفر): f = req أو it.
+    // بترجع الاختيارات لو اتحملت، وإلا بتحمّلها وتنادي again (بتتمسح مع كل فتح للصفحة من route)
+    function reqOpts(f, again) {
+        S.reqOpts = S.reqOpts || {};
+        if (S.reqOpts[f]) return S.reqOpts[f];
+        var hash = location.hash, opts = S.reqOpts;
+        api('fin.filter_options', { for: f }, 'GET', true).then(function (d) { opts[f] = d; }, function () { opts[f] = { employees: [], departments: [] }; })
+            .always(function () { if (location.hash === hash && S.reqOpts === opts) again(); });
+        $('#content').off().html('<div class="empty"><i class="fa fa-spinner fa-spin"></i></div>');
+        return null;
+    }
+    // فلاتر الموظف والإدارة (والمنفّذ): القائمة بتظهر لما يكون فيها أكتر من اختيار (الموظف العادي بيشوف طلباته هو بس)
+    function reqEmpFilters(o, withExec) {
+        var emps = o.employees.map(function (e) { return { value: e.id, text: e.name + (e.code ? ' — ' + e.code : '') + (+e.active ? '' : ' (انتهت خدمته)') }; });
+        var depts = o.departments.map(function (d) { return { value: d.id, text: d.name }; });
+        var ex = withExec ? ((S.meta.fin || {}).executors || []).map(function (u) { return { value: u.id, text: u.name }; }) : [];
+        return (emps.length > 1 ? fSelect('emp_id', 'الموظف', options(emps, '', 'الكل')) : '') +
+            (depts.length > 1 ? fSelect('dept_id', 'الإدارة', options(depts, '', 'الكل')) : '') +
+            (ex.length ? fSelect('assigned_to', 'المنفّذ', options(ex, '', 'الكل')) : '');
+    }
     var NO_EMP_MSG = 'حسابك غير مرتبط ببيانات موظف، لذلك لا توجد أجهزة في عهدتك لطلب صيانة لها. اطلب من الـ HR ربط حسابك بموظف من صفحة المستخدمين.';
     var REQ_TYPES = {
         maint: { icon: 'fa-wrench', tab: 'طلبات الصيانة', btn: 'تقديم طلب صيانة', sub: 'لجهاز في عهدتك: يوافق مديرك، ثم اللجنة، ثم يصل إلى المنفّذ', cls: 'rc-maint', can: canMaintReq },
@@ -2514,7 +2539,8 @@
     }
     // تبويب الشراء / الاسترداد
     function prListView(kind) {
-        var K = KIND[kind], rev = isReviewer();
+        var K = KIND[kind], rev = isReviewer(), o = reqOpts('req', function () { prListView(kind); });
+        if (!o) return;
         current = listView({
             title: 'الطلبات', icon: 'fa-inbox', action: 'pr.list',
             before: reqTop(kind),
@@ -2522,6 +2548,7 @@
                 '<input type="hidden" name="kind" value="' + kind + '">' + prStatusToggle(kind) +
                 (rev ? fToggle('mine', 'الطلبات', [['team', 'كل طلبات الفريق', 'all'], ['appr', 'بانتظار إجراء مني', 'off']], 'team') : '<input type="hidden" name="mine" value="1">'),
             moreFilters:
+                reqEmpFilters(o, rev) +
                 fSelect('category', kind === 'expense' ? 'نوع المصروف' : 'تصنيف الطلب', options(finList(kind === 'expense' ? 'ec_categories' : 'pr_categories'), '', 'الكل')) +
                 fText('q', 'بحث', 'رقم الطلب أو اسم الموظف أو البيان') +
                 fDates('تاريخ الطلب'),
@@ -2599,6 +2626,8 @@
             });
             return;
         }
+        var o = reqOpts('req', reqMaintView);
+        if (!o) return;
         current = listView({
             title: 'الطلبات', icon: 'fa-inbox', action: 'maint.review_list',
             before: reqTop('maint'),
@@ -2606,8 +2635,9 @@
                 fToggle('status', 'حالة الطلب', [['', 'الكل', 'all'], ['pending', 'بانتظار الموافقة', 'off'], ['work', 'قيد التنفيذ', 'on'], ['done', 'تمت الصيانة', 'on'], ['rejected', 'مرفوض', 'off'], ['cancelled', 'ملغى', 'off']], '') +
                 fToggle('mine', 'الطلبات', [['', 'كل طلبات الفريق', 'all'], ['appr', 'بانتظار إجراء مني', 'off']], ''),
             moreFilters:
+                reqEmpFilters(o, true) +
                 fSelect('category', 'نوع العطل', options(finList('maint_categories'), '', 'الكل')) +
-                fText('emp', 'الموظف', 'اسم الموظف أو كوده') + fText('code', 'كود الأصل', 'مثال: LT-00012'),
+                fText('code', 'كود الأصل', 'مثال: LT-00012', true) + fDates('تاريخ الطلب'),
             head: mrHead(true, true),
             row: function (r) { return mrRow(r, true, true); },
             drawn: function ($c) {
@@ -3464,7 +3494,6 @@
         if (!$(e.target).closest('#menuGear, #gearMenu').length) { $('#gearMenu').hide(); $('#menuGear').attr('aria-expanded', 'false'); }
     });
     // القائمة الجانبية بتصغر لما الماوس يخرج منها، فالقائمة الصغيرة تتقفل معاها
-    $(document).on('mouseleave', '.main-sidebar', function () { $('#gearMenu').hide(); $('#menuGear').attr('aria-expanded', 'false'); });
     $(document).on('keydown', function (e) { if (e.key === 'Escape' && $('#gearMenu').is(':visible')) { $('#gearMenu').hide(); $('#menuGear').attr('aria-expanded', 'false').focus(); } });
 
     $(document).on('click', '[data-act]', function (e) {
@@ -3529,6 +3558,7 @@
 
     function route() {
         var secs = mySections(), name = location.hash.slice(1);
+        S.reqOpts = {};
         // «سجل الأصناف» بقى جزء من صفحة «الأصول»
         if (name === 'items') { location.replace('#custody'); return; }
         // من غير صفحة محددة: الشاشة الرئيسية، ولو قسم واحد بس مسموح يدخله على طول
@@ -3538,7 +3568,11 @@
         current = null;
         // القائمة الجانبية فيها صفحات القسم الحالي بس، والشاشة الرئيسية من غير قائمة
         $('body').toggleClass('on-home', name === 'home');
-        $('#menu li[data-section]').each(function () { $(this).toggle($(this).data('section') === sec && canView($(this).data('view')) && !$(this).hasClass('in-gear')); });
+        // صفحات القسم في الهيدر جنب اسمه (مفيش قائمة جانبية). صفحة واحدة بس = مفيش روابط، اسم القسم كفاية
+        var $pages = $('#menu li[data-section]').filter(function () { return $(this).data('section') === sec && canView($(this).data('view')) && !$(this).hasClass('in-gear'); });
+        $('#menu li[data-section]').hide();
+        if ($pages.length > 1) $pages.show();
+        $('body').toggleClass('has-pages', $pages.length > 1).attr('data-sec', sec || '');
         // إعدادات القسم: زر ترس أعلى القائمة بجوار «الشاشة الرئيسية» بدل بنود في القائمة.
         // صفحة واحدة مسموحة = الترس يفتحها على طول، وأكتر = قائمة صغيرة (الإعدادات + استيراد وتصدير Excel)
         var $gv = $('#menu li.in-gear').filter(function () { return $(this).data('section') === sec && canView($(this).data('view')); }), gear = $gv.length > 0;
@@ -3549,8 +3583,8 @@
             var v = $(this).data('view');
             return '<li' + (v === name ? ' class="active"' : '') + '><a href="#' + v + '">' + $(this).find('a').html() + '</a></li>';
         }).get().join(''));
-        $('#menu .menu-home').toggle(secs.length > 1 || gear);
-        $('#menu .menu-home > .mh-link, #btnHome').toggle(secs.length > 1);
+        $('#menu .menu-home').toggle(gear);
+        $('#btnHome').toggle(secs.length > 1);
         $('#headerSection').text(sec ? '— ' + S.meta.sections[sec] : '');
         // «تنفيذ الصيانة» تبويب جوه «الطلبات»
         $('#menu li').removeClass('active').filter('[data-view="' + (name === 'maintenance' ? 'purchases' : name) + '"]').addClass('active');

@@ -245,6 +245,54 @@ function pr_rows($where = '1=1', array $params = [])
     }, $rows);
 }
 
+// فلاتر الموظف والإدارة في قوائم «الطلبات» ($col = عمود الموظف). النطاق نفسه بيتطبق قبلها، فالفلتر بيضيّق بس
+function req_emp_filters(array &$where, array &$params, $col)
+{
+    if ($id = in_int('emp_id')) {
+        $where[] = "$col = ?";
+        $params[] = $id;
+    }
+    if ($d = in_int('dept_id')) {
+        $where[] = "$col IN (SELECT id FROM employees WHERE dept_id IN (" . implode(',', array_map('intval', hr_subtree($d))) . '))';
+    }
+}
+
+// اختيارات قوائم الفلاتر في «الطلبات» حسب نطاق المستخدم (for: req = طلبات الشراء والمصروفات والصيانة، it = تنفيذ الصيانة):
+// من يرى كل الطلبات (والـ IT) = كل الموظفين، والمدير = نفسه واللي تحته في الهيكل، والموظف = نفسه بس
+// (+ أصحاب الطلبات اللي قدّمها أو اتسندت له للتنفيذ، لأنها ظاهرة له)
+function fin_filter_options()
+{
+    if (in_str('for', 8) === 'it') {
+        need('pg_maint');
+        $ids = null;
+    } else {
+        need_any(FIN_PAGES);
+        $ids = pr_scope_ids();
+    }
+    $emps = q_all('SELECT id, name, code, dept_id, active FROM employees ORDER BY active DESC, name');
+    $all = q_all('SELECT id, name, parent_id FROM departments');
+    $paths = hrx_dept_paths($all);
+    if ($ids === null) {
+        $deptIds = array_keys($paths);
+    } else {
+        $me = (int)current_user()['id'];
+        $more = q_all('SELECT employee_id FROM purchase_requests WHERE employee_id IS NOT NULL AND (user_id = ? OR assigned_to = ?)
+            UNION SELECT employee_id FROM maintenance_requests WHERE employee_id IS NOT NULL AND (requested_by = ? OR assigned_to = ?)', [$me, $me, $me, $me]);
+        $set = array_flip(array_merge($ids, array_map('intval', array_column($more, 'employee_id'))));
+        $emps = array_values(array_filter($emps, function ($e) use ($set) { return isset($set[(int)$e['id']]); }));
+        $deptIds = manager_dept_ids();
+    }
+    $depts = [];
+    foreach ($deptIds as $d) {
+        if (isset($paths[$d])) {
+            $depts[] = ['id' => (int)$d, 'name' => $paths[$d]];
+        }
+    }
+    usort($depts, function ($a, $b) { return strcmp($a['name'], $b['name']); });
+    return ['employees' => array_map(function ($e) { return ['id' => (int)$e['id'], 'name' => $e['name'], 'code' => $e['code'], 'active' => (int)$e['active']]; }, $emps),
+        'departments' => $depts];
+}
+
 function pr_list()
 {
     need_any(FIN_PAGES);
@@ -288,6 +336,11 @@ function pr_list()
     if (($cat = in_str('category', 100)) !== '') {
         $where[] = 'r.category = ?';
         $params[] = $cat;
+    }
+    req_emp_filters($where, $params, 'r.employee_id');
+    if ($a = in_int('assigned_to')) {
+        $where[] = 'r.assigned_to = ?';
+        $params[] = $a;
     }
     if ($from = in_date('from')) {
         $where[] = 'r.created_at >= ?';

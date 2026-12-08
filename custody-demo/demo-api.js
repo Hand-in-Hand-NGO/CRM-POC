@@ -1370,7 +1370,7 @@
             if (MAINT_STATUSES[st] && m.status !== st) return false;
             var e = byId('employees', m.employee_id), it = byId('items', m.item_id);
             if (p.category && m.category !== p.category) return false;
-            return likeOk(p, 'emp', [e.name, e.code]) && likeOk(p, 'code', [it.code]) && likeOk(p, 'serial', [it.serial_no]);
+            return likeOk(p, 'emp', [e.name, e.code]) && likeOk(p, 'code', [it.code]) && likeOk(p, 'serial', [it.serial_no]) && reqEmpOk(p, m.employee_id) && reqDateOk(p, m.created_at);
         }).filter(function (r) { return p.late !== '1' || r.late; }).map(function (r) { r.purchases = prByMaint(r.id); return r; });
     };
     // نفس maint_update في portal.php: diagnose / finish / reject
@@ -1416,7 +1416,8 @@
             if (['manager', 'committee', 'new', 'in_progress', 'done', 'rejected', 'cancelled'].indexOf(st) >= 0 && m.status !== st) return false;
             if (p.category && m.category !== p.category) return false;
             var e = byId('employees', m.employee_id), it = byId('items', m.item_id);
-            return likeOk(p, 'emp', [e.name, e.code]) && likeOk(p, 'code', [it.code]);
+            if (+p.assigned_to && m.assigned_to !== +p.assigned_to) return false;
+            return likeOk(p, 'emp', [e.name, e.code]) && likeOk(p, 'code', [it.code]) && reqEmpOk(p, m.employee_id) && reqDateOk(p, m.created_at);
         });
         if (p.mine === 'appr') rows = rows.filter(function (r) { return r.can_approve || r.can_decide || (r.can_execute && (r.assigned_to === u.id || hrCan('req_admin'))); });
         return rows;
@@ -1861,6 +1862,30 @@
             can_attach: owner || canExec,
             can_unattach: (owner && !r.manager_at && !r.committee_at) || canExec });
     }
+    // نفس req_emp_filters في purchase.php: الموظف والإدارة (بكل اللي تحتها)
+    function reqEmpOk(p, empId) {
+        if (+p.emp_id && empId !== +p.emp_id) return false;
+        if (+p.dept_id) { var e = empId ? byId('employees', empId) : null; if (!e || hrSubtree(+p.dept_id).indexOf(e.dept_id) < 0) return false; }
+        return true;
+    }
+    function reqDateOk(p, at) { at = String(at || '').slice(0, 10); return !(p.from && at < p.from) && !(p.to && at > p.to); }
+    // نفس fin_filter_options في purchase.php
+    A['fin.filter_options'] = function (p) {
+        var ids;
+        if (p.for === 'it') { if (!hrCan('pg_maint')) fail('ليست لديك صلاحية لهذا الإجراء', 403); ids = null; } else { if (!FIN_PAGES.some(hrCan)) fail('ليست لديك صلاحية لهذا الإجراء', 403); ids = prScopeIds(); }
+        var emps = DB.employees.slice().sort(function (a, b) { return (+b.active - +a.active) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); }), deptIds;
+        if (ids === null) deptIds = DB.depts.map(function (d) { return d.id; });
+        else {
+            var me = sessUser().id, set = ids.slice();
+            (DB.pr || []).forEach(function (r) { if (r.employee_id && (r.user_id === me || r.assigned_to === me)) set.push(r.employee_id); });
+            DB.maint.forEach(function (m) { if (m.employee_id && (m.requested_by === me || m.assigned_to === me)) set.push(m.employee_id); });
+            emps = emps.filter(function (e) { return set.indexOf(e.id) >= 0; });
+            deptIds = managerDeptIds();
+        }
+        var path = function (d) { var n = []; for (var x = d, seen = {}; x && !seen[x.id]; x = x.parent_id ? hrDeptRow(x.parent_id) : null) { seen[x.id] = 1; n.unshift(x.name); } return n.join(' / '); };
+        return { employees: emps.map(function (e) { return { id: e.id, name: e.name, code: e.code, active: +e.active }; }),
+            departments: deptIds.map(function (id) { var d = hrDeptRow(id); return d ? { id: id, name: path(d) } : null; }).filter(Boolean).sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; }) };
+    };
     function prSorted(list) { return list.sort(function (a, b) { return b.id - a.id; }); }
     A['pr.list'] = function (p) {
         var st = str(p.status, 16), q = str(p.q).toLowerCase(), uid = sessUser().id;
@@ -1871,9 +1896,8 @@
             if (p.mine === '1' && r.user_id !== uid) return false;
             if (p.mine === 'team' && r.user_id === uid && !hrCan('req_admin')) return false;
             if (p.category && r.category !== p.category) return false;
-            if (p.from && r.created_at.slice(0, 10) < p.from) return false;
-            if (p.to && r.created_at.slice(0, 10) > p.to) return false;
-            return true;
+            if (+p.assigned_to && r.assigned_to !== +p.assigned_to) return false;
+            return reqEmpOk(p, r.employee_id) && reqDateOk(p, r.created_at);
         }).slice()).map(prRow);
         if (q) rows = rows.filter(function (r) { return [r.req_no, r.employee_name, r.user_name, r.purpose].concat(r.items.map(function (i) { return i.description; })).join(' ').toLowerCase().indexOf(q) >= 0; });
         if (p.mine === 'appr') rows = rows.filter(function (r) { return r.can_approve || r.can_decide || r.can_execute; });
@@ -1994,7 +2018,7 @@
         'sync.version': 'login', 'auth.change_password': 'login', 'auth.impersonate': 'user_impersonate', 'export': 'login', 'items.save': ['item_add', 'item_edit'],
         'items.restore': 'item_restore', 'items.set_status': 'item_status', 'items.delete': 'item_delete',
         'custody.assign': 'handover', 'custody.return': 'ret', 'custody.transfer': 'transfer', 'handovers.paper_upload': 'ack_upload',
-        'my.custody': ['pg_mycustody', 'maint_request'], 'my.maintenance_add': 'maint_request', 'maint.list': 'pg_maint', 'maint.update': 'login', 'maint.review_list': 'pg_purchases', 'maint.review': 'pg_purchases', 'fin.settings': 'pg_finsettings',
+        'my.custody': ['pg_mycustody', 'maint_request'], 'my.maintenance_add': 'maint_request', 'maint.list': 'pg_maint', 'maint.update': 'login', 'maint.review_list': 'pg_purchases', 'fin.filter_options': 'login', 'maint.review': 'pg_purchases', 'fin.settings': 'pg_finsettings',
         'users.employee_options': 'user_save', 'users.list': 'pg_users', 'titles.list': ['pg_titles', 'pg_users'], 'titles.save': 'title_save', 'titles.delete': 'title_save',
         'users.save': 'user_save', 'users.set_active': 'user_active', 'users.delete': 'user_delete', 'log.list': 'pg_log',
         'types.list': 'pg_types', 'types.save': 'pg_types', 'types.delete': 'pg_types', 'types.reorder': 'pg_types',
