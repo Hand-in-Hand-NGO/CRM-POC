@@ -33,15 +33,29 @@ page_head(cfg('app_name'));
         <button class="btn btn-link sidebar-toggle" id="sidebarToggle"><i class="fa fa-bars"></i></button>
         <span class="logo"><i class="fa fa-briefcase"></i> <?= h(cfg('app_name')) ?></span>
         <a class="btn btn-link header-home" id="btnHome" href="#home" title="الشاشة الرئيسية"><i class="fa fa-th-large"></i> <span class="hidden-xs">الرئيسية</span></a>
-        <span class="header-section" id="headerSection"></span><span class="badge pr-badge hdr-badge" style="display:none"></span>
-        <ul class="header-nav" id="menu">
-            <li class="menu-home"><a href="#" id="menuGear" class="menu-gear" style="display:none" aria-haspopup="true"><i class="fa fa-cog"></i></a><ul id="gearMenu" class="gear-menu" style="display:none"></ul></li>
+        <span class="header-section" id="headerSection"></span>
+        <div class="header-user">
+            <i class="fa fa-user-circle"></i> <span id="userName"></span>
+            <button class="btn btn-link btn-sm" id="btnChangePw" title="تغيير كلمة المرور"><i class="fa fa-key"></i></button>
+            <button class="btn btn-link btn-sm" id="btnLogout" title="خروج"><i class="fa fa-sign-out"></i></button>
+        </div>
+    </header>
+    <div class="imp-bar" id="impBar" style="display:none">
+        <span><i class="fa fa-user-secret"></i> أنت تستخدم النظام باسم: <b id="impName"></b></span>
+        <button class="btn btn-default btn-xs btn-action" id="btnStopImp"><i class="fa fa-arrow-right"></i> العودة لحساب المدير</button>
+    </div>
+    <aside class="main-sidebar">
+        <ul class="sidebar-menu" id="menu">
+            <li data-view="home" class="menu-home"><a href="#home" class="mh-link"><i class="fa fa-th-large"></i> <span>الشاشة الرئيسية</span></a><a href="#" id="menuGear" class="menu-gear" style="display:none" aria-haspopup="true"><i class="fa fa-cog"></i></a><ul id="gearMenu" class="gear-menu" style="display:none"></ul></li>
             <li data-view="dashboard" data-section="system"><a href="#dashboard"><i class="fa fa-dashboard"></i> <span>لوحة المتابعة</span></a></li>
             <li data-view="mycustody" data-section="system"><a href="#mycustody"><i class="fa fa-id-badge"></i> <span>عهدتي</span></a></li>
             <li data-view="custody" data-section="system"><a href="#custody"><i class="fa fa-cubes"></i> <span>الأصول</span></a></li>
             <li data-view="types" data-section="system" class="in-gear"><a href="#types"><i class="fa fa-sliders"></i> <span>إعدادات الأصناف</span></a></li>
             <li data-view="data" data-section="system" class="in-gear"><a href="#data"><i class="fa fa-file-excel-o"></i> <span>استيراد وتصدير Excel</span></a></li>
-            <li data-view="purchases" data-section="finance"><a href="#purchases"><i class="fa fa-inbox"></i> <span>الطلبات</span> <span class="badge pr-badge" style="display:none"></span></a></li>
+            <li data-view="reqmine" data-section="finance"><a href="#reqmine"><i class="fa fa-paper-plane"></i> <span>طلباتي</span></a></li>
+            <li data-view="reqteam" data-section="finance"><a href="#reqteam"><i class="fa fa-users"></i> <span>طلبات الفريق</span> <span class="badge pr-badge req-badge" data-rb="team" style="display:none"></span></a></li>
+            <li data-view="reqcommittee" data-section="finance"><a href="#reqcommittee"><i class="fa fa-gavel"></i> <span>اللجنة</span> <span class="badge pr-badge req-badge" data-rb="committee" style="display:none"></span></a></li>
+            <li data-view="reqexec" data-section="finance"><a href="#reqexec"><i class="fa fa-cogs"></i> <span>التنفيذ</span> <span class="badge pr-badge req-badge" data-rb="exec" style="display:none"></span></a></li>
             <li data-view="finsettings" data-section="finance" class="in-gear"><a href="#finsettings"><i class="fa fa-cog"></i> <span>إعدادات الطلبات</span></a></li>
             <li data-view="findata" data-section="finance" class="in-gear"><a href="#findata"><i class="fa fa-file-excel-o"></i> <span>استيراد وتصدير Excel</span></a></li>
             <li data-view="hrorg" data-section="hr"><a href="#hrorg"><i class="fa fa-sitemap"></i> <span>الهيكل التنظيمي</span></a></li>
@@ -54,16 +68,7 @@ page_head(cfg('app_name'));
             <li data-view="titles" data-section="users"><a href="#titles"><i class="fa fa-id-card-o"></i> <span>الوظائف والصلاحيات</span></a></li>
             <li data-view="log" data-section="users"><a href="#log"><i class="fa fa-history"></i> <span>سجل العمليات</span></a></li>
         </ul>
-        <div class="header-user">
-            <i class="fa fa-user-circle"></i> <span id="userName"></span>
-            <button class="btn btn-link btn-sm" id="btnChangePw" title="تغيير كلمة المرور"><i class="fa fa-key"></i></button>
-            <button class="btn btn-link btn-sm" id="btnLogout" title="خروج"><i class="fa fa-sign-out"></i></button>
-        </div>
-    </header>
-    <div class="imp-bar" id="impBar" style="display:none">
-        <span><i class="fa fa-user-secret"></i> أنت تستخدم النظام باسم: <b id="impName"></b></span>
-        <button class="btn btn-default btn-xs btn-action" id="btnStopImp"><i class="fa fa-arrow-right"></i> العودة لحساب المدير</button>
-    </div>
+    </aside>
     <main class="content-wrapper" id="content"></main>
 </div>
 

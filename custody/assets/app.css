@@ -30,11 +30,18 @@ a { color: var(--hih-primary); }
 .header-user { margin-right: auto; display: flex; align-items: center; gap: 4px; color: var(--hih-header-text); }
 .header-user .btn-link { color: var(--hih-header-text); font-size: 15px; }
 
-.content-wrapper { margin: 50px 0 0 0; padding: 15px; min-height: calc(100vh - 50px); }
+.main-sidebar { position: fixed; top: 50px; bottom: 0; right: 0; width: 50px; z-index: 1020; overflow: hidden; transition: width .2s; }
+.main-sidebar:hover { width: 220px; box-shadow: -4px 0 14px rgba(0,0,0,.2); }
+.sidebar-menu { list-style: none; margin: 0; padding: 0; }
+.sidebar-menu > li > a { display: block; white-space: nowrap; padding: 13px 16px; border-right: 3px solid transparent; text-decoration: none; }
+.sidebar-menu > li.active > a { border-right-color: var(--hih-primary); }
+.sidebar-menu > li > a .fa { width: 18px; text-align: center; margin-left: 12px; font-size: 15px; }
+.content-wrapper { margin: 50px 50px 0 0; padding: 15px; min-height: calc(100vh - 50px); }
 
 /* الدخول كمستخدم: شريط دائم أسفل الهيدر */
 .imp-bar { position: fixed; top: 50px; right: 0; left: 0; z-index: 1025; min-height: 38px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 5px 15px; background: var(--hih-warning); color: #fff; font-weight: 600; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
 .imp-bar .btn { font-weight: 600; }
+.impersonating .main-sidebar { top: 88px; }
 .impersonating .content-wrapper { margin-top: 88px; }
 
 .page-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
@@ -150,9 +157,12 @@ a.vs-kpi:hover { border-color: var(--vs-accent); }
     .bar-row { grid-template-columns: 90px 1fr 110px; }
 }
 @media (max-width: 767px) {
-    body.has-pages .main-header .sidebar-toggle { display: inline-block; }
+    .main-header .sidebar-toggle { display: inline-block; }
     .main-header .logo { font-size: 13px; }
     #userName { display: none; }
+    .main-sidebar { width: 0; }
+    .main-sidebar:hover { width: 0; box-shadow: none; }
+    .sidebar-open .main-sidebar { width: 220px; box-shadow: -4px 0 14px rgba(0,0,0,.2); }
     .content-wrapper { margin-right: 0; padding: 10px; }
     .filters .form-control { width: 100% !important; }
 }
@@ -296,6 +306,8 @@ form.filters .filter-actions { padding-top: 4px; border-top: 1px solid var(--hih
 .header-home { color: var(--hih-header-text) !important; font-weight: 700; padding: 6px 10px; border-radius: 10px; }
 .header-home:hover { background: rgba(255, 255, 255, .6); text-decoration: none; }
 .header-section { color: var(--hih-header-text); font-weight: 600; font-size: 13px; }
+body.on-home .main-sidebar { display: none; }
+body.on-home .content-wrapper { margin-right: 0; }
 .home-wrap { max-width: 1100px; margin: 50px auto 30px; text-align: center; }
 .home-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; }
 .home-tile { --tile: var(--hih-primary); width: 300px; background: #fff; border: 1px solid var(--vs-border); border-top: 5px solid var(--tile); border-radius: 14px;
@@ -721,33 +733,21 @@ a.item-chip.item-link:hover { text-decoration: none; border-color: currentColor;
 /* عمود العقد: تاريخ الانتهاء والمتبقي معًا */
 .ct-cell { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; line-height: 1.3; }
 .ct-cell .ct-end { font-size: 12px; white-space: nowrap; }
-/* مفيش قائمة جانبية: صفحات القسم روابط في الهيدر جنب اسمه، وترس الإعدادات جنب الاسم على طول */
-.hdr-badge { background: var(--hih-danger, #e74c3c); }
-/* عدّاد «الطلبات» جنب اسم القسم لما الطلبات صفحة واحدة (من غير روابط في الهيدر) */
-body:not([data-sec="finance"]) .hdr-badge, body.has-pages .hdr-badge { display: none !important; }
-.header-nav { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 4px; min-width: 0; }
-.header-nav > li > a { display: flex; align-items: center; gap: 6px; white-space: nowrap; padding: 6px 10px; border-radius: 6px; color: var(--hih-header-text); text-decoration: none; font-size: 13px; }
-.header-nav > li > a:hover { background: rgba(0, 0, 0, .06); }
-.header-nav > li.active > a { background: var(--hih-primary); color: #fff; }
-.header-nav > li.menu-home { position: relative; order: -1; }
-.header-nav a.menu-gear { width: 32px; height: 32px; padding: 0; justify-content: center; border: 1px solid rgba(0, 0, 0, .15); background: rgba(255, 255, 255, .6); font-size: 16px; }
-.header-nav a.menu-gear:hover, .header-nav a.menu-gear.active { background: #fff; border-color: var(--hih-primary); color: var(--hih-primary); }
+/* زر إعدادات القسم (ترس) أعلى القائمة الجانبية بجوار «الشاشة الرئيسية» */
+.sidebar-menu > li.menu-home { position: relative; min-height: 44px; }
+.sidebar-menu > li.menu-home > a.mh-link { padding-left: 54px; }
+.sidebar-menu > li.menu-home > a.menu-gear { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; padding: 0 !important; display: flex; align-items: center; justify-content: center;
+  border-radius: 6px; border: 1px solid rgba(255, 255, 255, .15); color: #b8c7ce; font-size: 17px; transition: background .15s, color .15s; }
+.sidebar-menu > li.menu-home > a.menu-gear:hover, .sidebar-menu > li.menu-home > a.menu-gear.active { background: rgba(255, 255, 255, .12); color: #fff; border-color: rgba(255, 255, 255, .35); }
+.sidebar-menu > li.menu-home > a.menu-gear .fa { width: auto; margin: 0; }
 /* قائمة الترس: إعدادات النظام + استيراد وتصدير Excel */
-.header-nav .gear-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 1040; min-width: 220px; margin: 0; padding: 4px 0; list-style: none; background: #fff; border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .22); }
-.header-nav .gear-menu > li > a { display: block; padding: 10px 14px; color: #333; white-space: nowrap; text-decoration: none; }
-.header-nav .gear-menu > li > a .fa { width: 18px; text-align: center; margin-left: 10px; color: #777; }
-.header-nav .gear-menu > li > a:hover, .header-nav .gear-menu > li > a:focus { background: #f2f6fa; color: #111; }
-.header-nav .gear-menu > li.active > a { background: #e8f2fc; color: #0b5ea8; font-weight: 700; }
-.header-nav .gear-menu > li.active > a .fa { color: #0b5ea8; }
-@media (max-width: 767px) {
-    /* الموبايل: روابط الصفحات قائمة بتنزل من زرار ☰ */
-    .header-nav > li[data-section] { display: none !important; }
-    body.has-pages.sidebar-open .header-nav { position: fixed; top: 50px; right: 0; left: 0; z-index: 1035; flex-direction: column; align-items: stretch; gap: 0; padding: 6px; background: #fff; box-shadow: 0 8px 18px rgba(0, 0, 0, .18); }
-    body.has-pages.sidebar-open .header-nav > li[data-section]:not([style*="none"]) { display: block !important; }
-    body.has-pages.sidebar-open .header-nav > li.menu-home { order: 0; padding: 4px; }
-    .header-nav .gear-menu { right: auto; left: 0; }
-}
+.sidebar-menu .gear-menu { position: absolute; top: 100%; left: 8px; right: 8px; z-index: 50; margin: 2px 0 0; padding: 4px 0; list-style: none; background: #fff; border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .28); }
+.sidebar-menu .gear-menu > li > a { display: block; padding: 10px 14px; color: #333; white-space: nowrap; text-decoration: none; border: 0; }
+.sidebar-menu .gear-menu > li > a .fa { width: 18px; text-align: center; margin-left: 10px; color: #777; }
+.sidebar-menu .gear-menu > li > a:hover, .sidebar-menu .gear-menu > li > a:focus { background: #f2f6fa; color: #111; }
+.sidebar-menu .gear-menu > li.active > a { background: #e8f2fc; color: #0b5ea8; font-weight: 700; }
+.sidebar-menu .gear-menu > li.active > a .fa { color: #0b5ea8; }
 
 /* كارت بلا رقم إجمالي (الصيانة): العنوان مكان الرقم */
 .kpi-split.no-total .lbl { grid-row: 1 / span 2; font-size: 14px; font-weight: 700; color: var(--vs-text); }

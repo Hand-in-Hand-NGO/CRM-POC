@@ -49,8 +49,10 @@ const PERMS = [
     'excel_import' => ['section' => 'system', 'kind' => 'action', 'label' => 'استيراد Excel'],
     'excel_update' => ['section' => 'system', 'kind' => 'action', 'label' => 'تحديث البيانات الموجودة بالجملة من Excel'],
     // ---- المشتريات والمصروفات
-    'pg_purchases' => ['section' => 'finance', 'kind' => 'page', 'label' => 'الطلبات (شراء، استرداد، صيانة)'],
-    'pg_maint' => ['section' => 'finance', 'kind' => 'page', 'label' => 'طلبات الصيانة'],
+    'pg_req_mine' => ['section' => 'finance', 'kind' => 'page', 'label' => 'طلباتي (تقديم طلباته ومتابعتها)'],
+    'pg_req_team' => ['section' => 'finance', 'kind' => 'page', 'label' => 'طلبات الفريق (للمدير)'],
+    'pg_req_committee' => ['section' => 'finance', 'kind' => 'page', 'label' => 'اللجنة'],
+    'pg_req_exec' => ['section' => 'finance', 'kind' => 'page', 'label' => 'التنفيذ'],
     'pg_finsettings' => ['section' => 'finance', 'kind' => 'page', 'label' => 'إعدادات الطلبات'],
     'pg_findata' => ['section' => 'finance', 'kind' => 'page', 'label' => 'استيراد وتصدير Excel'],
     'pr_add' => ['section' => 'finance', 'kind' => 'action', 'label' => 'تقديم طلب شراء'],
@@ -58,7 +60,11 @@ const PERMS = [
     'pr_attach' => ['section' => 'finance', 'kind' => 'action', 'label' => 'إرفاق فواتير وملفات بطلبه'],
     'pr_cancel' => ['section' => 'finance', 'kind' => 'action', 'label' => 'إلغاء طلبه قبل موافقة المدير'],
     'pr_print' => ['section' => 'finance', 'kind' => 'action', 'label' => 'طباعة الطلب للتوقيع'],
+    'exec_maint' => ['section' => 'finance', 'kind' => 'action', 'label' => 'التنفيذ: تبويب الصيانة (طلبات الصيانة المسندة إليه)'],
+    'maint_all' => ['section' => 'finance', 'kind' => 'action', 'label' => 'التنفيذ: كل طلبات الصيانة المعتمدة (فريق الـ IT)'],
     'maint_handle' => ['section' => 'finance', 'kind' => 'action', 'label' => 'الرد على طلب الصيانة وإنهاؤه'],
+    'exec_purchase' => ['section' => 'finance', 'kind' => 'action', 'label' => 'التنفيذ: تبويب طلبات الشراء'],
+    'exec_expense' => ['section' => 'finance', 'kind' => 'action', 'label' => 'التنفيذ: تبويب استرداد المصروفات'],
     'fin_approve' => ['section' => 'finance', 'kind' => 'action', 'label' => 'موافقة / رفض كمدير مباشر'],
     'fin_decide' => ['section' => 'finance', 'kind' => 'action', 'label' => 'قرار اللجنة: موافقة أو رفض وإسناد لمنفّذ (لأعضاء اللجنة في إعدادات الطلبات)'],
     'fin_execute' => ['section' => 'finance', 'kind' => 'action', 'label' => 'تم التنفيذ للطلبات المسندة إليه (للمنفذين في إعدادات الطلبات)'],
@@ -197,7 +203,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 39;
+const SCHEMA_VERSION = 40;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -483,7 +489,7 @@ function install_schema(PDO $pdo, $driver)
             // بتتحول لـ «مستخدم» بنفس صلاحياتها بالظبط، ووظيفة بنفس الاسم علشان تفضل باينة في الجدول
             $map = ['manager' => ['مدير', ['team', 'hr_view', 'self']], 'it' => ['IT', ['system', 'edit', 'maint', 'self']], 'employee' => ['موظف', ['self']]];
             // (الأسماء القديمة بتفضل لحد ما الإصدار 30 يحوّلها للصلاحيات الجديدة)
-            $valid = array_merge(array_keys(PERMS), array_keys(LEGACY_PERMS), ['users']);
+            $valid = array_merge(array_keys(PERMS), array_keys(LEGACY_PERMS), ['users', 'pg_purchases', 'pg_maint']);
             foreach ($pdo->query('SELECT id, perms FROM job_titles')->fetchAll(PDO::FETCH_ASSOC) as $t) {
                 $p = array_values(array_intersect($valid, json_decode((string)$t['perms'], true) ?: []));
                 $pdo->prepare('UPDATE job_titles SET perms = ? WHERE id = ?')->execute([json_encode($p), $t['id']]);
@@ -690,6 +696,36 @@ function install_schema(PDO $pdo, $driver)
                     }
                     if (array_diff($add, $p)) {
                         $pdo->prepare("UPDATE $tb SET perms = ? WHERE id = ?")->execute([json_encode(array_values(array_unique(array_merge($p, $add)))), $r['id']]);
+                    }
+                }
+            }
+        }
+        if ($v < 40) {
+            // الإصدار 40: صفحة «الطلبات» اتقسمت لأربع صفحات (طلباتي، طلبات الفريق، اللجنة، التنفيذ) وصفحة الـ IT بقت تبويب الصيانة في «التنفيذ».
+            // كل واحد بياخد الصفحات اللي كان بيشتغل فيها فعلًا من صلاحياته القديمة
+            foreach (['users', 'job_titles'] as $tb) {
+                foreach ($pdo->query("SELECT id, perms FROM $tb")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                    $p = json_decode((string)$r['perms'], true) ?: [];
+                    $has = function ($k) use ($p) { return in_array($k, $p, true); };
+                    $add = [];
+                    if ($has('pg_purchases')) {
+                        $add[] = 'pg_req_mine';
+                        if ($has('fin_approve') || $has('fin_all') || $has('req_admin')) {
+                            $add[] = 'pg_req_team';
+                        }
+                        if ($has('fin_decide') || $has('fin_all') || $has('req_admin')) {
+                            $add[] = 'pg_req_committee';
+                        }
+                        if ($has('fin_execute') || $has('fin_all') || $has('req_admin')) {
+                            array_push($add, 'pg_req_exec', 'exec_purchase', 'exec_expense', 'exec_maint');
+                        }
+                    }
+                    if ($has('pg_maint')) {
+                        array_push($add, 'pg_req_exec', 'exec_maint', 'maint_all');
+                    }
+                    if ($add || $has('pg_purchases') || $has('pg_maint')) {
+                        $p = array_values(array_unique(array_merge(array_diff($p, ['pg_purchases', 'pg_maint']), $add)));
+                        $pdo->prepare("UPDATE $tb SET perms = ? WHERE id = ?")->execute([json_encode($p), $r['id']]);
                     }
                 }
             }
@@ -1115,11 +1151,11 @@ function seed_job_titles(PDO $pdo)
     }
     $st = $pdo->prepare('INSERT INTO job_titles (name, perms, sort, created_at) VALUES (?, ?, ?, ?)');
     $i = 0;
-    $base = ['pg_purchases', 'pr_add', 'ec_add', 'pr_attach', 'pr_cancel', 'pr_print', 'maint_request'];
+    $base = ['pg_req_mine', 'pr_add', 'ec_add', 'pr_attach', 'pr_cancel', 'pr_print', 'maint_request'];
     foreach ([
         'موظف' => array_merge($base, ['pg_mycustody']),
-        'مدير' => array_merge($base, ['pg_mycustody', 'pg_assets', 'pg_hrorg', 'fin_approve']),
-        'IT' => array_merge($base, ['pg_mycustody', 'pg_dashboard', 'pg_assets', 'assets_all', 'pg_maint', 'item_add', 'item_edit', 'handover', 'ret', 'transfer', 'ack_upload', 'item_status', 'maint_handle', 'excel_export']),
+        'مدير' => array_merge($base, ['pg_mycustody', 'pg_assets', 'pg_hrorg', 'pg_req_team', 'fin_approve']),
+        'IT' => array_merge($base, ['pg_mycustody', 'pg_dashboard', 'pg_assets', 'assets_all', 'pg_req_exec', 'exec_maint', 'maint_all', 'item_add', 'item_edit', 'handover', 'ret', 'transfer', 'ack_upload', 'item_status', 'maint_handle', 'excel_export']),
         'مسؤول عهد' => array_merge($base, ['pg_dashboard', 'pg_assets', 'assets_all', 'pg_data', 'item_add', 'item_edit', 'handover', 'ret', 'transfer', 'ack_upload', 'item_status', 'excel_export', 'excel_import']),
         'أخصائي موارد بشرية' => array_merge($base, ['pg_hrorg', 'pg_hrhire', 'pg_hrpositions', 'pg_hrleave', 'pg_hrsetup', 'hr_all', 'hr_place', 'hr_hire', 'hr_position', 'hr_leave', 'hr_docs', 'hr_export']),
         'مسؤول المستخدمين' => array_merge($base, ['pg_users', 'pg_titles', 'pg_log', 'user_save', 'user_active', 'user_delete', 'title_save']),

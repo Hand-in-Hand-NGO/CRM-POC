@@ -85,8 +85,24 @@ function fin_lists_save()
     return ['ok' => true];
 }
 
-// صفحات النظام (أي واحدة منهم بتسمح بقراءة الطلبات اللي في نطاقه)
-const FIN_PAGES = ['pg_purchases'];
+// صفحات «الطلبات» الأربع (أي واحدة منهم بتسمح بقراءة الطلبات اللي في نطاق الصفحة)
+const FIN_PAGES = ['pg_req_mine', 'pg_req_team', 'pg_req_committee', 'pg_req_exec'];
+const REQ_VIEWS = ['mine' => 'pg_req_mine', 'team' => 'pg_req_team', 'committee' => 'pg_req_committee', 'exec' => 'pg_req_exec'];
+// صفحة القائمة المطلوبة (view) وصلاحيتها
+function req_view()
+{
+    $v = in_str('view', 16);
+    if (!isset(REQ_VIEWS[$v])) {
+        fail('صفحة غير معروفة');
+    }
+    need(REQ_VIEWS[$v]);
+    return $v;
+}
+// الطلب وصل للجنة (بانتظار قرارها، أو قررت فيه): بيظهر في صفحة «اللجنة»
+function req_reached_committee(array $r)
+{
+    return $r['status'] === 'committee' || !empty($r['committee_at']) || ($r['rejected_stage'] ?? '') === 'committee';
+}
 const PR_STATUSES = [
     'manager' => 'بانتظار موافقة المدير',
     'committee' => 'بانتظار موافقة اللجنة',
@@ -141,10 +157,10 @@ function fin_me()
         'members' => array_column($list(fin_members()), 'name'), 'committee' => $list(fin_members()), 'executors' => $list(fin_executors())];
 }
 
-// بيشوف كل الطلبات؟ (مشاهدة كل الطلبات، أو عضو في اللجنة)
+// بيشوف كل طلبات الفريق؟ («مشاهدة كل الطلبات»)
 function fin_sees_all()
 {
-    return can('fin_all') || fin_is_member();
+    return can('fin_all');
 }
 
 function pr_no($kind, $id, $date)
@@ -180,11 +196,23 @@ function pr_is_manager_of(array $r)
     return $me && in_array($me, pr_managers_of($r['employee_id']), true);
 }
 
+// مين يشوف الطلب: صاحبه، والمنفّذ المسند إليه، وطلبات الفريق (للمدير في نطاقه)، واللجنة (اللي وصل لها)، وصفحة التنفيذ (بتبويب نوعه)
 function pr_can_see(array $r)
 {
-    $ids = pr_scope_ids();
     $me = (int)current_user()['id'];
-    return $ids === null || (int)$r['user_id'] === $me || (int)($r['assigned_to'] ?? 0) === $me || ($r['employee_id'] && in_array((int)$r['employee_id'], $ids, true));
+    if ((int)$r['user_id'] === $me || (int)($r['assigned_to'] ?? 0) === $me || can('fin_all')) {
+        return true;
+    }
+    if (can('pg_req_team')) {
+        $ids = pr_scope_ids();
+        if ($ids === null || ($r['employee_id'] && in_array((int)$r['employee_id'], $ids, true))) {
+            return true;
+        }
+    }
+    if (can('pg_req_committee') && req_reached_committee($r)) {
+        return true;
+    }
+    return can('pg_req_exec') && can('req_admin') && can('exec_' . $r['kind']) && in_array($r['status'], ['exec', 'done'], true);
 }
 
 function pr_rows($where = '1=1', array $params = [])
@@ -221,9 +249,13 @@ function pr_rows($where = '1=1', array $params = [])
     $mgrNames = array_column(q_all('SELECT id, name FROM employees'), 'name', 'id');
     $me = (int)current_user()['id'];
     $super = can('req_admin');
-    $decide = fin_can_decide();
+    // كل إجراء محتاج صلاحيته + صلاحية الصفحة اللي بيتعمل منها
+    $team = can('pg_req_team');
+    $decide = fin_can_decide() && can('pg_req_committee');
     $executor = fin_is_executor();
-    return array_map(function ($r) use ($items, $files, $mgrNames, $me, $super, $decide, $executor) {
+    $execPage = can('pg_req_exec');
+    $minePage = can('pg_req_mine');
+    return array_map(function ($r) use ($items, $files, $mgrNames, $me, $super, $team, $decide, $executor, $execPage, $minePage) {
         $r['items'] = $items[(int)$r['id']] ?? [];
         $r['files'] = $files[(int)$r['id']] ?? [];
         $r['total'] = array_sum(array_map(function ($i) { return $i['est_price'] === null ? 0 : $i['qty'] * $i['est_price']; }, $r['items']));
@@ -231,14 +263,14 @@ function pr_rows($where = '1=1', array $params = [])
         $r['status_label'] = pr_status_label($r['kind'], $r['status']);
         $r['managers'] = array_values(array_map(function ($id) use ($mgrNames) { return $mgrNames[$id] ?? ''; }, pr_managers_of($r['employee_id'])));
         $mine = (int)$r['user_id'] === $me;
-        $r['can_approve'] = $r['status'] === 'manager' && ((can('fin_approve') && pr_is_manager_of($r)) || $super);
+        $r['can_approve'] = $r['status'] === 'manager' && $team && ((can('fin_approve') && pr_is_manager_of($r)) || $super);
         $r['can_decide'] = $r['status'] === 'committee' && $decide;
         // التنفيذ: المنفّذ اللي اتسند له (والطلبات القديمة اللي مالهاش منفّذ: أي منفّذ)، ومدير النظام
-        $r['can_execute'] = $r['status'] === 'exec' && ((((int)$r['assigned_to'] === $me && can('fin_execute')) || (!$r['assigned_to'] && $executor)) || $super);
-        $r['can_cancel'] = $mine && $r['status'] === 'manager' && can('pr_cancel');
+        $r['can_execute'] = $r['status'] === 'exec' && $execPage && can('exec_' . $r['kind']) && ((((int)$r['assigned_to'] === $me && can('fin_execute')) || (!$r['assigned_to'] && $executor)) || $super);
+        $r['can_cancel'] = $mine && $minePage && $r['status'] === 'manager' && can('pr_cancel');
         // المرفقات (الفواتير غير إلزامية): المنفّذ المسند إليه (ومن له «التصرف في أي طلب») يرفع فواتير الشراء أثناء التنفيذ
         // ويحذف ما رفعه قبل «تم التنفيذ». وصاحب الطلب يضيف طالما الطلب مفتوح، ويحذف ما رفعه قبل أي موافقة
-        $owner = $mine && in_array($r['status'], PR_FILE_OPEN, true) && can('pr_attach');
+        $owner = $mine && $minePage && in_array($r['status'], PR_FILE_OPEN, true) && can('pr_attach');
         $r['can_attach'] = $owner || $r['can_execute'];
         $r['can_unattach'] = ($owner && !$r['manager_at'] && !$r['committee_at']) || $r['can_execute'];
         return $r;
@@ -257,30 +289,22 @@ function req_emp_filters(array &$where, array &$params, $col)
     }
 }
 
-// اختيارات قوائم الفلاتر في «الطلبات» حسب نطاق المستخدم (for: req = طلبات الشراء والمصروفات والصيانة، it = تنفيذ الصيانة):
-// من يرى كل الطلبات (والـ IT) = كل الموظفين، والمدير = نفسه واللي تحته في الهيكل، والموظف = نفسه بس
-// (+ أصحاب الطلبات اللي قدّمها أو اتسندت له للتنفيذ، لأنها ظاهرة له)
+// اختيارات قوائم الفلاتر في صفحات «الطلبات» حسب الصفحة (view):
+// طلبات الفريق = نطاق المدير (نفسه واللي تحته في الهيكل، و«مشاهدة كل الطلبات» = الكل)، واللجنة والتنفيذ = كل الموظفين
+// (القائمة نفسها مقيّدة بالصفحة، فاختيار موظف مش ظاهر في الصفحة مابيعرضش حاجة)
 function fin_filter_options()
 {
-    if (in_str('for', 8) === 'it') {
-        need('pg_maint');
-        $ids = null;
-    } else {
-        need_any(FIN_PAGES);
-        $ids = pr_scope_ids();
-    }
+    $view = req_view();
+    $ids = $view === 'team' ? pr_scope_ids() : ($view === 'mine' ? [(int)current_user()['employee_id']] : null);
     $emps = q_all('SELECT id, name, code, dept_id, active FROM employees ORDER BY active DESC, name');
     $all = q_all('SELECT id, name, parent_id FROM departments');
     $paths = hrx_dept_paths($all);
     if ($ids === null) {
         $deptIds = array_keys($paths);
     } else {
-        $me = (int)current_user()['id'];
-        $more = q_all('SELECT employee_id FROM purchase_requests WHERE employee_id IS NOT NULL AND (user_id = ? OR assigned_to = ?)
-            UNION SELECT employee_id FROM maintenance_requests WHERE employee_id IS NOT NULL AND (requested_by = ? OR assigned_to = ?)', [$me, $me, $me, $me]);
-        $set = array_flip(array_merge($ids, array_map('intval', array_column($more, 'employee_id'))));
+        $set = array_flip($ids);
         $emps = array_values(array_filter($emps, function ($e) use ($set) { return isset($set[(int)$e['id']]); }));
-        $deptIds = manager_dept_ids();
+        $deptIds = $view === 'team' ? manager_dept_ids() : [];
     }
     $depts = [];
     foreach ($deptIds as $d) {
@@ -293,19 +317,68 @@ function fin_filter_options()
         'departments' => $depts];
 }
 
-function pr_list()
+// أعداد الطلبات اللي مستنية إجراء من المستخدم في كل صفحة (على القائمة الجانبية)
+function req_counts()
 {
     need_any(FIN_PAGES);
+    $me = (int)current_user()['id'];
+    $out = ['team' => 0, 'committee' => 0, 'exec' => 0];
+    if (can('pg_req_team')) {
+        $out['team'] = count(array_filter(pr_rows("r.status = 'manager'"), function ($r) { return $r['can_approve']; }))
+            + count(array_filter(maint_rows("m.status = 'manager'", []), function ($r) { return $r['can_approve']; }));
+    }
+    if (can('pg_req_committee')) {
+        $out['committee'] = count(array_filter(pr_rows("r.status = 'committee'"), function ($r) { return $r['can_decide']; }))
+            + count(array_filter(maint_rows("m.status = 'committee'", []), function ($r) { return $r['can_decide']; }));
+    }
+    if (can('pg_req_exec')) {
+        $out['exec'] = count(array_filter(pr_rows("r.status = 'exec'"), function ($r) use ($me) { return $r['can_execute'] && ((int)$r['assigned_to'] === $me || !$r['assigned_to'] || can('req_admin')); }));
+        if (can('exec_maint')) {
+            // الصيانة: الطلبات الجديدة اللي مستنية رد (فريق الـ IT: كلها، والمنفّذ: المسندة إليه)
+            $out['exec'] += count(array_filter(maint_rows("m.status = 'new'", []), function ($r) use ($me) { return $r['can_execute'] && (can('maint_all') || (int)$r['assigned_to'] === $me); }));
+        }
+    }
+    return $out;
+}
+
+// قوائم الطلبات حسب الصفحة (view):
+// mine = طلباتي، team = طلبات الفريق (نطاق المدير، من غير طلباته)، committee = اللي وصل للجنة، exec = بانتظار التنفيذ وتم التنفيذ (المسند إليه)
+function pr_list()
+{
+    $view = req_view();
     $where = ['1=1'];
     $params = [];
-    $ids = pr_scope_ids();
-    if ($ids !== null) {
-        $where[] = '(r.user_id = ? OR r.assigned_to = ?' . ($ids ? ' OR r.employee_id IN (' . implode(',', $ids) . ')' : '') . ')';
-        array_push($params, current_user()['id'], current_user()['id']);
-    }
-    if (isset(PR_KINDS[$k = in_str('kind', 16)])) {
+    $me = (int)current_user()['id'];
+    $k = in_str('kind', 16);
+    if (isset(PR_KINDS[$k])) {
         $where[] = 'r.kind = ?';
         $params[] = $k;
+    }
+    if ($view === 'mine') {
+        $where[] = 'r.user_id = ?';
+        $params[] = $me;
+    } elseif ($view === 'team') {
+        $ids = pr_scope_ids();
+        if ($ids !== null) {
+            $where[] = $ids ? 'r.employee_id IN (' . implode(',', $ids) . ')' : '0';
+        }
+        // طلبات غيري (طلباتي في «طلباتي»)، ومدير النظام بيشوف طلباته كمان علشان يمشّيها في الدورة
+        if (!can('req_admin')) {
+            $where[] = 'r.user_id <> ?';
+            $params[] = $me;
+        }
+    } elseif ($view === 'committee') {
+        $where[] = "(r.status = 'committee' OR r.committee_at IS NOT NULL OR r.rejected_stage = 'committee')";
+    } else {
+        if (!isset(PR_KINDS[$k])) {
+            fail('اختر نوع الطلبات');
+        }
+        need('exec_' . $k);
+        $where[] = "r.status IN ('exec', 'done')";
+        if (!can('fin_all') && !can('req_admin')) {
+            $where[] = 'r.assigned_to = ?';
+            $params[] = $me;
+        }
     }
     $st = in_str('status', 16);
     if ($st === 'open') {
@@ -315,16 +388,7 @@ function pr_list()
         $params[] = $st;
     }
     $mine = in_str('mine', 4);
-    if ($mine === '1') {
-        $where[] = 'r.user_id = ?';
-        $params[] = current_user()['id'];
-    } elseif ($mine === 'team') {
-        // «مراجعة طلبات الفريق»: طلبات غيري اللي في نطاقي (ومدير النظام بيشوف طلباته كمان علشان يمشّيها في الدورة)
-        if (!can('req_admin')) {
-            $where[] = 'r.user_id <> ?';
-            $params[] = current_user()['id'];
-        }
-    } elseif ($mine === 'appr') {
+    if ($mine === 'appr') {
         // اللي مستني إجراء مني (موافقة كمدير، أو صوت في اللجنة، أو تنفيذ)
         $where[] = "r.status IN ('manager', 'committee', 'exec')";
     }

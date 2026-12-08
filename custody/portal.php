@@ -30,19 +30,23 @@ function maint_rows($where, array $params)
     $u = current_user();
     $me = (int)$u['id'];
     $super = can('req_admin');
-    $decide = fin_can_decide();
+    // كل إجراء محتاج صلاحيته + صلاحية الصفحة اللي بيتعمل منها
+    $team = can('pg_req_team');
+    $decide = fin_can_decide() && can('pg_req_committee');
     $mgr = can('fin_approve');
+    $exec = can('pg_req_exec') && can('exec_maint');
     $handle = can('maint_handle');
-    return array_map(function ($r) use ($me, $super, $decide, $mgr, $handle) {
+    $minePage = can('pg_req_mine') || can('pg_mycustody');
+    return array_map(function ($r) use ($me, $super, $team, $decide, $mgr, $exec, $handle, $minePage) {
         $r['status_label'] = MAINT_STATUSES[$r['status']] ?? $r['status'];
         $open = in_array($r['status'], MAINT_OPEN, true);
         static $emp = null;
         $emp = $emp ?? array_column(q_all('SELECT id, name FROM employees'), 'name', 'id');
         $r['managers'] = array_values(array_map(function ($id) use ($emp) { return $emp[$id] ?? ''; }, pr_managers_of($r['employee_id'])));
-        $r['can_approve'] = $r['status'] === 'manager' && (($mgr && pr_is_manager_of($r)) || $super);
+        $r['can_approve'] = $r['status'] === 'manager' && $team && (($mgr && pr_is_manager_of($r)) || $super);
         $r['can_decide'] = $r['status'] === 'committee' && $decide;
-        $r['can_execute'] = in_array($r['status'], ['new', 'in_progress'], true) && (((int)$r['assigned_to'] === $me && can('fin_execute')) || $handle || $super);
-        $r['can_cancel'] = $r['status'] === 'manager' && (int)$r['requested_by'] === $me && can('pr_cancel');
+        $r['can_execute'] = in_array($r['status'], ['new', 'in_progress'], true) && $exec && (((int)$r['assigned_to'] === $me && can('fin_execute')) || $handle || $super);
+        $r['can_cancel'] = $r['status'] === 'manager' && $minePage && (int)$r['requested_by'] === $me && can('pr_cancel');
         $r['days'] = maint_days($r['created_at'], $open || !$r['closed_at'] ? now() : $r['closed_at']);
         $r['is_open'] = $open;
         // المعاد المتوقع لانتهاء الصيانة، ومتأخر لو عدّاه والطلب لسه مفتوح
@@ -102,13 +106,18 @@ function my_maintenance_add()
     return my_custody();
 }
 
-// صفحة "طلبات الصيانة" لموظف الـ IT
+// «التنفيذ» تبويب الصيانة: فريق الـ IT («كل طلبات الصيانة المعتمدة») بيشوف الكل، والمنفّذ المسند إليه طلباته
 function maint_list()
 {
-    need('pg_maint');
+    need('pg_req_exec');
+    need('exec_maint');
     $params = [];
-    // الطلبات اللي لسه مستنية المدير أو اللجنة مابتظهرش للـ IT
+    // الطلبات اللي لسه مستنية المدير أو اللجنة مابتظهرش في التنفيذ
     $where = ["m.status NOT IN ('manager', 'committee', 'cancelled')"];
+    if (!can('maint_all') && !can('req_admin')) {
+        $where[] = 'm.assigned_to = ?';
+        $params[] = current_user()['id'];
+    }
     $st = in_str('status', 16);
     if ($st === 'open') {
         $where[] = "m.status IN ('new', 'in_progress')";
@@ -154,6 +163,8 @@ function maint_update()
 {
     $m = q_one('SELECT * FROM maintenance_requests WHERE id = ?', [in_int('id')]);
     // صلاحية «معالجة طلبات الصيانة»، أو المنفّذ اللي اللجنة أسندت له الطلب
+    need('pg_req_exec');
+    need('exec_maint');
     if (!$m || (int)$m['assigned_to'] !== (int)current_user()['id'] || !can('fin_execute')) {
         need('maint_handle');
     }
@@ -222,35 +233,56 @@ function maint_update()
 // يرجع [الموظف صاحب العهدة] لفتح تفاصيل الجهاز من الطلب، أو [] لو مش ظاهر له
 function maint_item_scope($maintId, $itemId)
 {
-    if (!$maintId || !can('pg_purchases')) {
+    if (!$maintId || !can_any(FIN_PAGES)) {
         return [];
     }
-    $m = q_one('SELECT employee_id, assigned_to, requested_by FROM maintenance_requests WHERE id = ? AND item_id = ?', [$maintId, $itemId]);
-    if (!$m) {
-        return [];
-    }
-    $me = (int)current_user()['id'];
-    $ids = pr_scope_ids();
-    $ok = $ids === null || in_array((int)$m['employee_id'], $ids, true) || (int)$m['assigned_to'] === $me || (int)$m['requested_by'] === $me;
-    return $ok ? [(int)$m['employee_id']] : [];
+    $m = q_one('SELECT * FROM maintenance_requests WHERE id = ? AND item_id = ?', [$maintId, $itemId]);
+    return $m && maint_can_see($m) ? [(int)$m['employee_id']] : [];
 }
 
-// «مراجعة طلبات الفريق» في تبويب الصيانة: المدير طلبات اللي تحته، واللجنة (ومشاهدة كل الطلبات) الكل، والمنفّذ اللي اتسندت له
+// مين يشوف طلب الصيانة: صاحبه والمنفّذ المسند إليه، وطلبات الفريق (المدير في نطاقه)، واللجنة (اللي وصل لها)، وفريق الـ IT في التنفيذ (المعتمد)
+function maint_can_see(array $m)
+{
+    $me = (int)current_user()['id'];
+    if ((int)$m['assigned_to'] === $me || (int)$m['requested_by'] === $me || can('fin_all')) {
+        return true;
+    }
+    if (can('pg_req_team')) {
+        $ids = pr_scope_ids();
+        if ($ids === null || in_array((int)$m['employee_id'], $ids, true)) {
+            return true;
+        }
+    }
+    if (can('pg_req_committee') && req_reached_committee($m)) {
+        return true;
+    }
+    return can('pg_req_exec') && can('exec_maint') && (can('maint_all') || can('req_admin')) && !in_array($m['status'], ['manager', 'committee', 'cancelled'], true);
+}
+
+// تبويب الصيانة في «طلباتي» (mine) و«طلبات الفريق» (team: المدير طلبات اللي تحته) و«اللجنة» (committee: اللي وصل لها)
 function maint_review_list()
 {
-    need('pg_purchases');
+    $view = req_view();
     $u = current_user();
     $params = [];
     $where = ['1=1'];
-    $ids = pr_scope_ids();
-    if ($ids !== null) {
-        $where[] = '(m.assigned_to = ?' . ($ids ? ' OR m.employee_id IN (' . implode(',', $ids) . ')' : '') . ')';
+    if ($view === 'mine') {
+        $where[] = '(m.requested_by = ?' . ($u['employee_id'] ? ' OR m.employee_id = ' . (int)$u['employee_id'] : '') . ')';
         $params[] = $u['id'];
-    }
-    // طلبات غيري بس (طلباتي في الجزء اللي فوق)، ومدير النظام بيشوف طلباته كمان علشان يمشّيها في الدورة
-    if (!can('req_admin')) {
-        $where[] = '(m.requested_by IS NULL OR m.requested_by <> ?)';
-        $params[] = $u['id'];
+    } elseif ($view === 'team') {
+        $ids = pr_scope_ids();
+        if ($ids !== null) {
+            $where[] = $ids ? 'm.employee_id IN (' . implode(',', $ids) . ')' : '0';
+        }
+        // طلبات غيري بس (طلباتي في «طلباتي»)، ومدير النظام بيشوف طلباته كمان علشان يمشّيها في الدورة
+        if (!can('req_admin')) {
+            $where[] = '(m.requested_by IS NULL OR m.requested_by <> ?)';
+            $params[] = $u['id'];
+        }
+    } elseif ($view === 'committee') {
+        $where[] = "(m.status = 'committee' OR m.committee_at IS NOT NULL OR m.rejected_stage = 'committee')";
+    } else {
+        fail('تبويب الصيانة في «التنفيذ» من قائمة التنفيذ');
     }
     $st = in_str('status', 16);
     if ($st === 'pending') {
@@ -292,7 +324,7 @@ function maint_review_list()
 // إجراءات الدورة على طلب الصيانة: approve (المدير) / decide (عضو اللجنة: موافقة + منفّذ، أو رفض) / reject (المدير) / done (المنفّذ: تم التنفيذ)
 function maint_review()
 {
-    need('pg_purchases');
+    need_any(FIN_PAGES);
     $rows = maint_rows('m.id = ?', [in_int('id')]);
     if (!$rows) {
         fail('الطلب غير موجود', 404);
