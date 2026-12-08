@@ -706,7 +706,14 @@
         if (to === ST.service) { assignDialog({ item: i.id }); return; }
         // مع موظف: سند مرتجع للصنف ده لوحده، والحالة بعد توقيع المرتجع متحددة مسبقًا
         if (i.holder_id) {
-            returnDialog([$.extend({}, i, { id: i.custody_id, item_id: i.id, item_name: i.name, item_status: i.status, employee_id: i.holder_id, employee_name: i.holder_name, preset_status: to })], false);
+            var one = [$.extend({}, i, { id: i.custody_id, item_id: i.id, item_name: i.name, item_status: i.status, employee_id: i.holder_id, employee_name: i.holder_name, preset_status: to })];
+            if (to !== ST.store) { returnDialog(one, false); return; }
+            // «استلام» بالجملة: كل اللي مع الموظف وينفع يرجع، والصنف اللي اتضغط عليه متحدد، وتحدد معاه الباقي
+            api('employees.get', { id: i.holder_id }, 'GET').then(function (d) {
+                var ok = d.custody.filter(function (c) { return !c.in_handover_id && c.item_status === ST.service && !+c.pending_return; })
+                    .map(function (c) { return $.extend({ employee_id: i.holder_id, employee_name: d.employee.name, checked: +c.id === +i.custody_id }, c); });
+                returnDialog(ok.length > 1 ? ok : one, false, { pick: ok.length > 1 });
+            }, function () { returnDialog(one, false); });
             return;
         }
         var $m = modal('<i class="fa fa-exchange"></i> تغيير حالة الصنف', '<p>' + esc(i.code) + ' — ' + esc(i.name) + ': ' + statusLabel(i.status) + ' <i class="fa fa-arrow-left"></i> ' + statusLabel(to) + '</p>' +
@@ -1404,32 +1411,47 @@
         });
     }
 
-    function returnDialog(rows, transfer) {
+    // opt.pick: عمود تحديد (الاستلام بالجملة): يتحفظ بس المتحدد، و«تحديد الكل»
+    function returnDialog(rows, transfer, opt) {
+        var pick = !!(opt && opt.pick);
         var body = '<form id="retForm"><p><span class="info-label">الموظف:</span> <b>' + esc(rows[0].employee_name) + '</b></p>' +
             '<div class="sign-steps small">' + (transfer ? 'سيُنشئ النظام سند مرتجع من الموظف الحالي، وسند تسليم للموظف الجديد، وستبقى الأصناف «جاري التوقيع» حتى ترفع إقرار التسليم الموقّع من الموظف الجديد.'
                 : 'بعد الحفظ، ستبقى الأصناف «جاري التوقيع» حتى يوقّع الموظف على إقرار المرتجع وترفعه، وبعدها يأخذ كل صنف الحالة التي ستختارها هنا. (الصنف الذي لم يوقّع الموظف على استلامه بعد يعود فورًا، لأن التسليم يُلغى بذلك.)') + '</div>' +
             '<div class="row">' + (transfer ? '<div class="col-sm-6 form-group"><label>نقل إلى الموظف</label><select class="form-control" id="toEmp"></select></div>' : '') +
             '<div class="col-sm-3 form-group"><label>' + (transfer ? 'تاريخ النقل' : 'تاريخ المرتجع') + '</label><input class="form-control" type="date" name="date" value="' + S.meta.today + '" required></div></div>' +
-            '<div class="table-scroll"><table class="table table-bordered table-condensed" id="retLines"><thead><tr>' + typeTh() + '<th>كود الأصل</th><th>الصنف</th><th>' + keyLabel('') + '</th><th>الحالة عند الاستلام</th>' +
+            '<div class="table-scroll"><table class="table table-bordered table-condensed" id="retLines"><thead><tr>' +
+            (pick ? '<th class="ico"><input type="checkbox" id="retAll" title="تحديد الكل"></th>' : '') + typeTh() + '<th>كود الأصل</th><th>الصنف</th><th>' + keyLabel('') + '</th><th>الحالة عند الاستلام</th>' +
             (transfer ? '' : '<th>حالة العهدة بعد توقيع المرتجع</th>') + '<th>ملاحظات</th></tr></thead><tbody>' +
             rows.map(function (r) {
-                return '<tr data-id="' + r.id + '">' + typeTd(r) + '<td>' + esc(r.code) + '</td><td>' + esc(r.item_name) + (r.accessories_text ? '<br><small class="info-label">الملحقات: ' + esc(r.accessories_text) + '</small>' : '') +
+                return '<tr data-id="' + r.id + '"' + (pick && !r.checked ? ' class="ret-off"' : '') + '>' + (pick ? '<td class="ico"><input type="checkbox" class="ret-pick"' + (r.checked ? ' checked' : '') + '></td>' : '') + typeTd(r) + '<td>' + esc(r.code) + '</td><td>' + esc(r.item_name) + (r.accessories_text ? '<br><small class="info-label">الملحقات: ' + esc(r.accessories_text) + '</small>' : '') +
                     '</td><td dir="ltr">' + esc(r.serial_no || '-') + '</td><td><select class="form-control input-sm l-cond">' + options(S.meta.conditions, r.condition_out || 'جيد') + '</select></td>' +
                     (transfer ? '' : '<td><select class="form-control input-sm l-status">' + options(S.meta.manual_statuses, r.preset_status || ST.store) + '</select></td>') +
                     '<td><input class="form-control input-sm l-notes"></td></tr>';
             }).join('') + '</tbody></table></div>' +
             '<div class="form-group"><label>ملاحظات السند</label><textarea class="form-control" name="notes" rows="2"></textarea></div></form>';
-        var $m = modal(transfer ? '<i class="fa fa-random"></i> نقل عهدة لموظف آخر' : '<i class="fa fa-undo"></i> مرتجع عهدة', body,
+        if (pick) body = '<div class="alert alert-info small"><i class="fa fa-check-square-o"></i> حدد كل الأصناف التي تستلمها من الموظف، وتُضاف كلها في سند إرجاع واحد.</div>' + body;
+        var $m = modal(transfer ? '<i class="fa fa-random"></i> نقل عهدة لموظف آخر' : '<i class="fa fa-undo"></i> ' + (pick ? 'استلام عهدة من الموظف' : 'مرتجع عهدة'), body,
             '<button class="btn btn-success btn-action" id="retSave"><i class="fa fa-check"></i> حفظ</button><button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>', 'modal-lg');
         if (transfer) employeeSelect($m.find('#toEmp'), { exclude: rows[0].employee_id });
+        var syncPick = function () {
+            $m.find('#retLines tbody tr').each(function () { $(this).toggleClass('ret-off', !$(this).find('.ret-pick').prop('checked')); });
+            var $p = $m.find('.ret-pick'); $m.find('#retAll').prop('checked', $p.length === $p.filter(':checked').length);
+            $m.find('#retSave').html('<i class="fa fa-check"></i> حفظ' + (pick ? ' (' + $p.filter(':checked').length + ')' : ''));
+        };
+        if (pick) {
+            $m.on('change', '.ret-pick', syncPick);
+            $m.on('change', '#retAll', function () { $m.find('.ret-pick').prop('checked', this.checked); syncPick(); });
+            syncPick();
+        }
         $m.find('#retSave').on('click', function () {
             var f = formData($m.find('#retForm'));
             var payload = {
                 date: f.date, notes: f.notes,
-                lines: $m.find('#retLines tbody tr').map(function () {
+                lines: $m.find('#retLines tbody tr').filter(function () { return !pick || $(this).find('.ret-pick').prop('checked'); }).map(function () {
                     return { custody_id: $(this).data('id'), condition: $(this).find('.l-cond').val(), status: $(this).find('.l-status').val(), notes: $(this).find('.l-notes').val() };
                 }).get()
             };
+            if (!payload.lines.length) { toast('حدد الأصناف التي تستلمها', 'warning'); return; }
             if (transfer) {
                 payload.to_employee_id = $m.find('#toEmp').val();
                 if (!payload.to_employee_id) { toast('اختر الموظف المستلم', 'warning'); return; }
@@ -1544,7 +1566,7 @@
             var linked = d.linked_by ? '<p><span class="info-label"><i class="fa ' + typeDef(d.linked_by.type).icon + '"></i> مرتبطة بالجهاز:</span> <a href="#" data-act="item" data-id="' + d.linked_by.id + '">' +
                 esc(d.linked_by.code + ' — ' + d.linked_by.name) + '</a></p>' : '';
             var body = '<div class="emp-info">' + typeBadge(i) + ' ' + info + ' ' + statusLabel(i.status) + '</div><div class="emp-info spec-info">' + spec + '</div>' + linked + life + (i.notes ? '<p><span class="info-label">ملاحظات:</span> ' + esc(i.notes) + '</p>' : '') +
-                '<div class="vs-group-label">سجل التداول</div><div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>الموظف</th><th>القسم</th><th>تاريخ التسليم</th><th>الحالة</th><th>سند التسليم</th><th>تاريخ المرتجع</th><th>الحالة</th><th>سند المرتجع</th></tr></thead><tbody>' +
+                '<div class="vs-group-label">سجل التداول</div><div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>الموظف</th><th>القسم</th><th>تاريخ التسليم</th><th>الحالة</th><th>سند التسليم</th><th>تاريخ الإرجاع</th><th>الحالة</th><th>سند الإرجاع</th></tr></thead><tbody>' +
                 (d.history.length ? d.history.map(function (c) {
                     return '<tr><td>' + esc(c.employee_name) + '</td><td>' + esc(c.department || '-') + '</td><td>' + esc(c.assigned_at) + '</td><td>' + esc(c.condition_out || '') +
                         '</td><td>' + doc(c.out_handover_id, c.out_doc_no) + '</td><td>' + esc(c.returned_at || '-') + '</td><td>' + esc(c.condition_in || '-') +
@@ -2194,9 +2216,13 @@
         var t = r.can_approve ? 'موافقتك كمدير' : r.can_decide ? 'قرارك في اللجنة' : (r.can_execute && (r.status === 'exec' || +r.assigned_to === +S.user.id || has('req_admin'))) ? 'تنفيذك' : '';
         return t ? '<small class="you-act"><i class="fa fa-hand-o-left"></i> بانتظار ' + t + '</small>' : '';
     }
+    // الطلب متوقف: مديره في الشجرة مالوش حساب مستخدم مربوط ومفعّل بصلاحية الموافقة
+    function reqBlocked(r) {
+        return r.approval_blocked ? '<br><small class="text-danger"><i class="fa fa-exclamation-triangle"></i> متوقف: المدير ليس له حساب مستخدم مربوط ومفعّل بصلاحية الموافقة. تواصل مع الـ HR</small>' : '';
+    }
     function prTrail(r) {
         if (youAct(r)) return youAct(r);
-        if (r.status === 'manager') return r.managers.length ? '<small class="info-label">عند: ' + esc(r.managers.join(' / ')) + '</small>' : '';
+        if (r.status === 'manager') return (r.managers.length ? '<small class="info-label">عند: ' + esc(r.managers.join(' / ')) + '</small>' : '') + reqBlocked(r);
         if (r.status === 'committee') return '<small class="info-label">عند اللجنة' + (((S.meta.fin || {}).members || []).length ? ': ' + esc(S.meta.fin.members.join('، ')) : '') + '</small>';
         if (r.status === 'exec') return '<small class="info-label"><i class="fa fa-user"></i> المنفّذ: ' + esc(r.assigned_name || '—') + '</small>';
         if (r.status === 'rejected') return '<small class="info-label">' + esc(r.rejected_by_name || '') + ': ' + esc(r.reject_reason || '') + '</small>';
@@ -2483,6 +2509,7 @@
             (depts.length > 1 ? fSelect('dept_id', 'الإدارة', options(depts, '', 'الكل')) : '') +
             (ex.length ? fSelect('assigned_to', 'المنفّذ', options(ex, '', 'الكل')) : '');
     }
+    var REQ_NO_EMP_MSG = 'حسابك غير مرتبط ببيانات موظف، لذلك لا يمكن تقديم طلبات حتى يربطه الـ HR من صفحة المستخدمين.';
     var NO_EMP_MSG = 'حسابك غير مرتبط ببيانات موظف، لذلك لا توجد أجهزة في عهدتك لطلب صيانة لها. اطلب من الـ HR ربط حسابك بموظف من صفحة المستخدمين.';
     var REQ_TYPES = {
         maint: { icon: 'fa-wrench', tab: 'طلبات الصيانة', btn: 'تقديم طلب صيانة', sub: 'لجهاز في عهدتك: يوافق مديرك، ثم اللجنة، ثم يصل إلى المنفّذ', cls: 'rc-maint', can: canMaintReq },
@@ -2509,7 +2536,8 @@
         return '<div class="req-tabs">' + reqPageTabs(page).map(function (k) {
             return '<button type="button" class="btn btn-' + (k === active ? 'primary' : 'default') + ' btn-action" data-rp-tab="' + k + '"><i class="fa ' + REQ_TYPES[k].icon + '"></i> ' + REQ_TYPES[k].tab + '</button>';
         }).join(' ') + '</div>' +
-            (page === 'reqmine' && T.can() ? '<div class="req-sec"><a href="#" class="req-card ' + T.cls + '" data-req-new="' + active + '"><i class="fa ' + T.icon + '"></i><b>' + T.btn + '</b><small>' + T.sub + '</small></a></div>' : '') +
+            (page === 'reqmine' && T.can() && !S.user.employee_id ? '<div class="alert alert-info small"><i class="fa fa-info-circle"></i> ' + REQ_NO_EMP_MSG + '</div>' : '') +
+            (page === 'reqmine' && T.can() && S.user.employee_id ? '<div class="req-sec"><a href="#" class="req-card ' + T.cls + '" data-req-new="' + active + '"><i class="fa ' + T.icon + '"></i><b>' + T.btn + '</b><small>' + T.sub + '</small></a></div>' : '') +
             '<div class="pr-todo"></div>';
     }
     function reqView(page) {
@@ -2583,7 +2611,7 @@
     }
     function mrTrail(r) {
         if (youAct(r)) return youAct(r) + (r.assigned_name && r.status !== 'done' ? '<br><small class="info-label"><i class="fa fa-user"></i> المنفّذ: ' + esc(r.assigned_name) + '</small>' : '');
-        if (r.status === 'manager') return r.managers && r.managers.length ? '<small class="info-label">عند: ' + esc(r.managers.join(' / ')) + '</small>' : '';
+        if (r.status === 'manager') return (r.managers && r.managers.length ? '<small class="info-label">عند: ' + esc(r.managers.join(' / ')) + '</small>' : '') + reqBlocked(r);
         if (r.status === 'committee') return '<small class="info-label">عند اللجنة' + (((S.meta.fin || {}).members || []).length ? ': ' + esc(S.meta.fin.members.join('، ')) : '') + '</small>';
         if (r.assigned_name && (r.status === 'new' || r.status === 'in_progress')) return '<small class="info-label"><i class="fa fa-user"></i> المنفّذ: ' + esc(r.assigned_name) + '</small>';
         if (r.status === 'rejected' && r.rejected_by_name) return '<small class="info-label">' + esc(r.rejected_by_name) + '</small>';
@@ -2611,7 +2639,7 @@
             : fToggle('status', 'حالة الطلب', [['', 'الكل', 'all'], ['pending', 'بانتظار الموافقة', 'off'], ['work', 'قيد التنفيذ', 'on'], ['done', 'تمت الصيانة', 'on'], ['rejected', 'مرفوض', 'off'], ['cancelled', 'ملغى', 'off']], '');
         current = listView({
             title: P.title, icon: P.icon, action: 'maint.review_list',
-            before: reqPageTop(page, 'maint') + (mine && !S.user.employee_id ? '<div class="alert alert-info small"><i class="fa fa-info-circle"></i> ' + NO_EMP_MSG + '</div>' : ''),
+            before: reqPageTop(page, 'maint'),
             filters:
                 '<input type="hidden" name="view" value="' + P.view + '">' + st +
                 (mine ? '' : fToggle('mine', 'الطلبات', [['', 'الكل', 'all'], ['appr', 'بانتظار إجراء مني', 'off']], '')),
@@ -2874,8 +2902,36 @@
     }
 
     // ---------- الهيكل التنظيمي
+    // تنبيه الحسابات غير المربوطة: المديرون اللي طلبات فريقهم بتقف، والحسابات اللي مش مربوطة بموظف فمش بتقدر تقدّم طلبات
+    function hrAlertsHtml() {
+        var a = S.hrAlerts;
+        if (!a || (!a.managers.length && !a.accounts.length)) return '';
+        var n = function (x, one, many) { return '<b>' + x + '</b> ' + (x === 1 ? one : many); };
+        var noAcc = a.managers.filter(function (m) { return m.issue === 'no_account'; }).length, noPerm = a.managers.length - noAcc;
+        return '<div class="alert alert-warning hr-link-alert"><div><i class="fa fa-exclamation-triangle"></i> <b>حسابات غير مربوطة تُوقف الطلبات</b>' +
+            (a.stuck ? ' — ' + n(a.stuck, 'طلب متوقف الآن', 'طلبات متوقفة الآن') : '') + '<ul>' +
+            (noAcc ? '<li>' + n(noAcc, 'مدير ليس له حساب مستخدم مربوط', 'مديرين ليس لهم حساب مستخدم مربوط') + '، فتتوقف طلبات فريقه عنده</li>' : '') +
+            (noPerm ? '<li>' + n(noPerm, 'مدير حسابه بلا صلاحية الموافقة', 'مديرين حساباتهم بلا صلاحية الموافقة') + ' («موافقة / رفض كمدير مباشر» وصفحة «طلبات الفريق»)</li>' : '') +
+            (a.accounts.length ? '<li>' + n(a.accounts.length, 'حساب غير مربوط بموظف', 'حسابات غير مربوطة بموظف') + '، فلا يستطيع تقديم طلبات</li>' : '') +
+            '</ul></div><button type="button" class="btn btn-warning btn-sm btn-action" id="hrAlertsShow"><i class="fa fa-list"></i> عرض الأسماء</button></div>';
+    }
+    function hrAlertsDialog() {
+        var a = S.hrAlerts, ISSUE = { no_account: 'ليس له حساب مستخدم مربوط', no_perm: 'حسابه بلا صلاحية الموافقة' };
+        var body = (a.managers.length ? '<h5><b>المديرون</b></h5><div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>المدير</th><th>الإدارة</th><th>المشكلة</th></tr></thead><tbody>' +
+            a.managers.map(function (m) {
+                return '<tr><td><a href="#" data-hr-emp="' + m.id + '">' + esc(m.name) + '</a> <small class="info-label">' + esc(m.code || '') + '</small></td><td>' + esc(m.dept || '') + '</td><td>' + ISSUE[m.issue] + (m.username ? ' <small class="info-label" dir="ltr">(' + esc(m.username) + ')</small>' : '') + '</td></tr>';
+            }).join('') + '</tbody></table></div>' : '') +
+            (a.accounts.length ? '<h5><b>حسابات غير مربوطة بموظف</b></h5><div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>الاسم</th><th>اسم الدخول</th></tr></thead><tbody>' +
+                a.accounts.map(function (u) { return '<tr><td>' + esc(u.name) + '</td><td dir="ltr">' + esc(u.username) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
+            '<p class="info-label small">الربط من صفحة «المستخدمين» (ربط الحساب بموظف وصلاحياته)، أو من كارت الموظف بزر «إنشاء حساب دخول».</p>';
+        var $m = modal('<i class="fa fa-exclamation-triangle"></i> حسابات غير مربوطة', body, '<button class="btn btn-default btn-action" data-dismiss="modal">إغلاق</button>', 'modal-lg');
+        $m.on('click', '[data-hr-emp]', function (e) { e.preventDefault(); $m.modal('hide'); hrEmpCard(+$(this).data('hr-emp')); });
+    }
     views.hrorg = function () {
+        S.hrAlerts = null;
         hrView(drawHrOrg);
+        if (has('hr_link_alerts')) api('hr.link_alerts', null, 'GET', true).then(function (a) { S.hrAlerts = a; if (location.hash === '#hrorg') { $('.hr-link-alert').remove(); $('#content .page-head').first().after(hrAlertsHtml()); } });
+        $('#content').on('click', '#hrAlertsShow', hrAlertsDialog);
         $('#content').on('click', '[data-hr-dept]', function () { S.hrSel = +$(this).data('hr-dept'); drawHrOrg(); })
             .on('click', '[data-hr-show]', function () { S.hrShow = $(this).data('hr-show'); drawHrOrg(); })
             .on('click', '[data-hr-export]', function () { downloadExport('hr', { dept: S.hrSel, status: S.hrShow || 'active' }); })
@@ -2949,7 +3005,7 @@
         var placed = S.hr.employees.filter(function (e) { return e.dept_id; }), sal = has('hr_salary');
         if (!S.hrSel || !hrDept(S.hrSel)) S.hrSel = hrRoot().id;
         var k = function (n, l) { return '<a class="hr-mini-stat" href="#hrorg"><span class="num">' + n + '</span> <span class="lbl">' + l + '</span></a>'; };
-        var html = '<div class="page-head"><h3><i class="fa fa-sitemap"></i> الهيكل التنظيمي</h3></div>' +
+        var html = '<div class="page-head"><h3><i class="fa fa-sitemap"></i> الهيكل التنظيمي</h3></div>' + hrAlertsHtml() +
             '<div class="box org-box"><div class="org-bar">' +
             '<span class="ob-cur">' + (S.hrSel === hrRoot().id ? '<span class="ob-chip all"><i class="fa fa-users"></i> معروض: ' + (hrIsOrg(hrRoot()) ? 'كل موظفي المؤسسة' : esc(hrRoot().name)) + '</span>'
                 : '<span class="ob-chip"><i class="fa fa-filter"></i> معروض: ' + esc(hrDept(S.hrSel).name) + ' وما تحتها</span> <button type="button" class="btn btn-default btn-xs btn-action" data-hr-dept="' + hrRoot().id + '"><i class="fa fa-times"></i> عرض الكل</button>') + '</span></div>' +

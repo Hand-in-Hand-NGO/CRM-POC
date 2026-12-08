@@ -1149,7 +1149,7 @@ function handle($action)
             $e = employee_public($e);
             return [
                 'employee' => $e,
-                'custody' => decorate_items(q_all("SELECT c.*, i.code, i.type, i.name AS item_name, i.brand, i.model, i.serial_no, i.value, i.specs,
+                'custody' => decorate_items(q_all("SELECT c.*, i.code, i.type, i.name AS item_name, i.brand, i.model, i.serial_no, i.value, i.specs, i.status AS item_status,
                         ho.doc_no AS out_doc_no, ho.ack_at AS out_ack_at, ho.paper_signed_on AS out_paper_on, hi.doc_no AS in_doc_no
                     FROM custody c JOIN items i ON i.id = c.item_id
                     JOIN handovers ho ON ho.id = c.out_handover_id LEFT JOIN handovers hi ON hi.id = c.in_handover_id
@@ -1589,6 +1589,8 @@ function handle($action)
         // ---------- نظام الـ HR
         case 'hr.org':
             return hr_org();
+        case 'hr.link_alerts':
+            return hr_link_alerts();
         case 'hr.dept_save':
             return hr_dept_save();
         case 'hr.dept_delete':
@@ -1838,7 +1840,7 @@ try {
         }
     } elseif (!in_array($action, ['auth.me', 'auth.session', 'dashboard', 'lookups', 'employees.list', 'employees.get', 'items.list', 'items.get', 'items.status_counts',
         'custody.list', 'handovers.list', 'handovers.get', 'users.list', 'log.list', 'export', 'items.ref_options', 'types.list', 'my.custody', 'maint.list', 'titles.list', 'pr.list', 'pr.get', 'pr.file', 'users.employee_options', 'hr.org', 'hr.profile', 'hr.user_options', 'hr.file', 'handovers.scan_file', 'sync.version',
-        'data.export', 'data.template', 'data.import_report', 'fin.settings', 'maint.review_list', 'fin.filter_options', 'req.counts'], true)) {
+        'data.export', 'data.template', 'data.import_report', 'fin.settings', 'maint.review_list', 'fin.filter_options', 'req.counts', 'hr.link_alerts'], true)) {
         fail('طريقة الطلب غير مسموحة', 405);
     }
     $result = handle($action);

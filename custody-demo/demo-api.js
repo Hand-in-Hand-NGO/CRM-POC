@@ -43,7 +43,7 @@
         pr_add: { section: 'finance', kind: 'action', label: 'تقديم طلب شراء' },
         ec_add: { section: 'finance', kind: 'action', label: 'تقديم استرداد مصروفات' },
         pr_attach: { section: 'finance', kind: 'action', label: 'إرفاق فواتير وملفات بطلبه' },
-        pr_cancel: { section: 'finance', kind: 'action', label: 'إلغاء طلبه قبل موافقة المدير' },
+        pr_cancel: { section: 'finance', kind: 'action', label: 'إلغاء طلبه قبل موافقة المدير (ومن ليس له مدير: قبل قرار اللجنة)' },
         pr_print: { section: 'finance', kind: 'action', label: 'طباعة الطلب للتوقيع' },
         exec_maint: { section: 'finance', kind: 'action', label: 'التنفيذ: تبويب الصيانة (طلبات الصيانة المسندة إليه)' },
         maint_all: { section: 'finance', kind: 'action', label: 'التنفيذ: كل طلبات الصيانة المعتمدة (فريق الـ IT)' },
@@ -76,6 +76,7 @@
         hr_xl_update: { section: 'hr', kind: 'action', label: 'تحديث البيانات الموجودة بالجملة من Excel' },
         hr_salary: { section: 'hr', kind: 'action', label: 'المرتبات والتأمينات' },
         hr_settings: { section: 'hr', kind: 'action', label: 'نسب التأمينات' },
+        hr_link_alerts: { section: 'hr', kind: 'action', label: 'تنبيه الحسابات غير المربوطة (المديرون والموظفون الذين تتوقف طلباتهم)' },
         pg_users: { section: 'users', kind: 'page', label: 'المستخدمين' },
         pg_titles: { section: 'users', kind: 'page', label: 'الوظائف والصلاحيات' },
         pg_log: { section: 'users', kind: 'page', label: 'سجل العمليات' },
@@ -1346,7 +1347,8 @@
                 can_approve: m.status === 'manager' && team && ((hrCan('fin_approve') && !!u.employee_id && mgrs.indexOf(u.employee_id) >= 0) || hrCan('req_admin')),
                 can_decide: m.status === 'committee' && decide,
                 can_execute: (m.status === 'new' || m.status === 'in_progress') && exec && ((m.assigned_to === u.id && hrCan('fin_execute')) || hrCan('maint_handle') || hrCan('req_admin')),
-                can_cancel: m.status === 'manager' && minePage && m.requested_by === u.id && hrCan('pr_cancel') }));
+                can_cancel: reqCanCancel(m) && minePage && m.requested_by === u.id && hrCan('pr_cancel'),
+                approval_blocked: m.status === 'manager' && reqManagerBlocked(m.employee_id) }));
         });
     }
     A['my.custody'] = function () {
@@ -1458,7 +1460,7 @@
             if (r.can_decide) $.extend(m, { committee_user_id: u.id, committee_at: now(), committee_note: note });
             $.extend(m, { status: 'rejected', response: note, rejected_by: u.id, rejected_stage: m.status, closed_at: now() }); msg = 'رفض طلب صيانة';
         } else if (op === 'cancel') {
-            if (!r.can_cancel) fail(m.status === 'manager' ? 'لا يمكنك إلغاء هذا الطلب: الإلغاء لصاحب الطلب ممن لديه صلاحية «إلغاء طلبه قبل موافقة المدير»' : 'لا يمكن إلغاء الطلب بعد موافقة المدير');
+            if (!r.can_cancel) fail(reqCanCancel(m) ? 'لا يمكنك إلغاء هذا الطلب: الإلغاء لصاحب الطلب ممن لديه صلاحية «إلغاء طلبه قبل موافقة المدير»' : 'لا يمكن إلغاء الطلب بعد موافقة المدير أو قرار اللجنة');
             $.extend(m, { status: 'cancelled', closed_at: now() }, note ? { response: note } : {}); msg = 'إلغاء طلب صيانة';
         } else if (op === 'done') {
             if (!r.can_execute) fail('لا يمكنك تنفيذ هذا الطلب');
@@ -1517,6 +1519,20 @@
         }
         return row;
     }
+    // نفس hr_link_alerts في purchase.php
+    A['hr.link_alerts'] = function () {
+        if (!hrCan('pg_hrorg')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
+        var users = DB.users.filter(function (u) { return +u.active; });
+        var managers = DB.employees.filter(function (e) { return +e.active && +e.is_manager && e.dept_id; }).map(function (e) {
+            var u = users.filter(function (x) { return x.employee_id === e.id; })[0], p = u ? userPerms(u) : [];
+            var issue = !u ? 'no_account' : (p.indexOf('fin_approve') < 0 || p.indexOf('pg_req_team') < 0 ? 'no_perm' : null);
+            return issue && { id: e.id, name: e.name, code: e.code, dept: (hrDeptRow(e.dept_id) || {}).name, issue: issue, username: u ? u.username : null };
+        }).filter(Boolean).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+        var accounts = users.filter(function (u) { return !u.employee_id && userPerms(u).some(function (k) { return ['pr_add', 'ec_add', 'maint_request', 'pg_req_mine'].indexOf(k) >= 0; }); })
+            .map(function (u) { return { id: u.id, name: u.name, username: u.username }; });
+        var stuck = (DB.pr || []).concat(DB.maint).filter(function (r) { return r.status === 'manager' && reqManagerBlocked(r.employee_id); }).length;
+        return { managers: managers, accounts: accounts, stuck: stuck };
+    };
     A['hr.org'] = function () {
         var cust = hrCustody(), scope = teamDeptIds();
         var depts = DB.depts.filter(function (d) { return !scope || scope.indexOf(d.id) >= 0; }).map(function (d) { return { id: d.id, name: d.name, color: d.color || null, parent_id: scope && scope.indexOf(d.parent_id) < 0 ? null : d.parent_id }; });
@@ -1844,6 +1860,13 @@
             members: finMembers().map(userName), committee: list(finMembers()), executors: list(finExecutors()) };
     }
     function finSeesAll() { return hrCan('fin_all'); }
+    // نفس req_approver_emps / req_manager_blocked / req_can_cancel في purchase.php
+    function reqManagerBlocked(empId) {
+        return !prManagersOf(empId).some(function (id) {
+            return DB.users.some(function (u) { return +u.active && u.employee_id === id && userPerms(u).indexOf('fin_approve') >= 0 && userPerms(u).indexOf('pg_req_team') >= 0; });
+        });
+    }
+    function reqCanCancel(r) { return r.status === 'manager' || (r.status === 'committee' && !r.manager_at); }
     function prManagersOf(empId) { return empId ? (hrManagerSets()[empId] || []) : []; }
     function prScopeIds() {
         if (finSeesAll()) return null;
@@ -1889,7 +1912,8 @@
             can_approve: r.status === 'manager' && hrCan('pg_req_team') && ((hrCan('fin_approve') && !!me && mgrs.indexOf(me) >= 0) || hrCan('req_admin')),
             can_decide: r.status === 'committee' && hrCan('pg_req_committee') && finCanDecide(),
             can_execute: canExec,
-            can_cancel: r.user_id === u.id && minePage && r.status === 'manager' && hrCan('pr_cancel'),
+            can_cancel: r.user_id === u.id && minePage && reqCanCancel(r) && hrCan('pr_cancel'),
+            approval_blocked: r.status === 'manager' && reqManagerBlocked(r.employee_id),
             files: (DB.pr_files || []).filter(function (f) { return f.request_id === r.id; }).map(function (f) { return { id: f.id, item_id: f.item_id || null, file_name: f.file_name, mime: f.mime, size: f.size, uploaded_by: f.uploaded_by, uploaded_by_name: userName(f.uploaded_by), uploaded_at: f.uploaded_at }; }),
             // نفس purchase.php: المنفّذ المسند إليه يرفع ويحذف ما رفعه أثناء التنفيذ، وصاحب الطلب يضيف طالما الطلب مفتوح ويحذف قبل أي موافقة
             can_attach: owner || canExec,
@@ -1950,6 +1974,8 @@
     A['pr.get'] = function (p) { return prRow(prFind(p.id)); };
     A['pr.save'] = function (p) {
         var u = sessUser(), kind = p.kind === 'expense' ? 'expense' : 'purchase', exp = kind === 'expense', purpose = str(p.purpose, 2000);
+        var ee = u.employee_id ? byId('employees', u.employee_id) : null;
+        if (!ee || !+ee.active) fail('حسابك غير مرتبط ببيانات موظف نشط، لذلك لا يمكن تقديم طلبات حتى يربطه الـ HR من صفحة المستخدمين');
         if (purpose.length < 3) fail(exp ? 'اكتب سبب المصروفات' : 'اكتب سبب الطلب أو الغرض منه');
         var items = (p.items || []).map(function (i) {
             var d = str(i.description, 500); if (!d) return null;
@@ -2009,7 +2035,7 @@
             if (r.can_decide) $.extend(raw, { committee_user_id: u.id, committee_at: now(), committee_note: note });
             $.extend(raw, { status: 'rejected', rejected_by: u.id, rejected_at: now(), reject_reason: note, rejected_stage: raw.status }); msg = 'رفض ' + r.kind_label;
         } else if (op === 'done') { if (!r.can_execute) fail('لا يمكنك تنفيذ هذا الطلب'); $.extend(raw, { status: 'done', done_by: u.id, done_at: now(), done_note: note }); msg = 'تنفيذ ' + r.kind_label; }
-        else if (op === 'cancel') { if (!r.can_cancel) fail(r.status === 'manager' ? 'لا يمكنك إلغاء هذا الطلب: الإلغاء لصاحب الطلب ممن لديه صلاحية «إلغاء طلبه قبل موافقة المدير»' : 'لا يمكن إلغاء الطلب بعد موافقة المدير'); raw.status = 'cancelled'; msg = 'إلغاء ' + r.kind_label; }
+        else if (op === 'cancel') { if (!r.can_cancel) fail(reqCanCancel(r) ? 'لا يمكنك إلغاء هذا الطلب: الإلغاء لصاحب الطلب ممن لديه صلاحية «إلغاء طلبه قبل موافقة المدير»' : 'لا يمكن إلغاء الطلب بعد موافقة المدير أو قرار اللجنة'); raw.status = 'cancelled'; msg = 'إلغاء ' + r.kind_label; }
         else fail('إجراء غير معروف');
         raw.updated_at = now();
         log(msg, 'purchase', raw.id, raw.req_no + (note ? ' — ' + note : ''));
@@ -2066,7 +2092,7 @@
         'users.save': 'user_save', 'users.set_active': 'user_active', 'users.delete': 'user_delete', 'log.list': 'pg_log',
         'types.list': 'pg_types', 'types.save': 'pg_types', 'types.delete': 'pg_types', 'types.reorder': 'pg_types',
         'employees.delete': 'hr_place', 'employees.save': 'hr_place', 'data.import_preview': ['excel_import', 'hr_xl_import', 'fin_xl_import'], 'data.import_commit': ['excel_import', 'hr_xl_import', 'fin_xl_import'],
-        'hr.org': HR_PAGES, 'hr.profile': HR_PAGES, 'hr.dept_save': 'hr_structure', 'hr.dept_delete': 'hr_structure', 'hr.place': 'hr_place', 'hr.rates_save': 'hr_settings',
+        'hr.org': HR_PAGES, 'hr.link_alerts': 'hr_link_alerts', 'hr.profile': HR_PAGES, 'hr.dept_save': 'hr_structure', 'hr.dept_delete': 'hr_structure', 'hr.place': 'hr_place', 'hr.rates_save': 'hr_settings',
         'hr.hire': 'hr_hire', 'hr.position_save': 'hr_position', 'hr.position_delete': 'hr_position', 'hr.reasons_save': 'hr_leave',
         'hr.leave_start': 'hr_leave', 'hr.leave_cancel': 'hr_leave', 'hr.offboard_check': 'hr_leave', 'hr.certify': 'hr_leave',
         'hr.user_options': ['hr_place', 'hr_hire', 'user_save'], 'hr.link_user': 'hr_place', 'hr.contract_save': 'hr_docs', 'hr.contract_delete': 'hr_docs', 'hr.doc_upload': 'hr_docs', 'hr.doc_delete': 'hr_docs',

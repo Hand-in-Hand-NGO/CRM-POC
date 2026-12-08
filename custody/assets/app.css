@@ -751,3 +751,8 @@ a.item-chip.item-link:hover { text-decoration: none; border-color: currentColor;
 
 /* كارت بلا رقم إجمالي (الصيانة): العنوان مكان الرقم */
 .kpi-split.no-total .lbl { grid-row: 1 / span 2; font-size: 14px; font-weight: 700; color: var(--vs-text); }
+
+/* تنبيه الحسابات غير المربوطة في «الهيكل التنظيمي» */
+.hr-link-alert { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.hr-link-alert ul { margin: 6px 0 0; padding-right: 20px; }
+#retLines tr.ret-off td:not(.ico) { opacity: .45; }

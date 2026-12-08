@@ -58,7 +58,7 @@ const PERMS = [
     'pr_add' => ['section' => 'finance', 'kind' => 'action', 'label' => 'تقديم طلب شراء'],
     'ec_add' => ['section' => 'finance', 'kind' => 'action', 'label' => 'تقديم استرداد مصروفات'],
     'pr_attach' => ['section' => 'finance', 'kind' => 'action', 'label' => 'إرفاق فواتير وملفات بطلبه'],
-    'pr_cancel' => ['section' => 'finance', 'kind' => 'action', 'label' => 'إلغاء طلبه قبل موافقة المدير'],
+    'pr_cancel' => ['section' => 'finance', 'kind' => 'action', 'label' => 'إلغاء طلبه قبل موافقة المدير (ومن ليس له مدير: قبل قرار اللجنة)'],
     'pr_print' => ['section' => 'finance', 'kind' => 'action', 'label' => 'طباعة الطلب للتوقيع'],
     'exec_maint' => ['section' => 'finance', 'kind' => 'action', 'label' => 'التنفيذ: تبويب الصيانة (طلبات الصيانة المسندة إليه)'],
     'maint_all' => ['section' => 'finance', 'kind' => 'action', 'label' => 'التنفيذ: كل طلبات الصيانة المعتمدة (فريق الـ IT)'],
@@ -92,6 +92,7 @@ const PERMS = [
     'hr_xl_update' => ['section' => 'hr', 'kind' => 'action', 'label' => 'تحديث البيانات الموجودة بالجملة من Excel'],
     'hr_salary' => ['section' => 'hr', 'kind' => 'action', 'label' => 'المرتبات والتأمينات'],
     'hr_settings' => ['section' => 'hr', 'kind' => 'action', 'label' => 'نسب التأمينات'],
+    'hr_link_alerts' => ['section' => 'hr', 'kind' => 'action', 'label' => 'تنبيه الحسابات غير المربوطة (المديرون والموظفون الذين تتوقف طلباتهم)'],
     // ---- المستخدمين
     'pg_users' => ['section' => 'users', 'kind' => 'page', 'label' => 'المستخدمين'],
     'pg_titles' => ['section' => 'users', 'kind' => 'page', 'label' => 'الوظائف والصلاحيات'],
@@ -203,7 +204,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 40;
+const SCHEMA_VERSION = 41;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -726,6 +727,18 @@ function install_schema(PDO $pdo, $driver)
                     if ($add || $has('pg_purchases') || $has('pg_maint')) {
                         $p = array_values(array_unique(array_merge(array_diff($p, ['pg_purchases', 'pg_maint']), $add)));
                         $pdo->prepare("UPDATE $tb SET perms = ? WHERE id = ?")->execute([json_encode($p), $r['id']]);
+                    }
+                }
+            }
+        }
+        if ($v < 41) {
+            // الإصدار 41: تنبيه الحسابات غير المربوطة في «الهيكل التنظيمي» لمن معه «مشاهدة كل الموظفين»
+            foreach (['users', 'job_titles'] as $tb) {
+                foreach ($pdo->query("SELECT id, perms FROM $tb")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                    $p = json_decode((string)$r['perms'], true) ?: [];
+                    if (in_array('hr_all', $p, true) && in_array('pg_hrorg', $p, true) && !in_array('hr_link_alerts', $p, true)) {
+                        $p[] = 'hr_link_alerts';
+                        $pdo->prepare("UPDATE $tb SET perms = ? WHERE id = ?")->execute([json_encode(array_values($p)), $r['id']]);
                     }
                 }
             }

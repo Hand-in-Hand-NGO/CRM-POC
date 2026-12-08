@@ -87,6 +87,7 @@ function fin_lists_save()
 
 // صفحات «الطلبات» الأربع (أي واحدة منهم بتسمح بقراءة الطلبات اللي في نطاق الصفحة)
 const FIN_PAGES = ['pg_req_mine', 'pg_req_team', 'pg_req_committee', 'pg_req_exec'];
+const REQ_NO_EMP_MSG = 'حسابك غير مرتبط ببيانات موظف نشط، لذلك لا يمكن تقديم طلبات حتى يربطه الـ HR من صفحة المستخدمين';
 const REQ_VIEWS = ['mine' => 'pg_req_mine', 'team' => 'pg_req_team', 'committee' => 'pg_req_committee', 'exec' => 'pg_req_exec'];
 // صفحة القائمة المطلوبة (view) وصلاحيتها
 function req_view()
@@ -190,6 +191,40 @@ function pr_managers_of($employeeId)
     return $employeeId ? (hr_manager_sets()[(int)$employeeId] ?? []) : [];
 }
 
+// الموظفين (المديرين) اللي ليهم حساب مستخدم مفعّل يقدر يوافق كمدير: «موافقة / رفض كمدير مباشر» + صفحة «طلبات الفريق»
+function req_approver_emps()
+{
+    static $set = null;
+    if ($set === null) {
+        $set = [];
+        foreach (q_all('SELECT employee_id, perms FROM users WHERE active = 1 AND employee_id IS NOT NULL') as $u) {
+            $p = user_perms($u);
+            if (in_array('fin_approve', $p, true) && in_array('pg_req_team', $p, true)) {
+                $set[(int)$u['employee_id']] = true;
+            }
+        }
+    }
+    return $set;
+}
+
+// الطلب متوقف عند المدير: مديره في الشجرة مالوش حساب مستخدم مربوط ومفعّل بصلاحية الموافقة (الطلب مابيطلعش لمدير أعلى)
+function req_manager_blocked($employeeId)
+{
+    $set = req_approver_emps();
+    foreach (pr_managers_of($employeeId) as $id) {
+        if (isset($set[$id])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// إلغاء صاحب الطلب: قبل موافقة المدير، ولو الطلب راح للجنة على طول (مالوش مدير) قبل قرار اللجنة
+function req_can_cancel(array $r)
+{
+    return $r['status'] === 'manager' || ($r['status'] === 'committee' && empty($r['manager_at']));
+}
+
 function pr_is_manager_of(array $r)
 {
     $me = (int)(current_user()['employee_id'] ?? 0);
@@ -267,7 +302,8 @@ function pr_rows($where = '1=1', array $params = [])
         $r['can_decide'] = $r['status'] === 'committee' && $decide;
         // التنفيذ: المنفّذ اللي اتسند له (والطلبات القديمة اللي مالهاش منفّذ: أي منفّذ)، ومدير النظام
         $r['can_execute'] = $r['status'] === 'exec' && $execPage && can('exec_' . $r['kind']) && ((((int)$r['assigned_to'] === $me && can('fin_execute')) || (!$r['assigned_to'] && $executor)) || $super);
-        $r['can_cancel'] = $mine && $minePage && $r['status'] === 'manager' && can('pr_cancel');
+        $r['can_cancel'] = $mine && $minePage && req_can_cancel($r) && can('pr_cancel');
+        $r['approval_blocked'] = $r['status'] === 'manager' && req_manager_blocked($r['employee_id']);
         // المرفقات (الفواتير غير إلزامية): المنفّذ المسند إليه (ومن له «التصرف في أي طلب») يرفع فواتير الشراء أثناء التنفيذ
         // ويحذف ما رفعه قبل «تم التنفيذ». وصاحب الطلب يضيف طالما الطلب مفتوح، ويحذف ما رفعه قبل أي موافقة
         $owner = $mine && $minePage && in_array($r['status'], PR_FILE_OPEN, true) && can('pr_attach');
@@ -498,6 +534,11 @@ function pr_save()
     $u = current_user();
     $kind = in_str('kind', 16) === 'expense' ? 'expense' : 'purchase';
     need($kind === 'expense' ? 'ec_add' : 'pr_add');
+    $empId = $u['employee_id'] ? (int)$u['employee_id'] : null;
+    // الحساب لازم يكون مربوط بموظف نشط (علشان يتعرف مديره من الهيكل)، وإلا الطلب مابيتقدمش
+    if (!$empId || !q_val('SELECT active FROM employees WHERE id = ?', [$empId])) {
+        fail(REQ_NO_EMP_MSG);
+    }
     $purpose = in_str('purpose', 2000);
     if (mb_strlen($purpose) < 3) {
         fail($kind === 'expense' ? 'اكتب سبب المصروفات' : 'اكتب سبب الطلب أو الغرض منه');
@@ -510,8 +551,7 @@ function pr_save()
             fail('طلب الصيانة غير موجود');
         }
     }
-    $empId = $u['employee_id'] ? (int)$u['employee_id'] : null;
-    // لو مالوش مدير مباشر (أعلى الهيكل أو حساب مش مربوط بموظف) الطلب بيروح للجنة على طول
+    // لو مالوش مدير مباشر (أعلى الهيكل) الطلب بيروح للجنة على طول
     $status = pr_managers_of($empId) ? 'manager' : pr_after_manager();
     db()->beginTransaction();
     $id = insert('purchase_requests', ['req_no' => '', 'kind' => $kind, 'category' => in_str('category', 100) ?: null, 'employee_id' => $empId, 'user_id' => $u['id'], 'maint_id' => $maintId, 'purpose' => $purpose,
@@ -644,7 +684,7 @@ function pr_action()
         $msg = 'تنفيذ ' . $r['kind_label'];
     } elseif ($op === 'cancel') {
         if (!$r['can_cancel']) {
-            fail($r['status'] === 'manager' ? 'لا يمكنك إلغاء هذا الطلب: الإلغاء لصاحب الطلب ممن لديه صلاحية «إلغاء طلبه قبل موافقة المدير»' : 'لا يمكن إلغاء الطلب بعد موافقة المدير');
+            fail(req_can_cancel($r) ? 'لا يمكنك إلغاء هذا الطلب: الإلغاء لصاحب الطلب ممن لديه صلاحية «إلغاء طلبه قبل موافقة المدير»' : 'لا يمكن إلغاء الطلب بعد موافقة المدير أو قرار اللجنة');
         }
         $row += ['status' => 'cancelled'];
         $msg = 'إلغاء ' . $r['kind_label'];
@@ -669,3 +709,43 @@ function pr_by_maint(array $maintIds)
     }
     return $out;
 }
+
+// تنبيه الـ HR («الهيكل التنظيمي»): كل اللي بيوقّف الطلبات
+//   managers: مدير في الشجرة مالوش حساب مستخدم مربوط ومفعّل (no_account)، أو حسابه من غير صلاحية الموافقة وصفحة «طلبات الفريق» (no_perm)
+//   accounts: حسابات مفعّلة بصلاحية تقديم طلبات ومش مربوطة بموظف (مايقدروش يقدّموا طلبات)
+//   stuck: عدد الطلبات المفتوحة المتوقفة عند مدير من دول
+function hr_link_alerts()
+{
+    need('pg_hrorg');
+    need('hr_link_alerts');
+    $users = q_all('SELECT id, name, username, employee_id, perms FROM users WHERE active = 1');
+    $byEmp = [];
+    foreach ($users as $u) {
+        if ($u['employee_id']) {
+            $byEmp[(int)$u['employee_id']] = $u;
+        }
+    }
+    $managers = [];
+    foreach (q_all('SELECT e.id, e.name, e.code, d.name AS dept FROM employees e LEFT JOIN departments d ON d.id = e.dept_id WHERE e.active = 1 AND e.is_manager = 1 AND e.dept_id IS NOT NULL ORDER BY e.name') as $e) {
+        $u = $byEmp[(int)$e['id']] ?? null;
+        $p = $u ? user_perms($u) : [];
+        $issue = !$u ? 'no_account' : (!in_array('fin_approve', $p, true) || !in_array('pg_req_team', $p, true) ? 'no_perm' : null);
+        if ($issue) {
+            $managers[] = ['id' => (int)$e['id'], 'name' => $e['name'], 'code' => $e['code'], 'dept' => $e['dept'], 'issue' => $issue, 'username' => $u['username'] ?? null];
+        }
+    }
+    $accounts = [];
+    foreach ($users as $u) {
+        if (!$u['employee_id'] && array_intersect(['pr_add', 'ec_add', 'maint_request', 'pg_req_mine'], user_perms($u))) {
+            $accounts[] = ['id' => (int)$u['id'], 'name' => $u['name'], 'username' => $u['username']];
+        }
+    }
+    $stuck = 0;
+    foreach (q_all("SELECT employee_id FROM purchase_requests WHERE status = 'manager' UNION ALL SELECT employee_id FROM maintenance_requests WHERE status = 'manager'") as $r) {
+        if (req_manager_blocked($r['employee_id'])) {
+            $stuck++;
+        }
+    }
+    return ['managers' => $managers, 'accounts' => $accounts, 'stuck' => $stuck];
+}
+

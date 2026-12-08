@@ -46,7 +46,8 @@ function maint_rows($where, array $params)
         $r['can_approve'] = $r['status'] === 'manager' && $team && (($mgr && pr_is_manager_of($r)) || $super);
         $r['can_decide'] = $r['status'] === 'committee' && $decide;
         $r['can_execute'] = in_array($r['status'], ['new', 'in_progress'], true) && $exec && (((int)$r['assigned_to'] === $me && can('fin_execute')) || $handle || $super);
-        $r['can_cancel'] = $r['status'] === 'manager' && $minePage && (int)$r['requested_by'] === $me && can('pr_cancel');
+        $r['can_cancel'] = req_can_cancel($r) && $minePage && (int)$r['requested_by'] === $me && can('pr_cancel');
+        $r['approval_blocked'] = $r['status'] === 'manager' && req_manager_blocked($r['employee_id']);
         $r['days'] = maint_days($r['created_at'], $open || !$r['closed_at'] ? now() : $r['closed_at']);
         $r['is_open'] = $open;
         // المعاد المتوقع لانتهاء الصيانة، ومتأخر لو عدّاه والطلب لسه مفتوح
@@ -365,7 +366,7 @@ function maint_review()
         $msg = 'رفض طلب صيانة';
     } elseif ($op === 'cancel') {
         if (!$m['can_cancel']) {
-            fail($m['status'] === 'manager' ? 'لا يمكنك إلغاء هذا الطلب: الإلغاء لصاحب الطلب ممن لديه صلاحية «إلغاء طلبه قبل موافقة المدير»' : 'لا يمكن إلغاء الطلب بعد موافقة المدير');
+            fail(req_can_cancel($m) ? 'لا يمكنك إلغاء هذا الطلب: الإلغاء لصاحب الطلب ممن لديه صلاحية «إلغاء طلبه قبل موافقة المدير»' : 'لا يمكن إلغاء الطلب بعد موافقة المدير أو قرار اللجنة');
         }
         $row += ['status' => 'cancelled', 'closed_at' => now()] + ($note !== '' ? ['response' => $note] : []);
         $msg = 'إلغاء طلب صيانة';
