@@ -1750,6 +1750,17 @@
         .ms-sheet .ms-ratio input.ms-pct{width:50px;text-align:center}
         .ms-stub{position:relative;height:70px;margin-bottom:10px}
         .ms-stub svg{position:absolute}
+        .ms-rings-box{margin-bottom:12px}
+        .ms-ring-tools{display:flex;align-items:center;gap:10px;margin-top:-6px}
+        .ms-ring-hint{font-size:11px;color:#888}
+        .ms-ring-empty{color:#999;font-style:italic;padding:8px !important}
+        .ms-ring-hit{pointer-events:stroke}
+        .ms-ring-hit.ms-ring-v{cursor:ns-resize}
+        .ms-ring-hit.ms-ring-h{cursor:ew-resize}
+        #measureModal.ms-readonly .ms-ring-hit{cursor:default}
+        body.ms-dragging{user-select:none}
+        body.ms-dragging-v, body.ms-dragging-v *{cursor:ns-resize !important}
+        body.ms-dragging-h, body.ms-dragging-h *{cursor:ew-resize !important}
         .ms-empty-tpl{padding:40px;text-align:center;color:#8a6d3b;background:#fcf8e3;border-radius:4px;font-size:14px}
         #measureModal.ms-readonly input::placeholder{color:transparent}
         .ms-parts{direction:rtl;text-align:right;max-width:930px;margin:14px auto 0;border:2px solid #333;padding:4px 18px 10px;background:#fff}
@@ -3426,6 +3437,22 @@
                     '<div><input type="number" min="0" data-k="ratioSmallerPct" class="ms-pct">% Smaller than <input type="text" data-k="ratioSmallerThan"></div></div></div>';
             }
             function f2(x) { return Math.round(x * 2) / 2; }
+            // circumferences: the rings are drawn into <g class="ms-rings"> and listed in the table below
+            var RINGS_G = '<g class="ms-rings"></g>';
+            function RTBL() {
+                return '<div class="ms-rings-box"><table class="ms-circ ms-rtbl"></table>' +
+                    '<div class="ms-edit-only ms-ring-tools" dir="rtl"><button type="button" class="btn btn-primary btn-xs ms-ring-add"><i class="fa fa-plus"></i> إضافة قطر</button>' +
+                    '<span class="ms-ring-hint"><i class="fa fa-arrows-v"></i> اسحب القطر على المجسم بالماوس لتحديد مكانه</span></div></div>';
+            }
+            // demo rings spread along the limb, getting thinner towards the end
+            function FR(f, n, top, step, two) {
+                var out = [];
+                for (var i = 0; i < n; i++) {
+                    var t = n === 1 ? 0.5 : 0.05 + i / (n - 1) * 0.9, u = f2(top - i * step + f(0, 0.6));
+                    out.push(two ? { t: Math.round(t * 1000) / 1000, c: f2(u - 1.5), u: u } : { t: Math.round(t * 1000) / 1000, c: u });
+                }
+                return out;
+            }
 
             // ---- the sheets ----
             var MS_TEMPLATES = {
@@ -3434,28 +3461,21 @@
                     name: 'فوق الركبة — Transfemoral', title: 'Transfemoral Prosthetic Measurements', foot: true,
                     notes: ['**Residual limb should be a minimum of 10 cm'],
                     render: function () {
-                        var ell = '', rows = '';
-                        for (var i = 0; i < 8; i++) {
-                            var y = 124 + i * 11, l = 34 + (y - 122) / 78 * 22, r = 116 - (y - 122) / 78 * 12;
-                            ell += ELL(i, (l + r) / 2, y, (r - l) / 2) + '<text x="' + (l - 9) + '" y="' + (y + 4) + '" font-size="9" font-weight="bold" fill="#d9534f" text-anchor="middle">' + (i + 1) + '</text>';
-                            rows += '<tr><td class="ms-num">' + (i + 1) + '</td><td><input type="number" step="0.5" min="0" data-k="cc' + i + '" data-ell="' + i + '"></td><td><input type="number" step="0.5" min="0" data-k="uc' + i + '" data-ell="' + i + '"></td></tr>';
-                        }
                         var svg = svgAt(0, 0, 250, 404,
                             '<path d="M48,8 L192,8 C198,40 206,62 204,84 L124,120 L116,120 L36,84 C34,62 42,40 48,8 Z" ' + SKIN + '/>' +
                             '<path d="M204,84 C208,150 196,200 192,232 C196,276 192,322 184,370 L210,386 C216,392 212,398 204,398 L152,398 C148,388 152,378 158,370 C152,322 148,276 148,232 C144,196 130,150 124,120 Z" ' + SKIN + '/>' +
                             '<path d="M150,232 Q170,240 190,232" fill="none" stroke="#999" stroke-dasharray="3 2"/>' +
                             '<path d="M36,84 C32,130 38,172 52,196 C64,216 96,216 106,196 C114,170 118,146 116,120 Z" ' + RES + '/>' +
                             '<line x1="130" y1="401" x2="246" y2="401" stroke="#333" stroke-width="2"/>' + GUIDE(124, 120, 240, 120) + GUIDE(192, 232, 240, 232) +
-                            ARR(230, 123, 230, 229) + ARR(230, 235, 230, 397) + ell);
+                            ARR(230, 123, 230, 229) + ARR(230, 235, 230, 397) + RINGS_G);
                         return '<div class="ms-body">' + DG(372, 404, svg + BOX('Unaffected Thigh Length', 'thigh', 255, 150) + BOX('Unaffected Leg Length', 'leg', 255, 292)) +
-                            '<div class="ms-right"><table class="ms-circ"><thead><tr><th>#</th><th>Compressed Circ. <span class="ms-unit">(cm)</span></th><th>Uncompressed Circ. <span class="ms-unit">(cm)</span></th></tr></thead><tbody>' + rows + '</tbody></table>' +
+                            '<div class="ms-right">' + RTBL() +
                             lens4() + notesB() + '</div></div><div class="ms-bottom">' + footB() + tissueB() + '</div>';
                     },
+                    rings: { dir: 'v', a: 122, b: 206, L: [[120, 34], [160, 37], [196, 52], [208, 66]], R: [[120, 116], [160, 113], [196, 106], [208, 94]], cols: ['Compressed Circ.', 'Uncompressed Circ.'] },
                     warn: function (v) { return ['medial', 'lateral', 'posterior', 'anterior'].filter(function (k) { return v[k] !== '' && v[k] != null && +v[k] < 10; }); },
                     fake: function (f) {
-                        var o = { thigh: f(40, 48), leg: f(44, 52), medial: f(9, 24), lateral: f(18, 32), posterior: f(14, 28), anterior: f(16, 30), tissue: String(Math.floor(f(0, 5.4))), footLen: f(24, 27.5), footWidth: 'D' }, top = f(44, 56);
-                        for (var i = 0; i < 6; i++) { var u = f2(top - i * 2.4); o['uc' + i] = u; o['cc' + i] = f2(u - 1.5); }
-                        return o;
+                        return { thigh: f(40, 48), leg: f(44, 52), medial: f(9, 24), lateral: f(18, 32), posterior: f(14, 28), anterior: f(16, 30), tissue: String(Math.floor(f(0, 5.4))), footLen: f(24, 27.5), footWidth: 'D', rings: FR(f, 3 + Math.floor(f(0, 3)), f(44, 56), 3.5, true) };
                     }
                 },
                 // تحت الركبة
@@ -3472,15 +3492,14 @@
                             '<line x1="4" y1="401" x2="246" y2="401" stroke="#333" stroke-width="2"/>' +
                             GUIDE(14, 232, 48, 232) + GUIDE(14, 312, 70, 312) + GUIDE(192, 232, 240, 232) +
                             ARR(20, 235, 20, 309) + ARR(20, 315, 20, 397, true) + ARR(230, 235, 230, 397) +
-                            ELL('top', 70, 242, 22) + ELL('dist', 70, 298, 17) +
-                            '<text x="44" y="360" font-size="10" fill="#d9534f">min 12</text>');
+                            '<text x="44" y="360" font-size="10" fill="#d9534f">min 12</text>' + RINGS_G);
                         return '<div class="ms-body">' + DG(500, 404, svg +
-                            BOX('Circ. below knee', 'circTop', 0, 150, { ell: 'top' }) + BOX('Stump Length', 'stump', 0, 215) +
-                            BOX('Distal Circ.', 'circDist', 0, 280, { ell: 'dist' }) + BOX('Stump → Floor', 'floor', 0, 345, { calc: true }) +
+                            BOX('Stump Length', 'stump', 0, 245) + BOX('Stump → Floor', 'floor', 0, 335, { calc: true }) +
                             BOX('Unaffected Leg Length', 'leg', 380, 292)) +
-                            '<div class="ms-right">' + field('Circumference of Lower Socket', 'socketCirc') + notesB() + '</div></div>' +
+                            '<div class="ms-right">' + RTBL() + field('Circumference of Lower Socket', 'socketCirc') + notesB() + '</div></div>' +
                             '<div class="ms-bottom">' + footB() + '</div>';
                     },
+                    rings: { dir: 'v', a: 236, b: 310, L: [[232, 48], [270, 46], [300, 52], [312, 62]], R: [[232, 92], [270, 91.5], [300, 88], [312, 78]], cols: ['Circ.'] },
                     calc: function (v) { return { floor: v.leg !== '' && v.stump !== '' && v.leg != null && v.stump != null ? f2(+v.leg - +v.stump) : '' }; },
                     warn: function (v) {
                         var w = [];
@@ -3488,7 +3507,7 @@
                         if (v.floor !== '' && v.floor != null && +v.floor < 12) w.push('floor');
                         return w;
                     },
-                    fake: function (f) { var leg = f(44, 50), st = f(9, 16); return { leg: leg, stump: st, floor: f2(leg - st), circTop: f(32, 38), circDist: f(28, 36), socketCirc: f(26, 32), footLen: f(23, 27), footWidth: 'D' }; }
+                    fake: function (f) { var leg = f(44, 50), st = f(9, 16); return { leg: leg, stump: st, floor: f2(leg - st), rings: FR(f, 2 + Math.floor(f(0, 2)), f(34, 38), 2, false), socketCirc: f(26, 32), footLen: f(23, 27), footWidth: 'D' }; }
                 },
                 // مشط القدم (بتر جزئي بالقدم) — مبني على رسمة القدم في الورقة
                 pf: {
@@ -3501,16 +3520,16 @@
                             '<line x1="152" y1="336" x2="152" y2="398" stroke="#d9534f" stroke-width="2.5"/>' +
                             '<line x1="10" y1="398" x2="226" y2="398" stroke="#333" stroke-width="2"/>' +
                             GUIDE(14, 40, 70, 40) + ARR(20, 43, 20, 395) + ARR(46, 406, 150, 406) +
-                            ELL('calf', 100, 52, 31, 5) + ELL('ankle', 95, 262, 30, 5) + ELL('foot', 98, 362, 56, 9));
+                            RINGS_G);
                         return '<div class="ms-body">' + DG(510, 430, svg +
-                            BOX('Calf Circ.', 'calf', 0, 28, { ell: 'calf' }) + BOX('Height (floor → top)', 'height', 0, 160) + BOX('Ankle Circ.', 'ankle', 0, 245, { ell: 'ankle' }) +
-                            BOX('Foot Circ.', 'footCirc', 385, 300, { ell: 'foot' }) + BOX('Residual Foot Length', 'resFoot', 385, 370)) +
+                            BOX('Height (floor → top)', 'height', 0, 180) + BOX('Residual Foot Length', 'resFoot', 385, 370)) +
                             '<div class="ms-right"><div class="ms-row"><b>Level:</b>' + ['Toes', 'Transmetatarsal', 'Lisfranc', 'Chopart', 'Syme'].map(function (n) {
                                 return '<label><input type="radio" name="msPfLevel" value="' + n + '" data-k="pfLevel"> ' + n + '</label>';
-                            }).join('') + '</div>' + notesB() + '</div></div>' +
+                            }).join('') + '</div>' + RTBL() + notesB() + '</div></div>' +
                             '<div class="ms-bottom">' + footB('Unaffected Foot Size:') + '</div>';
                     },
-                    fake: function (f) { return { calf: f(20, 26), height: f(22, 30), ankle: f(19, 24), footCirc: f(28, 34), resFoot: f(10, 17), pfLevel: 'Transmetatarsal', footLen: f(23, 27), footWidth: 'D' }; }
+                    rings: { dir: 'v', a: 44, b: 388, L: [[40, 70], [120, 65], [200, 64], [280, 66], [330, 49], [362, 44], [394, 44]], R: [[40, 130], [120, 132], [200, 128], [280, 124], [300, 140], [340, 152], [394, 152]], cols: ['Circ.'] },
+                    fake: function (f) { return { rings: [{ t: 0.03, c: f(20, 26) }, { t: 0.63, c: f(19, 24) }, { t: 0.92, c: f(28, 34) }], height: f(22, 30), resFoot: f(10, 17), pfLevel: 'Transmetatarsal', footLen: f(23, 27), footWidth: 'D' }; }
                 },
                 // تحت الكوع — Kwawu
                 be: {
@@ -3520,7 +3539,7 @@
                         var aff = svgAt(0, 0, 200, 400,
                             '<path d="M58,40 C58,20 80,12 100,12 C122,12 136,22 136,44 C134,100 128,150 122,190 L68,190 C64,150 60,100 58,40 Z" ' + SKIN + '/>' +
                             '<path d="M68,190 L122,190 C122,225 118,252 108,266 C100,276 90,276 82,266 C72,252 68,225 68,190 Z" ' + RES + '/>' +
-                            GUIDE(122, 190, 160, 190) + GUIDE(100, 274, 160, 274) + ARR(152, 193, 152, 271) + ELL('bicep', 97, 110, 36, 6) + ELL('forearm', 95, 228, 26, 5));
+                            GUIDE(122, 190, 160, 190) + GUIDE(100, 274, 160, 274) + ARR(152, 193, 152, 271) + RINGS_G);
                         var un = svgAt(0, 0, 200, 400,
                             '<path d="M58,40 C58,20 80,12 100,12 C122,12 136,22 136,44 C134,100 128,150 122,190 L68,190 C64,150 60,100 58,40 Z" ' + SKIN + '/>' +
                             '<path d="M68,190 L122,190 C122,240 116,290 112,330 L80,330 C76,290 70,240 68,190 Z" ' + SKIN + '/>' +
@@ -3528,22 +3547,22 @@
                             GUIDE(122, 190, 160, 190) + GUIDE(112, 330, 160, 330) + GUIDE(114, 384, 160, 384) +
                             ARR(152, 193, 152, 327) + ARR(172, 333, 172, 381) + ARR(77, 352, 117, 352));
                         return complexionB() + ratioB() +
-                            '<div class="ms-body ms-two"><div>' + SEC('From <u>AFFECTED</u> Arm') + DG(330, 400, aff + BOX('Bicep Circumference', 'bicep', 205, 88, { ell: 'bicep' }) +
-                                BOX('Forearm Circumference', 'forearm', 205, 180, { ell: 'forearm' }) + BOX('Affected Arm Length', 'affLen', 205, 250)) + '</div>' +
+                            '<div class="ms-body ms-two"><div>' + SEC('From <u>AFFECTED</u> Arm') + DG(330, 400, aff + BOX('Affected Arm Length', 'affLen', 205, 210)) + RTBL() + '</div>' +
                             '<div>' + SEC('From <u>UNAFFECTED</u> Arm') + DG(330, 400, un + BOX('Arm Length', 'armLen', 205, 230) + BOX('Hand Length', 'handLen', 205, 290) + BOX('Hand Width', 'handWidth', 205, 345)) + '</div></div>' +
                             notesB('Other Comments:');
                     },
-                    fake: function (f) { return { complexion: '3', ratioSimilar: '', ratioLargerPct: '', bicep: f(20, 28), forearm: f(18, 25), affLen: f(8, 22), armLen: f(23, 28), handLen: f(16, 19.5), handWidth: f(7.5, 9.5) }; }
+                    rings: { dir: 'v', a: 24, b: 266, L: [[18, 70], [30, 60], [40, 58], [100, 60], [150, 64], [190, 68], [225, 70], [252, 76], [270, 88]], R: [[18, 128], [30, 134], [44, 136], [100, 134], [150, 128], [190, 122], [225, 121], [252, 116], [270, 102]], cols: ['Circ.'] },
+                    fake: function (f) { return { complexion: '3', rings: [{ t: 0.36, c: f(20, 28) }, { t: 0.84, c: f(18, 25) }], affLen: f(8, 22), armLen: f(23, 28), handLen: f(16, 19.5), handWidth: f(7.5, 9.5) }; }
                 },
                 // الكف / أصابع اليد — HandPO
                 hand: {
                     name: 'الكف / أصابع اليد — HandPO', title: 'HandPO Measurements', arm: true,
                     notes: [],
                     render: function () {
-                        function stub(i, label, k, arrow) {
+                        function stub(i, label, k, arrow, rings) {
                             var a = arrow === 'h' ? ARR(108, 12, 152, 12) + GUIDE(108, 8, 108, 30) + GUIDE(152, 8, 152, 30) : ARR(166, 26, 166, 54);
                             return '<div class="ms-stub">' + svgAt(0, 0, 180, 66,
-                                '<path d="M6,4 L34,4 L34,62 L6,62 Z" ' + SKIN + '/><path d="M34,22 L140,24 C156,24 156,56 140,56 L34,58 Z" ' + RES + '/>' + a) +
+                                '<path d="M6,4 L34,4 L34,62 L6,62 Z" ' + SKIN + '/><path d="M34,22 L140,24 C156,24 156,56 140,56 L34,58 Z" ' + RES + '/>' + a + (rings ? RINGS_G : '')) +
                                 '<div class="ms-b" style="left:186px;top:8px;width:110px">' + label + '<div class="ms-in"><input type="number" step="0.5" min="0" data-k="' + k + '"><span class="ms-unit">cm</span></div></div></div>';
                         }
                         var fingers = '<rect x="112" y="70" width="28" height="150" rx="14" ' + SKIN + '/><rect x="146" y="40" width="28" height="180" rx="14" ' + SKIN + '/>' +
@@ -3559,14 +3578,15 @@
                             '<div class="ms-row ms-fingers"><b>Fingers:</b>' + ['Thumb', 'Index', 'Middle', 'Ring', 'Little'].map(function (n) {
                                 return '<label><input type="checkbox" data-k="aff' + n + '"> ' + n + '</label>';
                             }).join('') + '</div>' +
-                            stub(0, 'Residual Length', 'resLen', 'h') + stub(1, 'Width', 'resWidth', 'v') + stub(2, 'Thickness', 'resThick', 'v') + notesB() + '</div>' +
+                            stub(0, 'Residual Length', 'resLen', 'h', true) + stub(1, 'Width', 'resWidth', 'v') + stub(2, 'Thickness', 'resThick', 'v') + RTBL() + notesB() + '</div>' +
                             '<div>' + SEC('From <u>UNAFFECTED</u> hand') + DG(500, 470, un +
                                 BOX('Middle', 'fMiddle', 190, 0, { w: 100 }) + BOX('Index', 'fIndex', 60, 52, { w: 100 }) + BOX('Ring', 'fRing', 310, 52, { w: 100 }) +
                                 BOX('Little', 'fLittle', 370, 130, { w: 100 }) + BOX('Thumb', 'fThumb', 0, 236, { w: 100 }) +
                                 BOX('Palm Width', 'palmWidth', 0, 330, { w: 100 }) + BOX('Palm Length', 'palmLen', 380, 300, { w: 100 })) +
                             '<div class="ms-lengths">' + field('Wrist Length', 'wristLen') + field('Wrist Circumference', 'wristCirc') + '</div></div></div>';
                     },
-                    fake: function (f) { return { complexion: '2', affIndex: true, resLen: f(2, 5), resWidth: f(1.5, 2.5), resThick: f(1.5, 2.5), fThumb: f(5.5, 6.5), fIndex: f(6.5, 7.5), fMiddle: f(7, 8), fRing: f(6.5, 7.5), fLittle: f(5, 6), palmWidth: f(7, 8.5), palmLen: f(9, 10.5), wristLen: f(16, 18.5), wristCirc: f(13, 16) }; }
+                    rings: { dir: 'h', a: 38, b: 150, L: [[34, 22], [140, 24], [150, 30], [155, 40]], R: [[34, 58], [140, 56], [150, 50], [155, 40]], cols: ['Circ.'] },
+                    fake: function (f) { return { complexion: '2', affIndex: true, rings: [{ t: 0.2, c: f(6, 7) }, { t: 0.75, c: f(5, 6) }], resLen: f(2, 5), resWidth: f(1.5, 2.5), resThick: f(1.5, 2.5), fThumb: f(5.5, 6.5), fIndex: f(6.5, 7.5), fMiddle: f(7, 8), fRing: f(6.5, 7.5), fLittle: f(5, 6), palmWidth: f(7, 8.5), palmLen: f(9, 10.5), wristLen: f(16, 18.5), wristCirc: f(13, 16) }; }
                 },
                 // فوق الكوع — new draft for review
                 ae: {
@@ -3575,8 +3595,7 @@
                     render: function () {
                         var aff = svgAt(0, 0, 200, 400,
                             '<path d="M58,40 C58,20 80,12 100,12 C122,12 136,22 136,44 C135,90 132,125 124,145 C116,162 80,162 72,145 C64,125 59,90 58,40 Z" ' + RES + '/>' +
-                            GUIDE(100, 12, 160, 12) + GUIDE(100, 158, 160, 158) + ARR(152, 15, 152, 155) +
-                            ELL('ax', 97, 52, 38, 6) + ELL('mid', 97, 96, 36, 6) + ELL('dist', 98, 136, 28, 5));
+                            GUIDE(100, 12, 160, 12) + GUIDE(100, 158, 160, 158) + ARR(152, 15, 152, 155) + RINGS_G);
                         var un = svgAt(0, 0, 200, 400,
                             '<path d="M58,40 C58,20 80,12 100,12 C122,12 136,22 136,44 C134,100 128,150 122,190 L68,190 C64,150 60,100 58,40 Z" ' + SKIN + '/>' +
                             '<path d="M68,190 L122,190 C122,240 116,290 112,330 L80,330 C76,290 70,240 68,190 Z" ' + SKIN + '/>' +
@@ -3585,13 +3604,13 @@
                             ARR(152, 15, 152, 187) + ARR(152, 193, 152, 327) + ARR(172, 333, 172, 381) + ELL('ub', 97, 110, 36, 6));
                         return complexionB() + ratioB() +
                             '<div class="ms-body ms-two"><div>' + SEC('From <u>AFFECTED</u> Arm') + DG(330, 400, aff +
-                                BOX('Axilla Circ.', 'circAx', 205, 30, { ell: 'ax' }) + BOX('Mid Circ.', 'circMid', 205, 80, { ell: 'mid' }) +
-                                BOX('Distal Circ.', 'circDist', 205, 130, { ell: 'dist' }) + BOX('Residual Length (acromion → end)', 'resLen', 205, 190, { w: 125 })) + '</div>' +
+                                BOX('Residual Length (acromion → end)', 'resLen', 205, 62, { w: 125 })) + RTBL() + '</div>' +
                             '<div>' + SEC('From <u>UNAFFECTED</u> Arm') + DG(330, 400, un + BOX('Bicep Circ.', 'bicepUn', 205, 62, { ell: 'ub' }) +
                                 BOX('Upper Arm Length', 'upperLen', 205, 125) + BOX('Forearm Length', 'foreLen', 205, 240) + BOX('Hand Length', 'handLen', 205, 330)) + '</div></div>' +
                             notesB('Other Comments:');
                     },
-                    fake: function (f) { return { complexion: '3', circAx: f(28, 34), circMid: f(25, 31), circDist: f(22, 27), resLen: f(12, 22), bicepUn: f(26, 32), upperLen: f(28, 33), foreLen: f(24, 28), handLen: f(17, 19.5) }; }
+                    rings: { dir: 'v', a: 24, b: 152, L: [[18, 70], [30, 60], [40, 58], [90, 60], [125, 64], [145, 72], [158, 88]], R: [[18, 128], [30, 134], [44, 136], [90, 134], [125, 131], [145, 124], [158, 108]], cols: ['Circ.'] },
+                    fake: function (f) { return { complexion: '3', rings: FR(f, 3, f(30, 34), 3, false), resLen: f(12, 22), bicepUn: f(26, 32), upperLen: f(28, 33), foreLen: f(24, 28), handLen: f(17, 19.5) }; }
                 }
             };
             var LEVEL_TPL = { 'فوق الركبة': 'tf', 'تحت الركبة': 'tt', 'مشط القدم': 'pf', 'تحت الكوع': 'be', 'الكف': 'hand', 'أصابع يد': 'hand', 'فوق الكوع': 'ae' };
@@ -3610,13 +3629,60 @@
                     '<tr><th>Region:</th><td>' + v(h.region) + '</td><th>Level:</th><td>' + v(h.level) + '</td><th>Taken By:</th><td>' + v(h.takenBy, '<span dir="rtl">يُملأ باسم المهندس</span>') + '</td></tr>';
             }
 
-            var msState = null; // { tpl, head, values, parts }
+            var msState = null; // { tpl, head, values, parts, rings }
+            var msHl = null, msDrag = null;
+            function interp(P, v) {
+                if (v <= P[0][0]) return P[0][1];
+                for (var i = 1; i < P.length; i++) if (v <= P[i][0]) { var a = P[i - 1], b = P[i]; return a[1] + (b[1] - a[1]) * (v - a[0]) / (b[0] - a[0]); }
+                return P[P.length - 1][1];
+            }
+            function ringGeom(R, t) {
+                var p = R.a + t * (R.b - R.a), e1 = interp(R.L, p), e2 = interp(R.R, p), h = (e2 - e1) / 2;
+                return R.dir === 'h' ? { cx: p, cy: (e1 + e2) / 2, rx: Math.max(2.5, h * 0.16), ry: h, tx: p, ty: e1 - 4 }
+                    : { cx: (e1 + e2) / 2, cy: p, rx: h, ry: Math.max(3, h * 0.13), tx: e1 - 8, ty: p + 3.5 };
+            }
+            function drawRings() {
+                var t = MS_TEMPLATES[msState.tpl], g = $('#msBody .ms-rings')[0];
+                if (!t || !t.rings || !g) return;
+                g.innerHTML = msState.rings.map(function (r, i) {
+                    var q = ringGeom(t.rings, r.t), at = ' cx="' + q.cx + '" cy="' + q.cy + '" rx="' + q.rx + '" ry="' + q.ry + '"';
+                    return '<ellipse class="ms-ell' + (msHl === String(i) ? ' ms-hl' : '') + '" data-ell="' + i + '"' + at + ' fill="none" stroke="#d9534f" stroke-width="1.8"/>' +
+                        '<text x="' + q.tx + '" y="' + q.ty + '" font-size="10" font-weight="bold" fill="#d9534f" text-anchor="middle">' + (i + 1) + '</text>' +
+                        '<ellipse class="ms-ring-hit ms-ring-' + t.rings.dir + '" data-i="' + i + '"' + at + ' fill="none" stroke="transparent" stroke-width="12"/>';
+                }).join('');
+            }
+            function renderRingTable() {
+                var t = MS_TEMPLATES[msState.tpl];
+                if (!t || !t.rings) return;
+                var cols = t.rings.cols, ro = $('#measureModal').hasClass('ms-readonly');
+                var html = '<thead><tr><th>#</th>' + cols.map(function (c) { return '<th>' + c + ' <span class="ms-unit">(cm)</span></th>'; }).join('') + '<th class="ms-edit-only"></th></tr></thead><tbody>';
+                html += msState.rings.length ? msState.rings.map(function (r, i) {
+                    return '<tr data-i="' + i + '"' + (msHl === String(i) ? ' class="ms-hl"' : '') + '><td class="ms-num">' + (i + 1) + '</td>' + cols.map(function (c, j) {
+                        var key = j ? 'u' : 'c';
+                        return '<td><input type="number" step="0.5" min="0" data-ring="' + i + '" data-col="' + key + '" data-ell="' + i + '" value="' + (r[key] == null ? '' : esc(r[key])) + '"' + (ro ? ' disabled' : '') + '></td>';
+                    }).join('') + '<td class="ms-edit-only"><button type="button" class="btn btn-link btn-xs ms-ring-del" data-i="' + i + '" title="حذف القطر"><i class="fa fa-times text-danger"></i></button></td></tr>';
+                }).join('') : '<tr><td colspan="' + (cols.length + 2) + '" class="ms-ring-empty">No circumferences yet — press + to add one</td></tr>';
+                $('#msBody .ms-rtbl').html(html + '</tbody>');
+            }
+            // ring numbers follow their place on the limb (1 = nearest the body), like the paper sheet
+            function sortRings(keep) {
+                var obj = keep != null ? msState.rings[keep] : null;
+                msState.rings.sort(function (a, b) { return a.t - b.t; });
+                return obj ? msState.rings.indexOf(obj) : null;
+            }
+            function msHighlight(id) {
+                msHl = id == null ? null : String(id);
+                $('#msBody tr[data-i]').each(function () { $(this).toggleClass('ms-hl', String($(this).data('i')) === msHl); });
+                $('#msBody .ms-ell').each(function () { this.classList.toggle('ms-hl', this.getAttribute('data-ell') === msHl); });
+            }
             function msRender() {
                 var t = MS_TEMPLATES[msState.tpl];
                 $('#msTpl').val(msState.tpl);
                 $('#msTitle').text(t ? t.title : 'Prosthetic Measurements');
                 $('#msDraft').toggle(!!(t && t.draft));
                 $('#msHead').html(headHtml(msState.head));
+                msState.rings = (msState.values.rings || []).map(function (r) { return $.extend({}, r); });
+                msHl = null;
                 $('#msBody').html(t ? t.render() : '<div class="ms-empty-tpl" dir="rtl"><i class="fa fa-info-circle"></i> لا يوجد نموذج قياس لمستوى البتر «' + esc(msState.head.level || '-') + '» — اختر نوع النموذج من الأعلى.</div>');
                 $('#msFootnote').html(t ? t.notes.join('<br>') : '');
                 $('#msChart').hide();
@@ -3626,6 +3692,7 @@
                     else if (this.type === 'checkbox') this.checked = !!v;
                     else $(this).val(v == null ? '' : v);
                 });
+                renderRingTable(); drawRings();
                 msCheck();
             }
             function msValues() {
@@ -3636,6 +3703,8 @@
                     else if (this.type === 'checkbox') d[k] = this.checked;
                     else d[k] = $(this).val();
                 });
+                var t = MS_TEMPLATES[msState.tpl];
+                if (t && t.rings) d.rings = msState.rings.map(function (r) { return $.extend({}, r); });
                 return d;
             }
             function msCheck() {
@@ -3717,13 +3786,47 @@
                 msRender();
             });
             $('#measureModal').on('input change', '#msBody input, #msBody select', msCheck);
-            $('#measureModal').on('focus', '#msBody [data-ell]', function () {
-                var id = String($(this).data('ell'));
-                $('#msBody tr').removeClass('ms-hl'); $(this).closest('tr').addClass('ms-hl');
-                $('#msBody .ms-ell').each(function () { this.classList.toggle('ms-hl', this.getAttribute('data-ell') === id); });
+            $('#measureModal').on('focus', '#msBody [data-ell]', function () { msHighlight($(this).data('ell')); });
+            $('#measureModal').on('click', '.ms-ell, .ms-ring-hit', function () {
+                var id = this.getAttribute('data-ell') || this.getAttribute('data-i');
+                if ($('#measureModal').hasClass('ms-readonly')) return msHighlight(id);
+                $('#msBody input[data-ell="' + id + '"]').first().focus();
             });
-            $('#measureModal').on('click', '.ms-ell', function () {
-                if (!$('#measureModal').hasClass('ms-readonly')) $('#msBody input[data-ell="' + this.getAttribute('data-ell') + '"]').first().focus();
+            // + : a new ring in the middle of the biggest free gap of the limb
+            $('#measureModal').on('click', '.ms-ring-add', function () {
+                var ts = msState.rings.map(function (r) { return r.t; }).concat([0, 1]).sort(function (a, b) { return a - b; }), best = -1, at = 0.5;
+                for (var i = 1; i < ts.length; i++) if (ts[i] - ts[i - 1] > best) { best = ts[i] - ts[i - 1]; at = (ts[i] + ts[i - 1]) / 2; }
+                msState.rings.push({ t: Math.round(at * 1000) / 1000, c: '', u: '' });
+                var ni = sortRings(msState.rings.length - 1);
+                renderRingTable(); drawRings();
+                $('#msBody .ms-rtbl input[data-ring="' + ni + '"]').first().focus();
+            });
+            $('#measureModal').on('click', '.ms-ring-del', function () {
+                msState.rings.splice(+$(this).data('i'), 1);
+                msHl = null; renderRingTable(); drawRings();
+            });
+            $('#measureModal').on('input', '.ms-rtbl input', function () { msState.rings[+$(this).data('ring')][$(this).data('col')] = this.value; });
+            // drag a ring along the limb with the mouse
+            $('#measureModal').on('pointerdown', '.ms-ring-hit', function (e) {
+                if ($('#measureModal').hasClass('ms-readonly')) return;
+                e.preventDefault();
+                msDrag = { i: +this.getAttribute('data-i'), svg: this.ownerSVGElement };
+                msHighlight(msDrag.i);
+                $('body').addClass('ms-dragging ms-dragging-' + MS_TEMPLATES[msState.tpl].rings.dir);
+            });
+            $(document).on('pointermove', function (e) {
+                if (!msDrag) return;
+                var R = MS_TEMPLATES[msState.tpl].rings, ev = e.originalEvent, pt = msDrag.svg.createSVGPoint();
+                pt.x = ev.clientX; pt.y = ev.clientY;
+                var p = pt.matrixTransform(msDrag.svg.getScreenCTM().inverse()), v = R.dir === 'h' ? p.x : p.y;
+                msState.rings[msDrag.i].t = Math.round(Math.min(1, Math.max(0, (v - R.a) / (R.b - R.a))) * 1000) / 1000;
+                drawRings();
+            }).on('pointerup pointercancel', function () {
+                if (msDrag) {
+                    var ni = sortRings(msDrag.i);
+                    msDrag = null; $('body').removeClass('ms-dragging ms-dragging-v ms-dragging-h');
+                    msHl = String(ni); renderRingTable(); drawRings();
+                }
             });
             $('#measureModal').on('click', '.ms-chart-btn', function () { $('#msChart').slideToggle(150); });
             $('#msChart').on('click', 'tbody tr', function () {
