@@ -391,8 +391,8 @@
         /* ---- إضافة تقييم (same layout as the live popup) ---- */
         #assessmentModal .modal-dialog { width: 65%; min-width: 960px; }
         #assessmentModal .modal-body { padding: 15px 15px 5px; }
-        #assessmentModal .form-group { margin-bottom: 10px; }
-        #assessmentModal .control-label { font-weight: bold; padding-top: 6px; white-space: nowrap; }
+        #assessmentModal .form-group, #msPartsWrap .form-group { margin-bottom: 10px; }
+        #assessmentModal .control-label, #msPartsWrap .control-label { font-weight: bold; padding-top: 6px; white-space: nowrap; }
         #assessmentModal .req { color: #dd4b39; }
         #assessmentModal .as-toggle { display: flex; flex-wrap: wrap; float: none; }
         #assessmentModal .as-toggle .btn { float: none; border-radius: 0 !important; margin: 0 0 0 -1px !important; outline: none !important; box-shadow: none; }
@@ -404,17 +404,17 @@
         #assessmentModal .input-group-addon .fa-calendar { cursor: pointer; }
         #assessmentModal .as-file { border: 1px solid #d2d6de; padding: 3px; display: flex; align-items: center; gap: 8px; }
         #assessmentModal .as-file span { color: #666; font-size: 12px; }
-        #assessmentModal .as-section { position: relative; height: 44px; border-radius: 14px; margin: 18px 0 10px; box-shadow: 0 2px 6px rgba(0,0,0,.06); }
-        #assessmentModal .as-section span { position: absolute; right: 0; top: 0; bottom: 0; padding: 0 16px 0 28px; display: flex; align-items: center; font-size: 17px; font-weight: bold; border-radius: 0 14px 14px 0; }
-        #assessmentModal .as-section span::after { content: ''; position: absolute; left: -14px; top: 0; bottom: 0; width: 28px; border-radius: 0 0 0 28px; background: inherit; }
-        #assessmentModal .as-acc { background: linear-gradient(90deg, #eefaf2, #e0f5e8); border-left: 3px solid #28a745; }
-        #assessmentModal .as-acc span { background: #c7ecd4; color: #1d5f35; }
-        #assessmentModal .as-comp { background: linear-gradient(90deg, #ecf8fc, #def2f9); border-left: 3px solid #17a2b8; }
-        #assessmentModal .as-comp span { background: #c5e8f3; color: #155a6b; }
-        #assessmentModal .as-section-tools { text-align: left; margin-bottom: 6px; }
-        #assessmentModal .as-export { background: #ff6a00; border-color: #ff6a00; color: #fff; border-radius: 2px !important; }
-        #assessmentModal .as-export:hover { background: #e55f00; color: #fff; }
-        #assessmentModal .as-chk { margin-top: 9px; width: 15px; height: 15px; }
+        #assessmentModal .as-section, #msPartsWrap .as-section { position: relative; height: 44px; border-radius: 14px; margin: 18px 0 10px; box-shadow: 0 2px 6px rgba(0,0,0,.06); }
+        #assessmentModal .as-section span, #msPartsWrap .as-section span { position: absolute; right: 0; top: 0; bottom: 0; padding: 0 16px 0 28px; display: flex; align-items: center; font-size: 17px; font-weight: bold; border-radius: 0 14px 14px 0; }
+        #assessmentModal .as-section span::after, #msPartsWrap .as-section span::after { content: ''; position: absolute; left: -14px; top: 0; bottom: 0; width: 28px; border-radius: 0 0 0 28px; background: inherit; }
+        #assessmentModal .as-acc, #msPartsWrap .as-acc { background: linear-gradient(90deg, #eefaf2, #e0f5e8); border-left: 3px solid #28a745; }
+        #assessmentModal .as-acc span, #msPartsWrap .as-acc span { background: #c7ecd4; color: #1d5f35; }
+        #assessmentModal .as-comp, #msPartsWrap .as-comp { background: linear-gradient(90deg, #ecf8fc, #def2f9); border-left: 3px solid #17a2b8; }
+        #assessmentModal .as-comp span, #msPartsWrap .as-comp span { background: #c5e8f3; color: #155a6b; }
+        #assessmentModal .as-section-tools, #msPartsWrap .as-section-tools { text-align: left; margin-bottom: 6px; }
+        #assessmentModal .as-export, #msPartsWrap .as-export { background: #ff6a00; border-color: #ff6a00; color: #fff; border-radius: 2px !important; }
+        #assessmentModal .as-export:hover, #msPartsWrap .as-export:hover { background: #e55f00; color: #fff; }
+        #assessmentModal .as-chk, #msPartsWrap .as-chk { margin-top: 9px; width: 15px; height: 15px; }
         #assessmentModal .as-actions { text-align: left; border-top: 1px solid #eee; padding: 14px 10px; margin-top: 10px; }
         #assessmentModal .as-actions .btn { border-radius: 0 !important; outline: none !important; }
         #assessmentModal .as-history { overflow-x: auto; margin-bottom: 10px; }
@@ -1541,6 +1541,7 @@
                         </div>
 
                         <!-- تسليم طرف جديد / تسليم الصيانة -->
+                        <span id="asFitAnchor" style="display:none"></span>
                         <div class="as-fitting">
                             <div class="as-section as-acc"><span>الاكسسوارات</span></div>
                             <div class="as-section-tools"><button type="button" class="btn btn-sm as-export" data-sec="acc"><i class="fa fa-file-excel-o"></i> تصدير كملف إكسيل</button></div>
@@ -1727,6 +1728,14 @@
         .ms-ta{display:block;border:1px solid #555;min-height:60px;white-space:pre-wrap}
         #asMeasureStatus{margin-right:8px;font-size:12px}
         #measureModal.ms-readonly .ms-edit-only{display:none}
+        #measureModal.ms-readonly input::placeholder{color:transparent}
+        .ms-parts{direction:rtl;text-align:right;max-width:930px;margin:14px auto 0;border:2px solid #333;padding:4px 18px 10px;background:#fff}
+        .ms-parts .ms-parts-title{font-size:16px;font-weight:bold;margin:8px 0 0;color:#333}
+        .ms-pv{display:flex;gap:18px}
+        .ms-pv > div{flex:1;border:1px solid #ddd;border-radius:6px;padding:8px 12px}
+        .ms-pv h5{margin:0 0 6px;font-weight:bold}
+        .ms-pv ul{margin:0;padding-right:18px}
+        .ms-pv li{font-size:13px;line-height:1.9}
     </style>
     <div class="modal fade" id="measureModal" tabindex="-1">
         <div class="modal-dialog">
@@ -1778,6 +1787,8 @@
                         <div class="ms-chart ms-edit-only" id="msChart" style="display:none"></div>
                         <div class="ms-footnote" id="msFootnote">**Residual limb should be a minimum of 10 cm</div>
                     </div>
+                    <div class="ms-parts form-horizontal" id="msPartsWrap" style="display:none"><div class="ms-parts-title"><i class="fa fa-cubes"></i> الاكسسوارات والمكونات</div><div id="msPartsBody"></div></div>
+                    <div class="ms-parts" id="msPartsView" style="display:none"></div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-primary ms-edit-only" id="msSave"><i class="fa fa-check"></i> حفظ التقرير</button>
@@ -2451,7 +2462,7 @@
         // the add-assessment popup's accessories / components sections -> { 'acc:بطانة': '5 مم', 'acc:تريكو': true, ... }
         function partsFromForm() {
             var out = {};
-            $('#assessmentModal [data-sec][data-name]').not('.as-export').each(function () {
+            $('.as-fitting [data-sec][data-name]').not('.as-export').each(function () {
                 var k = $(this).data('sec') + ':' + $.trim($(this).data('name'));
                 if ($(this).is(':checkbox')) { if (this.checked) out[k] = true; }
                 else if ($(this).val()) out[k] = $(this).val();
@@ -3321,9 +3332,20 @@
                 .select2({ dropdownParent: $('#assessmentModal'), placeholder: 'مهندس / علاج طبيعي', allowClear: true, width: '100%' });
             $('#asTech').html('<option></option>' + TEAM_DATA['فنى أطراف/تجميع'].map(function (t) { return '<option>' + esc(t.name) + '</option>'; }).join(''))
                 .select2({ dropdownParent: $('#assessmentModal'), placeholder: 'فني أطراف', allowClear: true, width: '100%' });
-            $('#assessmentModal .as-sel').each(function () {
-                $(this).select2({ dropdownParent: $('#assessmentModal'), placeholder: $(this).data('ph'), allowClear: true, minimumResultsForSearch: -1, width: '100%' });
-            });
+            // the selects' dropdown must live in whichever popup currently holds the parts sections
+            function initPartsSelect($parent) {
+                $('.as-fitting .as-sel').each(function () {
+                    if ($(this).data('select2')) $(this).select2('destroy');
+                    $(this).select2({ dropdownParent: $parent, placeholder: $(this).data('ph'), allowClear: true, minimumResultsForSearch: -1, width: '100%' });
+                });
+            }
+            initPartsSelect($('#assessmentModal'));
+            // التقييم الطبي والقياسات / تقييم الصيانة: the parts go inside تقرير القياسات — التسليم: they stay in the popup
+            function placeParts(inForm) {
+                var $fit = $('.as-fitting'), there = $fit.parent().is('#msPartsBody');
+                if (inForm && !there) { $('#msPartsBody').append($fit); initPartsSelect($('#measureModal')); }
+                else if (!inForm && there) { $('#asFitAnchor').after($fit); initPartsSelect($('#assessmentModal')); }
+            }
             $('#asReasons').html(POSTPONE_REASONS.map(function (r) { return '<button type="button" class="btn btn-default btn-sm" data-v="' + esc(r) + '">' + esc(r) + '</button>'; }).join(''));
 
             function seedHistory(row, stage) {
@@ -3428,20 +3450,36 @@
                     if (this.type === 'radio') { if (this.checked) d[k] = this.value; else if (!(k in d)) d[k] = ''; }
                     else d[k] = $(this).val();
                 });
+                if (modalCtx && modalCtx.partsInForm) d.parts = partsFromForm();
                 d.circ = $('#measureModal .ms-circ tbody tr').map(function () { return [$(this).find('input').map(function () { return this.value; }).get()]; }).get();
                 return d;
             }
+            var msViewed = null;
             function msOpen(d, readonly) {
                 var $m = $('#measureModal');
                 $m.toggleClass('ms-readonly', !!readonly);
                 $m.find('.ms-sheet').find('input,select,textarea').prop('disabled', !!readonly);
                 $m.find('.modal-title').text(readonly ? 'عرض تقرير القياسات' : 'إدخال تقرير القياسات');
                 $('#msChart').hide();
+                $('#msPartsWrap').toggle(!readonly && !!(modalCtx && modalCtx.partsInForm));
+                $('#msPartsView').html(partsViewHtml(d.parts)).toggle(!!readonly && !!d.parts);
                 msFill(d);
                 $m.modal('show');
             }
+            // { 'acc:بطانة': '5 مم', 'comp:ذراع': 'ذراع تجميلي', 'acc:تريكو': true } -> two lists
+            function partsViewHtml(parts) {
+                if (!parts) return '';
+                function list(sec, title) {
+                    var items = Object.keys(parts).filter(function (k) { return k.indexOf(sec + ':') === 0; }).map(function (k) {
+                        var n = k.slice(sec.length + 1), v = parts[k];
+                        return '<li><b>' + esc(n) + '</b>' + (v === true ? '' : ': ' + esc(v)) + '</li>';
+                    });
+                    return '<div><h5>' + title + '</h5>' + (items.length ? '<ul>' + items.join('') + '</ul>' : '<span class="text-muted">-</span>') + '</div>';
+                }
+                return '<div class="ms-parts-title"><i class="fa fa-cubes"></i> الاكسسوارات والمكونات</div><div class="ms-pv">' + list('acc', 'الاكسسوارات') + list('comp', 'المكونات') + '</div>';
+            }
             // static copy of the sheet (inputs -> values) for printing
-            function msPrint(title) {
+            function msPrint(title, parts) {
                 var $orig = $('#measureModal .ms-sheet'), $c = $orig.clone();
                 var o = $orig.find('input,select,textarea'), c = $c.find('input,select,textarea');
                 c.each(function (i) {
@@ -3451,7 +3489,8 @@
                     else $(this).replaceWith($('<span class="ms-val">').text(el.value));
                 });
                 $c.find('.ms-edit-only').remove();
-                printBlob(new Blob(['<div style="padding:10px">' + $c[0].outerHTML + '</div><style>' + $('#msCss').html() + '@page{size:A4;margin:8mm}</style>'], { type: 'text/html' }), title);
+                var pv = parts ? '<div class="ms-parts">' + partsViewHtml(parts) + '</div>' : '';
+                printBlob(new Blob(['<div style="padding:10px">' + $c[0].outerHTML + pv + '</div><style>' + $('#msCss').html() + '@page{size:A4;margin:8mm}</style>'], { type: 'text/html' }), title);
             }
             // demo data for past visits
             function fakeReport(row, date, engineer) {
@@ -3464,7 +3503,8 @@
                     code: row.code !== '-' ? row.code : '', name: row.name, date: date, gender: r() > 0.3 ? 'M' : 'F', takenBy: engineer,
                     side: row.side === 'أيسر' ? 'L' : 'R', thigh: f(40, 48), leg: f(44, 52), circ: circ,
                     medial: f(9, 24), lateral: f(18, 32), posterior: f(14, 28), anterior: f(16, 30),
-                    footLen: [24, 24.5, 25, 25.5, 26, 26.5, 27][Math.floor(r() * 7)], footWidth: r() > 0.5 ? 'D' : 'E', tissue: String(Math.floor(r() * 6)), notes: ''
+                    footLen: [24, 24.5, 25, 25.5, 26, 26.5, 27][Math.floor(r() * 7)], footWidth: r() > 0.5 ? 'D' : 'E', tissue: String(Math.floor(r() * 6)), notes: '',
+                    parts: (function () { var o = {}; row.accessories.forEach(function (a) { o['acc:' + a.name] = true; }); row.components.forEach(function (c) { o['comp:' + c.name] = true; }); return o; })()
                 };
             }
             $('#measureModal').on('show.bs.modal', function () {
@@ -3491,7 +3531,8 @@
                 var r = modalCtx && modalCtx.report;
                 $('#asMeasureBtn span').text(r ? 'عرض / تعديل التقرير' : 'إدخال تقرير القياسات');
                 $('#asMeasureBtn').toggleClass('btn-primary', !r).toggleClass('btn-success', !!r);
-                $('#asMeasureStatus').html(r ? '<span class="text-success"><i class="fa fa-check-circle"></i> تم إدخال تقرير القياسات</span>' : '');
+                $('#asMeasureStatus').html((r ? '<span class="text-success"><i class="fa fa-check-circle"></i> تم إدخال تقرير القياسات</span>' : '') +
+                    (modalCtx && modalCtx.partsInForm ? ' <span class="text-muted"><i class="fa fa-cubes"></i> الاكسسوارات والمكونات داخل التقرير</span>' : ''));
             }
             $('#asMeasureBtn').on('click', function () {
                 var row = modalCtx.row, d = modalCtx.report;
@@ -3509,14 +3550,16 @@
                 toast('تم حفظ تقرير القياسات');
             });
             $('#msPrint').on('click', function () {
-                var d = msCollect(); msPrint('تقرير القياسات - ' + (d.name || ''));
+                var d = $('#measureModal').hasClass('ms-readonly') ? msViewed : msCollect();
+                msPrint('تقرير القياسات - ' + (d.name || ''), d.parts);
             });
             $(document).on('click', '.as-view-report', function () {
-                msOpen(seedHistory(modalCtx.row, modalCtx.stage)[$(this).data('i')].report, true);
+                msViewed = seedHistory(modalCtx.row, modalCtx.stage)[$(this).data('i')].report;
+                msOpen(msViewed, true);
             });
             $(document).on('click', '.as-print-report', function () {
                 var h = seedHistory(modalCtx.row, modalCtx.stage)[$(this).data('i')];
-                msFill(h.report); msPrint('تقرير القياسات - ' + modalCtx.row.name);
+                msFill(h.report); msPrint('تقرير القياسات - ' + modalCtx.row.name, h.report.parts);
             });
 
             // which parts of the form are visible: nothing until a status is picked; for "مؤجل" the rest
@@ -3528,13 +3571,17 @@
                 $('#assessmentModal .as-details').toggle(!!sid && (!postponed || contact));
                 $('#assessmentModal .as-postpone-only').toggle(postponed);
                 $('#assessmentModal .as-file-row').toggle(!postponed && !isFitting(modalCtx.stage));
-                $('#assessmentModal .as-fitting').toggle(showsParts(modalCtx.stage, sid));
+                var sp = showsParts(modalCtx.stage, sid);
+                placeParts(sp && !isFitting(modalCtx.stage));
+                $('.as-fitting').toggle(sp);
+                modalCtx.partsInForm = sp && !isFitting(modalCtx.stage);
+                updateMeasureStatus();
             }
             function resetAssessForm(row) {
                 $('#assessmentModal .btn.active').removeClass('active');
-                $('#asEngineer, #asTech, #assessmentModal .as-sel').val(null).trigger('change');
-                $('#assessmentModal .as-native').val('');
-                $('#assessmentModal .as-chk').prop('checked', false);
+                $('#asEngineer, #asTech, .as-fitting .as-sel').val(null).trigger('change');
+                $('.as-fitting .as-native').val('');
+                $('.as-fitting .as-chk').prop('checked', false);
                 $('#modalPostpone, #asPostponeDays, #modalDate, #modalNotes').val('');
                 $('#assessmentModal .as-date').attr('type', 'text');
                 $('#asOrderCode').val(row.code !== '-' ? row.code : '');
@@ -3582,15 +3629,15 @@
 
             function sectionValues(sec) {
                 var out = [];
-                $('#assessmentModal .as-chk[data-sec="' + sec + '"]').each(function () { if (this.checked) out.push($(this).data('name')); });
-                $('#assessmentModal .as-sel[data-sec="' + sec + '"], #assessmentModal .as-native[data-sec="' + sec + '"]').each(function () {
+                $('.as-fitting .as-chk[data-sec="' + sec + '"]').each(function () { if (this.checked) out.push($(this).data('name')); });
+                $('.as-fitting .as-sel[data-sec="' + sec + '"], .as-fitting .as-native[data-sec="' + sec + '"]').each(function () {
                     if ($(this).val()) out.push($(this).data('name') + ' (' + $(this).val() + ')');
                 });
                 return out;
             }
-            $(document).on('click', '#assessmentModal .as-export', function () {
+            $(document).on('click', '.as-fitting .as-export', function () {
                 var sec = $(this).data('sec'), title = sec === 'acc' ? 'الاكسسوارات' : 'المكونات', lines = ['"' + title + '","القيمة"'];
-                $('#assessmentModal [data-sec="' + sec + '"]').not('.as-export').each(function () {
+                $('.as-fitting [data-sec="' + sec + '"]').not('.as-export').each(function () {
                     var v = $(this).is(':checkbox') ? (this.checked ? 'نعم' : 'لا') : ($(this).val() || '-');
                     lines.push('"' + $(this).data('name') + '","' + v + '"');
                 });
