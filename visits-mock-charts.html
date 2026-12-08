@@ -1585,12 +1585,10 @@
                             </div>
                         </div>
                         <div class="form-group as-file-row">
-                            <div class="col-sm-offset-1 col-sm-4">
-                                <div class="as-file">
-                                    <button type="button" class="btn btn-default btn-sm" id="asFileBtn">اختر تقرير القياسات</button>
-                                    <span id="asFileName"></span>
-                                    <input type="file" id="asFileInput" style="display:none">
-                                </div>
+                            <label class="col-sm-2 control-label">تقرير القياسات</label>
+                            <div class="col-sm-6">
+                                <button type="button" class="btn btn-primary btn-sm" id="asMeasureBtn"><i class="fa fa-pencil-square-o"></i> <span>إدخال تقرير القياسات</span></button>
+                                <span id="asMeasureStatus"></span>
                             </div>
                         </div>
                         <div class="form-group">
@@ -1720,6 +1718,132 @@
     </div>
 
     <!-- ===================== مقارنة الاكسسوارات والمكونات ===================== -->
+    <!-- ===== تقرير القياسات (Transfemoral) — form instead of uploading a file ===== -->
+    <style id="msCss">
+        #measureModal{z-index:1060}
+        #measureModal .modal-dialog{width:980px;max-width:97%}
+        .ms-sheet{direction:ltr;text-align:left;font-family:Arial,Tahoma,sans-serif;color:#222;border:2px solid #333;padding:14px 18px;background:#fff;max-width:930px;margin:auto}
+        .ms-title{text-align:center;font-size:20px;font-weight:bold;text-decoration:underline;margin-bottom:14px}
+        .ms-head{width:100%;border-collapse:collapse;margin-bottom:10px}
+        .ms-head th{font-weight:bold;padding:5px 6px;white-space:nowrap;width:1%;font-size:13px}
+        .ms-head td{padding:5px 6px;font-size:13px}
+        .ms-sheet input[type=text],.ms-sheet input[type=number],.ms-sheet input[type=date],.ms-sheet select{border:0;border-bottom:1px solid #555;background:transparent;width:100%;height:24px;padding:0 4px;font-size:13px;outline:none;border-radius:0;box-shadow:none}
+        .ms-sheet input:focus,.ms-sheet select:focus,.ms-sheet textarea:focus{border-color:#0093e9;background:#f0f8ff}
+        .ms-sheet input:disabled,.ms-sheet select:disabled,.ms-sheet textarea:disabled{color:#222;opacity:1;cursor:default;-webkit-text-fill-color:#222}
+        .ms-sheet label{font-weight:normal;margin:0 10px 0 0;cursor:pointer;white-space:nowrap}
+        .ms-sheet input[type=radio]{margin:0 2px 0 0;vertical-align:-2px}
+        .ms-body{display:flex;gap:18px;border-top:1px solid #333;padding-top:12px}
+        .ms-diagram{display:flex;align-items:flex-start;flex:0 0 372px}
+        .ms-diagram.ms-left{flex-direction:row-reverse}
+        .ms-svg svg{display:block}
+        .ms-ell{cursor:pointer}
+        .ms-ell.ms-hl{stroke:#f0ad4e;stroke-width:3}
+        .ms-unaff{position:relative;width:118px;height:404px}
+        .ms-box{position:absolute;left:0;width:118px;font-size:11px;font-weight:bold;line-height:1.25}
+        .ms-box .ms-in{display:flex;align-items:center;gap:3px;margin-top:3px}
+        .ms-sheet .ms-box input{border:1px solid #555;text-align:center;height:26px}
+        .ms-unit{color:#777;font-size:11px;font-weight:normal}
+        .ms-right{flex:1;min-width:0}
+        .ms-circ{width:100%;border-collapse:collapse;margin-bottom:12px}
+        .ms-circ th,.ms-circ td{border:1px solid #333;padding:3px 6px;text-align:center;font-size:12px}
+        .ms-circ th{background:#f2f2f2}
+        .ms-sheet .ms-circ td input{border:0;text-align:center}
+        .ms-circ tr.ms-hl td{background:#fff3cd}
+        .ms-num{width:30px;font-weight:bold;color:#d9534f}
+        .ms-lengths{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin-bottom:12px}
+        .ms-len{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:bold;white-space:nowrap}
+        .ms-len input{flex:1}
+        .ms-sheet .ms-len.ms-warn input{border-color:#d9534f;color:#d9534f;background:#fdecea}
+        .ms-notes .ms-lbl{font-weight:bold;font-size:12px;margin-bottom:3px}
+        .ms-notes textarea{width:100%;border:1px solid #555;min-height:78px;font-size:13px;padding:4px;resize:vertical}
+        .ms-bottom{display:flex;gap:28px;align-items:center;border-top:1px solid #333;margin-top:12px;padding-top:12px}
+        .ms-foot{display:flex;align-items:center;gap:12px}
+        .ms-fs{font-weight:bold;font-size:13px}
+        .ms-fsin{display:flex;gap:5px;align-items:center;margin-top:4px}
+        .ms-sheet .ms-fsin input{width:62px}
+        .ms-sheet .ms-fsin select{width:58px}
+        .ms-fstxt{font-size:18px;font-weight:bold;margin-top:4px;min-height:22px}
+        .ms-tissue{flex:1}
+        .ms-tt{font-weight:bold;font-size:13px;margin-bottom:6px}
+        .ms-scale{display:flex;justify-content:space-between;max-width:380px}
+        .ms-sheet .ms-scale label{display:flex;flex-direction:column;align-items:center;margin:0;font-size:13px;font-weight:bold}
+        .ms-sheet .ms-scale input[type=radio]{margin:0 0 3px}
+        .ms-scale-ends{display:flex;justify-content:space-between;max-width:380px;font-size:11px;color:#555;margin-top:2px}
+        .ms-footnote{margin-top:12px;font-size:12px;font-weight:bold}
+        .ms-footnote.ms-warn{color:#d9534f}
+        .ms-chart{margin-top:12px;display:flex;gap:16px;border-top:1px dashed #999;padding-top:10px}
+        .ms-chart table{border-collapse:collapse;font-size:12px;flex:1}
+        .ms-chart th,.ms-chart td{border:1px solid #bbb;padding:2px 6px;text-align:center}
+        .ms-chart caption{font-weight:bold;text-align:center;color:#222;padding:2px}
+        .ms-chart tbody tr{cursor:pointer}
+        .ms-chart tbody tr:hover td{background:#e8f4fd}
+        .ms-chart tr.ms-sel td{background:#d4edda;font-weight:bold}
+        .ms-chart table.ms-dim{opacity:.4}
+        .ms-val{display:inline-block;border-bottom:1px solid #555;min-width:40px;padding:0 4px;min-height:18px}
+        .ms-ta{display:block;border:1px solid #555;min-height:60px;white-space:pre-wrap}
+        #asMeasureStatus{margin-right:8px;font-size:12px}
+        #measureModal.ms-readonly .ms-edit-only{display:none}
+    </style>
+    <div class="modal fade" id="measureModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <h4 class="modal-title">إدخال تقرير القياسات</h4>
+                </div>
+                <div class="modal-body">
+                    <div class="ms-sheet" dir="ltr">
+                        <div class="ms-title">Transfemoral Prosthetic Measurements</div>
+                        <table class="ms-head">
+                            <tr><th>Code:</th><td style="width:16%"><input type="text" data-k="code"></td><th>Name:</th><td><input type="text" data-k="name"></td><th>Date:</th><td style="width:20%"><input type="date" data-k="date"></td></tr>
+                            <tr><th>Gender:</th><td><label><input type="radio" name="msGender" value="M" data-k="gender"> M</label><label><input type="radio" name="msGender" value="F" data-k="gender"> F</label></td><th>Taken By:</th><td><input type="text" data-k="takenBy"></td><th>AL:</th><td><label><input type="radio" name="msSide" value="R" data-k="side"> R</label><label><input type="radio" name="msSide" value="L" data-k="side"> L</label></td></tr>
+                        </table>
+                        <div class="ms-body">
+                            <div class="ms-diagram">
+                                <div class="ms-svg" id="msSvg"></div>
+                                <div class="ms-unaff">
+                                    <div class="ms-box" style="top:150px">Unaffected Thigh Length<div class="ms-in"><input type="number" step="0.5" min="0" data-k="thigh"><span class="ms-unit">cm</span></div></div>
+                                    <div class="ms-box" style="top:292px">Unaffected Leg Length<div class="ms-in"><input type="number" step="0.5" min="0" data-k="leg"><span class="ms-unit">cm</span></div></div>
+                                </div>
+                            </div>
+                            <div class="ms-right">
+                                <table class="ms-circ">
+                                    <thead><tr><th>#</th><th>Compressed Circ. <span class="ms-unit">(cm)</span></th><th>Uncompressed Circ. <span class="ms-unit">(cm)</span></th></tr></thead>
+                                    <tbody><tr data-i="0"><td class="ms-num">1</td><td><input type="number" step="0.5" min="0"></td><td><input type="number" step="0.5" min="0"></td></tr><tr data-i="1"><td class="ms-num">2</td><td><input type="number" step="0.5" min="0"></td><td><input type="number" step="0.5" min="0"></td></tr><tr data-i="2"><td class="ms-num">3</td><td><input type="number" step="0.5" min="0"></td><td><input type="number" step="0.5" min="0"></td></tr><tr data-i="3"><td class="ms-num">4</td><td><input type="number" step="0.5" min="0"></td><td><input type="number" step="0.5" min="0"></td></tr><tr data-i="4"><td class="ms-num">5</td><td><input type="number" step="0.5" min="0"></td><td><input type="number" step="0.5" min="0"></td></tr><tr data-i="5"><td class="ms-num">6</td><td><input type="number" step="0.5" min="0"></td><td><input type="number" step="0.5" min="0"></td></tr><tr data-i="6"><td class="ms-num">7</td><td><input type="number" step="0.5" min="0"></td><td><input type="number" step="0.5" min="0"></td></tr></tbody>
+                                </table>
+                                <div class="ms-lengths"><div class="ms-len">Medial Length<input type="number" step="0.5" min="0" data-k="medial"><span class="ms-unit">cm</span></div><div class="ms-len">Lateral Length<input type="number" step="0.5" min="0" data-k="lateral"><span class="ms-unit">cm</span></div><div class="ms-len">Posterior Length<input type="number" step="0.5" min="0" data-k="posterior"><span class="ms-unit">cm</span></div><div class="ms-len">Anterior Length<input type="number" step="0.5" min="0" data-k="anterior"><span class="ms-unit">cm</span></div></div>
+                                <div class="ms-notes"><div class="ms-lbl">Notes:</div><textarea data-k="notes"></textarea></div>
+                            </div>
+                        </div>
+                        <div class="ms-bottom">
+                            <div class="ms-foot">
+                                <svg width="58" height="132" viewBox="0 0 60 140"><g fill="#222"><path d="M31,138 C15,138 11,121 13,101 C15,81 9,64 11,47 C13,30 23,22 35,24 C47,26 53,38 51,57 C49,77 45,93 47,111 C49,129 45,138 31,138 Z"/><ellipse cx="41" cy="11" rx="7" ry="8"/><ellipse cx="29" cy="9" rx="4.6" ry="5.4"/><ellipse cx="20" cy="12" rx="4" ry="4.7"/><ellipse cx="13" cy="17.5" rx="3.5" ry="4"/><ellipse cx="7.5" cy="24.5" rx="3" ry="3.4"/></g></svg>
+                                <div>
+                                    <div class="ms-fs">Foot Size:</div>
+                                    <div class="ms-fsin"><input type="number" step="0.25" min="0" data-k="footLen" placeholder="cm"><select data-k="footWidth"><option></option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>EE</option></select></div>
+                                    <div class="ms-fstxt" id="msFootTxt"></div>
+                                    <button type="button" class="btn btn-default btn-xs ms-edit-only" id="msChartBtn" dir="rtl"><i class="fa fa-table"></i> جدول مقاسات القدم</button>
+                                </div>
+                            </div>
+                            <div class="ms-tissue">
+                                <div class="ms-tt">Stump Tissue:</div>
+                                <div class="ms-scale"><label><input type="radio" name="msTissue" value="0" data-k="tissue">0</label><label><input type="radio" name="msTissue" value="1" data-k="tissue">1</label><label><input type="radio" name="msTissue" value="2" data-k="tissue">2</label><label><input type="radio" name="msTissue" value="3" data-k="tissue">3</label><label><input type="radio" name="msTissue" value="4" data-k="tissue">4</label><label><input type="radio" name="msTissue" value="5" data-k="tissue">5</label></div>
+                                <div class="ms-scale-ends"><span>Very Bony</span><span>Very Soft</span></div>
+                            </div>
+                        </div>
+                        <div class="ms-chart ms-edit-only" id="msChart" style="display:none"></div>
+                        <div class="ms-footnote" id="msFootnote">**Residual limb should be a minimum of 10 cm</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary ms-edit-only" id="msSave"><i class="fa fa-check"></i> حفظ التقرير</button>
+                    <button type="button" class="btn btn-default" id="msPrint"><i class="fa fa-print"></i> طباعة</button>
+                    <button type="button" class="btn btn-default" data-dismiss="modal">إغلاق</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="modal fade" id="partsModal" tabindex="-1">
         <div class="modal-dialog">
             <div class="modal-content">
@@ -3236,7 +3360,7 @@
         $(function () {
             var modalCtx = null;
             var POSTPONE_REASONS = ['ربط', 'جرح', 'وزن زائد', 'عملية جراحية', 'علاج طبيعي', 'سن صغير', 'خارج إمكانيات التصميم أو التنفيذ حاليا', 'الأجزاء المطلوبة غير متوفرة حالياً'];
-            var BASE_COLS = ['تاريخ حجز الزيارة', 'مهندس / علاج طبيعي', 'فني أطراف', 'التقييم', 'تاريخ التأجيل', 'التواصل', 'الملاحظات', 'ملف القياسات'];
+            var BASE_COLS = ['تاريخ حجز الزيارة', 'مهندس / علاج طبيعي', 'فني أطراف', 'التقييم', 'تاريخ التأجيل', 'التواصل', 'الملاحظات', 'تقرير القياسات'];
             var FIT_COLS = ['المكونات', 'الاكسسوارات', 'تسليم الجهاز القديم'];
             function isFitting(stage) { return /fitting/.test(stage); }
             // accessories + components sections appear only for:
@@ -3262,10 +3386,11 @@
                 row.assessHistory = row.assessHistory || {};
                 if (!row.assessHistory[stage]) {
                     var a = row.assessments[stage];
+                    var rep = a && !isFitting(stage) && +a.id !== 22 ? fakeReport(row, a.date, row.team[0] ? row.team[0].name : '') : null;
                     row.assessHistory[stage] = a ? [{
                         visitDate: a.date, engineer: row.team[0] ? row.team[0].name : '-', tech: row.team[1] ? row.team[1].name : '-',
                         status: statusName(stage, a.id), postponeDate: a.postponeDate || '-', contact: +a.id === 22 ? 'المؤسسة تتواصل مع الحالة' : '-',
-                        notes: row.notes || '-', file: '-', components: row.components.map(function (c) { return c.name; }).join('، ') || '-',
+                        notes: row.notes || '-', file: rep ? 'تقرير القياسات' : '-', report: rep, components: row.components.map(function (c) { return c.name; }).join('، ') || '-',
                         accessories: row.accessories.map(function (c) { return c.name; }).join('، ') || '-', oldDevice: '-'
                     }] : [];
                 }
@@ -3280,10 +3405,176 @@
                     var cells = [h.visitDate, h.engineer, h.tech, h.status, h.postponeDate, h.contact, h.notes, h.file];
                     if (fit) cells = cells.concat([h.components, h.accessories, h.oldDevice]);
                     else if (parts) cells = cells.concat([h.components || '-', h.accessories || '-']);
-                    return '<tr>' + cells.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') +
+                    return '<tr>' + cells.map(function (c, ci) {
+                        return '<td>' + (ci === 7 && h.report ? '<button type="button" class="btn btn-link btn-xs as-view-report" data-i="' + i + '"><i class="fa fa-file-text-o"></i> عرض التقرير</button>' +
+                            '<button type="button" class="btn btn-link btn-xs as-print-report" data-i="' + i + '" title="طباعة"><i class="fa fa-print"></i></button>' : esc(c)) + '</td>';
+                    }).join('') +
                         '<td><button type="button" class="btn btn-danger btn-xs as-del" data-i="' + i + '"><i class="fa fa-trash"></i></button></td></tr>';
                 }).join('') : '<tr><td colspan="' + cols.length + '">لم يتم العثور علي أي نتائج</td></tr>');
             }
+            // ===== تقرير القياسات: entered as a form (Transfemoral sheet) instead of uploading a file =====
+            var SHOE_CHART = {
+                women: [['4', '35', '2.5', 21.25], ['4.5', '', '3', 22], ['5', '36', '3.5', 22], ['5.5', '', '4', 22.5], ['6', '37', '4.5', 23], ['6.5', '38', '5', 23.5], ['7', '', '5.5', 23.75], ['7.5', '39', '6', 24], ['8', '40', '6.5', 24.5], ['8.5', '41', '7', 25], ['9', '', '7.5', 25.5], ['9.5', '42', '8', 25.75], ['10', '43', '8.5', 26.26], ['10.5', '', '9', 26.75], ['11', '44', '9.5', 27], ['11.5', '', '10', 27.5], ['12', '45', '10.5', 28]],
+                men: [['6', '39', '5.5', 24], ['6.5', '', '6', 24], ['7', '40', '6.5', 24.5], ['7.5', '41', '7', 25], ['8', '', '7.5', 25.5], ['8.5', '42', '8', 26], ['9', '43', '8.5', 26], ['9.5', '', '9', 26.5], ['10', '44', '9.5', 27], ['10.5', '', '10', 27.5], ['11', '45', '10.5', 28], ['11.5', '', '11', 28.5], ['12', '46', '11.5', 29], ['12.5', '47', '12', 29], ['13', '', '12.5', 29.5]]
+            };
+            $('#msChart').html(['women', 'men'].map(function (g) {
+                return '<table data-g="' + g + '"><caption>' + (g === 'women' ? 'Women' : 'Men') + '</caption><thead><tr><th>US</th><th>EUR</th><th>UK</th><th>Foot Length (cm)</th></tr></thead><tbody>' +
+                    SHOE_CHART[g].map(function (r) { return '<tr data-cm="' + r[3] + '"><td>' + r[0] + '</td><td>' + (r[1] || '—') + '</td><td>' + r[2] + '</td><td>' + r[3] + '</td></tr>'; }).join('') + '</tbody></table>';
+            }).join(''));
+            // front view, patient facing us: the right leg is on the viewer's left (mirrored when AL = L)
+            function legSvg(side) {
+                var W = 250, L = side === 'L';
+                function mx(x) { return L ? W - x : x; }
+                var s = '<svg width="' + W + '" height="404" viewBox="0 0 ' + W + ' 404"><defs><marker id="msArr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker></defs>' +
+                    '<g' + (L ? ' transform="matrix(-1 0 0 1 ' + W + ' 0)"' : '') + '>' +
+                    '<path d="M48,8 L192,8 C198,40 206,62 204,84 L124,120 L116,120 L36,84 C34,62 42,40 48,8 Z" fill="#f6e7d8" stroke="#555" stroke-width="1.5"/>' +
+                    '<path d="M204,84 C208,150 196,200 192,232 C196,276 192,322 184,370 L210,386 C216,392 212,398 204,398 L152,398 C148,388 152,378 158,370 C152,322 148,276 148,232 C144,196 130,150 124,120 Z" fill="#f6e7d8" stroke="#555" stroke-width="1.5"/>' +
+                    '<path d="M150,232 Q170,240 190,232" fill="none" stroke="#999" stroke-dasharray="3 2"/>' +
+                    '<path d="M36,84 C32,130 38,172 52,196 C64,216 96,216 106,196 C114,170 118,146 116,120 Z" fill="#fde4e4" stroke="#d9534f" stroke-width="2"/>' +
+                    '<line x1="130" y1="401" x2="246" y2="401" stroke="#333" stroke-width="2"/>' +
+                    '<g stroke="#333" stroke-width="1"><line x1="124" y1="120" x2="240" y2="120" stroke-dasharray="3 3"/><line x1="192" y1="232" x2="240" y2="232" stroke-dasharray="3 3"/>' +
+                    '<line x1="230" y1="123" x2="230" y2="229" marker-start="url(#msArr)" marker-end="url(#msArr)"/><line x1="230" y1="235" x2="230" y2="397" marker-start="url(#msArr)" marker-end="url(#msArr)"/></g>';
+                var nums = '';
+                for (var i = 0; i < 7; i++) {
+                    var y = 126 + i * 12, l = 34 + (y - 122) / 78 * 22, r = 116 - (y - 122) / 78 * 12;
+                    s += '<ellipse class="ms-ell" data-i="' + i + '" cx="' + ((l + r) / 2) + '" cy="' + y + '" rx="' + ((r - l) / 2) + '" ry="3.6" fill="none" stroke="#d9534f" stroke-width="1.6"/>';
+                    nums += '<text x="' + mx(l - 10) + '" y="' + (y + 4) + '" font-size="10" font-weight="bold" fill="#d9534f" text-anchor="middle">' + (i + 1) + '</text>';
+                }
+                return s + '</g>' + nums +
+                    '<text x="80" y="40" font-size="16" font-weight="bold" text-anchor="middle" fill="#333">R</text>' +
+                    '<text x="' + (W - 80) + '" y="40" font-size="16" font-weight="bold" text-anchor="middle" fill="#333">L</text>' +
+                    '<text x="' + mx(80) + '" y="236" font-size="10" text-anchor="middle" fill="#d9534f">AL</text></svg>';
+            }
+            function msSide() {
+                var side = $('#measureModal input[name=msSide]:checked').val() || 'R';
+                $('#msSvg').html(legSvg(side));
+                $('#measureModal .ms-diagram').toggleClass('ms-left', side === 'L');
+            }
+            function msCheck() {
+                var warn = false;
+                $('#measureModal .ms-len').each(function () {
+                    var v = $(this).find('input').val(), w = v !== '' && +v < 10;
+                    $(this).toggleClass('ms-warn', w).attr('title', w ? 'أقل من 10 سم' : '');
+                    warn = warn || w;
+                });
+                $('#msFootnote').toggleClass('ms-warn', warn);
+                var fl = $('#measureModal [data-k=footLen]').val(), fw = $('#measureModal [data-k=footWidth]').val();
+                $('#msFootTxt').text(fl ? fl + (fw ? ' ' + fw : '') : '');
+                var g = $('#measureModal input[name=msGender]:checked').val();
+                $('#msChart table').each(function () { $(this).toggleClass('ms-dim', !!g && $(this).data('g') !== (g === 'F' ? 'women' : 'men')); });
+                $('#msChart tbody tr').each(function () { $(this).toggleClass('ms-sel', fl !== '' && +$(this).data('cm') === +fl); });
+            }
+            function msFill(d) {
+                $('#measureModal [data-k]').each(function () {
+                    var v = d[$(this).data('k')];
+                    if (this.type === 'radio') this.checked = v != null && String(v) === this.value;
+                    else $(this).val(v == null ? '' : v);
+                });
+                $('#measureModal .ms-circ tbody tr').each(function (i) {
+                    var c = (d.circ || [])[i] || [];
+                    $(this).find('input').each(function (j) { $(this).val(c[j] == null ? '' : c[j]); });
+                });
+                $('#measureModal .ms-circ tr').removeClass('ms-hl');
+                msSide(); msCheck();
+            }
+            function msCollect() {
+                var d = {};
+                $('#measureModal [data-k]').each(function () {
+                    var k = $(this).data('k');
+                    if (this.type === 'radio') { if (this.checked) d[k] = this.value; else if (!(k in d)) d[k] = ''; }
+                    else d[k] = $(this).val();
+                });
+                d.circ = $('#measureModal .ms-circ tbody tr').map(function () { return [$(this).find('input').map(function () { return this.value; }).get()]; }).get();
+                return d;
+            }
+            function msOpen(d, readonly) {
+                var $m = $('#measureModal');
+                $m.toggleClass('ms-readonly', !!readonly);
+                $m.find('.ms-sheet').find('input,select,textarea').prop('disabled', !!readonly);
+                $m.find('.modal-title').text(readonly ? 'عرض تقرير القياسات' : 'إدخال تقرير القياسات');
+                $('#msChart').hide();
+                msFill(d);
+                $m.modal('show');
+            }
+            // static copy of the sheet (inputs -> values) for printing
+            function msPrint(title) {
+                var $orig = $('#measureModal .ms-sheet'), $c = $orig.clone();
+                var o = $orig.find('input,select,textarea'), c = $c.find('input,select,textarea');
+                c.each(function (i) {
+                    var el = o[i];
+                    if (el.type === 'radio') $(this).replaceWith('<span>' + (el.checked ? '&#9746;' : '&#9744;') + '</span>');
+                    else if (el.tagName === 'TEXTAREA') $(this).replaceWith($('<div class="ms-val ms-ta">').text(el.value));
+                    else $(this).replaceWith($('<span class="ms-val">').text(el.value));
+                });
+                $c.find('.ms-edit-only').remove();
+                printBlob(new Blob(['<div style="padding:10px">' + $c[0].outerHTML + '</div><style>' + $('#msCss').html() + '@page{size:A4;margin:8mm}</style>'], { type: 'text/html' }), title);
+            }
+            // demo data for past visits
+            function fakeReport(row, date, engineer) {
+                var s = (row.id * 7919) % 233280;
+                function r() { s = (s * 9301 + 49297) % 233280; return s / 233280; }
+                function f(a, b) { return Math.round((a + r() * (b - a)) * 2) / 2; }
+                var top = f(44, 56), circ = [];
+                for (var i = 0; i < 7; i++) { var u = Math.round((top - i * 2.4 - r()) * 2) / 2; circ.push([String(Math.round((u - 1.5 - r() * 1.5) * 2) / 2), String(u)]); }
+                return {
+                    code: row.code !== '-' ? row.code : '', name: row.name, date: date, gender: r() > 0.3 ? 'M' : 'F', takenBy: engineer,
+                    side: row.side === 'أيسر' ? 'L' : 'R', thigh: f(40, 48), leg: f(44, 52), circ: circ,
+                    medial: f(9, 24), lateral: f(18, 32), posterior: f(14, 28), anterior: f(16, 30),
+                    footLen: [24, 24.5, 25, 25.5, 26, 26.5, 27][Math.floor(r() * 7)], footWidth: r() > 0.5 ? 'D' : 'E', tissue: String(Math.floor(r() * 6)), notes: ''
+                };
+            }
+            $('#measureModal').on('show.bs.modal', function () {
+                setTimeout(function () { $('.modal-backdrop').last().css('z-index', 1055); }, 0);
+            }).on('hidden.bs.modal', function () {
+                if ($('.modal.in').length) $('body').addClass('modal-open');
+            });
+            $('#measureModal').on('change', 'input[name=msSide]', msSide);
+            $('#measureModal').on('input change', 'input,select', msCheck);
+            $('#measureModal').on('focus', '.ms-circ input', function () {
+                var i = $(this).closest('tr').data('i');
+                $('#measureModal .ms-circ tr').removeClass('ms-hl'); $(this).closest('tr').addClass('ms-hl');
+                $('#msSvg .ms-ell').each(function () { this.classList.toggle('ms-hl', +this.getAttribute('data-i') === i); });
+            });
+            $('#measureModal').on('click', '.ms-ell', function () {
+                if (!$('#measureModal').hasClass('ms-readonly')) $('#measureModal .ms-circ tbody tr').eq(+this.getAttribute('data-i')).find('input').first().focus();
+            });
+            $('#msChartBtn').on('click', function () { $('#msChart').slideToggle(150); });
+            $('#msChart').on('click', 'tbody tr', function () {
+                $('#measureModal [data-k=footLen]').val($(this).data('cm'));
+                msCheck();
+            });
+            function updateMeasureStatus() {
+                var r = modalCtx && modalCtx.report;
+                $('#asMeasureBtn span').text(r ? 'عرض / تعديل التقرير' : 'إدخال تقرير القياسات');
+                $('#asMeasureBtn').toggleClass('btn-primary', !r).toggleClass('btn-success', !!r);
+                $('#asMeasureStatus').html(r ? '<span class="text-success"><i class="fa fa-check-circle"></i> تم إدخال تقرير القياسات</span>' : '');
+            }
+            $('#asMeasureBtn').on('click', function () {
+                var row = modalCtx.row, d = modalCtx.report;
+                if (!d) {
+                    var vd = $('#modalDate').val();
+                    d = { code: $('#asOrderCode').val() || (row.code !== '-' ? row.code : ''), name: row.name, date: /^\d{4}-\d{2}-\d{2}$/.test(vd) ? vd : moment().format('YYYY-MM-DD'),
+                        takenBy: $('#asEngineer').val() || '', side: row.side === 'أيسر' ? 'L' : 'R', circ: [] };
+                } else if (!d.takenBy) d.takenBy = $('#asEngineer').val() || '';
+                msOpen(d, false);
+            });
+            $('#msSave').on('click', function () {
+                modalCtx.report = msCollect();
+                updateMeasureStatus();
+                $('#measureModal').modal('hide');
+                toast('تم حفظ تقرير القياسات');
+            });
+            $('#msPrint').on('click', function () {
+                var d = msCollect(); msPrint('تقرير القياسات - ' + (d.name || ''));
+            });
+            $(document).on('click', '.as-view-report', function () {
+                msOpen(seedHistory(modalCtx.row, modalCtx.stage)[$(this).data('i')].report, true);
+            });
+            $(document).on('click', '.as-print-report', function () {
+                var h = seedHistory(modalCtx.row, modalCtx.stage)[$(this).data('i')];
+                msFill(h.report); msPrint('تقرير القياسات - ' + modalCtx.row.name);
+            });
+
             // which parts of the form are visible: nothing until a status is picked; for "مؤجل" the rest
             // appears only after choosing نوع التواصل (same as the live popup)
             function updateForm() {
@@ -3303,7 +3594,7 @@
                 $('#modalPostpone, #asPostponeDays, #modalDate, #modalNotes').val('');
                 $('#assessmentModal .as-date').attr('type', 'text');
                 $('#asOrderCode').val(row.code !== '-' ? row.code : '');
-                $('#asFileInput').val(''); $('#asFileName').text('');
+                modalCtx.report = null; updateMeasureStatus();
             }
 
             $(document).on('click', '.add-assessment', function (e) {
@@ -3344,8 +3635,6 @@
                 var inp = $(this).closest('.input-group').find('input')[0];
                 inp.type = 'date'; inp.focus(); try { inp.showPicker(); } catch (e) { }
             });
-            $('#asFileBtn').on('click', function () { $('#asFileInput').click(); });
-            $('#asFileInput').on('change', function () { $('#asFileName').text(this.files[0] ? this.files[0].name : ''); });
 
             function sectionValues(sec) {
                 var out = [];
@@ -3392,9 +3681,11 @@
                     visitDate: $('#modalDate').val(), engineer: $('#asEngineer').val(), tech: $('#asTech').val(),
                     status: statusName(stage, sid), postponeDate: postponed ? $('#modalPostpone').val() : '-',
                     contact: postponed ? $('#asContact .btn.active').data('v') + ' — ' + $('#asReasons .btn.active').map(function () { return $(this).data('v'); }).get().join('، ') : '-',
-                    notes: $('#modalNotes').val() || '-', file: $('#asFileName').text() || '-',
+                    notes: $('#modalNotes').val() || '-', file: modalCtx.report ? 'تقرير القياسات' : '-', report: modalCtx.report || null,
                     components: comp.join('، ') || '-', accessories: acc.join('، ') || '-', oldDevice: lastOld || '-'
                 });
+                if (modalCtx.report && !modalCtx.report.takenBy) modalCtx.report.takenBy = $('#asEngineer').val();
+                if (modalCtx.report) row.measurements = modalCtx.report;
                 row.assessments[stage] = { id: sid, date: $('#modalDate').val() };
                 if (postponed) row.assessments[stage].postponeDate = row.postponeDate = $('#modalPostpone').val();
                 if ($('#modalNotes').val()) row.notes = $('#modalNotes').val();
