@@ -2218,7 +2218,7 @@
     }
     // الطلب متوقف: مديره في الشجرة مالوش حساب مستخدم مربوط ومفعّل بصلاحية الموافقة
     function reqBlocked(r) {
-        return r.approval_blocked ? '<br><small class="text-danger"><i class="fa fa-exclamation-triangle"></i> متوقف: المدير ليس له حساب مستخدم مربوط ومفعّل بصلاحية الموافقة. تواصل مع الـ HR</small>' : '';
+        return r.approval_blocked ? '<br><small class="text-danger"><i class="fa fa-exclamation-triangle"></i> متوقف: لا يوجد مدير مباشر بحساب مفعّل وصلاحية الموافقة (إدارة بلا مدير، أو مدير بلا حساب أو صلاحية). تواصل مع الـ HR</small>' : '';
     }
     function prTrail(r) {
         if (youAct(r)) return youAct(r);
@@ -2905,11 +2905,12 @@
     // تنبيه الحسابات غير المربوطة: المديرون اللي طلبات فريقهم بتقف، والحسابات اللي مش مربوطة بموظف فمش بتقدر تقدّم طلبات
     function hrAlertsHtml() {
         var a = S.hrAlerts;
-        if (!a || (!a.managers.length && !a.accounts.length)) return '';
+        if (!a || (!a.managers.length && !a.accounts.length && !(a.depts || []).length)) return '';
         var n = function (x, one, many) { return '<b>' + x + '</b> ' + (x === 1 ? one : many); };
         var noAcc = a.managers.filter(function (m) { return m.issue === 'no_account'; }).length, noPerm = a.managers.length - noAcc;
-        return '<div class="alert alert-warning hr-link-alert"><div><i class="fa fa-exclamation-triangle"></i> <b>حسابات غير مربوطة تُوقف الطلبات</b>' +
+        return '<div class="alert alert-warning hr-link-alert"><div><i class="fa fa-exclamation-triangle"></i> <b>ما يُوقف الطلبات</b>' +
             (a.stuck ? ' — ' + n(a.stuck, 'طلب متوقف الآن', 'طلبات متوقفة الآن') : '') + '<ul>' +
+            ((a.depts || []).length ? '<li>' + n(a.depts.length, 'إدارة فيها موظفون وليس لها مدير', 'إدارات فيها موظفون وليس لها مدير') + '، فتتوقف طلباتهم</li>' : '') +
             (noAcc ? '<li>' + n(noAcc, 'مدير ليس له حساب مستخدم مربوط', 'مديرين ليس لهم حساب مستخدم مربوط') + '، فتتوقف طلبات فريقه عنده</li>' : '') +
             (noPerm ? '<li>' + n(noPerm, 'مدير حسابه بلا صلاحية الموافقة', 'مديرين حساباتهم بلا صلاحية الموافقة') + ' («موافقة / رفض كمدير مباشر» وصفحة «طلبات الفريق»)</li>' : '') +
             (a.accounts.length ? '<li>' + n(a.accounts.length, 'حساب غير مربوط بموظف', 'حسابات غير مربوطة بموظف') + '، فلا يستطيع تقديم طلبات</li>' : '') +
@@ -2917,14 +2918,15 @@
     }
     function hrAlertsDialog() {
         var a = S.hrAlerts, ISSUE = { no_account: 'ليس له حساب مستخدم مربوط', no_perm: 'حسابه بلا صلاحية الموافقة' };
-        var body = (a.managers.length ? '<h5><b>المديرون</b></h5><div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>المدير</th><th>الإدارة</th><th>المشكلة</th></tr></thead><tbody>' +
+        var body = ((a.depts || []).length ? '<h5><b>إدارات بلا مدير</b></h5><div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>الإدارة</th><th>عدد من تتوقف طلباتهم</th></tr></thead><tbody>' +
+            a.depts.map(function (d) { return '<tr><td>' + esc(d.name) + '</td><td>' + d.count + '</td></tr>'; }).join('') + '</tbody></table></div><p class="info-label small">يُحدَّد مدير الإدارة من «إعدادات الـ HR ← الإدارات والهيكل».</p>' : '') + (a.managers.length ? '<h5><b>المديرون</b></h5><div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>المدير</th><th>الإدارة</th><th>المشكلة</th></tr></thead><tbody>' +
             a.managers.map(function (m) {
                 return '<tr><td><a href="#" data-hr-emp="' + m.id + '">' + esc(m.name) + '</a> <small class="info-label">' + esc(m.code || '') + '</small></td><td>' + esc(m.dept || '') + '</td><td>' + ISSUE[m.issue] + (m.username ? ' <small class="info-label" dir="ltr">(' + esc(m.username) + ')</small>' : '') + '</td></tr>';
             }).join('') + '</tbody></table></div>' : '') +
             (a.accounts.length ? '<h5><b>حسابات غير مربوطة بموظف</b></h5><div class="table-scroll"><table class="table table-bordered table-condensed"><thead><tr><th>الاسم</th><th>اسم الدخول</th></tr></thead><tbody>' +
                 a.accounts.map(function (u) { return '<tr><td>' + esc(u.name) + '</td><td dir="ltr">' + esc(u.username) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
             '<p class="info-label small">الربط من صفحة «المستخدمين» (ربط الحساب بموظف وصلاحياته)، أو من كارت الموظف بزر «إنشاء حساب دخول».</p>';
-        var $m = modal('<i class="fa fa-exclamation-triangle"></i> حسابات غير مربوطة', body, '<button class="btn btn-default btn-action" data-dismiss="modal">إغلاق</button>', 'modal-lg');
+        var $m = modal('<i class="fa fa-exclamation-triangle"></i> ما يُوقف الطلبات', body, '<button class="btn btn-default btn-action" data-dismiss="modal">إغلاق</button>', 'modal-lg');
         $m.on('click', '[data-hr-emp]', function (e) { e.preventDefault(); $m.modal('hide'); hrEmpCard(+$(this).data('hr-emp')); });
     }
     views.hrorg = function () {

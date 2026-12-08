@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v52';
+    var KEY = 'custody-demo-v53';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -297,7 +297,7 @@
         var prAdd = function (kind, uid, purpose, items, days, maintId) {
             var u = byId('users', uid), id = nextId('pr'), emp = u.employee_id || null;
             DB.pr.push({ id: id, kind: kind, req_no: (kind === 'expense' ? 'EC-' : 'PR-') + today().slice(0, 4) + '-' + pad(id, 5), employee_id: emp, user_id: uid, maint_id: maintId || null, purpose: purpose, needed_by: null,
-                status: prManagersOf(emp).length ? 'manager' : 'committee', items: items, created_at: today(-days) + ' 10:15:00', updated_at: today(-days) + ' 10:15:00' });
+                status: reqFirstStatus(emp), items: items, created_at: today(-days) + ' 10:15:00', updated_at: today(-days) + ' 10:15:00' });
             return DB.pr[DB.pr.length - 1];
         };
         var it = function (d, q, u, p, n) { return { description: d, qty: q, unit: u, est_price: p, spent_on: null, notes: n || '' }; };
@@ -1369,7 +1369,7 @@
         var problem = String(p.problem || '').trim().slice(0, 1000);
         if (problem.length < 5) fail('اكتب المشكلة بالتفصيل (5 أحرف على الأقل)');
         if (DB.maint.some(function (m) { return m.custody_id === c.id && MAINT_OPEN.indexOf(m.status) >= 0; })) fail('يوجد طلب صيانة مفتوح لهذا الجهاز بالفعل، تابعه من تبويب «طلبات الصيانة»');
-        var id = nextId('maint'), mst = prManagersOf(e.id).length ? 'manager' : 'committee';
+        var id = nextId('maint'), mst = reqFirstStatus(e.id);
         DB.maint.push({ id: id, item_id: c.item_id, employee_id: e.id, custody_id: c.id, requested_by: sessUser().id, problem: problem, category: str(p.category, 100) || null, status: mst, response: '', fault: null, expected_days: null, started_at: null, handled_by: null, created_at: now(), updated_at: null, closed_at: null });
         log('طلب صيانة', 'maintenance', id, byId('items', c.item_id).code + ' — ' + e.name + ' — ' + MAINT_STATUSES[mst]);
         return A['my.custody']();
@@ -1531,8 +1531,11 @@
         }).filter(Boolean).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
         var accounts = users.filter(function (u) { return !u.employee_id && userPerms(u).some(function (k) { return ['pr_add', 'ec_add', 'maint_request', 'pg_req_mine'].indexOf(k) >= 0; }); })
             .map(function (u) { return { id: u.id, name: u.name, username: u.username }; });
+        var dc = {}, sets = hrRequestManagerSets();
+        Object.keys(sets).forEach(function (k) { var s = sets[k]; if (!s.ids.length && s.dept) dc[s.dept] = (dc[s.dept] || 0) + 1; });
+        var depts = Object.keys(dc).map(function (id) { return { id: +id, name: (hrDeptRow(+id) || {}).name || '', count: dc[id] }; });
         var stuck = (DB.pr || []).concat(DB.maint).filter(function (r) { return r.status === 'manager' && reqManagerBlocked(r.employee_id); }).length;
-        return { managers: managers, accounts: accounts, stuck: stuck };
+        return { managers: managers, accounts: accounts, depts: depts, stuck: stuck };
     };
     A['hr.org'] = function () {
         var cust = hrCustody(), scope = teamDeptIds();
@@ -1887,7 +1890,21 @@
         });
     }
     function reqCanCancel(r) { return r.status === 'manager' || (r.status === 'committee' && !r.manager_at); }
-    function prManagersOf(empId) { return empId ? (hrManagerSets()[empId] || []) : []; }
+    // نفس hr_request_manager_sets: المستوى الأول بس من غير صعود (الموظف: مديرين إدارته، والمدير: مديرين الإدارة اللي فوقها)
+    function hrRequestManagerSets() {
+        var mgr = {}, out = {};
+        DB.employees.slice().sort(function (a, b) { return a.id - b.id; }).forEach(function (m) { if (+m.active && +m.is_manager && m.dept_id) (mgr[m.dept_id] = mgr[m.dept_id] || []).push(m.id); });
+        DB.employees.forEach(function (e) {
+            if (!+e.active || !e.dept_id) return;
+            var d = e.dept_id;
+            if (+e.is_manager) { var pd = hrDeptRow(d); d = pd && pd.parent_id ? pd.parent_id : 0; }
+            out[e.id] = { ids: d ? (mgr[d] || []).filter(function (x) { return x !== e.id; }) : [], dept: d };
+        });
+        return out;
+    }
+    function prManagersOf(empId) { var s = empId ? hrRequestManagerSets()[empId] : null; return s ? s.ids : []; }
+    // نفس req_first_status: للجنة على طول بس لمدير أعلى الشجرة، وغير كده عند المدير (ولو مافيش مدير بيقف)
+    function reqFirstStatus(empId) { var s = empId ? hrRequestManagerSets()[empId] : null; return s && !s.ids.length && !s.dept ? 'committee' : 'manager'; }
     function prScopeIds() {
         if (finSeesAll()) return null;
         var u = sessUser(), ids = u.employee_id ? [u.employee_id] : [], d = teamDeptIds() || [];
@@ -2012,7 +2029,7 @@
         items.forEach(function (i) { i.id = nextId('pr_items'); });
         var maintId = exp ? null : (+p.maint_id || null);
         if (maintId) { if (!hrCan('maint_handle')) fail('ليست لديك صلاحية لهذا الإجراء', 403); if (!byId('maint', maintId)) fail('طلب الصيانة غير موجود'); }
-        var emp = u.employee_id || null, status = prManagersOf(emp).length ? 'manager' : prAfterManager(), id = nextId('pr');
+        var emp = u.employee_id || null, status = reqFirstStatus(emp), id = nextId('pr');
         var no = (exp ? 'EC-' : 'PR-') + today().slice(0, 4) + '-' + pad(id, 5);
         DB.pr = DB.pr || [];
         DB.pr.push({ id: id, kind: kind, category: str(p.category, 100) || null, req_no: no, employee_id: emp, user_id: u.id, maint_id: maintId, purpose: purpose, needed_by: exp ? null : (str(p.needed_by, 10) || null), status: status, items: items, created_at: now(), updated_at: now() });

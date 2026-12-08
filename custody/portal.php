@@ -97,8 +97,8 @@ function my_maintenance_add()
     if (q_val("SELECT COUNT(*) FROM maintenance_requests WHERE custody_id = ? AND status IN ('manager', 'committee', 'new', 'in_progress')", [$c['id']])) {
         fail('يوجد طلب صيانة مفتوح لهذا الجهاز بالفعل، تابعه من تبويب «طلبات الصيانة»');
     }
-    // بيروح لمديره المباشر، ولو مالوش مدير للجنة على طول
-    $status = pr_managers_of($e['id']) ? 'manager' : 'committee';
+    // بيروح لمديره المباشر (ولو إدارته مالهاش مدير بيقف)، ومدير أعلى الشجرة للجنة على طول
+    $status = req_first_status($e['id']);
     $id = insert('maintenance_requests', [
         'item_id' => $c['item_id'], 'employee_id' => $e['id'], 'custody_id' => $c['id'], 'requested_by' => current_user()['id'],
         'problem' => $problem, 'category' => in_str('category', 100) ?: null, 'status' => $status, 'created_at' => now(),

@@ -815,6 +815,30 @@ function hr_manager_sets()
     return $out;
 }
 
+// مديرين الموافقة على الطلبات: المستوى الأول بس من غير صعود لفوق.
+// الموظف: مديرين إدارته، ومدير الإدارة: مديرين الإدارة اللي فوقها. 'dept' = الإدارة المطلوب مديرها (0 = أعلى الشجرة، مالوش مدير فوقه)
+function hr_request_manager_sets()
+{
+    static $out = null;
+    if ($out !== null) {
+        return $out;
+    }
+    $depts = array_column(q_all('SELECT id, parent_id FROM departments'), 'parent_id', 'id');
+    $mgr = [];
+    foreach (q_all('SELECT id, dept_id FROM employees WHERE active = 1 AND is_manager = 1 AND dept_id IS NOT NULL ORDER BY id') as $m) {
+        $mgr[(int)$m['dept_id']][] = (int)$m['id'];
+    }
+    $out = [];
+    foreach (q_all('SELECT id, dept_id, is_manager FROM employees WHERE active = 1 AND dept_id IS NOT NULL') as $e) {
+        $d = (int)$e['dept_id'];
+        if ((int)$e['is_manager']) {
+            $d = (int)($depts[$d] ?? 0);
+        }
+        $out[(int)$e['id']] = ['ids' => $d ? array_values(array_diff($mgr[$d] ?? [], [(int)$e['id']])) : [], 'dept' => $d];
+    }
+    return $out;
+}
+
 // المدير المباشر للعرض (أول مدير لو أكتر من واحد)
 function hr_direct_managers()
 {

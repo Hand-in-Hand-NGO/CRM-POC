@@ -188,7 +188,15 @@ function pr_scope_ids()
 // المديرين المباشرين لموظف (ممكن أكتر من مدير في الإدارة)
 function pr_managers_of($employeeId)
 {
-    return $employeeId ? (hr_manager_sets()[(int)$employeeId] ?? []) : [];
+    return $employeeId ? (hr_request_manager_sets()[(int)$employeeId]['ids'] ?? []) : [];
+}
+
+// أول حالة للطلب: عند المدير، ولو إدارته (أو الإدارة اللي فوقه لو هو مدير) مالهاش مدير الطلب بيقف عندها ومابيطلعش لفوق.
+// للجنة على طول بس لمدير أعلى الشجرة (مالوش إدارة فوقه)
+function req_first_status($employeeId)
+{
+    $s = hr_request_manager_sets()[(int)$employeeId] ?? null;
+    return $s && !$s['ids'] && $s['dept'] === 0 ? pr_after_manager() : 'manager';
 }
 
 // الموظفين (المديرين) اللي ليهم حساب مستخدم مفعّل يقدر يوافق كمدير: «موافقة / رفض كمدير مباشر» + صفحة «طلبات الفريق»
@@ -552,7 +560,7 @@ function pr_save()
         }
     }
     // لو مالوش مدير مباشر (أعلى الهيكل) الطلب بيروح للجنة على طول
-    $status = pr_managers_of($empId) ? 'manager' : pr_after_manager();
+    $status = req_first_status($empId);
     db()->beginTransaction();
     $id = insert('purchase_requests', ['req_no' => '', 'kind' => $kind, 'category' => in_str('category', 100) ?: null, 'employee_id' => $empId, 'user_id' => $u['id'], 'maint_id' => $maintId, 'purpose' => $purpose,
         'needed_by' => $kind === 'purchase' ? in_date('needed_by') : null, 'status' => $status, 'created_at' => now(), 'updated_at' => now()]);
@@ -740,12 +748,21 @@ function hr_link_alerts()
             $accounts[] = ['id' => (int)$u['id'], 'name' => $u['name'], 'username' => $u['username']];
         }
     }
+    // إدارات فيها موظفين ومالهاش مدير: طلباتهم بتقف
+    $depts = [];
+    $names = array_column(q_all('SELECT id, name FROM departments'), 'name', 'id');
+    foreach (hr_request_manager_sets() as $s) {
+        if (!$s['ids'] && $s['dept']) {
+            $depts[$s['dept']] = ($depts[$s['dept']] ?? 0) + 1;
+        }
+    }
+    $depts = array_map(function ($id, $n) use ($names) { return ['id' => (int)$id, 'name' => $names[$id] ?? '', 'count' => $n]; }, array_keys($depts), $depts);
     $stuck = 0;
     foreach (q_all("SELECT employee_id FROM purchase_requests WHERE status = 'manager' UNION ALL SELECT employee_id FROM maintenance_requests WHERE status = 'manager'") as $r) {
         if (req_manager_blocked($r['employee_id'])) {
             $stuck++;
         }
     }
-    return ['managers' => $managers, 'accounts' => $accounts, 'stuck' => $stuck];
+    return ['managers' => $managers, 'accounts' => $accounts, 'depts' => $depts, 'stuck' => $stuck];
 }
 
