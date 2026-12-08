@@ -53,7 +53,9 @@ return [
         hire_date VARCHAR(10),
         hr_status VARCHAR(32) NOT NULL DEFAULT 'نشط',
         hr_onboard TEXT,
-        hr_offboard TEXT
+        hr_offboard TEXT,
+        is_team_lead INT NOT NULL DEFAULT 0,
+        team_lead_id INT
     ){TBL}",
 
     "CREATE TABLE IF NOT EXISTS employee_contracts (

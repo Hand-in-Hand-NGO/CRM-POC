@@ -756,3 +756,20 @@ a.item-chip.item-link:hover { text-decoration: none; border-color: currentColor;
 .hr-link-alert { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .hr-link-alert ul { margin: 6px 0 0; padding-right: 20px; }
 #retLines tr.ret-off td:not(.ico) { opacity: .45; }
+
+/* الشجرة: الموظفين مقفولين تحت المدير لحد ما تضغط عليه */
+.org-person.has-staff { cursor: pointer; position: relative; padding-left: 26px; }
+.org-person.has-staff.open { box-shadow: 0 0 0 2px rgba(0, 147, 233, .18); }
+.org-person.has-staff.colored.open { box-shadow: 0 0 0 2px var(--dl); }
+.org-person .op-card { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); color: #8a9099; font-size: 13px; padding: 2px; }
+.org-person .op-card:hover { color: #0093e9; }
+.org-staff-toggle { direction: rtl; background: #fff; border: 1px solid #e2e5ea; border-radius: 16px; padding: 3px 10px; font-size: 11.5px; font-weight: 700; color: #62697a; white-space: nowrap; }
+.org-staff-toggle:hover { background: #f3f9fe; }
+.org-staff-toggle.colored { border-color: var(--dc); }
+.org-staff-toggle.colored .fa-users { color: var(--dc); }
+.org-staff-toggle .fa-chevron-down { font-size: 9px; margin-right: 2px; }
+.org-staff .os-head { cursor: pointer; }
+.org-staff .os-head .os-x { float: left; font-size: 9px; margin-top: 3px; }
+.org-staff a.os-lead span .fa-star { color: #e0a800; }
+.org-staff a.os-team { margin-right: 10px; border-right: 2px solid #e2e5ea; border-radius: 0 6px 6px 0; }
+.org-bar .ob-open { margin-right: auto; }

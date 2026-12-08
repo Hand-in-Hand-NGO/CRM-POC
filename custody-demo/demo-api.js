@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v51';
+    var KEY = 'custody-demo-v52';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -77,6 +77,7 @@
         hr_salary: { section: 'hr', kind: 'action', label: 'المرتبات والتأمينات' },
         hr_settings: { section: 'hr', kind: 'action', label: 'نسب التأمينات' },
         hr_link_alerts: { section: 'hr', kind: 'action', label: 'تنبيه الحسابات غير المربوطة (المديرون والموظفون الذين تتوقف طلباتهم)' },
+        hr_team_lead: { section: 'hr', kind: 'action', label: 'تحديد التيم ليدر وفريقه (للعرض في الشجرة فقط)' },
         pg_users: { section: 'users', kind: 'page', label: 'المستخدمين' },
         pg_titles: { section: 'users', kind: 'page', label: 'الوظائف والصلاحيات' },
         pg_log: { section: 'users', kind: 'page', label: 'سجل العمليات' },
@@ -160,7 +161,7 @@
             ['IT', base.concat(mine, assetsWork, ['pg_req_exec', 'exec_maint', 'maint_all', 'maint_handle'])],
             ['موظف', base.concat(mine)],
             ['مسؤول عهد', base.concat(assetsWork, ['pg_data', 'excel_import'])],
-            ['أخصائي موارد بشرية', base.concat(['pg_hrorg', 'pg_hrhire', 'pg_hrpositions', 'pg_hrleave', 'pg_hrsetup', 'hr_all', 'hr_place', 'hr_hire', 'hr_position', 'hr_leave', 'hr_docs', 'hr_export'])],
+            ['أخصائي موارد بشرية', base.concat(['pg_hrorg', 'pg_hrhire', 'pg_hrpositions', 'pg_hrleave', 'pg_hrsetup', 'hr_all', 'hr_place', 'hr_team_lead', 'hr_hire', 'hr_position', 'hr_leave', 'hr_docs', 'hr_export'])],
             null, null, null,
             ['HR', Object.keys(PERMS).filter(function (k) { return ['hr_salary', 'hr_settings'].indexOf(k) < 0; })],
             ['مسؤول المستخدمين', base.concat(['pg_users', 'pg_titles', 'pg_log', 'user_save', 'user_active', 'user_delete', 'title_save'])]]
@@ -1511,7 +1512,7 @@
         return out;
     }
     function hrRow(e, cust) {
-        var row = { id: e.id, code: e.code, name: e.name, title: e.job_title || '', dept_id: e.dept_id || null, is_manager: e.is_manager ? 1 : 0, hire_date: e.hire_date, hr_status: e.hr_status, active: e.active,
+        var row = { id: e.id, code: e.code, name: e.name, title: e.job_title || '', dept_id: e.dept_id || null, is_manager: e.is_manager ? 1 : 0, is_team_lead: +e.is_team_lead ? 1 : 0, team_lead_id: e.team_lead_id || null, hire_date: e.hire_date, hr_status: e.hr_status, active: e.active,
             phone: e.phone, national_id: e.national_id, offboard: e.hr_offboard || {}, items: cust[e.id] || [] };
         if (hrCan('hr_salary')) {
             var r = DB.hr_rates, sal = +e.salary || 0, so = e.social_ins != null ? +e.social_ins : Math.round(sal * r.social) / 100, he = e.health_ins != null ? +e.health_ins : Math.round(sal * r.health) / 100;
@@ -1582,7 +1583,10 @@
         var what = [];
         if (p.dept_id !== undefined) {
             var d = +p.dept_id ? hrDeptRow(+p.dept_id) : null; if (+p.dept_id && !d) fail('الإدارة غير موجودة، حدّث الصفحة');
-            if ((e.dept_id || null) !== (d ? d.id : null)) e.is_manager = 0;
+            if ((e.dept_id || null) !== (d ? d.id : null)) {
+                e.is_manager = 0; e.is_team_lead = 0; e.team_lead_id = null;
+                DB.employees.forEach(function (x) { if (x.team_lead_id === e.id) x.team_lead_id = null; });
+            }
             e.dept_id = d ? d.id : null; if (!d) e.department = ''; what.push('الإدارة: ' + (d ? d.name : 'غير مسكّن'));
         }
         if (p.title !== undefined) { e.job_title = str(p.title); what.push('المسمى: ' + e.job_title); }
@@ -1590,6 +1594,22 @@
             var on = +p.is_manager ? 1 : 0;
             if (on && !e.dept_id) fail('سكّن الموظف في إدارة أولًا قبل جعله مديرًا لها');
             e.is_manager = on; what.push(on ? 'مدير الإدارة' : 'ليس مديرًا');
+        }
+        // التيم ليدر: معلومة للعرض في الشجرة بس
+        if (p.is_team_lead !== undefined) {
+            if (!hrCan('hr_team_lead')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
+            var tlOn = +p.is_team_lead ? 1 : 0;
+            if (tlOn && !e.dept_id) fail('سكّن الموظف في إدارة أولًا');
+            e.is_team_lead = tlOn;
+            if (tlOn) e.team_lead_id = null; else DB.employees.forEach(function (x) { if (x.team_lead_id === e.id) x.team_lead_id = null; });
+            what.push(tlOn ? 'تيم ليدر' : 'ليس تيم ليدر');
+        }
+        if (p.team_lead_id !== undefined) {
+            if (!hrCan('hr_team_lead')) fail('ليست لديك صلاحية لهذا الإجراء', 403);
+            var tl = +p.team_lead_id || 0, tle = tl ? byId('employees', tl) : null;
+            if (tl && (tl === e.id || !tle || !+tle.active || !+tle.is_team_lead || tle.dept_id !== e.dept_id)) fail('اختر التيم ليدر من نفس الإدارة');
+            if (tl && +e.is_team_lead) fail('التيم ليدر لا يتبع تيم ليدر آخر');
+            e.team_lead_id = tl || null; what.push('التيم ليدر: ' + (tle ? tle.name : 'بدون'));
         }
         ['salary', 'social_ins', 'health_ins'].forEach(function (k) {
             if (p[k] === undefined) return;

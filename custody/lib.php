@@ -93,6 +93,7 @@ const PERMS = [
     'hr_salary' => ['section' => 'hr', 'kind' => 'action', 'label' => 'المرتبات والتأمينات'],
     'hr_settings' => ['section' => 'hr', 'kind' => 'action', 'label' => 'نسب التأمينات'],
     'hr_link_alerts' => ['section' => 'hr', 'kind' => 'action', 'label' => 'تنبيه الحسابات غير المربوطة (المديرون والموظفون الذين تتوقف طلباتهم)'],
+    'hr_team_lead' => ['section' => 'hr', 'kind' => 'action', 'label' => 'تحديد التيم ليدر وفريقه (للعرض في الشجرة فقط)'],
     // ---- المستخدمين
     'pg_users' => ['section' => 'users', 'kind' => 'page', 'label' => 'المستخدمين'],
     'pg_titles' => ['section' => 'users', 'kind' => 'page', 'label' => 'الوظائف والصلاحيات'],
@@ -204,7 +205,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 41;
+const SCHEMA_VERSION = 42;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -743,6 +744,26 @@ function install_schema(PDO $pdo, $driver)
                 }
             }
         }
+        if ($v < 42) {
+            // الإصدار 42: التيم ليدر (معلومة للعرض في الشجرة فقط)، والصلاحية لمن معه «تسكين الموظفين»
+            $cols = $driver === 'mysql' ? array_column($pdo->query('SHOW COLUMNS FROM employees')->fetchAll(PDO::FETCH_ASSOC), 'Field')
+                : array_column($pdo->query('PRAGMA table_info(employees)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+            if (!in_array('is_team_lead', $cols, true)) {
+                $pdo->exec('ALTER TABLE employees ADD COLUMN is_team_lead INT NOT NULL DEFAULT 0');
+            }
+            if (!in_array('team_lead_id', $cols, true)) {
+                $pdo->exec('ALTER TABLE employees ADD COLUMN team_lead_id INT');
+            }
+            foreach (['users', 'job_titles'] as $tb) {
+                foreach ($pdo->query("SELECT id, perms FROM $tb")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                    $p = json_decode((string)$r['perms'], true) ?: [];
+                    if (in_array('hr_place', $p, true) && !in_array('hr_team_lead', $p, true)) {
+                        $p[] = 'hr_team_lead';
+                        $pdo->prepare("UPDATE $tb SET perms = ? WHERE id = ?")->execute([json_encode(array_values($p)), $r['id']]);
+                    }
+                }
+            }
+        }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;
     }
@@ -1170,7 +1191,7 @@ function seed_job_titles(PDO $pdo)
         'مدير' => array_merge($base, ['pg_mycustody', 'pg_assets', 'pg_hrorg', 'pg_req_team', 'fin_approve']),
         'IT' => array_merge($base, ['pg_mycustody', 'pg_dashboard', 'pg_assets', 'assets_all', 'pg_req_exec', 'exec_maint', 'maint_all', 'item_add', 'item_edit', 'handover', 'ret', 'transfer', 'ack_upload', 'item_status', 'maint_handle', 'excel_export']),
         'مسؤول عهد' => array_merge($base, ['pg_dashboard', 'pg_assets', 'assets_all', 'pg_data', 'item_add', 'item_edit', 'handover', 'ret', 'transfer', 'ack_upload', 'item_status', 'excel_export', 'excel_import']),
-        'أخصائي موارد بشرية' => array_merge($base, ['pg_hrorg', 'pg_hrhire', 'pg_hrpositions', 'pg_hrleave', 'pg_hrsetup', 'hr_all', 'hr_place', 'hr_hire', 'hr_position', 'hr_leave', 'hr_docs', 'hr_export']),
+        'أخصائي موارد بشرية' => array_merge($base, ['pg_hrorg', 'pg_hrhire', 'pg_hrpositions', 'pg_hrleave', 'pg_hrsetup', 'hr_all', 'hr_place', 'hr_team_lead', 'hr_hire', 'hr_position', 'hr_leave', 'hr_docs', 'hr_export']),
         'مسؤول المستخدمين' => array_merge($base, ['pg_users', 'pg_titles', 'pg_log', 'user_save', 'user_active', 'user_delete', 'title_save']),
     ] as $name => $perms) {
         $st->execute([$name, json_encode($perms), ++$i * 10, date('Y-m-d H:i:s')]);

@@ -126,7 +126,7 @@ function hr_employee_row(array $e, array $custody, array $rates)
 {
     $row = [
         'id' => (int)$e['id'], 'code' => $e['code'], 'name' => $e['name'], 'title' => (string)$e['job_title'], 'dept_id' => $e['dept_id'] !== null ? (int)$e['dept_id'] : null,
-        'is_manager' => (int)$e['is_manager'], 'hire_date' => $e['hire_date'], 'hr_status' => $e['hr_status'], 'active' => (int)$e['active'],
+        'is_manager' => (int)$e['is_manager'], 'is_team_lead' => (int)($e['is_team_lead'] ?? 0), 'team_lead_id' => !empty($e['team_lead_id']) ? (int)$e['team_lead_id'] : null, 'hire_date' => $e['hire_date'], 'hr_status' => $e['hr_status'], 'active' => (int)$e['active'],
         'phone' => $e['phone'], 'national_id' => $e['national_id'], 'offboard' => (object)hr_json($e['hr_offboard']),
         'items' => $custody[(int)$e['id']] ?? [],
     ];
@@ -278,7 +278,11 @@ function hr_place()
         }
         $row['dept_id'] = $dept ?: null;
         if ((int)$e['dept_id'] !== (int)$dept) {
+            // النقل لإدارة تانية بيشيل الإدارة والتيم ليدر وفريقه
             $row['is_manager'] = 0;
+            $row['is_team_lead'] = 0;
+            $row['team_lead_id'] = null;
+            q('UPDATE employees SET team_lead_id = NULL WHERE team_lead_id = ?', [$e['id']]);
         }
         if (!$dept) {
             $row['department'] = '';
@@ -295,6 +299,34 @@ function hr_place()
         }
         // الإدارة ممكن يبقى ليها أكتر من مدير
         $row['is_manager'] = $on;
+    }
+    // التيم ليدر: معلومة للعرض في الشجرة بس، مابتغيّرش صلاحيات ولا دورة الطلبات
+    $deptNow = array_key_exists('dept_id', $row) ? $row['dept_id'] : $e['dept_id'];
+    if (in('is_team_lead', null) !== null) {
+        need('hr_team_lead');
+        $on = in('is_team_lead') ? 1 : 0;
+        if ($on && !$deptNow) {
+            fail('سكّن الموظف في إدارة أولًا');
+        }
+        $row['is_team_lead'] = $on;
+        if ($on) {
+            $row['team_lead_id'] = null; // التيم ليدر مالوش تيم ليدر فوقه
+        } else {
+            q('UPDATE employees SET team_lead_id = NULL WHERE team_lead_id = ?', [$e['id']]);
+        }
+    }
+    if (in('team_lead_id', null) !== null) {
+        need('hr_team_lead');
+        $tl = in_int('team_lead_id');
+        if ($tl) {
+            if ($tl === (int)$e['id'] || !q_val('SELECT id FROM employees WHERE id = ? AND active = 1 AND is_team_lead = 1 AND dept_id = ?', [$tl, (int)$deptNow])) {
+                fail('اختر التيم ليدر من نفس الإدارة');
+            }
+            if (!empty($row['is_team_lead']) || (!array_key_exists('is_team_lead', $row) && (int)($e['is_team_lead'] ?? 0))) {
+                fail('التيم ليدر لا يتبع تيم ليدر آخر');
+            }
+        }
+        $row['team_lead_id'] = $tl ?: null;
     }
     // المرتب والتأمينات للي معاه صلاحية عرض المرتبات بس. خانة التأمين الفاضية = بالنسبة من المرتب
     foreach (['salary' => 'salary', 'social_ins' => 'social_ins', 'health_ins' => 'health_ins'] as $k => $col) {
@@ -323,6 +355,12 @@ function hr_place()
         }
         if (isset($row['is_manager'])) {
             $what[] = $row['is_manager'] ? 'مدير الإدارة' : 'ليس مديرًا';
+        }
+        if (in('is_team_lead', null) !== null) {
+            $what[] = $row['is_team_lead'] ? 'تيم ليدر' : 'ليس تيم ليدر';
+        }
+        if (in('team_lead_id', null) !== null) {
+            $what[] = 'التيم ليدر: ' . ($row['team_lead_id'] ? q_val('SELECT name FROM employees WHERE id = ?', [$row['team_lead_id']]) : 'بدون');
         }
         if (array_intersect_key($row, ['salary' => 1, 'social_ins' => 1, 'health_ins' => 1])) {
             $what[] = 'تعديل المرتب/التأمينات';
