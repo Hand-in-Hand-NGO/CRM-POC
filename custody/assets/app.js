@@ -84,7 +84,7 @@
     // كل صفحة تابعة لأنهي نظام، وبتظهر بصلاحية «الصفحة» بتاعتها
     var VIEW_ACCESS = { dashboard: ['system', 'pg_dashboard'], custody: ['system', 'pg_assets'], mycustody: ['system', 'pg_mycustody'], maintenance: ['finance', 'pg_maint'],
         data: ['system', 'pg_data'], types: ['system', 'pg_types'], findata: ['finance', 'pg_findata'], hrdata: ['hr', 'pg_hrdata'],
-        purchases: ['finance', 'pg_purchases'], expenses: ['finance', 'pg_purchases'], finsettings: ['finance', 'pg_finsettings'],
+        purchases: ['finance', ['pg_purchases', 'pg_maint']], expenses: ['finance', 'pg_purchases'], finsettings: ['finance', 'pg_finsettings'],
         hrorg: ['hr', 'pg_hrorg'], hrhire: ['hr', 'pg_hrhire'], hrpositions: ['hr', 'pg_hrpositions'], hrleave: ['hr', 'pg_hrleave'], hrsetup: ['hr', 'pg_hrsetup'],
         hrprofile: ['hr', ['pg_hrorg', 'pg_hrhire', 'pg_hrpositions', 'pg_hrleave', 'pg_hrsetup']],
         users: ['users', 'pg_users'], titles: ['users', 'pg_titles'], log: ['users', 'pg_log'] };
@@ -2033,7 +2033,12 @@
         return r.expected_days ? daysText(r.expected_days) + '<br><small class="info-label">حتى ' + dt(r.expected_end) + '</small>' : '<span class="info-label">لم يُحدَّد بعد</span>';
     }
 
-    function setMaintBadge(n) { $('.maint-badge').text(n || '').toggle(!!n); }
+    // طلبات الصيانة الجديدة اللي مستنية الـ IT: على تبويب «تنفيذ الصيانة» وفي عدّاد «الطلبات» في القائمة
+    function setMaintBadge(n) { S.maintNew = n || 0; $('[data-rtb="it"]').text(n || '').toggle(!!n); reqMenuBadge(); }
+    function reqMenuBadge() {
+        var c = (S.prAppr || 0) + (has('maint_handle') ? S.maintNew || 0 : 0);
+        $('.pr-badge').text(c || '').toggle(!!c);
+    }
 
     views.mycustody = function () {
         current = { reload: function () { return views.mycustody(); } };
@@ -2085,8 +2090,10 @@
 
     // ------------------------------------------------------------ "طلبات الصيانة": موظف الـ IT بيحدد العطل والمدة وينهي الصيانة
     views.maintenance = function () {
+        S.reqTab = 'it';
         current = listView({
-            title: 'طلبات الصيانة', icon: 'fa-wrench', action: 'maint.list',
+            title: 'الطلبات', icon: 'fa-inbox', action: 'maint.list',
+            before: reqTabsHtml('it'),
             filters:
                 fToggle('status', 'حالة الطلب', [['open', 'جاري الصيانة', 'on'], ['closed', 'تمت الصيانة', 'off'], ['', 'الكل', 'all']], 'open') +
                 fToggle('late', 'المتأخر عن المدة المتوقعة', [['', 'الكل', 'all'], ['1', 'المتأخر فقط', 'off']], '') +
@@ -2111,6 +2118,7 @@
             }
         });
         var view = current;
+        reqTabBadges($('#content'));
         var newCount = function () { api('maint.list', { status: 'new' }, 'GET', true).then(function (l) { setMaintBadge(l.length); }); };
         newCount();
         $('#content').on('click', '[data-mop]', function () {
@@ -2193,8 +2201,8 @@
     function prBadgeRefresh() {
         if (!canView('purchases') || !(S.meta.fin || {}).reviewer) return;
         $.when(api('pr.list', { status: 'open', mine: 'appr' }, 'GET', true), api('maint.review_list', { mine: 'appr' }, 'GET', true)).then(function (p, m) {
-            var c = p.length + m.length;
-            $('.pr-badge').text(c || '').toggle(!!c);
+            S.prAppr = p.length + m.length;
+            reqMenuBadge();
         });
     }
 
@@ -2461,15 +2469,23 @@
     var REQ_TYPES = {
         maint: { icon: 'fa-wrench', tab: 'طلبات الصيانة', btn: 'تقديم طلب صيانة', sub: 'لجهاز في عهدتك: يوافق مديرك، ثم اللجنة، ثم يصل إلى المنفّذ', cls: 'rc-maint', can: canMaintReq },
         purchase: { icon: 'fa-shopping-cart', tab: 'طلبات الشراء', btn: 'تقديم طلب شراء', sub: 'يوافق مديرك، ثم اللجنة، ثم يُسند إلى منفّذ يشتريه', cls: 'rc-pr', can: function () { return has('pr_add'); } },
+        // صفحة الـ IT (كانت «طلبات الصيانة» في القائمة): تبويب داخل «الطلبات» بصلاحية صفحة «طلبات الصيانة»
+        it: { icon: 'fa-cogs', tab: 'تنفيذ الصيانة (الـ IT)', can: function () { return false; } },
         expense: { icon: 'fa-money', tab: 'استرداد المصروفات', btn: 'تقديم طلب استرداد مصروفات', sub: 'دفعت مبلغًا للعمل وتريد استرداده: مديرك، ثم اللجنة، ثم الصرف', cls: 'rc-ec', can: function () { return has('ec_add'); } }
     };
-    function reqTabs() { return ['maint', 'purchase', 'expense'].filter(function (k) { return k !== 'maint' || canMaintReq() || isReviewer(); }); }
+    function reqTabs() {
+        var t = has('pg_purchases') ? ['maint', 'purchase', 'expense'].filter(function (k) { return k !== 'maint' || canMaintReq() || isReviewer(); }) : [];
+        return has('pg_maint') ? t.concat('it') : t;
+    }
+    function reqTabsHtml(active) {
+        return '<div class="req-tabs">' + reqTabs().map(function (k) {
+            return '<button type="button" class="btn btn-' + (k === active ? 'primary' : 'default') + ' btn-action" data-req-tab="' + k + '"><i class="fa ' + REQ_TYPES[k].icon + '"></i> ' + REQ_TYPES[k].tab + ' <span class="badge req-tab-badge" data-rtb="' + k + '" style="display:none"></span></button>';
+        }).join(' ') + '</div>';
+    }
     // التبويبات + جزء «تقديم طلب» (الزرار وطلباتي) + عنوان جزء المراجعة
     function reqTop(active) {
         var T = REQ_TYPES[active];
-        return '<div class="req-tabs">' + reqTabs().map(function (k) {
-            return '<button type="button" class="btn btn-' + (k === active ? 'primary' : 'default') + ' btn-action" data-req-tab="' + k + '"><i class="fa ' + REQ_TYPES[k].icon + '"></i> ' + REQ_TYPES[k].tab + ' <span class="badge req-tab-badge" data-rtb="' + k + '" style="display:none"></span></button>';
-        }).join(' ') + '</div>' +
+        return reqTabsHtml(active) +
             '<div class="req-sec"><div class="req-sec-title"><i class="fa fa-paper-plane"></i> تقديم طلب</div>' +
             (T.can() ? '<a href="#" class="req-card ' + T.cls + '" data-req-new="' + active + '"><i class="fa ' + T.icon + '"></i><b>' + T.btn + '</b><small>' + T.sub + '</small></a>' : '') +
             (isReviewer() ? '<div class="req-mine"><div class="empty"><i class="fa fa-spinner fa-spin"></i></div></div>' : '') + '</div>' +
@@ -2480,6 +2496,7 @@
         if (!isReviewer()) return;
         $.when(api('pr.list', { status: 'open', mine: 'appr' }, 'GET', true), api('maint.review_list', { mine: 'appr' }, 'GET', true)).then(function (p, m) {
             var c = { purchase: p.filter(function (r) { return r.kind === 'purchase'; }).length, expense: p.filter(function (r) { return r.kind === 'expense'; }).length, maint: m.length };
+            c.it = S.maintNew || 0;
             $c.find('[data-rtb]').each(function () { var n = c[$(this).data('rtb')]; $(this).text(n || '').toggle(!!n); });
         });
     }
@@ -2680,7 +2697,11 @@
             }).always(function () { $b.prop('disabled', false); });
         });
     }
-    $(document).on('click', '[data-req-tab]', function () { S.reqTab = $(this).data('req-tab'); views.purchases(); });
+    $(document).on('click', '[data-req-tab]', function () {
+        S.reqTab = $(this).data('req-tab');
+        var to = S.reqTab === 'it' ? 'maintenance' : 'purchases';
+        if (location.hash.slice(1) === to) views[to](); else location.hash = to;
+    });
     $(document).on('click', '[data-req-new]', function (e) {
         e.preventDefault();
         var k = $(this).data('req-new');
@@ -2694,6 +2715,7 @@
     views.purchases = function () {
         var tabs = reqTabs(), t = S.reqTab && tabs.indexOf(S.reqTab) >= 0 ? S.reqTab : tabs[0];
         S.reqTab = t;
+        if (t === 'it') { location.replace('#maintenance'); return; }
         if (t === 'maint') return reqMaintView();
         prListView(t);
     };
@@ -3530,7 +3552,8 @@
         $('#menu .menu-home').toggle(secs.length > 1 || gear);
         $('#menu .menu-home > .mh-link, #btnHome').toggle(secs.length > 1);
         $('#headerSection').text(sec ? '— ' + S.meta.sections[sec] : '');
-        $('#menu li').removeClass('active').filter('[data-view="' + name + '"]').addClass('active');
+        // «تنفيذ الصيانة» تبويب جوه «الطلبات»
+        $('#menu li').removeClass('active').filter('[data-view="' + (name === 'maintenance' ? 'purchases' : name) + '"]').addClass('active');
         $('#modal').modal('hide');
         $('#content').off();
         views[name]();
