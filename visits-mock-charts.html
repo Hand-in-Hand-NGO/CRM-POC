@@ -1723,7 +1723,7 @@
     <style id="msCss">
         #measureModal{z-index:1060}
         #measureModal .modal-dialog{width:980px;max-width:97%}
-        .ms-sheet{direction:ltr;text-align:left;font-family:Arial,Tahoma,sans-serif;color:#222;border:2px solid #333;padding:14px 18px;background:#fff;max-width:930px;margin:auto}
+        .ms-sheet{direction:ltr;text-align:left;font-family:var(--live-font, 'Noto Kufi Arabic', Tahoma, sans-serif);color:#222;border:2px solid #333;padding:14px 18px;background:#fff;max-width:930px;margin:auto}
         .ms-title{text-align:center;font-size:20px;font-weight:bold;text-decoration:underline;margin-bottom:14px}
         .ms-head{width:100%;border-collapse:collapse;margin-bottom:10px}
         .ms-head th{font-weight:bold;padding:5px 6px;white-space:nowrap;width:1%;font-size:13px}
@@ -2053,6 +2053,21 @@
             row.assessments.new_fitting = { id: 3, date: TODAY.clone().subtract(row.id % 9, 'days').format('YYYY-MM-DD') };
             row.days = moment(row.assessments.new_fitting.date).diff(moment(row.assessments.new_mdm.date), 'days');
         });
+
+        // mock: plenty of above-knee / below-knee cases (their measurement sheets have the circumference table + foot size)
+        ROWS.forEach(function (row) {
+            if (row.id % 4 === 0) row.level = 'فوق الركبة';
+            else if (row.id % 4 === 1) row.level = 'تحت الركبة';
+        });
+        // ...and two of today's visits waiting for "تم أخد مقاس" (one above knee, one below knee) so the sheets show up in the default view
+        (function () {
+            var waiting = ROWS.filter(function (r) { return r.type === 'new' && !r.assessments.new_fitting && (!r.assessments.new_mdm || +r.assessments.new_mdm.id !== 1); });
+            [['فوق الركبة', waiting[0]], ['تحت الركبة', waiting[1]]].forEach(function (x) {
+                if (!x[1]) return;
+                x[1].level = x[0]; x[1].visitDate = TODAY.format('YYYY-MM-DD'); x[1].attended = 1; x[1].code = '-';
+                delete x[1].assessments.new_mdm;
+            });
+        })();
 
         // postponed assessments carry their postpone date
         ROWS.forEach(function (row) {
