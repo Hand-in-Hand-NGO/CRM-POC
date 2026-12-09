@@ -423,6 +423,8 @@ function hr_rates_save()
 function hr_hire()
 {
     need('hr_hire');
+    // كود الموظف الفريد والوظيفة جاري التعيين: تعيينين في نفس اللحظة مايتعارضوش
+    app_lock('hr_employees');
     $name = in_str('name');
     if (mb_strlen($name) < 5) {
         fail('اكتب اسم الموظف بالكامل');
@@ -456,7 +458,7 @@ function hr_hire()
     if (in_str('code', 64) !== '' && q_val('SELECT id FROM employees WHERE code = ?', [in_str('code', 64)])) {
         fail('كود الموظف مستخدم لموظف آخر');
     }
-    db()->beginTransaction();
+    tx_begin();
     $id = insert('employees', [
         'code' => in_str('code', 64), 'name' => $name, 'national_id' => $nid, 'phone' => in_str('phone', 32), 'email' => in_str('email'),
         'dept_id' => (int)$dept['id'], 'department' => $dept['name'], 'job_title' => $title, 'salary' => $salary, 'hire_date' => $hired,
@@ -468,7 +470,7 @@ function hr_hire()
     // حساب الدخول بيتعمل ويتربط بالموظف من «المستخدمين»
     log_activity('تعيين موظف', 'employee', $id, $name . ' — ' . $title . ' — ' . $dept['name']);
     // تسليم العهدة مش من هنا: بعد التعيين الموظف بيظهر في سيستم الأصول ويستلم من هناك
-    db()->commit();
+    tx_commit();
     return ['employee_id' => $id];
 }
 
@@ -476,6 +478,7 @@ function hr_hire()
 function hr_leave_start()
 {
     need('hr_leave');
+    lock_row('employees', in_int('employee_id'));
     $e = hr_employee(in_int('employee_id'));
     if (!$e['active'] || $e['hr_status'] !== 'نشط') {
         fail('هذا الموظف ليس على رأس العمل أو بدأ إخلاء طرفه بالفعل');
@@ -524,6 +527,9 @@ function hr_offboard_check()
 function hr_certify()
 {
     need('hr_leave');
+    // ترقيم شهادات إخلاء الطرف بالتسلسل
+    app_lock('hr_cert_no');
+    lock_row('employees', in_int('employee_id'));
     $e = hr_employee(in_int('employee_id'));
     if ($e['hr_status'] !== 'إخلاء طرف') {
         fail('هذا الموظف ليس في إخلاء طرف');
@@ -547,7 +553,7 @@ function hr_certify()
     $off['cert_no'] = 'EKH-' . $year . '-' . str_pad((string)$n, 4, '0', STR_PAD_LEFT);
     $off['left_at'] = now();
     $off['certified_by'] = current_user()['name'];
-    db()->beginTransaction();
+    tx_begin();
     update('employees', $e['id'], ['hr_status' => 'ترك العمل', 'active' => 0, 'is_manager' => 0, 'hr_offboard' => json_encode($off, JSON_UNESCAPED_UNICODE)]);
     // مكانه في الهيكل بيبقى وظيفة جاري التعيين عليها (لو اختار كده)
     if (in('vacate', 1) && $e['dept_id']) {
@@ -557,7 +563,7 @@ function hr_certify()
     // حساب "عهدتي" بتاعه بيتقفل
     q('UPDATE users SET active = 0 WHERE employee_id = ?', [$e['id']]);
     log_activity('شهادة إخلاء طرف', 'employee', $e['id'], $e['name'] . ' — ' . $off['cert_no']);
-    db()->commit();
+    tx_commit();
     return ['cert_no' => $off['cert_no']];
 }
 

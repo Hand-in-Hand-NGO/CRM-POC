@@ -188,7 +188,13 @@ function db()
     if ($c['driver'] === 'mysql') {
         $m = $c['mysql'];
         $dsn = "mysql:host={$m['host']};port=" . ($m['port'] ?? 3306) . ";dbname={$m['name']};charset=utf8mb4";
-        $pdo = new PDO($dsn, $m['user'], $m['pass']);
+        $pdo = new PDO($dsn, $m['user'], $m['pass'], [
+            PDO::ATTR_EMULATE_PREPARES => false,          // استعلامات مُجهّزة حقيقية على السيرفر
+            PDO::MYSQL_ATTR_MULTI_STATEMENTS => false,    // ممنوع أكتر من أمر في نفس الاستعلام
+        ]);
+        // وضع صارم (مفيش قص بيانات أو تواريخ صفرية بصمت)، والتوقيت ثابت، وكل أمر بيشوف آخر بيانات اتسجلت (مع قفل الصفوف)
+        $pdo->exec("SET SESSION sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION,NO_ZERO_DATE,NO_ZERO_IN_DATE', time_zone = '+00:00'");
+        $pdo->exec('SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED');
     } else {
         $dir = dirname($c['sqlite_path']);
         if (!is_dir($dir)) {
@@ -205,9 +211,34 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 43;
+const SCHEMA_VERSION = 44;
 
+// ترقية القاعدة مرة واحدة حتى لو جم طلبين في نفس اللحظة (MySQL: قفل باسم؛ SQLite: الكتابة أصلًا واحدة واحدة)
 function install_schema(PDO $pdo, $driver)
+{
+    try {
+        if ((int)$pdo->query("SELECT v FROM meta WHERE k = 'schema_version'")->fetchColumn() >= SCHEMA_VERSION) {
+            return;
+        }
+    } catch (PDOException $e) {
+        // قاعدة جديدة
+    }
+    if ($driver !== 'mysql') {
+        install_schema_run($pdo, $driver);
+        return;
+    }
+    $lock = $pdo->quote(cfg('db')['mysql']['name'] . ':schema');
+    if ((int)$pdo->query("SELECT GET_LOCK($lock, 120)")->fetchColumn() !== 1) {
+        throw new RuntimeException('ترقية قاعدة البيانات شغّالة في طلب تاني');
+    }
+    try {
+        install_schema_run($pdo, $driver);
+    } finally {
+        $pdo->query("SELECT RELEASE_LOCK($lock)");
+    }
+}
+
+function install_schema_run(PDO $pdo, $driver)
 {
     $v = 0;
     try {
@@ -796,6 +827,10 @@ function install_schema(PDO $pdo, $driver)
                 }
             }
         }
+        if ($v < 44 && $driver === 'mysql') {
+            // الإصدار 44: مفاتيح أجنبية على MySQL (أي ربط ببيانات مش موجودة بيتسجل في meta ومايتضافش قيده)
+            apply_foreign_keys($pdo);
+        }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;
     }
@@ -818,7 +853,94 @@ function install_schema(PDO $pdo, $driver)
     if (!(int)$pdo->query('SELECT COUNT(*) FROM departments')->fetchColumn()) {
         $pdo->prepare('INSERT INTO departments (name, parent_id, sort, created_at) VALUES (?, NULL, 0, ?)')->execute(['الإدارة العليا', now()]);
     }
+    if ($driver === 'mysql') {
+        apply_foreign_keys($pdo);
+    }
     $pdo->prepare('INSERT INTO meta (k, v) VALUES (?, ?)')->execute(['schema_version', (string)SCHEMA_VERSION]);
+}
+
+// العلاقات بين الجداول: [الجدول, العمود, الجدول الأصل, عند حذف الأصل]
+// RESTRICT = مايتحذفش الأصل طول ما فيه بيانات مرتبطة بيه (السيستم أصلًا بيوقف بدل ما يحذف)
+// SET NULL = الربط بيتشال بس (زي حساب مستخدم مربوط بموظف اتحذف)
+function foreign_key_defs()
+{
+    return [
+        ['users', 'employee_id', 'employees', 'SET NULL'],
+        ['employees', 'dept_id', 'departments', 'SET NULL'],
+        ['employees', 'team_lead_id', 'employees', 'SET NULL'],
+        ['employee_contracts', 'employee_id', 'employees', 'RESTRICT'],
+        ['employee_contracts', 'uploaded_by', 'users', 'SET NULL'],
+        ['employee_docs', 'employee_id', 'employees', 'RESTRICT'],
+        ['employee_docs', 'uploaded_by', 'users', 'SET NULL'],
+        ['employee_evaluations', 'employee_id', 'employees', 'RESTRICT'],
+        ['employee_evaluations', 'rated_by', 'users', 'SET NULL'],
+        ['employee_incentives', 'employee_id', 'employees', 'RESTRICT'],
+        ['employee_incentives', 'created_by', 'users', 'SET NULL'],
+        ['departments', 'parent_id', 'departments', 'RESTRICT'],
+        ['positions', 'dept_id', 'departments', 'RESTRICT'],
+        ['positions', 'created_by', 'users', 'SET NULL'],
+        ['items', 'category_id', 'categories', 'RESTRICT'],
+        ['items', 'linked_sim_id', 'items', 'RESTRICT'],
+        ['handovers', 'employee_id', 'employees', 'RESTRICT'],
+        ['handovers', 'created_by', 'users', 'RESTRICT'],
+        ['handovers', 'paper_scan_id', 'handover_scans', 'RESTRICT'],
+        ['handover_scans', 'handover_id', 'handovers', 'RESTRICT'],
+        ['handover_scans', 'employee_id', 'employees', 'RESTRICT'],
+        ['handover_scans', 'uploaded_by', 'users', 'RESTRICT'],
+        ['handover_scans', 'replaced_by', 'handover_scans', 'RESTRICT'],
+        ['custody', 'item_id', 'items', 'RESTRICT'],
+        ['custody', 'employee_id', 'employees', 'RESTRICT'],
+        ['custody', 'out_handover_id', 'handovers', 'RESTRICT'],
+        ['custody', 'in_handover_id', 'handovers', 'RESTRICT'],
+        ['activity_log', 'user_id', 'users', 'RESTRICT'],
+        ['activity_log', 'impersonator_id', 'users', 'RESTRICT'],
+        ['maintenance_requests', 'item_id', 'items', 'RESTRICT'],
+        ['maintenance_requests', 'employee_id', 'employees', 'RESTRICT'],
+        ['maintenance_requests', 'custody_id', 'custody', 'RESTRICT'],
+        ['maintenance_requests', 'requested_by', 'users', 'RESTRICT'],
+        ['maintenance_requests', 'handled_by', 'users', 'RESTRICT'],
+        ['maintenance_requests', 'manager_user_id', 'users', 'RESTRICT'],
+        ['maintenance_requests', 'committee_user_id', 'users', 'RESTRICT'],
+        ['maintenance_requests', 'assigned_to', 'users', 'RESTRICT'],
+        ['maintenance_requests', 'rejected_by', 'users', 'RESTRICT'],
+        ['purchase_requests', 'employee_id', 'employees', 'RESTRICT'],
+        ['purchase_requests', 'user_id', 'users', 'RESTRICT'],
+        ['purchase_requests', 'maint_id', 'maintenance_requests', 'RESTRICT'],
+        ['purchase_requests', 'manager_user_id', 'users', 'RESTRICT'],
+        ['purchase_requests', 'committee_user_id', 'users', 'RESTRICT'],
+        ['purchase_requests', 'assigned_to', 'users', 'RESTRICT'],
+        ['purchase_requests', 'done_by', 'users', 'RESTRICT'],
+        ['purchase_requests', 'rejected_by', 'users', 'RESTRICT'],
+        ['purchase_request_items', 'request_id', 'purchase_requests', 'CASCADE'],
+        ['purchase_request_files', 'request_id', 'purchase_requests', 'CASCADE'],
+        ['purchase_request_files', 'item_id', 'purchase_request_items', 'SET NULL'],
+        ['purchase_request_files', 'uploaded_by', 'users', 'RESTRICT'],
+    ];
+}
+
+// بيضيف القيود الناقصة بس. أي عمود فيه قيم بتشاور على صف مش موجود بيتساب من غير قيد ويتسجل في meta (fk_issues)
+// علشان مدير النظام يراجعه بـ php tools/db-check.php — مفيش أي تعديل على البيانات من غير ما حد يقرر
+function apply_foreign_keys(PDO $pdo)
+{
+    $have = array_column($pdo->query("SELECT CONSTRAINT_NAME FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()")->fetchAll(PDO::FETCH_ASSOC), 'CONSTRAINT_NAME');
+    $issues = [];
+    foreach (foreign_key_defs() as [$t, $c, $p, $on]) {
+        $name = 'fk_' . $t . '_' . $c;
+        if (in_array($name, $have, true)) {
+            continue;
+        }
+        $orphans = (int)$pdo->query("SELECT COUNT(*) FROM $t x LEFT JOIN $p y ON y.id = x.$c WHERE x.$c IS NOT NULL AND y.id IS NULL")->fetchColumn();
+        if ($orphans) {
+            $issues[] = "$t.$c → $p: $orphans";
+            continue;
+        }
+        $pdo->exec("ALTER TABLE $t ADD CONSTRAINT $name FOREIGN KEY ($c) REFERENCES $p (id) ON DELETE $on ON UPDATE RESTRICT");
+    }
+    $pdo->prepare('DELETE FROM meta WHERE k = ?')->execute(['fk_issues']);
+    if ($issues) {
+        $pdo->prepare('INSERT INTO meta (k, v) VALUES (?, ?)')->execute(['fk_issues', json_encode($issues, JSON_UNESCAPED_UNICODE)]);
+    }
+    return $issues;
 }
 
 function q($sql, $params = [])
@@ -1697,4 +1819,121 @@ function security_headers($csp = true)
     if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
         header('Strict-Transport-Security: max-age=31536000');
     }
+}
+
+// ---------- المعاملات والأقفال
+// كل طلب حفظ (POST) بيتنفّذ في معاملة واحدة: يا كله يتسجل يا ولا حاجة. الدوال دي بتسمح بالتداخل
+// (دالة جوه دالة كل واحدة فاتحة معاملة) والمعاملة الحقيقية بتتقفل مع آخر tx_commit.
+// SQLite: BEGIN IMMEDIATE بياخد قفل الكتابة من الأول فمفيش عمليتين كتابة في نفس اللحظة.
+// MySQL: READ COMMITTED + قفل الصف (lock_row) قبل أي فحص يتبني عليه تعديل.
+final class Tx
+{
+    public static $depth = 0;
+    public static $locks = [];
+}
+
+function db_driver()
+{
+    return cfg('db')['driver'] === 'mysql' ? 'mysql' : 'sqlite';
+}
+
+function tx_begin()
+{
+    if (Tx::$depth++ === 0) {
+        if (db_driver() === 'sqlite') {
+            db()->exec('BEGIN IMMEDIATE');
+        } else {
+            db()->beginTransaction();
+        }
+    }
+}
+
+function tx_commit()
+{
+    if (Tx::$depth === 0) {
+        return;
+    }
+    if (--Tx::$depth === 0) {
+        if (db_driver() === 'sqlite') {
+            db()->exec('COMMIT');
+        } else {
+            db()->commit();
+        }
+        app_locks_release();
+    }
+}
+
+function tx_rollback()
+{
+    if (Tx::$depth === 0) {
+        return;
+    }
+    Tx::$depth = 0;
+    try {
+        if (db_driver() === 'sqlite') {
+            db()->exec('ROLLBACK');
+        } elseif (db()->inTransaction()) {
+            db()->rollBack();
+        }
+    } catch (PDOException $e) {
+        // المعاملة اتقفلت بالفعل
+    }
+    app_locks_release();
+}
+
+function tx_active()
+{
+    return Tx::$depth > 0;
+}
+
+// قفل صف لحد آخر المعاملة: أي طلب تاني على نفس الصف بيستنى، وبعدها بيقرا البيانات بعد التعديل
+function lock_row($table, $id)
+{
+    if ($id && tx_active() && db_driver() === 'mysql' && preg_match('/^[a-z_]+$/', $table)) {
+        q("SELECT id FROM $table WHERE id = ? FOR UPDATE", [(int)$id]);
+    }
+}
+
+// قفل باسم لعمليات مالهاش صف واحد تتقفل عليه (ترقيم، كود فريد ...). بيتفك مع نهاية المعاملة
+function app_lock($name)
+{
+    if (db_driver() !== 'mysql' || in_array($name, Tx::$locks, true)) {
+        return;
+    }
+    if ((int)q_val('SELECT GET_LOCK(?, 15)', [cfg('db')['mysql']['name'] . ':' . $name]) !== 1) {
+        fail('النظام مشغول بعملية أخرى مشابهة، حاول مرة أخرى بعد لحظات', 409);
+    }
+    Tx::$locks[] = $name;
+}
+
+function app_locks_release()
+{
+    foreach (Tx::$locks as $name) {
+        try {
+            q_val('SELECT RELEASE_LOCK(?)', [cfg('db')['mysql']['name'] . ':' . $name]);
+        } catch (PDOException $e) {
+        }
+    }
+    Tx::$locks = [];
+}
+
+// أخطاء القيود في قاعدة البيانات (فريد / مفتاح أجنبي / تعارض) برسالة مفهومة بدل "خطأ غير متوقع"
+function db_constraint_message(PDOException $e)
+{
+    $info = $e->errorInfo ?? [];
+    $code = (int)($info[1] ?? 0);
+    $msg = (string)$e->getMessage();
+    if ($code === 1213 || $code === 1205 || stripos($msg, 'database is locked') !== false) {
+        return ['النظام مشغول بعملية أخرى على نفس البيانات، حاول مرة أخرى', 409];
+    }
+    if ($code === 1451 || ($code === 0 && stripos($msg, 'FOREIGN KEY constraint failed') !== false && stripos($msg, 'DELETE') !== false)) {
+        return ['لا يمكن الحذف لوجود بيانات أخرى مرتبطة بهذا السجل. يمكنك إيقافه بدلًا من الحذف', 409];
+    }
+    if ($code === 1452 || stripos($msg, 'FOREIGN KEY constraint failed') !== false) {
+        return ['أحد البيانات المرتبطة غير موجود (ربما حُذف). حدّث الصفحة وحاول مرة أخرى', 409];
+    }
+    if ($code === 1062 || stripos($msg, 'UNIQUE constraint failed') !== false) {
+        return ['هذه البيانات مسجّلة بالفعل (تكرار)، أو نفّذ مستخدم آخر نفس العملية الآن. حدّث الصفحة وتأكد', 409];
+    }
+    return null;
 }

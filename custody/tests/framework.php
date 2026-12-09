@@ -195,3 +195,59 @@ function t_user(array $perms, array $extra = [])
     }
     return [$c, $id ?: (int)($me['data']['user']['id'] ?? 0), $u, $pw];
 }
+
+// ملف PDF صغير صالح (صفحة واحدة) للرفع في الاختبارات
+function t_pdf($text = 'HIH test')
+{
+    $objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>', null,
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+    $stream = 'BT /F1 18 Tf 30 100 Td (' . preg_replace('/[()\\\\]/', '', $text) . ') Tj ET';
+    $objs[3] = '<< /Length ' . strlen($stream) . " >>\nstream\n$stream\nendstream";
+    $pdf = "%PDF-1.4\n";
+    $off = [];
+    foreach ($objs as $i => $o) {
+        $off[] = strlen($pdf);
+        $pdf .= ($i + 1) . " 0 obj\n$o\nendobj\n";
+    }
+    $x = strlen($pdf);
+    $pdf .= "xref\n0 " . (count($objs) + 1) . "\n0000000000 65535 f \n";
+    foreach ($off as $o) {
+        $pdf .= sprintf("%010d 00000 n \n", $o);
+    }
+    $pdf .= "trailer\n<< /Size " . (count($objs) + 1) . " /Root 1 0 R >>\nstartxref\n$x\n%%EOF\n";
+    $f = sys_get_temp_dir() . '/hih-t-' . bin2hex(random_bytes(4)) . '.pdf';
+    file_put_contents($f, $pdf);
+    T::$ctx['tmp_files'][] = $f;
+    return $f;
+}
+
+function t_jpg()
+{
+    $im = imagecreatetruecolor(400, 300);
+    imagefill($im, 0, 0, imagecolorallocate($im, 240, 240, 240));
+    imagestring($im, 5, 40, 140, 'HIH signed scan ' . date('H:i:s'), imagecolorallocate($im, 0, 0, 0));
+    $f = sys_get_temp_dir() . '/hih-t-' . bin2hex(random_bytes(4)) . '.jpg';
+    imagejpeg($im, $f, 85);
+    T::$ctx['tmp_files'][] = $f;
+    return $f;
+}
+
+function t_file($content, $ext)
+{
+    $f = sys_get_temp_dir() . '/hih-t-' . bin2hex(random_bytes(4)) . '.' . $ext;
+    file_put_contents($f, $content);
+    T::$ctx['tmp_files'][] = $f;
+    return $f;
+}
+
+// بيدوّر في مصفوفة صفوف على أول صف شرطه صح
+function t_find($rows, callable $fn)
+{
+    foreach ((array)$rows as $r) {
+        if (is_array($r) && $fn($r)) {
+            return $r;
+        }
+    }
+    return null;
+}

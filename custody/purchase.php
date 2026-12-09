@@ -561,7 +561,7 @@ function pr_save()
     }
     // لو مالوش مدير مباشر (أعلى الهيكل) الطلب بيروح للجنة على طول
     $status = req_first_status($empId);
-    db()->beginTransaction();
+    tx_begin();
     $id = insert('purchase_requests', ['req_no' => '', 'kind' => $kind, 'category' => in_str('category', 100) ?: null, 'employee_id' => $empId, 'user_id' => $u['id'], 'maint_id' => $maintId, 'purpose' => $purpose,
         'needed_by' => $kind === 'purchase' ? in_date('needed_by') : null, 'status' => $status, 'created_at' => now(), 'updated_at' => now()]);
     $no = pr_no($kind, $id, today());
@@ -571,7 +571,7 @@ function pr_save()
         $itemIds[] = insert('purchase_request_items', $it + ['request_id' => $id]);
     }
     log_activity(PR_KINDS[$kind], 'purchase', $id, $no . ' — ' . count($items) . ' سطر' . ($maintId ? ' (صيانة #' . $maintId . ')' : '') . ($status !== 'manager' ? ' — أُحيل مباشرة: ' . pr_status_label($kind, $status) : ''));
-    db()->commit();
+    tx_commit();
     return ['id' => $id, 'req_no' => $no, 'status' => $status, 'item_ids' => $itemIds];
 }
 
@@ -582,6 +582,7 @@ const PR_FILES_MAX = 20;
 function pr_attach()
 {
     need_any(['pr_attach', 'fin_execute', 'req_admin']);
+    lock_row('purchase_requests', in_int('id'));
     $r = pr_get_row(in_int('id'));
     if (!$r['can_attach']) {
         fail(in_array($r['status'], PR_FILE_OPEN, true) ? 'إرفاق الفواتير للمنفّذ المسند إليه الطلب أثناء التنفيذ، أو لصاحب الطلب' : 'لا يمكن إرفاق ملفات بطلب مغلق');
@@ -655,6 +656,8 @@ function pr_send_file()
 function pr_action()
 {
     need_any(FIN_PAGES);
+    // قفل الطلب: موافقتين أو قرارين في نفس اللحظة مايتنفذوش على نفس المرحلة
+    lock_row('purchase_requests', in_int('id'));
     $r = pr_get_row(in_int('id'));
     $op = in_str('op', 16);
     $note = in_str('note', 1000);

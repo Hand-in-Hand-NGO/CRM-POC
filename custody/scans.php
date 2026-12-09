@@ -426,6 +426,7 @@ function save_paper_scan()
     @ini_set('memory_limit', '512M');
     @set_time_limit(180);
     $id = in_int('handover_id');
+    lock_row('handovers', $id);
     $h = handover_view($id);
     $current = $h['paper_scan_id'] ? q_one('SELECT * FROM handover_scans WHERE id = ?', [$h['paper_scan_id']]) : null;
     $replace = (int)in('replace', 0) === 1;
@@ -500,7 +501,7 @@ function save_paper_scan()
     $uid = (int)current_user()['id'];
     $now = now();
     try {
-        db()->beginTransaction();
+        tx_begin();
         $sid = insert('handover_scans', [
             'handover_id' => $id, 'employee_id' => (int)$h['employee_id'], 'version' => $version, 'signed_on' => $signedOn,
             'notes' => $notes, 'reason' => $current ? $reason : null, 'dir' => $rel, 'source' => $source, 'pages' => $pages,
@@ -528,10 +529,10 @@ function save_paper_scan()
         }
         $details = $h['doc_no'] . ' — ' . $h['employee_name'] . ' — إصدار ' . $version . ' — تاريخ التوقيع ' . $signedOn . ' — ' . ($pages ? $pages . ' صفحة' : 'PDF');
         log_activity($current ? 'استبدال الإقرار الموقّع' : 'توثيق توقيع ورقي', 'handover', $id, $details . ($current ? ' — السبب: ' . $reason : ''));
-        db()->commit();
+        tx_commit();
     } catch (Throwable $e) {
-        if (db()->inTransaction()) {
-            db()->rollBack();
+        if (tx_active()) {
+            tx_rollback();
         }
         rrmdir("$root/$rel");
         if ($e instanceof ApiError) {

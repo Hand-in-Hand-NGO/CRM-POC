@@ -85,5 +85,12 @@ foreach ($autoinc as $t => $next) {
     $dst->exec("ALTER TABLE `$t` AUTO_INCREMENT = " . $next);
 }
 unlink($tmp);
+// روابط في البيانات القديمة بتشاور على صفوف مش موجودة (SQLite ماكانش بيمنعها): بتتعرض للمراجعة ومش بتتعدّل
+foreach (foreign_key_defs() as [$t, $c, $p]) {
+    $n = (int)$dst->query("SELECT COUNT(*) FROM $t x LEFT JOIN $p y ON y.id = x.$c WHERE x.$c IS NOT NULL AND y.id IS NULL")->fetchColumn();
+    if ($n) {
+        $report[] = "WARNING: $t.$c has $n row(s) pointing to a missing $p row — review with: php tools/db-check.php";
+    }
+}
 echo implode("\n", $report), "\n";
 echo "done. Copy the attachments folder too (see docs/BACKUP_AND_RESTORE.md).\n";

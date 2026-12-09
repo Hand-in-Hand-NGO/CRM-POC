@@ -158,6 +158,7 @@ function employees_query()
 function save_employee()
 {
     need('hr_place');
+    app_lock('hr_employees');
     $id = in_int('id');
     if (!$id || !q_val('SELECT id FROM employees WHERE id = ?', [$id])) {
         fail('يُعيَّن الموظف الجديد من «تعيين موظف» في «HR»');
@@ -407,6 +408,7 @@ function save_item()
 {
     $id = in_int('id');
     need($id ? 'item_edit' : 'item_add');
+    lock_row('items', $id);
     $old = $id ? q_one('SELECT * FROM items WHERE id = ?', [$id]) : null;
     if ($id && !$old) {
         fail('الصنف غير موجود', 404);
@@ -470,7 +472,7 @@ function save_item()
     if (!empty($row['linked_sim_id']) && ($dup = q_val('SELECT code FROM items WHERE linked_sim_id = ? AND id <> ?', [$row['linked_sim_id'], $id ?: 0]))) {
         fail('هذه الشريحة مرتبطة بالفعل بالجهاز ' . $dup . '، ولا يمكن ربطها بأكثر من جهاز');
     }
-    db()->beginTransaction();
+    tx_begin();
     try {
         if ($id) {
             if ($row['code'] === '') {
@@ -498,7 +500,7 @@ function save_item()
         }
         throw $e;
     }
-    db()->commit();
+    tx_commit();
     return ['id' => $id, 'code' => $row['code']];
 }
 
@@ -581,6 +583,7 @@ function create_handover($type, $employeeId, $date, $notes)
 
 function do_assign($employeeId, array $lines, $date, $notes)
 {
+    lock_row('employees', $employeeId);
     $emp = q_one('SELECT * FROM employees WHERE id = ?', [$employeeId]);
     if (!$emp) {
         fail('اختر الموظف');
@@ -605,6 +608,8 @@ function do_assign($employeeId, array $lines, $date, $notes)
             continue;
         }
         $seen[$itemId] = true;
+        // قفل الصنف: لو اتنين بيسلّموه في نفس اللحظة، التاني بيستنى ويلاقيه اتسلّم
+        lock_row('items', $itemId);
         $item = q_one('SELECT * FROM items WHERE id = ?', [$itemId]);
         if (!$item) {
             fail('صنف غير موجود');
@@ -640,6 +645,7 @@ function do_return(array $lines, $date, $notes, $transfer = false)
     $employeeId = null;
     $rows = [];
     foreach ($lines as $line) {
+        lock_row('custody', (int)($line['custody_id'] ?? 0));
         $c = q_one('SELECT * FROM custody WHERE id = ?', [(int)($line['custody_id'] ?? 0)]);
         if (!$c || $c['in_handover_id']) {
             fail('أحد الأصناف مرتجع بالفعل، حدّث الصفحة');
@@ -650,6 +656,7 @@ function do_return(array $lines, $date, $notes, $transfer = false)
         if ($date < $c['assigned_at']) {
             fail('تاريخ المرتجع قبل تاريخ التسليم');
         }
+        lock_row('items', $c['item_id']);
         $it = q_one('SELECT code, name, status FROM items WHERE id = ?', [$c['item_id']]);
         if ($it['status'] === ST_MAINT) {
             fail("الجهاز {$it['code']} - {$it['name']} قيد الصيانة حاليًا. انتظر حتى يضغط قسم الـ IT «تم إنهاء الصيانة»");
@@ -886,7 +893,7 @@ function dx_import_commit()
     if (!is_file($base . '.xlsx') || hash_file('sha256', $base . '.xlsx') !== $meta['sha256']) {
         fail('ملف الاستيراد غير موجود على الخادم. ارفعه مرة أخرى', 409);
     }
-    db()->beginTransaction();
+    tx_begin();
     // قفل الكتابة قبل إعادة التحقق: استيرادين في نفس اللحظة مايعدّوش نفس الفحص
     q("UPDATE meta SET v = v WHERE k = 'schema_version'");
     try {
@@ -907,10 +914,10 @@ function dx_import_commit()
         $result = dx_apply($P, $meta['file_name']);
         log_activity('استيراد بيانات Excel', 'data', null, DX_SYSTEMS[dx_sys()]['label'] . ' — ' . $meta['file_name'] . ' — ' . ($meta['mode'] === 'update' ? 'إضافة وتحديث' : 'إضافة فقط') . ' — ' .
             dx_counts_text($summary) . ($result['handovers'] ? ' — سندات: ' . implode('، ', $result['handovers']) : ''));
-        db()->commit();
+        tx_commit();
     } catch (Throwable $e) {
-        if (db()->inTransaction()) {
-            db()->rollBack();
+        if (tx_active()) {
+            tx_rollback();
         }
         $msg = $e instanceof ApiError ? $e->getMessage() : 'حدث خطأ غير متوقع في الخادم';
         if (!$e instanceof ApiError) {
@@ -1258,10 +1265,20 @@ function handle($action)
         case 'employees.delete':
             need('hr_place');
             $id = in_int('id');
+            lock_row('employees', $id);
             if (q_val('SELECT COUNT(*) FROM handovers WHERE employee_id = ?', [$id])) {
                 fail('لا يمكن حذف موظف له سجل عهد، يمكنك إيقافه بدلًا من ذلك');
             }
+            // أي سجل HR أو طلبات مرتبطة بالموظف بيمنع الحذف (نفس قيود قاعدة البيانات، وعلى SQLite كمان)
+            foreach (['employee_contracts' => 'عقود', 'employee_docs' => 'مستندات', 'employee_evaluations' => 'تقييمات', 'employee_incentives' => 'حوافز',
+                'maintenance_requests' => 'طلبات صيانة', 'purchase_requests' => 'طلبات مشتريات أو مصروفات'] as $t => $label) {
+                if (q_val("SELECT COUNT(*) FROM $t WHERE employee_id = ?", [$id])) {
+                    fail('لا يمكن حذف موظف له ' . $label . ' مسجّلة، يمكنك إيقافه بدلًا من ذلك');
+                }
+            }
             $name = q_val('SELECT name FROM employees WHERE id = ?', [$id]);
+            q('UPDATE users SET employee_id = NULL WHERE employee_id = ?', [$id]);
+            q('UPDATE employees SET team_lead_id = NULL WHERE team_lead_id = ?', [$id]);
             q('DELETE FROM employees WHERE id = ?', [$id]);
             log_activity('حذف موظف', 'employee', $id, $name);
             return ['ok' => true];
@@ -1344,6 +1361,7 @@ function handle($action)
             need('item_status');
             $id = in_int('id');
             $to = in_str('status', 32);
+            lock_row('items', $id);
             $it = q_one('SELECT id, code, name, status FROM items WHERE id = ?', [$id]);
             if (!$it) {
                 fail('الصنف غير موجود', 404);
@@ -1366,6 +1384,7 @@ function handle($action)
             // إرجاع صنف مفقود للمخزن
             need('item_restore');
             $id = in_int('id');
+            lock_row('items', $id);
             $it = q_one('SELECT code, name, status FROM items WHERE id = ?', [$id]);
             if (!$it || $it['status'] !== ST_LOST) {
                 fail('هذا الصنف ليس مفقودًا، حدّث الصفحة');
@@ -1377,6 +1396,7 @@ function handle($action)
         case 'items.delete':
             need('item_delete');
             $id = in_int('id');
+            lock_row('items', $id);
             if (q_val('SELECT COUNT(*) FROM custody WHERE item_id = ?', [$id])) {
                 fail('لا يمكن حذف صنف له سجل تسليم، يمكنك تغيير حالته إلى هالك');
             }
@@ -1398,16 +1418,16 @@ function handle($action)
 
         case 'custody.assign':
             need('handover');
-            db()->beginTransaction();
+            tx_begin();
             $hid = do_assign(in_int('employee_id'), (array)in('lines', []), in_date('date', today()), in_str('notes', 1000));
-            db()->commit();
+            tx_commit();
             return handover_view($hid);
 
         case 'custody.return':
             need('ret');
-            db()->beginTransaction();
+            tx_begin();
             [$hid] = do_return((array)in('lines', []), in_date('date', today()), in_str('notes', 1000));
-            db()->commit();
+            tx_commit();
             return handover_view($hid);
 
         case 'custody.transfer':
@@ -1416,7 +1436,7 @@ function handle($action)
             $date = in_date('date', today());
             $notes = in_str('notes', 1000);
             $lines = (array)in('lines', []);
-            db()->beginTransaction();
+            tx_begin();
             [$rid, $fromId] = do_return($lines, $date, trim('نقل عهدة. ' . $notes), true);
             if ($to === $fromId) {
                 fail('لا يمكن النقل لنفس الموظف');
@@ -1427,7 +1447,7 @@ function handle($action)
                 $assign[] = ['item_id' => $itemId, 'condition' => $line['condition'] ?? null, 'notes' => $line['notes'] ?? ''];
             }
             $aid = do_assign($to, $assign, $date, trim('نقل عهدة. ' . $notes));
-            db()->commit();
+            tx_commit();
             return ['return' => handover_view($rid), 'assign' => handover_view($aid)];
 
         // ---------- handovers
@@ -1975,22 +1995,33 @@ try {
             fail('يجب تفعيل التحقق بخطوتين لحسابك أولًا', 403);
         }
     }
+    // كل طلب حفظ في معاملة واحدة (يا كله يتسجل يا ولا حاجة). الدخول برّه المعاملة علشان تسجيل المحاولات الفاشلة يفضل محفوظ
+    $inTx = $method === 'POST' && !in_array($action, ['auth.login', 'auth.mfa'], true);
+    if ($inTx) {
+        tx_begin();
+    }
     $result = handle($action);
+    if ($inTx) {
+        tx_commit();
+    }
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode(['ok' => true, 'data' => $result], JSON_UNESCAPED_UNICODE);
 } catch (ApiError | DxError $e) {
-    if (db()->inTransaction()) {
-        db()->rollBack();
+    if (tx_active()) {
+        tx_rollback();
     }
     http_response_code($e->getCode() ?: 400);
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode(['ok' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
 } catch (Throwable $e) {
-    if (db()->inTransaction()) {
-        db()->rollBack();
+    if (tx_active()) {
+        tx_rollback();
     }
-    error_log('[custody] ' . $e);
-    http_response_code(500);
+    $known = $e instanceof PDOException ? db_constraint_message($e) : null;
+    if (!$known) {
+        error_log('[custody] ' . $e);
+    }
+    http_response_code($known ? $known[1] : 500);
     header('Content-Type: application/json; charset=utf-8');
-    echo json_encode(['ok' => false, 'error' => 'حدث خطأ غير متوقع في الخادم'], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['ok' => false, 'error' => $known ? $known[0] : 'حدث خطأ غير متوقع في الخادم'], JSON_UNESCAPED_UNICODE);
 }

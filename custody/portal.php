@@ -83,6 +83,8 @@ function my_maintenance_add()
 {
     need('maint_request');
     $e = portal_employee();
+    // طلب صيانة واحد مفتوح للجهاز: القفل بيمنع طلبين في نفس اللحظة
+    lock_row('custody', in_int('custody_id'));
     $c = q_one('SELECT * FROM custody WHERE id = ?', [in_int('custody_id')]);
     if (!$c || (int)$c['employee_id'] !== (int)$e['id'] || $c['in_handover_id']) {
         fail('هذا الجهاز ليس في عهدتك حاليًا، حدّث الصفحة');
@@ -162,6 +164,7 @@ function maint_list()
 // إجراءات موظف الـ IT على الطلب: diagnose (تحديد العطل والمدة) / finish (تم إنهاء الصيانة وتسليم الجهاز) / reject (رفض)
 function maint_update()
 {
+    lock_row('maintenance_requests', in_int('id'));
     $m = q_one('SELECT * FROM maintenance_requests WHERE id = ?', [in_int('id')]);
     // صلاحية «معالجة طلبات الصيانة»، أو المنفّذ اللي اللجنة أسندت له الطلب
     need('pg_req_exec');
@@ -326,6 +329,7 @@ function maint_review_list()
 function maint_review()
 {
     need_any(FIN_PAGES);
+    lock_row('maintenance_requests', in_int('id'));
     $rows = maint_rows('m.id = ?', [in_int('id')]);
     if (!$rows) {
         fail('الطلب غير موجود', 404);
