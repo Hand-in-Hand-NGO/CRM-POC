@@ -8,8 +8,8 @@ while (count($lines) < 8) {
 ?>
 <body class="print-page">
 <div class="print-actions no-print">
-    <button class="btn btn-primary btn-action" onclick="window.print()"><i class="fa fa-print"></i> طباعة</button>
-    <button class="btn btn-default btn-action" onclick="window.close()"><i class="fa fa-times"></i> إغلاق</button>
+    <button class="btn btn-primary btn-action" data-print-act="print"><i class="fa fa-print"></i> طباعة</button>
+    <button class="btn btn-default btn-action" data-print-act="close"><i class="fa fa-times"></i> إغلاق</button>
 </div>
 <div class="sheet prf">
     <div class="prf-head">

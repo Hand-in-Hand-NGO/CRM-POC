@@ -52,7 +52,54 @@ $config = [
     'scan_max_files' => 20,
     // فولدر ملفات الجلسات. فارغ = فولدر sessions بجوار قاعدة البيانات، بعيدًا عن تنظيف PHP العام للجلسات
     'session_path' => '',
+
+    // ---- أمان الدخول
+    // أقل طول لكلمة المرور الجديدة (لازم فيها حروف وأرقام)
+    'password_min_length' => 10,
+    // بعد العدد ده من المحاولات الخاطئة لنفس الحساب من نفس الجهاز، الدخول بيتقفل المدة دي (بالدقائق)
+    'login_max_failures' => 5,
+    // وأي جهاز (عنوان IP) يعدّي العدد ده من المحاولات الخاطئة على كل الحسابات بيتقفل نفس المدة
+    'login_ip_max_failures' => 100,   // لكل IP: موظفين المكتب كلهم ممكن يطلعوا بنفس الـ IP، فالرقم كبير علشان محدش يقفل على الكل
+    'login_lock_minutes' => 15,
+    // أقصى مدة للجلسة من وقت تسجيل الدخول (بالساعات) حتى لو المستخدم شغّال
+    'session_absolute_hours' => 12,
+    // مفتاح التطبيق (32 حرفًا على الأقل) لتشفير أسرار التحقق بخطوتين. يتحط في .env أو config.local.php، ومايتكتبش هنا
+    'app_key' => '',
+    // الصلاحيات اللي صاحبها لازم يفعّل التحقق بخطوتين قبل ما يستخدم النظام (فاضي = اختياري للكل). مثال: ['user_save', 'req_admin']
+    'mfa_required_perms' => [],
+    // خلف Nginx: خد عنوان الجهاز الحقيقي من X-Real-IP (فعّلها بس لو النظام وراء البروكسي)
+    'trust_proxy' => false,
 ];
+
+// الإعدادات الحساسة من متغيرات البيئة (Docker / .env) لو موجودة، بدل الكتابة في الملفات
+$env = function ($k) { $v = getenv($k); return $v === false || $v === '' ? null : $v; };
+if ($env('HIH_DB_DRIVER')) {
+    $config['db']['driver'] = $env('HIH_DB_DRIVER');
+}
+foreach (['host' => 'HIH_DB_HOST', 'port' => 'HIH_DB_PORT', 'name' => 'HIH_DB_NAME', 'user' => 'HIH_DB_USER'] as $k => $e) {
+    if ($env($e) !== null) {
+        $config['db']['mysql'][$k] = $k === 'port' ? (int)$env($e) : $env($e);
+    }
+}
+// كلمة مرور قاعدة البيانات ومفتاح التطبيق: من ملف سري (Docker secrets) أو متغير بيئة
+foreach (['db_pass' => 'HIH_DB_PASS', 'app_key' => 'HIH_APP_KEY'] as $k => $e) {
+    $val = $env($e . '_FILE') && is_readable($env($e . '_FILE')) ? trim(file_get_contents($env($e . '_FILE'))) : $env($e);
+    if ($val !== null) {
+        if ($k === 'db_pass') {
+            $config['db']['mysql']['pass'] = $val;
+        } else {
+            $config['app_key'] = $val;
+        }
+    }
+}
+foreach (['attachments_path' => 'HIH_ATTACHMENTS_PATH', 'session_path' => 'HIH_SESSION_PATH', 'base_url' => 'HIH_BASE_URL'] as $k => $e) {
+    if ($env($e) !== null) {
+        $config[$k] = $env($e);
+    }
+}
+if ($env('HIH_TRUST_PROXY') !== null) {
+    $config['trust_proxy'] = $env('HIH_TRUST_PROXY') === '1';
+}
 
 if (is_file(__DIR__ . '/config.local.php')) {
     $local = require __DIR__ . '/config.local.php';

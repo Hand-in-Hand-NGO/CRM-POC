@@ -2,9 +2,9 @@
 // التوقيع الإلكتروني اتلغى: التوقيع بقى على الإقرار الورقي بس، ومسؤول العهد بيرفعه Scan على السند.
 // الصفحة دي فاضلة علشان أي رابط توقيع قديم يوصّل الموظف لرسالة واضحة بدل صفحة مش موجودة.
 require __DIR__ . '/lib.php';
+page_head('التوقيع على العهدة');
 header('X-Frame-Options: DENY');
 header('Referrer-Policy: no-referrer');
-page_head('التوقيع على العهدة');
 ?>
 <body class="sign-page">
 <div class="sign-wrap">

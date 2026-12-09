@@ -5,7 +5,7 @@
 return [
     "CREATE TABLE IF NOT EXISTS meta (
         k VARCHAR(64) NOT NULL PRIMARY KEY,
-        v VARCHAR(255)
+        v TEXT
     ){TBL}",
 
     "CREATE TABLE IF NOT EXISTS users (
@@ -21,7 +21,19 @@ return [
         last_login VARCHAR(19),
         created_at VARCHAR(19) NOT NULL,
         email VARCHAR(190),
-        titles TEXT
+        titles TEXT,
+        sess_ver INT NOT NULL DEFAULT 0,
+        totp_secret TEXT,
+        totp_enabled INT NOT NULL DEFAULT 0,
+        totp_last INT NOT NULL DEFAULT 0,
+        password_changed_at VARCHAR(19)
+    ){TBL}",
+
+    "CREATE TABLE IF NOT EXISTS login_attempts (
+        id {PK},
+        username VARCHAR(64) NOT NULL,
+        ip VARCHAR(64) NOT NULL,
+        created_at VARCHAR(19) NOT NULL
     ){TBL}",
 
     "CREATE TABLE IF NOT EXISTS job_titles (
@@ -330,4 +342,7 @@ return [
     "CREATE UNIQUE INDEX idx_scans_version ON handover_scans (handover_id, version)",
     // الشريحة الواحدة تُربط بماكينة POS واحدة فقط
     "CREATE UNIQUE INDEX idx_items_linked_sim ON items (linked_sim_id)",
+    "CREATE INDEX idx_login_attempts ON login_attempts (username, ip, created_at)",
+    "CREATE INDEX idx_login_attempts_ip ON login_attempts (ip, created_at)",
+    "CREATE INDEX idx_log_created ON activity_log (created_at)",
 ];

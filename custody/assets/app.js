@@ -55,7 +55,7 @@
                     return $.Deferred().reject(msg).promise();
                 });
             }
-            if (action === 'auth.login') return $.Deferred().reject(msg).promise();
+            if (action === 'auth.login' || action === 'auth.mfa') return $.Deferred().reject(msg).promise();
             if (xhr.status === 401) {
                 sessionExpired(msg);
                 return $.Deferred().reject(msg).promise();
@@ -1793,8 +1793,10 @@
         var w = window.open('', '_blank');
         if (!w) { toast('اسمح بالنوافذ المنبثقة لتتمكن من الطباعة', 'warning'); return; }
         w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>body{font-family:"Noto Kufi Arabic",Tahoma,sans-serif;font-size:12px;padding:16px}' +
-            'h2{font-size:16px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:5px 7px;text-align:right}th{background:#e9eef3}</style></head><body><h2>' + esc(title) + ' — ' + esc(S.meta.today) + '</h2>' + tableHtml + '<script>window.onload=function(){window.print()}<\/script></body></html>');
+            'h2{font-size:16px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:5px 7px;text-align:right}th{background:#e9eef3}</style></head><body><h2>' + esc(title) + ' — ' + esc(S.meta.today) + '</h2>' + tableHtml + '</body></html>');
         w.document.close();
+        // الطباعة من هنا مش من سكريبت جوه النافذة: سياسة CSP بتمنع السكريبتات المضمّنة
+        setTimeout(function () { try { w.focus(); w.print(); } catch (e) { } }, 300);
     }
 
     views.users = function () {
@@ -1823,7 +1825,8 @@
             var row = function (u) {
                 var locked = !canTouch(u), me = +u.id === +S.user.id, tn = titleNames(u);
                 var icon = function (act, cls, ico, title, off) { return '<td class="ico"><button type="button" class="btn btn-link btn-ico ' + cls + '" data-uact="' + act + '" data-id="' + u.id + '" title="' + title + '"' + (off ? ' disabled' : '') + '><i class="fa ' + ico + '"></i></button></td>'; };
-                return '<tr class="' + (+u.active ? '' : 'row-returned') + '"><td dir="ltr" class="text-left">' + esc(u.username) + '</td><td>' + esc(u.name) +
+                return '<tr class="' + (+u.active ? '' : 'row-returned') + '"><td dir="ltr" class="text-left">' + esc(u.username) +
+                    (+u.totp_enabled ? ' <button type="button" class="btn btn-link btn-ico text-success" ' + (has('user_save') && !locked && !me ? 'data-uact="mfareset" data-id="' + u.id + '" title="التحقق بخطوتين مفعّل — اضغط لإلغائه (لو فقد الموظف هاتفه)"' : 'disabled title="التحقق بخطوتين مفعّل"') + '><i class="fa fa-shield"></i></button>' : '') + '</td><td>' + esc(u.name) +
                     (u.employee_id ? '<br><small class="info-label"><i class="fa fa-id-badge"></i> ' + esc(u.employee_name || '') + '</small>' : '') + '</td>' +
                     '<td><span title="' + esc(userPerms(u).map(permFull).join('\n')) + '">' + permCount(userPerms(u).length) + '</span></td>' +
                     '<td>' + (tn.length ? esc(tn.join('، ')) : '<span class="info-label">-</span>') + '</td>' +
@@ -1887,6 +1890,7 @@
             if (act === 'copyperms') return copyPermsDialog(u, U.rows);
             if (act === 'switch') return confirmBox('ستدخل النظام باسم "' + u.name + '" وبصلاحياته فقط. متابعة؟').then(function () { api('auth.impersonate', { id: u.id }).then(function () { location.hash = 'home'; location.reload(); }); });
             if (act === 'active') return confirmBox((+u.active ? 'إيقاف' : 'تفعيل') + ' حساب «' + u.name + '»؟').then(function () { api('users.set_active', { id: u.id, active: +u.active ? 0 : 1 }).then(function () { toast(+u.active ? 'أُوقف الحساب' : 'فُعّل الحساب'); load(); }); });
+            if (act === 'mfareset') return confirmBox('إلغاء التحقق بخطوتين لحساب «' + u.name + '»؟ سيُسجَّل خروجه من كل الأجهزة، ويدخل بكلمة المرور فقط حتى يفعّله من جديد.').then(function () { api('users.mfa_reset', { id: u.id }).then(function () { toast('أُلغي التحقق بخطوتين'); load(); }); });
             if (act === 'delete') return confirmBox('حذف حساب «' + u.name + '» نهائيًا؟ (إذا استُخدم الحساب على النظام فلن يُحذف، ويمكنك إيقافه)').then(function () { api('users.delete', { id: u.id }).then(function () { toast('حُذف الحساب'); load(); }); });
         }).on('click', '[data-upage]', function (e) { e.preventDefault(); if ($(this).parent().hasClass('disabled')) return; U.page = +$(this).data('upage'); draw(); })
             .on('change', '#usize', function () { U.size = S.usersPageSize = +this.value; U.page = 0; draw(); })
@@ -2807,12 +2811,13 @@
     };
 
     function passwordDialog(forced) {
-        var body = (forced ? '<div class="alert alert-warning">يجب تغيير كلمة المرور الافتراضية قبل المتابعة.</div>' : '') +
+        var body = (forced ? '<div class="alert alert-warning">يجب تغيير كلمة المرور المؤقتة قبل المتابعة.</div>' : '') +
             '<form id="pwForm"><div class="form-group"><label>كلمة المرور الحالية</label><input class="form-control" type="password" name="old_password" dir="ltr" autocomplete="current-password"></div>' +
-            '<div class="form-group"><label>كلمة المرور الجديدة (8 أحرف على الأقل)</label><input class="form-control" type="password" name="new_password" dir="ltr" autocomplete="new-password"></div>' +
+            '<div class="form-group"><label>كلمة المرور الجديدة (' + (S.meta.password_min || 10) + ' أحرف على الأقل، فيها حروف وأرقام)</label><input class="form-control" type="password" name="new_password" dir="ltr" autocomplete="new-password"></div>' +
             '<div class="form-group"><label>تأكيد كلمة المرور الجديدة</label><input class="form-control" type="password" name="confirm" dir="ltr" autocomplete="new-password"></div></form>';
         var $m = modal('<i class="fa fa-key"></i> تغيير كلمة المرور', body, '<button class="btn btn-success btn-action" id="btnSave"><i class="fa fa-check"></i> حفظ</button>' +
-            (forced ? '' : '<button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>'));
+            (forced ? '' : '<button class="btn btn-default btn-action" id="btnMfa"><i class="fa fa-mobile"></i> التحقق بخطوتين' + (+S.user.totp_enabled ? ' (مفعّل)' : '') + '</button><button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>'));
+        $m.find('#btnMfa').on('click', function () { $m.one('hidden.bs.modal', function () { mfaDialog(false); }).modal('hide'); });
         if (forced) { $m.data('bs.modal').options.backdrop = 'static'; $m.data('bs.modal').options.keyboard = false; $m.find('.close').hide(); }
         $m.find('#btnSave').on('click', function () {
             var f = formData($m.find('#pwForm'));
@@ -2822,6 +2827,42 @@
                 $m.find('.close').show();
                 $m.modal('hide');
                 toast('تم تغيير كلمة المرور');
+                if (forced && S.meta.mfa_required && !+S.user.totp_enabled) setTimeout(function () { mfaDialog(true); }, 400);
+                else if (forced) boot();
+            });
+        });
+    }
+    // التحقق بخطوتين (تطبيق مصادقة على الموبايل زي Google Authenticator أو Microsoft Authenticator)
+    function mfaDialog(forced) {
+        var on = +S.user.totp_enabled;
+        if (on) {
+            var body = '<div class="alert alert-success"><i class="fa fa-check-circle"></i> التحقق بخطوتين مفعّل على حسابك.</div>' +
+                (S.meta.mfa_required ? '<p class="info-label">التحقق بخطوتين إلزامي لحسابك بسبب صلاحياته، ولا يمكن إلغاؤه.</p>' :
+                    '<form id="mfaForm"><p>لإلغائه اكتب كلمة المرور والرمز الحالي من التطبيق:</p><div class="form-group"><label>كلمة المرور</label><input class="form-control" type="password" name="password" dir="ltr" autocomplete="current-password"></div>' +
+                    '<div class="form-group"><label>الرمز</label><input class="form-control" name="code" inputmode="numeric" maxlength="8" dir="ltr" autocomplete="one-time-code"></div></form>');
+            var $m = modal('<i class="fa fa-mobile"></i> التحقق بخطوتين', body, (S.meta.mfa_required ? '' : '<button class="btn btn-danger btn-action" id="mfaOff"><i class="fa fa-times"></i> إلغاء التحقق بخطوتين</button>') + '<button class="btn btn-default btn-action" data-dismiss="modal">إغلاق</button>');
+            $m.find('#mfaOff').on('click', function () {
+                api('auth.mfa_disable', formData($m.find('#mfaForm'))).then(function () { S.user.totp_enabled = 0; $m.modal('hide'); toast('أُلغي التحقق بخطوتين'); });
+            });
+            return;
+        }
+        api('auth.mfa_setup', {}).then(function (d) {
+            var qr = '';
+            try { var q = qrcode(0, 'M'); q.addData(d.uri); q.make(); qr = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch (e) { qr = ''; }
+            var body = (forced ? '<div class="alert alert-warning">يجب تفعيل التحقق بخطوتين لحسابك قبل المتابعة بسبب صلاحياته.</div>' : '') +
+                '<ol class="mfa-steps"><li>ثبّت تطبيق مصادقة على الموبايل (مثل Google Authenticator أو Microsoft Authenticator).</li>' +
+                '<li>امسح الرمز التالي من التطبيق، أو اكتب المفتاح يدويًا:</li></ol>' +
+                '<div class="mfa-qr">' + qr + '</div><p class="text-center"><code dir="ltr" class="mfa-secret">' + esc(d.secret.replace(/(.{4})/g, '$1 ').trim()) + '</code></p>' +
+                '<form id="mfaForm"><div class="form-group"><label>كلمة المرور الحالية</label><input class="form-control" type="password" name="password" dir="ltr" autocomplete="current-password"></div>' +
+                '<div class="form-group"><label>الرمز الظاهر في التطبيق الآن</label><input class="form-control" name="code" inputmode="numeric" maxlength="8" dir="ltr" autocomplete="one-time-code"></div></form>';
+            var $m = modal('<i class="fa fa-mobile"></i> تفعيل التحقق بخطوتين', body, '<button class="btn btn-success btn-action" id="mfaOn"><i class="fa fa-check"></i> تفعيل</button>' + (forced ? '' : '<button class="btn btn-default btn-action" data-dismiss="modal">إلغاء</button>'));
+            if (forced) { $m.data('bs.modal').options.backdrop = 'static'; $m.data('bs.modal').options.keyboard = false; $m.find('.close').hide(); }
+            $m.find('#mfaOn').on('click', function () {
+                api('auth.mfa_enable', formData($m.find('#mfaForm'))).then(function () {
+                    S.user.totp_enabled = 1; $m.find('.close').show(); $m.modal('hide');
+                    toast('تم تفعيل التحقق بخطوتين. سيُطلب الرمز عند كل دخول');
+                    if (forced) boot();
+                });
             });
         });
     }
@@ -3848,6 +3889,8 @@
             SESS.expired = false;
             if (!S.user) {
                 $('#loginNotice').text(d.session.message || '').toggle(!!d.session.ended);
+                $('#setupNotice').toggle(!!d.setup_needed);
+                loginStep(!!d.mfa_pending);
                 showLogin();
                 return;
             }
@@ -3864,23 +3907,52 @@
             $('#impName').text(S.user.name + ' (' + S.user.username + ')');
             $('#btnChangePw').toggle(!S.impersonator);
             SYNC.v = null;
+            // كلمة مرور مؤقتة أو تحقق بخطوتين إلزامي: السيرفر مش هيسمح بأي حاجة قبلهم، فالصفحات بتتحمّل بعدهم
+            if (!S.impersonator && (+S.user.must_change || (S.meta.mfa_required && !+S.user.totp_enabled))) {
+                $('#content').html('');
+                if (+S.user.must_change) passwordDialog(true); else mfaDialog(true);
+                return;
+            }
             return $.when(canReadAssets() ? loadLookups() : $.when(), syncVersion().then(function (v) { SYNC.v = v; }, function () { return $.when(); })).then(function () {
                 route();
                 reqCounts();
                 if (+S.user.must_change && !S.impersonator) passwordDialog(true);
+                else if (S.meta.mfa_required && !+S.user.totp_enabled && !S.impersonator) mfaDialog(true);
             });
         });
     }
 
+    // خطوتين الدخول: اسم المستخدم وكلمة المرور، ثم رمز التطبيق لو التحقق بخطوتين مفعّل
+    function loginStep(mfa) {
+        S.mfaStep = mfa;
+        $('#loginForm .login-step1').toggle(!mfa).find('input').prop('required', !mfa);
+        $('#loginForm .login-step2').toggle(mfa).find('input').val('');
+        if (mfa) setTimeout(function () { $('#loginForm [name=code]').focus(); }, 50);
+    }
     $('#loginForm').on('submit', function (e) {
         e.preventDefault();
         $('#loginError').hide();
-        var $f = $(this);
-        api('auth.login', formData($f)).then(function () {
-            $f.find('[name=password]').val('');
+        var $f = $(this), done = function () {
+            $f.find('[name=password], [name=code]').val('');
+            loginStep(false);
             return SESS.expired && S.user ? afterRelogin() : boot();
+        };
+        if (S.mfaStep) {
+            api('auth.mfa', { code: $f.find('[name=code]').val() }).then(done, function (msg) {
+                $('#loginError').text(msg).show();
+                if (/سجّل الدخول/.test(msg)) loginStep(false);
+            });
+            return;
+        }
+        api('auth.login', { username: $f.find('[name=username]').val(), password: $f.find('[name=password]').val() }).then(function (r) {
+            if (r && r.mfa) {
+                // الخطوة التانية: رمز جديد للحماية بعد تغيير الجلسة
+                return refreshCsrf().then(function () { loginStep(true); });
+            }
+            return done();
         }, function (msg) { $('#loginError').text(msg).show(); });
     });
+    $('#mfaBack').on('click', function (e) { e.preventDefault(); loginStep(false); $('#loginError').hide(); });
 
     $('#btnLogout').on('click', function () { api('auth.logout', {}).then(function () { location.hash = ''; location.reload(); }); });
     $('#btnStopImp').on('click', function () {

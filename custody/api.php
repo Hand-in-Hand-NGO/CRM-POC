@@ -944,6 +944,11 @@ function handle($action)
                 'impersonator' => $imp ? ['id' => (int)$imp['id'], 'name' => $imp['name']] : null,
                 'csrf' => $_SESSION['csrf'],
                 'session' => session_info(),
+                // تثبيت جديد من غير أي مستخدم: أول مدير بيتعمل من الخادم
+                'setup_needed' => !$u && !(int)q_val('SELECT COUNT(*) FROM users'),
+                'mfa_pending' => !$u && !empty($_SESSION['mfa_uid']),
+                'mfa_required' => $u ? mfa_required_for($u['perms']) : false,
+                'password_min' => max(8, (int)cfg('password_min_length')),
                 'app_name' => cfg('app_name'),
                 'org_name' => cfg('org_name'),
                 'statuses' => ITEM_STATUSES,
@@ -981,18 +986,98 @@ function handle($action)
             ];
 
         case 'auth.login':
-            $u = q_one('SELECT * FROM users WHERE username = ? AND active = 1', [in_str('username', 64)]);
-            if (!$u || !password_verify((string)in('password', ''), $u['password_hash'])) {
+            $username = in_str('username', 64);
+            if ($msg = login_throttle_message($username)) {
+                login_record_failure($username, 'محظور مؤقتًا');
+                fail($msg, 429);
+            }
+            $pw = (string)in('password', '');
+            $u = q_one('SELECT * FROM users WHERE username = ? AND active = 1', [$username]);
+            // نفس وقت التحقق لو المستخدم مش موجود، علشان ماينفعش تعرف أسماء المستخدمين من سرعة الرد
+            $okPw = $u ? password_verify($pw, $u['password_hash']) : password_verify($pw, '$2y$10$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG');
+            if (!$u || !$okPw) {
+                login_record_failure($username, $u ? 'كلمة مرور خاطئة' : 'مستخدم غير موجود أو موقوف');
                 fail('اسم المستخدم أو كلمة المرور غير صحيحة', 401);
             }
-            session_regenerate_id(true);
-            unset($_SESSION['imp_admin'], $_SESSION['imp_started'], $_SESSION['ended']);
-            $_SESSION['uid'] = $u['id'];
-            $_SESSION['csrf'] = bin2hex(random_bytes(16));
-            $_SESSION['last_active'] = $_SESSION['regen_at'] = time();
-            current_user(true);
-            update('users', $u['id'], ['last_login' => now()]);
-            log_activity('تسجيل دخول', 'user', $u['id']);
+            // ترقية التشفير القديم لـ Argon2id عند أول دخول ناجح
+            if (password_needs_rehash($u['password_hash'], password_algo())) {
+                update('users', $u['id'], ['password_hash' => password_make($pw)]);
+            }
+            if ((int)$u['totp_enabled']) {
+                // الخطوة التانية: رمز تطبيق التحقق. الجلسة لسه مش داخلة
+                session_regenerate_id(true);
+                $_SESSION['mfa_uid'] = (int)$u['id'];
+                $_SESSION['mfa_at'] = time();
+                $_SESSION['csrf'] = bin2hex(random_bytes(16));
+                return ['ok' => true, 'mfa' => true];
+            }
+            complete_login($u);
+            return ['ok' => true];
+
+        case 'auth.mfa':
+            $uid = (int)($_SESSION['mfa_uid'] ?? 0);
+            if (!$uid || time() - (int)($_SESSION['mfa_at'] ?? 0) > 300) {
+                unset($_SESSION['mfa_uid'], $_SESSION['mfa_at']);
+                fail('انتهت مهلة إدخال الرمز. سجّل الدخول مرة أخرى', 401);
+            }
+            $u = q_one('SELECT * FROM users WHERE id = ? AND active = 1', [$uid]);
+            if (!$u || ($msg = login_throttle_message($u['username']))) {
+                fail($msg ?? 'انتهت الجلسة، سجّل الدخول مرة أخرى', $u ? 429 : 401);
+            }
+            if (!totp_verify_user($u, in_str('code', 16))) {
+                login_record_failure($u['username'], 'رمز تحقق خاطئ');
+                fail('رمز التحقق غير صحيح');
+            }
+            complete_login($u);
+            return ['ok' => true];
+
+        // ---------- التحقق بخطوتين لحسابك
+        case 'auth.mfa_setup':
+            need('login');
+            if (!empty($_SESSION['imp_admin'])) {
+                fail('لا يمكن إعداد التحقق بخطوتين أثناء الدخول باسم مستخدم آخر', 403);
+            }
+            if (!app_key_bytes()) {
+                fail('التحقق بخطوتين غير مُعد على الخادم (مفتاح التطبيق غير موجود). تواصل مع مدير النظام', 500);
+            }
+            $secret = base32_encode(random_bytes(20));
+            $_SESSION['mfa_new'] = $secret;
+            $me = current_user();
+            $label = rawurlencode(cfg('app_name') . ':' . $me['username']);
+            return ['secret' => $secret, 'uri' => 'otpauth://totp/' . $label . '?secret=' . $secret . '&issuer=' . rawurlencode(cfg('app_name')) . '&digits=6&period=30'];
+
+        case 'auth.mfa_enable':
+            need('login');
+            if (!empty($_SESSION['imp_admin']) || empty($_SESSION['mfa_new'])) {
+                fail('ابدأ إعداد التحقق بخطوتين من جديد', 409);
+            }
+            $u = q_one('SELECT * FROM users WHERE id = ?', [current_user()['id']]);
+            if (!password_verify((string)in('password', ''), $u['password_hash'])) {
+                fail('كلمة المرور الحالية غير صحيحة');
+            }
+            $step = totp_check($_SESSION['mfa_new'], in_str('code', 16));
+            if ($step === null) {
+                fail('رمز التحقق غير صحيح. تأكد من ضبط الوقت على الموبايل');
+            }
+            update('users', $u['id'], ['totp_secret' => secret_seal($_SESSION['mfa_new']), 'totp_enabled' => 1, 'totp_last' => $step]);
+            unset($_SESSION['mfa_new']);
+            log_activity('تفعيل التحقق بخطوتين', 'user', $u['id']);
+            return ['ok' => true];
+
+        case 'auth.mfa_disable':
+            need('login');
+            if (!empty($_SESSION['imp_admin'])) {
+                fail('غير مسموح أثناء الدخول باسم مستخدم آخر', 403);
+            }
+            $u = q_one('SELECT * FROM users WHERE id = ?', [current_user()['id']]);
+            if (mfa_required_for(user_perms($u))) {
+                fail('التحقق بخطوتين إلزامي لحسابك بسبب صلاحياته');
+            }
+            if (!password_verify((string)in('password', ''), $u['password_hash']) || !totp_verify_user($u, in_str('code', 16))) {
+                fail('كلمة المرور أو رمز التحقق غير صحيح');
+            }
+            update('users', $u['id'], ['totp_secret' => null, 'totp_enabled' => 0, 'totp_last' => 0]);
+            log_activity('إلغاء التحقق بخطوتين', 'user', $u['id']);
             return ['ok' => true];
 
         case 'auth.logout':
@@ -1059,10 +1144,17 @@ function handle($action)
                 fail('كلمة المرور الحالية غير صحيحة');
             }
             $new = (string)in('new_password', '');
-            if (mb_strlen($new) < 8) {
-                fail('كلمة المرور الجديدة يجب ألا تقل عن 8 أحرف');
+            if ($err = password_policy_error($new, $u['username'])) {
+                fail($err);
             }
-            update('users', $u['id'], ['password_hash' => password_hash($new, PASSWORD_DEFAULT), 'must_change' => 0]);
+            if (password_verify($new, $u['password_hash'])) {
+                fail('اختر كلمة مرور مختلفة عن الحالية');
+            }
+            update('users', $u['id'], ['password_hash' => password_make($new), 'must_change' => 0, 'password_changed_at' => now()]);
+            // إنهاء أي جلسة تانية مفتوحة بالحساب، والجلسة الحالية تكمّل بمعرّف جديد
+            revoke_user_sessions($u['id']);
+            session_regenerate_id(true);
+            $_SESSION['sess_ver'] = (int)q_val('SELECT sess_ver FROM users WHERE id = ?', [$u['id']]);
             log_activity('تغيير كلمة المرور', 'user', $u['id']);
             return ['ok' => true];
 
@@ -1375,7 +1467,7 @@ function handle($action)
                 $u['perms'] = user_perms($u);
                 $u['titles'] = array_values(array_map('intval', json_decode((string)$u['titles'], true) ?: []));
                 return $u;
-            }, q_all('SELECT u.id, u.username, u.name, u.email, u.role, u.perms, u.titles, u.employee_id, e.name AS employee_name, e.code AS employee_code, u.active, u.must_change, u.last_login, u.created_at
+            }, q_all('SELECT u.id, u.username, u.name, u.email, u.role, u.perms, u.titles, u.employee_id, e.name AS employee_name, e.code AS employee_code, u.active, u.must_change, u.totp_enabled, u.last_login, u.created_at
                 FROM users u LEFT JOIN employees e ON e.id = u.employee_id ORDER BY u.id'));
 
         // ---------- الوظائف: قالب صلاحيات بيتعلّم على المستخدم فيحط صلاحياته
@@ -1472,6 +1564,9 @@ function handle($action)
             }
             guard_user($u);
             update('users', $u['id'], ['active' => in('active') ? 1 : 0]);
+            if (!in('active')) {
+                revoke_user_sessions($u['id']);
+            }
             log_activity(in('active') ? 'تفعيل مستخدم' : 'إيقاف مستخدم', 'user', $u['id'], $u['username']);
             return ['ok' => true];
 
@@ -1568,23 +1663,48 @@ function handle($action)
             }
             $row['employee_id'] = $empId;
             $pw = (string)in('password', '');
+            $pwReset = false;
             if ($pw !== '') {
-                if (mb_strlen($pw) < 8) {
-                    fail('كلمة المرور يجب ألا تقل عن 8 أحرف');
+                if ($err = password_policy_error($pw, $row['username'])) {
+                    fail($err);
                 }
-                $row['password_hash'] = password_hash($pw, PASSWORD_DEFAULT);
+                // كلمة مرور مؤقتة: صاحب الحساب لازم يغيّرها أول ما يدخل، وجلساته القائمة بتتقفل
+                $row['password_hash'] = password_make($pw);
                 $row['must_change'] = 1;
+                $row['password_changed_at'] = now();
+                $pwReset = (bool)$id;
             } elseif (!$id) {
                 fail('كلمة المرور مطلوبة للمستخدم الجديد');
             }
             if ($id) {
                 update('users', $id, $row);
+                if ($pwReset) {
+                    revoke_user_sessions($id);
+                }
             } else {
                 $row['created_at'] = now();
                 $id = insert('users', $row);
             }
-            log_activity('حفظ مستخدم', 'user', $id, $row['username']);
+            // السجل بيحتفظ بالصلاحيات قبل وبعد (من غير كلمة المرور طبعًا)
+            $detail = $row['username'];
+            if ($old && json_encode(array_values(user_perms($old))) !== $row['perms']) {
+                $detail .= ' — الصلاحيات: ' . implode('، ', array_values(user_perms($old))) . ' ← ' . implode('، ', $perms);
+            }
+            log_activity($pwReset ? 'حفظ مستخدم وإعادة تعيين كلمة المرور' : 'حفظ مستخدم', 'user', $id, $detail);
             return ['id' => $id];
+
+        // إلغاء التحقق بخطوتين لمستخدم فقد موبايله (المدير)
+        case 'users.mfa_reset':
+            need('user_save');
+            $u = q_one('SELECT * FROM users WHERE id = ?', [in_int('id')]);
+            if (!$u) {
+                fail('المستخدم غير موجود', 404);
+            }
+            guard_user($u);
+            update('users', $u['id'], ['totp_secret' => null, 'totp_enabled' => 0, 'totp_last' => 0]);
+            revoke_user_sessions($u['id']);
+            log_activity('إلغاء التحقق بخطوتين لمستخدم', 'user', $u['id'], $u['username']);
+            return ['ok' => true];
 
         // ---------- نظام الـ HR
         case 'hr.org':
@@ -1812,6 +1932,8 @@ function handle($action)
 // ---------------------------------------------------------------- bootstrap
 
 start_session();
+security_headers(false);
+header('Cache-Control: no-store');
 // الطلبات اللي بيعملها المستخدم بنفسه بتبعت X-Activity، أما فحص الجلسة في الخلفية فلا
 if (($_SERVER['HTTP_X_ACTIVITY'] ?? '') === '1') {
     mark_activity();
@@ -1833,7 +1955,7 @@ try {
             $INPUT = array_merge($_GET, is_array($body) ? $body : []);
         }
         if (!hash_equals($_SESSION['csrf'], (string)($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''))) {
-            if (empty($_SESSION['uid']) && $action !== 'auth.login') {
+            if (empty($_SESSION['uid']) && !in_array($action, ['auth.login', 'auth.mfa'], true)) {
                 fail(session_end_message(), 401);
             }
             fail('انتهت صلاحية الصفحة، أعد تحميلها', 419);
@@ -1842,6 +1964,16 @@ try {
         'custody.list', 'handovers.list', 'handovers.get', 'users.list', 'log.list', 'export', 'items.ref_options', 'types.list', 'my.custody', 'maint.list', 'titles.list', 'pr.list', 'pr.get', 'pr.file', 'users.employee_options', 'hr.org', 'hr.profile', 'hr.user_options', 'hr.file', 'handovers.scan_file', 'sync.version',
         'data.export', 'data.template', 'data.import_report', 'fin.settings', 'maint.review_list', 'fin.filter_options', 'req.counts', 'hr.link_alerts'], true)) {
         fail('طريقة الطلب غير مسموحة', 405);
+    }
+    // كلمة مرور مؤقتة أو تحقق بخطوتين إلزامي: مفيش أي إجراء غير تغيير كلمة المرور / إعداد التحقق (على السيرفر مش الشاشة بس)
+    $cu = !empty($_SESSION['uid']) ? current_user() : null;
+    if ($cu && empty($_SESSION['imp_admin']) && !in_array($action, ['auth.me', 'auth.session', 'auth.logout', 'auth.change_password', 'auth.mfa_setup', 'auth.mfa_enable', 'sync.version'], true)) {
+        if ((int)$cu['must_change']) {
+            fail('يجب تغيير كلمة المرور المؤقتة أولًا', 403);
+        }
+        if (!$cu['totp_enabled'] && mfa_required_for($cu['perms'])) {
+            fail('يجب تفعيل التحقق بخطوتين لحسابك أولًا', 403);
+        }
     }
     $result = handle($action);
     header('Content-Type: application/json; charset=utf-8');

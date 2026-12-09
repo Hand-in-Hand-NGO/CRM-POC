@@ -205,7 +205,7 @@ function db()
     return $pdo;
 }
 
-const SCHEMA_VERSION = 42;
+const SCHEMA_VERSION = 43;
 
 function install_schema(PDO $pdo, $driver)
 {
@@ -764,6 +764,38 @@ function install_schema(PDO $pdo, $driver)
                 }
             }
         }
+        if ($v < 43) {
+            // الإصدار 43: أمان الدخول (إلغاء الجلسات، التحقق بخطوتين، الحد من محاولات الدخول)
+            if ($driver === 'mysql') {
+                // قيم الإعدادات (زي قوائم الطلبات) أطول من 255 حرف
+                $pdo->exec('ALTER TABLE meta MODIFY v TEXT');
+            }
+            $cols = $driver === 'mysql' ? array_column($pdo->query('SHOW COLUMNS FROM users')->fetchAll(PDO::FETCH_ASSOC), 'Field')
+                : array_column($pdo->query('PRAGMA table_info(users)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+            foreach (['sess_ver' => 'INT NOT NULL DEFAULT 0', 'totp_secret' => 'TEXT', 'totp_enabled' => 'INT NOT NULL DEFAULT 0',
+                'totp_last' => 'INT NOT NULL DEFAULT 0', 'password_changed_at' => 'VARCHAR(19)'] as $c => $t) {
+                if (!in_array($c, $cols, true)) {
+                    $pdo->exec("ALTER TABLE users ADD COLUMN $c $t");
+                }
+            }
+            $pk = $driver === 'mysql' ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+            $tbl = $driver === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+            $pdo->exec("CREATE TABLE IF NOT EXISTS login_attempts (id $pk, username VARCHAR(64) NOT NULL, ip VARCHAR(64) NOT NULL, created_at VARCHAR(19) NOT NULL)$tbl");
+            foreach (['CREATE INDEX idx_login_attempts ON login_attempts (username, ip, created_at)', 'CREATE INDEX idx_login_attempts_ip ON login_attempts (ip, created_at)',
+                'CREATE INDEX idx_log_created ON activity_log (created_at)'] as $sql) {
+                try {
+                    $pdo->exec($sql);
+                } catch (PDOException $e) {
+                    // موجود بالفعل
+                }
+            }
+            // أي حساب لسه بكلمة المرور الافتراضية القديمة admin123 لازم يغيّرها عند الدخول
+            foreach ($pdo->query("SELECT id, password_hash FROM users WHERE username = 'admin'")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                if (password_verify('admin123', $r['password_hash'])) {
+                    $pdo->prepare('UPDATE users SET must_change = 1 WHERE id = ?')->execute([$r['id']]);
+                }
+            }
+        }
         $pdo->exec("UPDATE meta SET v = '" . SCHEMA_VERSION . "' WHERE k = 'schema_version'");
         return;
     }
@@ -779,12 +811,7 @@ function install_schema(PDO $pdo, $driver)
             }
         }
     }
-    $count = (int)$pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
-    if ($count === 0) {
-        // أول مستخدم: مستخدم عادي متعلّم له كل الصلاحيات
-        $st = $pdo->prepare("INSERT INTO users (username, name, password_hash, role, perms, active, must_change, created_at) VALUES (?, ?, ?, 'user', ?, 1, 1, ?)");
-        $st->execute(['admin', 'مدير النظام', password_hash('admin123', PASSWORD_DEFAULT), json_encode(array_values(array_diff(array_keys(PERMS), ['pg_mycustody']))), now()]);
-    }
+    // مفيش مستخدم افتراضي: أول مدير بيتعمل من الخادم بالأمر php tools/create-admin.php
     seed_item_types($pdo);
     seed_job_titles($pdo);
     // نظام الـ HR: الشجرة بتبدأ بالإدارة العليا
@@ -903,7 +930,14 @@ function start_session()
 
     if (!empty($_SESSION['uid'])) {
         $last = (int)($_SESSION['last_active'] ?? $_SESSION['seen'] ?? 0);
-        if (time() - $last > $idle) {
+        $abs = (int)round((float)cfg('session_absolute_hours') * 3600);
+        if ($abs > 0 && !empty($_SESSION['login_at']) && time() - (int)$_SESSION['login_at'] > $abs) {
+            // أقصى مدة للجلسة من وقت الدخول، حتى مع النشاط
+            if (!empty($_SESSION['imp_admin'])) {
+                log_impersonation_end((int)$_SESSION['imp_admin'], (int)$_SESSION['uid'], $_SESSION['imp_started'] ?? '', 'انتهاء أقصى مدة للجلسة');
+            }
+            end_session('absolute');
+        } elseif (time() - $last > $idle) {
             // انتهاء الجلسة ينهي الدخول كمستخدم أيضًا، ولا تبقى أي وسيلة للعودة بدون تسجيل دخول
             if (!empty($_SESSION['imp_admin'])) {
                 log_impersonation_end((int)$_SESSION['imp_admin'], (int)$_SESSION['uid'], $_SESSION['imp_started'] ?? '', 'انتهاء الجلسة لعدم النشاط');
@@ -1000,6 +1034,10 @@ function session_end_message()
             return 'تم تسجيل الخروج. سجّل الدخول مرة أخرى';
         case 'disabled':
             return 'تم إيقاف الحساب أو تغيير صلاحياته. سجّل الدخول مرة أخرى أو تواصل مع مدير النظام';
+        case 'absolute':
+            return 'انتهت أقصى مدة للجلسة (' . (float)cfg('session_absolute_hours') . ' ساعة). سجّل الدخول مرة أخرى';
+        case 'revoked':
+            return 'تم تغيير كلمة المرور أو إنهاء جلسات الحساب. سجّل الدخول مرة أخرى';
     }
     return 'انتهت الجلسة، سجّل الدخول مرة أخرى';
 }
@@ -1045,9 +1083,16 @@ function current_user($reset = false)
         return $user = null;
     }
     if (!empty($_SESSION['uid'])) {
-        $user = q_one('SELECT id, username, name, role, perms, employee_id, must_change FROM users WHERE id = ? AND active = 1', [$_SESSION['uid']]);
+        $user = q_one('SELECT id, username, name, role, perms, employee_id, must_change, sess_ver, totp_enabled FROM users WHERE id = ? AND active = 1', [$_SESSION['uid']]);
+        // الجلسة اتلغت (تغيير كلمة المرور أو إعادة تعيينها): أثناء الدخول كمستخدم المرجع هو جلسة المدير
+        if ($user && empty($_SESSION['imp_admin']) && (int)$user['sess_ver'] !== (int)($_SESSION['sess_ver'] ?? 0)) {
+            end_session('revoked');
+            return $user = null;
+        }
         if ($user) {
             $user['perms'] = user_perms($user);
+            $user['totp_enabled'] = (int)$user['totp_enabled'];
+            unset($user['sess_ver']);
         }
         if (!$user) {
             // أُوقف الحساب أو اتحذف: الجلسات القائمة تنتهي فورًا
@@ -1119,8 +1164,8 @@ function impersonator()
     start_session();
     $admin = null;
     if (!empty($_SESSION['imp_admin'])) {
-        $admin = q_one("SELECT id, username, name, perms FROM users WHERE id = ? AND active = 1", [$_SESSION['imp_admin']]);
-        if (!$admin || !in_array('user_impersonate', user_perms($admin), true)) {
+        $admin = q_one("SELECT id, username, name, perms, sess_ver FROM users WHERE id = ? AND active = 1", [$_SESSION['imp_admin']]);
+        if (!$admin || !in_array('user_impersonate', user_perms($admin), true) || (int)$admin['sess_ver'] !== (int)($_SESSION['sess_ver'] ?? 0)) {
             end_session('disabled');
             current_user(true);
         }
@@ -1411,6 +1456,7 @@ function handover_items($handoverId, $type)
 // صفحة HTML مشتركة (head) لكل الصفحات
 function page_head($title)
 {
+    security_headers(true);
     ?><!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -1423,6 +1469,7 @@ function page_head($title)
 <link rel="stylesheet" href="assets/vendor/fonts/noto-kufi-arabic.css">
 <link rel="stylesheet" href="<?= asset('assets/theme.css') ?>">
 <link rel="stylesheet" href="<?= asset('assets/app.css') ?>">
+<script src="<?= asset('assets/print.js') ?>" defer></script>
 </head>
 <?php
 }
@@ -1432,4 +1479,222 @@ function asset($path)
 {
     $f = __DIR__ . '/' . $path;
     return h($path . (is_file($f) ? '?v=' . filemtime($f) : ''));
+}
+
+// ---------------------------------------------------------------- أمان الدخول
+// تشفير كلمات المرور: Argon2id لو متاح في PHP، وإلا bcrypt. password_hash بيعمل salt عشوائي لكل كلمة مرور
+function password_algo()
+{
+    return defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT;
+}
+
+function password_make($pw)
+{
+    return password_hash($pw, password_algo());
+}
+
+// سياسة كلمة المرور للكلمات الجديدة. بترجع رسالة الخطأ أو null
+function password_policy_error($pw, $username = '')
+{
+    $min = max(8, (int)cfg('password_min_length'));
+    if (mb_strlen($pw) < $min) {
+        return 'كلمة المرور يجب ألا تقل عن ' . $min . ' أحرف';
+    }
+    if (!preg_match('/\p{L}/u', $pw) || !preg_match('/\d/', $pw)) {
+        return 'كلمة المرور يجب أن تحتوي على حروف وأرقام';
+    }
+    if ($username !== '' && mb_stripos($pw, $username) !== false) {
+        return 'كلمة المرور يجب ألا تحتوي على اسم المستخدم';
+    }
+    // الكلمات الشائعة حتى لو اتضاف لها أرقام أو رموز (password123 / Admin@2026 ...)
+    $base = preg_replace('/[^\p{L}]+/u', '', mb_strtolower($pw));
+    $common = ['password', 'passw', 'pass', 'admin', 'administrator', 'qwerty', 'qwertyuiop', 'asdf', 'asdfgh', 'zxcvbn', 'welcome', 'letmein', 'iloveyou',
+        'abc', 'abcd', 'abcdef', 'test', 'user', 'login', 'root', 'master', 'secret', 'changeme', 'default', 'monkey', 'dragon', 'football', 'sunshine', 'princess',
+        'handinhand', 'hih', 'hiherp', 'erp', 'crm', 'custody', 'egypt', 'cairo', 'a', 'aa', 'aaa', 'q', 'qq', 'x', 'z'];
+    if (in_array($base, $common, true) || in_array(mb_strtolower($pw), ['123456789a', 'a123456789'], true)) {
+        return 'كلمة المرور سهلة التخمين، اختر كلمة أخرى';
+    }
+    return null;
+}
+
+function client_ip()
+{
+    // خلف Nginx: REMOTE_ADDR هو عنوان البروكسي، والعنوان الحقيقي في X-Real-IP (بيتحط من إعداد Nginx نفسه)
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+    if (cfg('trust_proxy') && !empty($_SERVER['HTTP_X_REAL_IP']) && filter_var($_SERVER['HTTP_X_REAL_IP'], FILTER_VALIDATE_IP)) {
+        $ip = $_SERVER['HTTP_X_REAL_IP'];
+    }
+    return substr($ip, 0, 64);
+}
+
+// الحد من محاولات الدخول: لكل اسم مستخدم من نفس العنوان، ولكل عنوان على كل الحسابات
+function login_throttle_message($username)
+{
+    $since = date('Y-m-d H:i:s', time() - (int)cfg('login_lock_minutes') * 60);
+    $ip = client_ip();
+    $byUser = (int)q_val('SELECT COUNT(*) FROM login_attempts WHERE username = ? AND ip = ? AND created_at >= ?', [mb_strtolower($username), $ip, $since]);
+    $byIp = (int)q_val('SELECT COUNT(*) FROM login_attempts WHERE ip = ? AND created_at >= ?', [$ip, $since]);
+    if ($byUser >= (int)cfg('login_max_failures') || $byIp >= (int)cfg('login_ip_max_failures')) {
+        return 'محاولات دخول خاطئة كثيرة. حاول مرة أخرى بعد ' . (int)cfg('login_lock_minutes') . ' دقيقة';
+    }
+    return null;
+}
+
+function login_record_failure($username, $why)
+{
+    q('INSERT INTO login_attempts (username, ip, created_at) VALUES (?, ?, ?)', [mb_strtolower(mb_substr($username, 0, 64)), client_ip(), now()]);
+    // تنظيف القديم
+    if (mt_rand(1, 50) === 1) {
+        q('DELETE FROM login_attempts WHERE created_at < ?', [date('Y-m-d H:i:s', time() - 86400)]);
+    }
+    insert('activity_log', ['user_id' => null, 'action' => 'محاولة دخول فاشلة', 'entity' => 'user', 'entity_id' => null,
+        'details' => mb_substr($username, 0, 64) . ' — ' . $why . ' — ' . client_ip(), 'created_at' => now()]);
+}
+
+function login_clear_failures($username)
+{
+    q('DELETE FROM login_attempts WHERE username = ? AND ip = ?', [mb_strtolower($username), client_ip()]);
+}
+
+// بداية جلسة بعد التحقق الكامل (كلمة المرور، والرمز لو التحقق بخطوتين مفعّل)
+function complete_login(array $u)
+{
+    session_regenerate_id(true);
+    unset($_SESSION['imp_admin'], $_SESSION['imp_started'], $_SESSION['ended'], $_SESSION['mfa_uid'], $_SESSION['mfa_at']);
+    $_SESSION['uid'] = (int)$u['id'];
+    $_SESSION['sess_ver'] = (int)$u['sess_ver'];
+    $_SESSION['csrf'] = bin2hex(random_bytes(16));
+    $_SESSION['last_active'] = $_SESSION['regen_at'] = $_SESSION['login_at'] = time();
+    current_user(true);
+    update('users', $u['id'], ['last_login' => now()]);
+    login_clear_failures($u['username']);
+    log_activity('تسجيل دخول', 'user', $u['id'], client_ip());
+}
+
+// إلغاء كل جلسات المستخدم القائمة (بعد تغيير كلمة المرور أو إعادة تعيينها أو الإيقاف)
+function revoke_user_sessions($userId)
+{
+    q('UPDATE users SET sess_ver = sess_ver + 1 WHERE id = ?', [(int)$userId]);
+}
+
+// ---------------------------------------------------------------- التحقق بخطوتين (TOTP، RFC 6238)
+// السر بيتخزن مشفّر بمفتاح التطبيق (app_key) مش كنص عادي
+function app_key_bytes()
+{
+    $k = (string)cfg('app_key');
+    if (strlen($k) < 32) {
+        return null;
+    }
+    return sodium_crypto_generichash($k, '', SODIUM_CRYPTO_SECRETBOX_KEYBYTES);
+}
+
+function secret_seal($plain)
+{
+    $key = app_key_bytes();
+    if (!$key) {
+        fail('التحقق بخطوتين غير مُعد على الخادم (مفتاح التطبيق غير موجود). تواصل مع مدير النظام', 500);
+    }
+    $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+    return base64_encode($nonce . sodium_crypto_secretbox($plain, $nonce, $key));
+}
+
+function secret_open($sealed)
+{
+    $key = app_key_bytes();
+    $raw = base64_decode((string)$sealed, true);
+    if (!$key || $raw === false || strlen($raw) <= SODIUM_CRYPTO_SECRETBOX_NONCEBYTES) {
+        return null;
+    }
+    $p = sodium_crypto_secretbox_open(substr($raw, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES), substr($raw, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES), $key);
+    return $p === false ? null : $p;
+}
+
+function base32_encode($bin)
+{
+    $abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    $bits = '';
+    foreach (str_split($bin) as $c) {
+        $bits .= str_pad(decbin(ord($c)), 8, '0', STR_PAD_LEFT);
+    }
+    $out = '';
+    foreach (str_split($bits, 5) as $chunk) {
+        $out .= $abc[bindec(str_pad($chunk, 5, '0'))];
+    }
+    return $out;
+}
+
+function base32_decode($s)
+{
+    $abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    $bits = '';
+    foreach (str_split(strtoupper(preg_replace('/[^A-Za-z2-7]/', '', $s))) as $c) {
+        $bits .= str_pad(decbin(strpos($abc, $c)), 5, '0', STR_PAD_LEFT);
+    }
+    $out = '';
+    foreach (str_split($bits, 8) as $byte) {
+        if (strlen($byte) === 8) {
+            $out .= chr(bindec($byte));
+        }
+    }
+    return $out;
+}
+
+function totp_at($secretB32, $step)
+{
+    $h = hash_hmac('sha1', pack('N2', 0, $step), base32_decode($secretB32), true);
+    $o = ord($h[19]) & 0xf;
+    $n = ((ord($h[$o]) & 0x7f) << 24) | (ord($h[$o + 1]) << 16) | (ord($h[$o + 2]) << 8) | ord($h[$o + 3]);
+    return str_pad((string)($n % 1000000), 6, '0', STR_PAD_LEFT);
+}
+
+// بيرجع رقم الخطوة الزمنية اللي الرمز صح فيها (±30 ثانية)، أو null. $after لمنع استخدام نفس الرمز مرتين
+function totp_check($secretB32, $code, $after = 0)
+{
+    $code = preg_replace('/\D/', '', (string)$code);
+    if (strlen($code) !== 6) {
+        return null;
+    }
+    $now = intdiv(time(), 30);
+    for ($s = $now - 1; $s <= $now + 1; $s++) {
+        if ($s > $after && hash_equals(totp_at($secretB32, $s), $code)) {
+            return $s;
+        }
+    }
+    return null;
+}
+
+// التحقق برمز المستخدم المخزن. بيسجّل الخطوة علشان الرمز مايتستخدمش تاني
+function totp_verify_user(array $u, $code)
+{
+    $secret = secret_open($u['totp_secret'] ?? '');
+    if (!$secret) {
+        return false;
+    }
+    $step = totp_check($secret, $code, (int)($u['totp_last'] ?? 0));
+    if ($step === null) {
+        return false;
+    }
+    q('UPDATE users SET totp_last = ? WHERE id = ?', [$step, (int)$u['id']]);
+    return true;
+}
+
+// المستخدم ده لازم يفعّل التحقق بخطوتين؟ (لو معاه صلاحية من mfa_required_perms)
+function mfa_required_for(array $perms)
+{
+    return (bool)array_intersect((array)cfg('mfa_required_perms'), $perms);
+}
+
+// رؤوس الأمان لكل الصفحات
+function security_headers($csp = true)
+{
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: SAMEORIGIN');
+    header('Referrer-Policy: same-origin');
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+    if ($csp) {
+        header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'");
+    }
+    if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+        header('Strict-Transport-Security: max-age=31536000');
+    }
 }

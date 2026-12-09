@@ -3,7 +3,6 @@ require __DIR__ . '/lib.php';
 db();
 start_session();
 mark_activity();
-header('X-Frame-Options: SAMEORIGIN');
 page_head(cfg('app_name'));
 ?>
 <body class="app">
@@ -15,6 +14,8 @@ page_head(cfg('app_name'));
             <div><b><?= h(cfg('app_name')) ?></b><div class="info-label"><?= h(cfg('org_name')) ?></div></div>
         </div>
         <div class="alert alert-warning" id="loginNotice" role="alert" style="display:none"></div>
+        <div class="alert alert-info" id="setupNotice" role="alert" style="display:none">لم يُنشأ مدير النظام بعد. يُنشأ من الخادم بالأمر <code dir="ltr">php tools/create-admin.php</code> (راجع دليل مدير النظام).</div>
+        <div class="login-step1">
         <div class="form-group">
             <label>اسم المستخدم</label>
             <input class="form-control" name="username" autocomplete="username" required autofocus dir="ltr">
@@ -22,6 +23,12 @@ page_head(cfg('app_name'));
         <div class="form-group">
             <label>كلمة المرور</label>
             <input class="form-control" type="password" name="password" autocomplete="current-password" required dir="ltr">
+        </div>
+        </div>
+        <div class="form-group login-step2" style="display:none">
+            <label>رمز التحقق من تطبيق المصادقة على الموبايل</label>
+            <input class="form-control" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" dir="ltr" placeholder="000000">
+            <a href="#" id="mfaBack" class="small">رجوع لاسم المستخدم وكلمة المرور</a>
         </div>
         <div class="alert alert-danger" id="loginError" style="display:none"></div>
         <button class="btn btn-success btn-block btn-action" type="submit"><i class="fa fa-sign-in"></i> دخول</button>
@@ -96,6 +103,7 @@ page_head(cfg('app_name'));
 <script src="assets/vendor/bootstrap/js/bootstrap.min.js"></script>
 <link rel="stylesheet" href="assets/vendor/select2/select2.min.css">
 <script src="assets/vendor/select2/select2.min.js"></script>
+<script src="assets/vendor/qrcode/qrcode.js"></script>
 <script src="<?= asset('assets/app.js') ?>"></script>
 </body>
 </html>

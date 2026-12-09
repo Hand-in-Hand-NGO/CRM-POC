@@ -773,3 +773,9 @@ a.item-chip.item-link:hover { text-decoration: none; border-color: currentColor;
 .org-staff a.os-lead span .fa-star { color: #e0a800; }
 .org-staff a.os-team { margin-right: 10px; border-right: 2px solid #e2e5ea; border-radius: 0 6px 6px 0; }
 .org-bar .ob-open { margin-right: auto; }
+
+/* التحقق بخطوتين */
+.mfa-qr { width: 200px; margin: 6px auto; background: #fff; padding: 4px; border: 1px solid #e2e5ea; border-radius: 8px; }
+.mfa-qr svg { width: 100%; height: auto; display: block; }
+.mfa-secret { font-size: 14px; letter-spacing: 1px; }
+.mfa-steps { padding-right: 18px; }
