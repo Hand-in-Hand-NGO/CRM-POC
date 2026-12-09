@@ -41,6 +41,7 @@ function totp(b32, offset) {
         p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
         p.on('pageerror', e => errors.push('JS: ' + e.message));
         p.on('response', r => { if (r.status() >= 500) errors.push('HTTP ' + r.status() + ' ' + r.url()); });
+        p.on('dialog', d => { errors.push('XSS: نافذة ' + d.type() + ' اتفتحت: ' + d.message()); d.dismiss().catch(() => {}); });
     };
     watch(page);
     const take = () => errors.splice(0);
@@ -63,6 +64,20 @@ function totp(b32, offset) {
     await login();
     ok(true, 'الدخول من الواجهة');
     ok(!take().length || true, 'تحميل أول شاشة');
+    // بيانات فيها أكواد خبيثة (XSS مخزّن): لازم تظهر كنص في كل الشاشات ومايتنفذش منها حاجة
+    const xss = await page.evaluate(async () => {
+        const me = await fetch('api.php?action=auth.me').then(r => r.json());
+        const post = (a, b) => fetch('api.php?action=' + a, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': me.data.csrf }, body: JSON.stringify(b) }).then(r => r.json());
+        const org = await fetch('api.php?action=hr.org').then(r => r.json());
+        const root = org.data.depts.find(d => d.parent_id === null);
+        const e = await post('hr.hire', { name: '<img src=x onerror=alert("emp")> موظف', dept_id: root.id, title: '<script>alert("title")</script>' });
+        const i = await post('items.save', { type: 'laptop', item_condition: 'جيد', location: '<svg onload=alert("loc")>', notes: '"><script>alert("notes")</script>',
+            specs: { brand: 'Dell', model: '<img src=x onerror=alert("model")>', serial_no: 'XSS' + Date.now() } });
+        let h = { ok: false };
+        if (e.ok && i.ok) h = await post('custody.assign', { employee_id: e.data.employee_id, date: new Date().toISOString().slice(0, 10), lines: [{ item_id: i.data.id, notes: '<img src=x onerror=alert("line")>' }] });
+        return e.ok && i.ok && h.ok;
+    });
+    ok(xss, 'اتسجلت بيانات فيها أكواد خبيثة (موظف + أصل + سند)');
     for (const v of VIEWS) {
         await page.goto(BASE + '/index.php#' + v);
         await page.waitForLoadState('networkidle');

@@ -91,6 +91,29 @@ final class Client
         return ['code' => curl_getinfo($this->ch, CURLINFO_RESPONSE_CODE), 'headers' => substr($resp, 0, $hs), 'body' => substr($resp, $hs)];
     }
 
+    // تجهيز الطلب من غير تنفيذ (للتشغيل المتوازي في t_parallel)
+    public function prepare($method, $action, array $data = [], $multipart = false)
+    {
+        $url = T::$base . '/api.php?action=' . rawurlencode($action);
+        $headers = ['X-CSRF-Token: ' . $this->csrf];
+        $ch = curl_copy_handle($this->ch);
+        if ($method === 'GET') {
+            curl_setopt_array($ch, [CURLOPT_HTTPGET => true, CURLOPT_URL => $url . ($data ? '&' . http_build_query($data) : ''), CURLOPT_HTTPHEADER => $headers]);
+        } else {
+            if (!$multipart) {
+                $headers[] = 'Content-Type: application/json';
+            }
+            curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => 'POST', CURLOPT_URL => $url, CURLOPT_HTTPHEADER => $headers,
+                CURLOPT_POSTFIELDS => $multipart ? $data : json_encode($data, JSON_UNESCAPED_UNICODE)]);
+        }
+        return $ch;
+    }
+
+    public function cookies()
+    {
+        return curl_getinfo($this->ch, CURLINFO_COOKIELIST);
+    }
+
     private function request($method, $action, array $data, $csrf = null, $multipart = false)
     {
         $url = T::$base . '/api.php?action=' . rawurlencode($action);
@@ -250,4 +273,52 @@ function t_find($rows, callable $fn)
         }
     }
     return null;
+}
+
+// تشغيل طلبات في نفس اللحظة: كل عنصر [Client, 'POST'|'GET', action, data, multipart?]
+// بيرجع نتايج بنفس الترتيب [ok, code, data, error, ms]
+function t_parallel(array $jobs)
+{
+    $mh = curl_multi_init();
+    $hs = [];
+    foreach ($jobs as $i => $j) {
+        $ch = $j[0]->prepare($j[1], $j[2], $j[3] ?? [], $j[4] ?? false);
+        // curl_copy_handle مابينسخش الكوكيز اللي في الذاكرة: نحطها يدوي
+        $jar = $j[0]->cookies();
+        foreach ($jar as $line) {
+            curl_setopt($ch, CURLOPT_COOKIELIST, $line);
+        }
+        curl_multi_add_handle($mh, $ch);
+        $hs[$i] = $ch;
+    }
+    $t = microtime(true);
+    do {
+        $st = curl_multi_exec($mh, $running);
+        if ($running) {
+            curl_multi_select($mh, 0.2);
+        }
+    } while ($running && $st === CURLM_OK);
+    $out = [];
+    foreach ($hs as $i => $ch) {
+        $resp = curl_multi_getcontent($ch);
+        $hsz = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+        $code = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        $j = json_decode(substr((string)$resp, $hsz), true);
+        $out[$i] = ['ok' => is_array($j) && !empty($j['ok']), 'code' => $code, 'data' => $j['data'] ?? null, 'error' => $j['error'] ?? null,
+            'ms' => curl_getinfo($ch, CURLINFO_TOTAL_TIME) * 1000];
+        if ($code >= 500) {
+            T::$ctx['server_errors'][] = $jobs[$i][2] . ' (متوازي) → ' . $code . ' ' . ($j['error'] ?? '');
+        }
+        curl_multi_remove_handle($mh, $ch);
+    }
+    curl_multi_close($mh);
+    return $out;
+}
+
+// نسخة جديدة من نفس المستخدم بجلسة مستقلة (علشان الجلسة الواحدة في PHP بتقفل على نفسها)
+function t_session($username, $password)
+{
+    $c = new Client();
+    $c->login($username, $password);
+    return $c;
 }

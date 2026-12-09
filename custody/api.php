@@ -101,7 +101,14 @@ function csv_out($filename, array $headers, array $rows)
     foreach ($rows as $r) {
         // الأرقام التعريفية (TID / MID / IMEI / رقم الخط...) تُكتب كنص في Excel حتى لا تضيع الأصفار في أولها
         fputcsv($out, array_map(function ($v) {
-            return is_string($v) && preg_match('/^(0\d+|\d{12,})$/', $v) ? '="' . $v . '"' : $v;
+            if (is_string($v) && preg_match('/^(0\d+|\d{12,})$/', $v)) {
+                return '="' . $v . '"';
+            }
+            // حماية من حقن المعادلات (CSV injection): خانة نصية بتبدأ بـ = + - @ مابتتنفذش كمعادلة في Excel
+            if (is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) && !preg_match('/^-?\d+(\.\d+)?$/', $v) && $v !== '-') {
+                return "'" . $v;
+            }
+            return $v;
         }, array_values($r)));
     }
     fclose($out);
