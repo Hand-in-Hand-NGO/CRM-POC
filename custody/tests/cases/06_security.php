@@ -75,3 +75,20 @@ foreach (['data/', 'tools/', 'tests/', 'assets/../config.php', '.git/HEAD'] as $
 // ---------- رسائل الخطأ مابتكشفش تفاصيل السيرفر
 $r = $a->post('items.save', ['id' => 'abc', 'type' => str_repeat('x', 5000)]);
 T::ok(strpos((string)$r['error'], 'SQLSTATE') === false && strpos((string)$r['error'], '.php') === false, 'رسائل الخطأ مافيهاش SQL ولا مسارات ملفات');
+
+// ---------- وقت رد الدخول مابيكشفش إذا كان اسم المستخدم موجود (نفس خوارزمية الـ hash للمستخدم الوهمي)
+[, , $tu] = t_user(['pg_home']);
+$timeLogin = function ($user) {
+    $best = INF;
+    for ($i = 0; $i < 3; $i++) {   // 3 محاولات بس (أقل من حد قفل الحساب)
+        $c = new Client();
+        $t = microtime(true);
+        $c->post('auth.login', ['username' => $user, 'password' => 'Wrong-pass-123']);
+        $best = min($best, microtime(true) - $t);
+    }
+    return $best;
+};
+$tKnown = $timeLogin($tu);
+$tUnknown = $timeLogin('nobody_' . bin2hex(random_bytes(4)));
+$ratio = $tUnknown / max($tKnown, 0.0001);
+T::ok($ratio > 0.5 && $ratio < 2, 'وقت رفض الدخول متقارب لاسم موجود واسم مش موجود', sprintf('موجود %.0f م.ث / مش موجود %.0f م.ث', $tKnown * 1000, $tUnknown * 1000));

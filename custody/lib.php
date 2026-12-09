@@ -1615,6 +1615,15 @@ function password_make($pw)
     return password_hash($pw, password_algo());
 }
 
+// hash وهمي بنفس الخوارزمية والإعدادات الافتراضية، بيتفحص لما اسم المستخدم مش موجود
+// علشان وقت الرد يبقى زي المستخدم الموجود (مايتعرفش مين موجود من سرعة الرد). كلمة مروره عشوائية ومحدش يعرفها
+function password_dummy_hash()
+{
+    return password_algo() === PASSWORD_BCRYPT
+        ? '$2y$10$q32vQMkIkeasskZWDLsfvOUfT4G9QcIG3SqbV0p02iUpk1igPRbeW'
+        : '$argon2id$v=19$m=65536,t=4,p=1$eXhzMXN0bHBDcmhJQnJMbw$owP1amsvUIhtYkROAYSOO5FDqHf9mzcCKf+r3Do4cJM';
+}
+
 // سياسة كلمة المرور للكلمات الجديدة. بترجع رسالة الخطأ أو null
 function password_policy_error($pw, $username = '')
 {

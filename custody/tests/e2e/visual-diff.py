@@ -16,7 +16,7 @@ for name in sorted(os.listdir(os.path.join(out, 'old'))):
     if a.size != b.size:
         b = b.resize(a.size)
     diff = ImageChops.difference(a, b).convert('L').point(lambda p: 255 if p > 24 else 0)
-    changed = sum(1 for p in diff.getdata() if p)
+    changed = diff.histogram()[255]
     pct = 100.0 * changed / (a.size[0] * a.size[1])
     if pct > 0:
         mark = Image.blend(a, Image.new('RGB', a.size, (255, 0, 0)), 0.0)

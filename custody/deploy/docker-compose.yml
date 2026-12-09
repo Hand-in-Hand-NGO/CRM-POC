@@ -7,9 +7,15 @@
 # MySQL على شبكة داخلية بس (مفيش ports)، والتطبيق بيتصل بمستخدم صلاحياته محدودة (مش root).
 name: hih
 
+# سجلات الحاويات بحد أقصى علشان ماتملاش القرص
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
 services:
   db:
-    image: mysql:8.0
+    logging: *logging
+    image: mysql:8.4   # LTS (‏8.0 انتهى دعمه في أبريل 2026)
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD_FILE: /run/secrets/db_root_password
@@ -36,6 +42,7 @@ services:
       dockerfile: deploy/Dockerfile
       target: app
     image: hih-erp-app:${HIH_VERSION:-latest}
+    logging: *logging
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }
@@ -64,6 +71,7 @@ services:
       dockerfile: deploy/Dockerfile
       target: web
     image: hih-erp-web:${HIH_VERSION:-latest}
+    logging: *logging
     restart: unless-stopped
     depends_on: [app]
     environment:

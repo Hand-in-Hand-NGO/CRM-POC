@@ -35,7 +35,7 @@ EXPOSE 9000
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD php-fpm -t >/dev/null 2>&1 || exit 1
 
 # ---------- Nginx: الملفات الثابتة بس + تمرير صفحات PHP المسموحة للتطبيق
-FROM nginx:1.27-alpine AS web
+FROM nginx:1.30-alpine AS web
 RUN rm -f /etc/nginx/conf.d/default.conf
 COPY deploy/nginx/hih.conf.template /etc/nginx/templates/hih.conf.template
 COPY deploy/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf

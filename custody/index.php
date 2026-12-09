@@ -99,8 +99,8 @@ page_head(cfg('app_name'));
 
 <div id="toast"></div>
 
-<script src="assets/vendor/jquery.min.js"></script>
-<script src="assets/vendor/bootstrap/js/bootstrap.min.js"></script>
+<script src="<?= asset('assets/vendor/jquery.min.js') ?>"></script>
+<script src="<?= asset('assets/vendor/bootstrap/js/bootstrap.min.js') ?>"></script>
 <link rel="stylesheet" href="assets/vendor/select2/select2.min.css">
 <script src="assets/vendor/select2/select2.min.js"></script>
 <script src="assets/vendor/qrcode/qrcode.js"></script>

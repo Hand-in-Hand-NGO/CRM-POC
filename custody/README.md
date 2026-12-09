@@ -138,49 +138,61 @@
 - **مهلة الجلسة**: المستخدم يفضل مسجّل دخول طول ما هو بيستخدم النظام، حتى مع إعادة تحميل الصفحة أو التنقل بين الصفحات. الجلسة بتنتهي بعد 6 ساعات متواصلة من غير نشاط فعلي (ضغط، كتابة، تنقل، حفظ). الفحص اللي بيحصل في الخلفية مابيمددهاش. قبل الانتهاء بـ 5 دقايق بيظهر تنبيه فيه زر "استمرار الجلسة". ولو الجلسة انتهت، شاشة الدخول بتظهر فوق الصفحة الحالية ومعاها السبب، والنماذج المفتوحة بتفضل زي ما هي لحد ما المستخدم يدخل تاني. إيقاف الحساب أو تغيير صلاحياته بيتطبق فورًا على الجلسات المفتوحة، ومعرّف الجلسة بيتغير تلقائيًا كل 30 دقيقة. المدد دي بتتظبط من `session_minutes` و`session_warn_minutes` و`session_regen_minutes` في الإعدادات. ملفات الجلسات بتتحفظ في فولدر `sessions` جنب قاعدة البيانات، بعيد عن تنظيف PHP العام اللي كان بيمسحها بعد 24 دقيقة.
 - **الدخول كمستخدم**: صاحب صلاحية «الدخول باسم مستخدم آخر» يقدر من صفحة المستخدمين يدخل بهوية أي مستخدم نشط وبصلاحياته هو بس (من غير كلمة مروره)، مع شريط دائم وزر "العودة لحساب المدير". بداية ونهاية كل جلسة بتتسجل في سجل العمليات، وأي عملية أثناءها بتتنسب للمستخدم مع اسم المدير اللي نفّذها بالنيابة عنه. الخروج أو انتهاء الجلسة بينهوها بالكامل.
 
-## المتطلبات
+## التشغيل للإنتاج (Docker + MySQL + HTTPS)
 
-- PHP 7.3 أو أحدث (يفضل 8.x)، ومعاه إضافات `mbstring` و `pdo_sqlite` (الافتراضي) أو `pdo_mysql`.
-- لاستيراد وتصدير Excel: إضافتي `zip` و `xml` (على Ubuntu: `apt install php8.3-zip php8.3-xml`).
-- Apache أو Nginx أو أي سيرفر يشغّل PHP.
+الطريقة المعتمدة للإنتاج — التفاصيل كلها في **[docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md)**:
 
-## التركيب
-
-1. ارفع محتوى فولدر `custody/` على السيرفر (مثلًا `public_html/custody` أو subdomain زي `custody.handinhand-eg.com`).
-2. اعطِ صلاحية الكتابة لفولدر `data/` (`chmod 775 data` أو خليه مملوك لمستخدم السيرفر)، لأن فيه قاعدة البيانات.
-3. افتح الرابط في المتصفح. الجداول بتتعمل لوحدها أول مرة.
-4. ادخل بـ **admin / admin123**. النظام هيطلب منك تغيير كلمة المرور فورًا.
-5. (اختياري) انسخ `config.local.example.php` باسم `config.local.php` وغيّر فيه:
-   - `base_url`: الرابط العام للنظام (اختياري، لو السيرفر ورا proxy).
-   - `db`: لو عايز MySQL بدل SQLite (اعمل قاعدة بيانات فاضية وحط بياناتها، والجداول هتتعمل لوحدها).
-   - `ack_terms`: نص الإقرار اللي الموظف بيوقّع عليه.
-
-> استخدم **HTTPS**، خصوصًا لو الموظفين بيدخلوا "عهدتي" من موبايلاتهم.
-
-### Nginx
-
-ملفات `.htaccess` بتحمي فولدر `data/` على Apache بس. على Nginx لازم تضيف ده، وإلا قاعدة البيانات هتبقى متاحة للتحميل:
-
-```nginx
-location ~ ^/custody/data/ { deny all; }
-location ~ ^/custody/(config|config\.local|lib|schema)\.php$ { deny all; }
+```bash
+cp deploy/.env.example deploy/.env && nano deploy/.env      # الدومين والإعدادات (من غير كلمات مرور)
+./deploy/make-secrets.sh                                    # كلمات مرور قاعدة البيانات و app_key (عشوائي، برّه git)
+# الشهادة في deploy/certs/fullchain.pem و privkey.pem
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec app php tools/create-admin.php --username admin --name "مدير النظام"
 ```
 
-أو انقل قاعدة البيانات برة فولدر الموقع من `config.local.php`:
+- **مفيش مدير افتراضي ولا كلمة مرور افتراضية**: أول مدير بيتعمل من الخادم بـ `tools/create-admin.php` (من سطر الأوامر بس).
+- MySQL 8.4 على شبكة داخلية من غير بورت منشور، والتطبيق بيتصل بمستخدم صلاحياته محدودة (مش root).
+- النسخ الاحتياطي المشفّر والاسترجاع: **[docs/BACKUP_AND_RESTORE.md](docs/BACKUP_AND_RESTORE.md)**.
 
-```php
-'db' => ['sqlite_path' => '/var/lib/custody/custody.sqlite'],
-```
+## التركيب البسيط (من غير Docker)
+
+المتطلبات: PHP 8.1+ (المختبر: 8.3) بإضافات `mbstring` و`pdo_mysql` (أو `pdo_sqlite`) و`sodium` و`zip` و`xml` و`gd`، وApache أو Nginx بـ HTTPS.
+
+1. ارفع محتوى `custody/`، وخلّي `data/` (أو المسارات في الإعدادات) قابلة للكتابة لمستخدم PHP بس.
+2. الإعدادات من متغيرات البيئة (`HIH_DB_DRIVER`, `HIH_DB_HOST`, `HIH_DB_NAME`, `HIH_DB_USER`, `HIH_DB_PASS_FILE`, `HIH_APP_KEY_FILE`, `HIH_ATTACHMENTS_PATH`, `HIH_SESSION_PATH`, `HIH_IMPORTS_PATH`) أو من `config.local.php` (انسخه من `config.local.example.php`؛ مستبعد من git ومن الويب). `app_key` لازم (32 حرف على الأقل) لتشفير أسرار التحقق بخطوتين.
+3. افتح الرابط: الجداول بتتعمل لوحدها، والصفحة هتقول إن أول مدير لازم يتعمل من الخادم: `php tools/create-admin.php --username admin --name "مدير النظام"`.
+4. **Apache**: `.htaccess` الموجود قائمة سماح (index/api/print/sign بس، و404 لـ tools/tests/deploy/data/docs/.git). **Nginx**: استخدم `deploy/nginx/hih.conf.template` (قائمة سماح، وغيّر `fastcgi_pass` لـ socket الـ PHP-FPM).
+5. خلّي قاعدة SQLite والمرفقات **برّه مسار الموقع** لو تقدر.
+
+النقل من SQLite لـ MySQL: `php tools/migrate-sqlite-to-mysql.php /path/custody.sqlite` ثم `php tools/db-check.php`.
 
 ## النسخ الاحتياطي
 
-- **SQLite**: انسخ ملف `data/custody.sqlite` (ومعاه `-wal` و `-shm` لو موجودين) بشكل دوري.
-- **MySQL**: `mysqldump custody > backup.sql`.
-- **الإقرارات الموقّعة**: فولدر `attachments` جنب قاعدة البيانات (أو المسار اللي في `attachments_path`). لازم يتنسخ مع القاعدة دايمًا، لأن القاعدة بتشاور على الملفات اللي فيه. خده بعد نسخة القاعدة، علشان أي ملف القاعدة بتشاور عليه يكون اتنسخ. ومابيتأثرش بتحديث كود النظام لأنه برة فولدر الموقع.
-- **ملف Excel مع كل نسخة**: سكربت النسخ اليومي على السيرفر بيعمل كمان `custody-YYYYMMDD-HHMMSS.xlsx` من نفس نسخة القاعدة بـ `php tools/backup-xlsx.php <نسخة.sqlite> <ملف.xlsx>`، ولملفي الـ HR والمشتريات زوّد في السكربت سطرين بنفس الأمر وفي آخره `hr` أو `fin` (مثلًا `custody-hr-….xlsx` و`custody-finance-….xlsx`)، بنفس شكل التصدير وقالب الاستيراد، ونسخة من الإعدادات `custody-config-*.tar.gz`. ملف Excel إضافة للنسخة الكاملة مش بديل عنها.
-- **الاسترجاع**: رجّع ملف القاعدة، ورجّع فولدر `attachments` كامل لنفس المكان، وخلي مالكهم مستخدم السيرفر (مثلًا `chown -R www-data:www-data`).
+- **الإنتاج (MySQL)**: `deploy/backup/hih-backup.sh` يوميًا (قاعدة + مرفقات، مشفّر بـ age، نسخة برّه السيرفر)، و`hih-restore-test.sh` أسبوعيًا. الشرح: [docs/BACKUP_AND_RESTORE.md](docs/BACKUP_AND_RESTORE.md).
+- **التركيب القديم (SQLite)**: انسخ `data/custody.sqlite` (ومعاه `-wal` و`-shm`) وفولدر `attachments` مع بعض دايمًا، وخصوصًا قبل أي تحديث.
+- **ملف Excel مع كل نسخة** (إضافة مش بديل): `php tools/backup-xlsx.php <نسخة.sqlite> <ملف.xlsx> [assets|hr|fin]`.
+- احفظ `app_key` (أو `deploy/secrets/`) في مكان آمن برّه السيرفر.
 
-### حدود رفع الإقرار
+## الاختبارات الآلية
+
+```bash
+php tests/run.php --base http://127.0.0.1:8000 --yes-blank-test-db --report report.md   # على قاعدة اختبار فاضية بس
+```
+295 فحص (الدخول، HR والأصول، الطلبات، الصلاحيات، التزامن، الأمان، Excel، الأداء، سلامة البيانات) + 37 اختبار واجهة (`tests/e2e/ui-smoke.js`). النتايج: [docs/QA_TEST_REPORT.md](docs/QA_TEST_REPORT.md).
+
+## الوثائق
+
+| الملف | المحتوى |
+|---|---|
+| [PROJECT_STATUS](docs/PROJECT_STATUS.md) | الحالة الحالية واللي فاضل |
+| [SYSTEM_ANALYSIS](docs/SYSTEM_ANALYSIS.md) · [FEATURE_MATRIX](docs/FEATURE_MATRIX.md) · [IMPLEMENTATION_PLAN](docs/IMPLEMENTATION_PLAN.md) | التحليل والمميزات والخطة |
+| [DATABASE_SCHEMA](docs/DATABASE_SCHEMA.md) · [API_DOCUMENTATION](docs/API_DOCUMENTATION.md) · [PERMISSIONS_MATRIX](docs/PERMISSIONS_MATRIX.md) | الجداول (ERD) والـ API والصلاحيات |
+| [AUTHENTICATION_SECURITY](docs/AUTHENTICATION_SECURITY.md) · [SECURITY_AUDIT_REPORT](docs/SECURITY_AUDIT_REPORT.md) · [THREAT_MODEL](docs/THREAT_MODEL.md) | الأمان |
+| [QA_TEST_REPORT](docs/QA_TEST_REPORT.md) · [FEATURE_COVERAGE_MATRIX](docs/FEATURE_COVERAGE_MATRIX.md) · `docs/test-reports/` | الاختبارات |
+| [DEPLOYMENT_GUIDE](docs/DEPLOYMENT_GUIDE.md) · [SERVER_SECURITY_CHECKLIST](docs/SERVER_SECURITY_CHECKLIST.md) · [BACKUP_AND_RESTORE](docs/BACKUP_AND_RESTORE.md) · [ROLLBACK_GUIDE](docs/ROLLBACK_GUIDE.md) · [MAINTENANCE_GUIDE](docs/MAINTENANCE_GUIDE.md) | التشغيل |
+| [ADMIN_GUIDE_AR](docs/ADMIN_GUIDE_AR.md) | دليل مدير النظام |
+
+## حدود رفع الإقرار
 - ملف PDF واحد حتى 15 م.ب، أو صور JPG / PNG حتى 20 صورة (15 م.ب للصورة و60 م.ب إجمالًا). الحدود دي بتتظبط من `scan_max_file_mb` و`scan_max_total_mb` و`scan_max_files`.
 - على السيرفر لازم PHP يسمح بالحجم ده (`upload_max_filesize = 16M` و`post_max_size = 64M`)، وكمان Nginx (`client_max_body_size 64M`). ويفضّل تفعيل إضافة `gd` علشان تتحقق من الصور بالكامل وتدعم صور PNG الشفافة.
 
@@ -213,4 +225,10 @@ location ~ ^/custody/(config|config\.local|lib|schema)\.php$ { deny all; }
 | `types.php` | صفحة إعدادات الأصناف: التحقق من الأصناف والحقول وحفظها وترتيبها |
 | `lib.php` / `schema.php` / `config.php` | قاعدة البيانات والجلسات والإعدادات. قاعدة البيانات القديمة بتتحدّث لوحدها |
 | `assets/theme.css` | فونت وألوان HandinHand CMS |
-| `assets/vendor/` | jQuery 2.1.4، Bootstrap 3.3.7 + RTL، Font Awesome 4.7، Select2 4.0.13، خط Noto Kufi Arabic |
+| `tools/create-admin.php` | أول مدير (أو مدير إضافي) من سطر الأوامر بس |
+| `tools/db-check.php` | فحص سلامة البيانات (روابط، قيود، عهد مكررة، حالات) — قراءة بس |
+| `tools/migrate-sqlite-to-mysql.php` | نقل بيانات SQLite لـ MySQL (مرة واحدة) |
+| `deploy/` | Dockerfile و docker-compose و Nginx و PHP و MySQL، وسكربتات النسخ الاحتياطي والاسترجاع |
+| `tests/` | الاختبارات الآلية (`run.php` + `cases/`) واختبارات الواجهة (`e2e/`) |
+| `docs/` | الوثائق (مش متاحة من الويب) |
+| `assets/vendor/` | jQuery 3.7.1، Bootstrap 3 (CSS 3.3.7 + RTL، JS 3.4.1)، Font Awesome 4.7، Select2 4.0.13، خط Noto Kufi Arabic |

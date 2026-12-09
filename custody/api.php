@@ -1008,7 +1008,7 @@ function handle($action)
             $pw = (string)in('password', '');
             $u = q_one('SELECT * FROM users WHERE username = ? AND active = 1', [$username]);
             // نفس وقت التحقق لو المستخدم مش موجود، علشان ماينفعش تعرف أسماء المستخدمين من سرعة الرد
-            $okPw = $u ? password_verify($pw, $u['password_hash']) : password_verify($pw, '$2y$10$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG');
+            $okPw = $u ? password_verify($pw, $u['password_hash']) : password_verify($pw, password_dummy_hash());
             if (!$u || !$okPw) {
                 login_record_failure($username, $u ? 'كلمة مرور خاطئة' : 'مستخدم غير موجود أو موقوف');
                 fail('اسم المستخدم أو كلمة المرور غير صحيحة', 401);
