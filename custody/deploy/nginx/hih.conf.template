@@ -1,0 +1,84 @@
+# HIH ERP — Nginx (HTTPS فقط). ${HIH_SERVER_NAME} بيتحط من متغيرات البيئة وقت التشغيل.
+# الشهادة: /etc/nginx/certs/fullchain.pem و privkey.pem (Let's Encrypt أو شهادة الجمعية)
+
+# حد لمحاولات الدخول من نفس الـ IP (فوق حماية التطبيق نفسه): الافتراضي 10 في الدقيقة (HIH_LOGIN_RATE)
+map $arg_action $hih_login_key {
+    auth.login $binary_remote_addr;
+    auth.mfa   $binary_remote_addr;
+    default    "";
+}
+limit_req_zone $hih_login_key zone=hih_login:10m rate=${HIH_LOGIN_RATE};
+limit_req_zone $binary_remote_addr zone=hih_api:10m rate=${HIH_API_RATE};
+limit_req_status 429;
+
+server_tokens off;
+
+server {
+    listen 80;
+    server_name ${HIH_SERVER_NAME};
+    # تجديد Let's Encrypt
+    location ^~ /.well-known/acme-challenge/ { root /var/www/acme; }
+    location / { return 301 https://$host$request_uri; }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${HIH_SERVER_NAME};
+
+    ssl_certificate     /etc/nginx/certs/fullchain.pem;
+    ssl_certificate_key /etc/nginx/certs/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:hih_ssl:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+
+    root /var/www/app;
+    index index.php;
+    charset utf-8;
+    client_max_body_size 64m;
+    client_body_timeout 60s;
+    keepalive_timeout 30s;
+
+    # هيدرات الأمان: صفحات PHP بتبعتها بنفسها (security_headers في lib.php، ومعاها CSP)،
+    # فـ Nginx بيضيفها بس للملفات الثابتة ولردود 404 علشان ماتتكررش
+    # الملفات الثابتة (CSS / JS / الخطوط / الصور) بس من assets
+    location ^~ /assets/ {
+        try_files $uri =404;
+        expires 30d;
+        add_header Cache-Control "public";
+        include /etc/nginx/snippets/security-headers.conf;
+        location ~* \.(txt|md|map|json)$ { return 404; }
+    }
+
+    # صفحات PHP المسموحة من المتصفح (قائمة سماح)
+    location ~ ^/(index|print|sign)\.php$ {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME /var/www/app$fastcgi_script_name;
+        fastcgi_param HTTPS on;
+        fastcgi_param HTTP_PROXY "";
+        fastcgi_param HTTP_X_REAL_IP "";
+        fastcgi_pass app:9000;
+        fastcgi_read_timeout 120s;
+    }
+    location = /api.php {
+        limit_req zone=hih_login burst=5 nodelay;
+        limit_req zone=hih_api burst=60 nodelay;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME /var/www/app/api.php;
+        fastcgi_param HTTPS on;
+        fastcgi_param HTTP_PROXY "";
+        # REMOTE_ADDR من Nginx هو عنوان العميل الحقيقي؛ أي X-Real-IP جاي من العميل بيتشال
+        fastcgi_param HTTP_X_REAL_IP "";
+        fastcgi_pass app:9000;
+        fastcgi_read_timeout 300s;
+    }
+    location = / { rewrite ^ /index.php last; }
+
+    # أي حاجة تانية: ممنوع (المكتبات، tools، tests، deploy، data، الإعدادات، .git ...)
+    location / {
+        include /etc/nginx/snippets/security-headers.conf;
+        return 404;
+    }
+}

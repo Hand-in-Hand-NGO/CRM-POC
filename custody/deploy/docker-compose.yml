@@ -1,0 +1,100 @@
+# HIH ERP — التشغيل بـ Docker Compose
+#   cd custody && cp deploy/.env.example deploy/.env   (وعدّل القيم)
+#   ./deploy/make-secrets.sh                            (بيولّد كلمات المرور والمفاتيح في deploy/secrets)
+#   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+#   docker compose -f deploy/docker-compose.yml exec app php tools/create-admin.php --username admin --name "مدير النظام" --password-stdin < pw.txt
+#
+# MySQL على شبكة داخلية بس (مفيش ports)، والتطبيق بيتصل بمستخدم صلاحياته محدودة (مش root).
+name: hih
+
+services:
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/db_root_password
+      MYSQL_DATABASE: ${HIH_DB_NAME:-hih_erp}
+      HIH_DB_USER: ${HIH_DB_USER:-hih_app}
+      HIH_DB_PASS_FILE: /run/secrets/db_password
+    secrets: [db_root_password, db_password]
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./mysql/conf.d:/etc/mysql/conf.d:ro
+      - ./mysql/init:/docker-entrypoint-initdb.d:ro
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$(cat /run/secrets/db_root_password)\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+    # مفيش ports: قاعدة البيانات مش متاحة من برّه السيرفر
+
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: app
+    image: hih-erp-app:${HIH_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      HIH_DB_HOST: db
+      HIH_DB_PORT: "3306"
+      HIH_DB_NAME: ${HIH_DB_NAME:-hih_erp}
+      HIH_DB_USER: ${HIH_DB_USER:-hih_app}
+      HIH_DB_PASS_FILE: /run/secrets/db_password
+      HIH_APP_KEY_FILE: /run/secrets/app_key
+      HIH_BASE_URL: https://${HIH_SERVER_NAME}
+    secrets: [db_password, app_key]
+    volumes:
+      - attachments:/var/lib/hih/attachments
+      - sessions:/var/lib/hih/sessions
+      - imports:/var/lib/hih/imports
+    networks: [backend, edge]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: web
+    image: hih-erp-web:${HIH_VERSION:-latest}
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      HIH_SERVER_NAME: ${HIH_SERVER_NAME}
+      HIH_LOGIN_RATE: ${HIH_LOGIN_RATE:-10r/m}
+      HIH_API_RATE: ${HIH_API_RATE:-30r/s}
+      NGINX_ENVSUBST_FILTER: HIH_
+    ports:
+      - "${HIH_HTTP_PORT:-80}:80"
+      - "${HIH_HTTPS_PORT:-443}:443"
+    volumes:
+      - ${HIH_CERTS_DIR:-./certs}:/etc/nginx/certs:ro
+    networks: [frontend, edge]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETGID, SETUID, NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+
+networks:
+  backend:
+    internal: true    # db + app بس، ومالهاش خروج للإنترنت
+  edge:
+    internal: true    # web + app بس (FastCGI)، برضه من غير إنترنت
+  frontend: {}        # web بس: البورتات المنشورة 80/443
+
+volumes:
+  db_data: {}
+  attachments: {}
+  sessions: {}
+  imports: {}
+
+secrets:
+  db_root_password: { file: ./secrets/db_root_password }
+  db_password: { file: ./secrets/db_password }
+  app_key: { file: ./secrets/app_key }

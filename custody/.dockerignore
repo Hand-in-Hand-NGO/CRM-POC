@@ -1,0 +1,14 @@
+.git
+data
+config.local.php
+tests
+docs
+deploy/secrets
+deploy/certs
+deploy/.env
+deploy/backup
+*.sqlite
+*.sqlite-*
+*.log
+*.patch
+node_modules

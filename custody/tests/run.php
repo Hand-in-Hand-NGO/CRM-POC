@@ -2,6 +2,7 @@
 // مشغّل الاختبارات الآلية (API + الصلاحيات + التزامن + الأداء) على سيرفر شغّال وقاعدة فاضية
 //
 //   php tests/run.php --base http://127.0.0.1:8109 --yes-blank-test-db [--only auth,perms] [--report tests/report.md]
+//   على Docker: --base https://localhost:8443 --cacert deploy/certs/fullchain.pem --exec "docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec -T app"
 //
 // شروط الأمان: بيشتغل من سطر الأوامر بس، وبيرفض يكمّل لو القاعدة فيها مستخدمين (يعني مش قاعدة اختبار فاضية).
 // أول مدير بيتعمل بأداة tools/create-admin.php نفسها (نفس طريقة التشغيل الحقيقي)، فلازم السكربت يشتغل
@@ -9,9 +10,11 @@
 
 require __DIR__ . '/framework.php';
 
-$opt = getopt('', ['base:', 'yes-blank-test-db', 'only:', 'report:', 'app-dir:']);
+$opt = getopt('', ['base:', 'yes-blank-test-db', 'only:', 'report:', 'app-dir:', 'cacert:', 'exec:']);
 T::$base = rtrim($opt['base'] ?? 'http://127.0.0.1:8000', '/');
 T::$appDir = realpath($opt['app-dir'] ?? dirname(__DIR__));
+T::$cainfo = isset($opt['cacert']) ? realpath($opt['cacert']) : '';
+T::$exec = isset($opt['exec']) ? preg_split('/\s+/', trim($opt['exec'])) : [];
 if (!isset($opt['yes-blank-test-db'])) {
     fwrite(STDERR, "الاختبارات بتكتب بيانات. شغّلها على قاعدة اختبار فاضية بس، وأكّد بـ --yes-blank-test-db\n");
     exit(2);
@@ -31,12 +34,8 @@ if (empty($me['data']['setup_needed'])) {
 // أول مدير بنفس أداة التشغيل الحقيقي
 T::$ctx['admin_user'] = 'qa_admin';
 T::$ctx['admin_pass'] = 'Qa-' . bin2hex(random_bytes(8)) . '7z';
-$p = proc_open([PHP_BINARY, T::$appDir . '/tools/create-admin.php', '--username', T::$ctx['admin_user'], '--name', 'مدير الاختبار', '--password-stdin', '--no-force-change'],
-    [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, T::$appDir);
-fwrite($pipes[0], T::$ctx['admin_pass'] . "\n");
-fclose($pipes[0]);
-$out = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
-if (proc_close($p) !== 0) {
+[$code, $out] = t_tool('create-admin.php', ['--username', T::$ctx['admin_user'], '--name', 'مدير الاختبار', '--password-stdin', '--no-force-change'], T::$ctx['admin_pass'] . "\n");
+if ($code !== 0) {
     fwrite(STDERR, "create-admin فشل:\n$out\n");
     exit(2);
 }

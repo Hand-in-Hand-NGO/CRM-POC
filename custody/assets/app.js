@@ -953,7 +953,7 @@
             title: 'سجل العمليات', icon: 'fa-history', action: 'log.list',
             head: '<th>التاريخ</th><th>المستخدم</th><th>العملية</th><th>التفاصيل</th>',
             row: function (l) {
-                return '<tr><td class="nowrap">' + esc(l.created_at) + '</td><td>' + esc(l.user_name || 'الموظف (توقيع قديم)') +
+                return '<tr><td class="nowrap">' + esc(l.created_at) + '</td><td>' + esc(l.user_name || (l.action === 'محاولة دخول فاشلة' ? 'غير مسجّل الدخول' : 'الموظف (توقيع قديم)')) +
                     (l.impersonator_name ? '<div class="text-muted small"><i class="fa fa-user-secret"></i> بالنيابة بواسطة: ' + esc(l.impersonator_name) + '</div>' : '') +
                     '</td><td>' + esc(l.action) + '</td><td>' + esc(l.details || '') + '</td></tr>';
             }

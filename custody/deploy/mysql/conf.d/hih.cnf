@@ -1,0 +1,19 @@
+[mysqld]
+character-set-server = utf8mb4
+collation-server = utf8mb4_0900_ai_ci
+default-storage-engine = InnoDB
+sql_mode = STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION
+skip-name-resolve
+local_infile = 0
+symbolic-links = 0
+max_connections = 100
+innodb_buffer_pool_size = 256M
+innodb_flush_log_at_trx_commit = 1
+sync_binlog = 1
+# سجل التغييرات (binlog) علشان الاسترجاع لنقطة زمنية بين النسخ الاحتياطية
+log_bin = hih-bin
+binlog_expire_logs_seconds = 1209600
+server_id = 1
+
+[client]
+default-character-set = utf8mb4

@@ -52,6 +52,8 @@ $config = [
     'scan_max_files' => 20,
     // فولدر ملفات الجلسات. فارغ = فولدر sessions بجوار قاعدة البيانات، بعيدًا عن تنظيف PHP العام للجلسات
     'session_path' => '',
+    // فولدر ملفات الاستيراد المؤقتة (Excel بين المعاينة والتنفيذ). فارغ = فولدر imports بجوار قاعدة البيانات
+    'imports_path' => '',
 
     // ---- أمان الدخول
     // أقل طول لكلمة المرور الجديدة (لازم فيها حروف وأرقام)
@@ -92,7 +94,7 @@ foreach (['db_pass' => 'HIH_DB_PASS', 'app_key' => 'HIH_APP_KEY'] as $k => $e) {
         }
     }
 }
-foreach (['attachments_path' => 'HIH_ATTACHMENTS_PATH', 'session_path' => 'HIH_SESSION_PATH', 'base_url' => 'HIH_BASE_URL'] as $k => $e) {
+foreach (['attachments_path' => 'HIH_ATTACHMENTS_PATH', 'session_path' => 'HIH_SESSION_PATH', 'imports_path' => 'HIH_IMPORTS_PATH', 'base_url' => 'HIH_BASE_URL'] as $k => $e) {
     if ($env($e) !== null) {
         $config[$k] = $env($e);
     }

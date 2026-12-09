@@ -1,0 +1,25 @@
+# إعدادات النسخ الاحتياطي — انسخه لـ /etc/hih/backup.conf (صلاحية 600، ملك root)
+# مفيش أسرار هنا غير مسار ملفات؛ المفتاح الخاص لفك التشفير مش على السيرفر خالص.
+
+# docker = قاعدة البيانات والمرفقات جوه Docker Compose ؛ host = MySQL ومجلد مرفقات على السيرفر مباشرة
+HIH_BACKUP_MODE=docker
+HIH_COMPOSE_FILE=/opt/hih/custody/deploy/docker-compose.yml
+HIH_COMPOSE_ENV=/opt/hih/custody/deploy/.env
+
+# وضع host بس: ملف إعدادات MySQL فيه [client] user/password لمستخدم النسخ (SELECT, SHOW VIEW, TRIGGER, LOCK TABLES, EVENT)
+HIH_MYSQL_DEFAULTS=/etc/hih/backup.my.cnf
+HIH_DB_NAME=hih_erp
+HIH_ATTACHMENTS_DIR=/var/lib/hih/attachments
+
+# المفتاح العام بتاع age (بيبدأ بـ age1...) أو ملف فيه مفاتيح عامة (سطر لكل واحد). المفتاح الخاص يتحفظ برّه السيرفر.
+HIH_BACKUP_AGE_RECIPIENTS_FILE=/etc/hih/backup-recipients.txt
+
+# مكان النسخ على السيرفر وعدد الأيام اللي بتتحفظ فيها
+HIH_BACKUP_DIR=/var/backups/hih
+HIH_BACKUP_KEEP_DAYS=14
+
+# النسخة برّه السيرفر (اختار واحد أو الاتنين). الملف بيتبعت مشفّر.
+# rclone: اسم remote متعرّف في rclone config (S3 / Google Drive / Backblaze ...)
+HIH_BACKUP_RCLONE_REMOTE=
+# rsync عبر SSH: user@backup-host:/srv/hih-backups/
+HIH_BACKUP_RSYNC_TARGET=

@@ -11,6 +11,8 @@ final class T
 {
     public static $base = '';
     public static $appDir = '';
+    public static $cainfo = '';    // --cacert: شهادة سيرفر اختبار موقّعة ذاتيًا (HTTPS)
+    public static $exec = [];      // --exec: تشغيل أدوات tools/ جوه حاوية (مثلا docker compose exec -T app)
     public static $results = [];   // [case, name, ok, detail, ms]
     public static $case = '';
     public static $ctx = [];       // بيانات مشتركة بين ملفات الاختبار (ids ...)
@@ -54,6 +56,9 @@ final class Client
             CURLOPT_HEADER => true,
             CURLOPT_TIMEOUT => 60,
         ]);
+        if (T::$cainfo !== '') {
+            curl_setopt($this->ch, CURLOPT_CAINFO, T::$cainfo);
+        }
         $this->refresh();
     }
 
@@ -321,4 +326,17 @@ function t_session($username, $password)
     $c = new Client();
     $c->login($username, $password);
     return $c;
+}
+
+// تشغيل أداة من tools/ (محليًا، أو جوه الحاوية لو اتحدد --exec) وإرجاع [كود الخروج، المخرجات]
+function t_tool($script, array $args = [], $stdin = null)
+{
+    $cmd = T::$exec ? array_merge(T::$exec, ['php', 'tools/' . $script], $args) : array_merge([PHP_BINARY, T::$appDir . '/tools/' . $script], $args);
+    $p = proc_open($cmd, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, T::$appDir);
+    if ($stdin !== null) {
+        fwrite($pipes[0], $stdin);
+    }
+    fclose($pipes[0]);
+    $out = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+    return [proc_close($p), $out];
 }

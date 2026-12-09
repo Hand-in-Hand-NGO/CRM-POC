@@ -1,6 +1,10 @@
 <?php
 // نموذج «طلب استرداد مصروفات» المطبوع (بيتعمل include من print.php بعد التحقق من الصلاحية)
 // متاح هنا: $r (الطلب)، $money، $dayDate، $box، $who
+if (!isset($r, $money, $dayDate)) {
+    http_response_code(404);
+    exit;
+}
 $lines = $r['items'];
 while (count($lines) < 8) {
     $lines[] = null;

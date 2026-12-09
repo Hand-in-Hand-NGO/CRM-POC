@@ -34,7 +34,7 @@ function totp(b32, offset) {
 
 (async () => {
     const browser = await chromium.launch();
-    const ctx = await browser.newContext({ viewport: { width: 1366, height: 860 }, locale: 'ar-EG' });
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 860 }, locale: 'ar-EG', ignoreHTTPSErrors: process.env.IGNORE_HTTPS_ERRORS === '1' /* شهادة اختبار موقّعة ذاتيًا بس */ });
     const page = await ctx.newPage();
     const errors = [];
     const watch = p => {
