@@ -7349,7 +7349,7 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
         var tile = function (num, lbl, extra) { return '<div class="vs-kpi"><span class="num">' + num + '</span><span class="lbl">' + lbl + '</span>' + (extra || '') + '</div>'; };
         var html = '<div class="page-head"><h3><i class="fa fa-id-card-o"></i> ملف الموظف</h3><div class="page-actions"><a class="btn btn-default btn-action" href="#hrorg"><i class="fa fa-arrow-right"></i> الهيكل التنظيمي</a> ' +
             (has('hr_place') ? '<button class="btn btn-primary btn-action" data-act="employee-edit" data-id="' + e.id + '"><i class="fa fa-pencil"></i> تعديل البيانات</button> ' : '') +
-            (has('hr_leave') && e.dept_id && e.hr_status === 'نشط' ? '<a class="btn btn-warning btn-action" href="#hrleave" data-hr-leave-emp="' + e.id + '"><i class="fa fa-user-times"></i> إنهاء الخدمة</a> ' : '') +
+            (has('hr_leave') && e.hr_status === 'نشط' && +e.active ? '<a class="btn btn-warning btn-action" href="#hrleave" data-hr-leave-emp="' + e.id + '"><i class="fa fa-user-times"></i> إنهاء الخدمة</a> ' : '') +
             (has('hr_place') && !(e.custody_history || []).length ? '<button class="btn btn-danger btn-action" data-act="employee-delete" data-id="' + e.id + '" title="حذف موظف أُضيف بالخطأ"><i class="fa fa-trash"></i></button>' : '') + '</div></div>' +
             '<div class="box profile-head"><div class="ph-main"><div class="ph-avatar">' + esc(e.name.trim().charAt(0)) + '</div><div><h2>' + esc(e.name) + ' ' + hrPill(e.hr_status) + '</h2>' +
             '<div class="ph-acc">' + (e.account ? '<i class="fa fa-user-circle"></i> حساب الدخول: <b dir="ltr">' + esc(e.account.username) + '</b>' + (+e.account.active ? '' : ' <span class="label label-default">موقوف</span>') : '<i class="fa fa-user-o"></i> <span class="info-label">غير مرتبط بحساب مستخدم</span>') + '</div></div></div>' +
@@ -7587,13 +7587,13 @@ window.PR_LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAIBAQE
             });
     };
     function drawLeave() {
-        var act = S.hr.employees.filter(function (e) { return e.dept_id && e.hr_status === 'نشط'; });
+        var act = S.hr.employees.filter(function (e) { return e.hr_status === 'نشط'; });
         var leaving = S.hr.employees.filter(function (e) { return e.hr_status === 'إخلاء طرف'; });
         if (S.hrLeavePick) { var p = hrEmp(S.hrLeavePick); S.hrLeavePick = null; if (p && p.hr_status === 'إخلاء طرف') S.hrLeaveSel = p.id; else if (p) S.hrPre = p.id; }
         if (!S.hrLeaveSel || !leaving.some(function (e) { return e.id === S.hrLeaveSel; })) S.hrLeaveSel = leaving.length ? leaving[0].id : null;
         var html = '<div class="page-head"><h3><i class="fa fa-user-times"></i> إنهاء الخدمة وإخلاء الطرف</h3></div><div class="row"><div class="col-md-6"><div class="box">' +
             '<div class="vs-group-label">بدء إنهاء خدمة موظف</div><div class="row">' +
-            fg(12, 'الموظف', '<select class="form-control" id="leaveEmp">' + act.map(function (e) { return '<option value="' + e.id + '"' + (S.hrPre === e.id ? ' selected' : '') + '>' + esc(e.name) + ' — ' + esc(e.title || '') + ' (' + e.items.length + ' عهدة)</option>'; }).join('') + '</select>') +
+            fg(12, 'الموظف', '<select class="form-control" id="leaveEmp">' + act.map(function (e) { return '<option value="' + e.id + '"' + (S.hrPre === e.id ? ' selected' : '') + '>' + esc(e.name) + ' — ' + esc(e.title || '') + ' (' + e.items.length + ' عهدة)</option>'; }).join('') + (act.length ? '' : '<option value="">لا يوجد موظفون على رأس العمل</option>') + '</select>') +
             fg(6, 'السبب', '<select class="form-control" id="leaveReason">' + options(S.hr.reasons) + '</select>') + fg(6, 'آخر يوم عمل', '<input class="form-control" type="date" id="leaveDate" value="' + S.meta.today + '">') +
             fg(12, 'ملاحظات', '<input class="form-control" id="leaveNotes">') + '</div>' +
             '<button class="btn btn-warning btn-action" id="leaveStart"' + (act.length ? '' : ' disabled') + '><i class="fa fa-sign-out"></i> بدء إخلاء الطرف</button>' +
