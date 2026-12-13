@@ -1563,41 +1563,7 @@
 
                         <!-- تسليم طرف جديد / تسليم الصيانة -->
                         <span id="asFitAnchor" style="display:none"></span>
-                        <div class="as-fitting">
-                            <div class="as-section as-acc"><span>الاكسسوارات</span></div>
-                            <div class="as-section-tools"><button type="button" class="btn btn-sm as-export" data-sec="acc"><i class="fa fa-file-excel-o"></i> تصدير كملف إكسيل</button></div>
-                            <div class="form-group">
-                                <label class="col-sm-2 control-label">جوانتى سيليكون</label>
-                                <div class="col-sm-3"><input type="checkbox" class="as-chk" data-sec="acc" data-name="جوانتى سيليكون"></div>
-                            </div>
-                            <div class="form-group">
-                                <label class="col-sm-2 control-label">تريكو</label>
-                                <div class="col-sm-3"><input type="checkbox" class="as-chk" data-sec="acc" data-name="تريكو"></div>
-                            </div>
-                            <div class="form-group">
-                                <label class="col-sm-2 control-label">بطانة</label>
-                                <div class="col-sm-3"><select class="form-control as-sel" data-sec="acc" data-name="بطانة" data-ph="تخانة"><option></option><option>3 مم</option><option>5 مم</option><option>8 مم</option></select></div>
-                            </div>
-                            <div class="form-group">
-                                <label class="col-sm-2 control-label">سكوتش</label>
-                                <div class="col-sm-3"><select class="form-control as-sel" data-sec="acc" data-name="سكوتش" data-ph="عرضه"><option></option><option>2.5 سم</option><option>4 سم</option><option>5 سم</option></select></div>
-                            </div>
-
-                            <div class="as-section as-comp"><span>المكونات</span></div>
-                            <div class="as-section-tools"><button type="button" class="btn btn-sm as-export" data-sec="comp"><i class="fa fa-file-excel-o"></i> تصدير كملف إكسيل</button></div>
-                            <div class="form-group">
-                                <label class="col-sm-2 control-label">ذراع</label>
-                                <div class="col-sm-3"><select class="form-control as-native" data-sec="comp" data-name="ذراع"><option></option><option>ذراع تجميلي</option><option>ذراع ميكانيكي</option><option>ذراع كهربائي</option></select></div>
-                            </div>
-                            <div class="form-group">
-                                <label class="col-sm-2 control-label">كف تصنيع داخلي</label>
-                                <div class="col-sm-3"><input type="checkbox" class="as-chk" data-sec="comp" data-name="كف تصنيع داخلي"></div>
-                            </div>
-                            <div class="form-group">
-                                <label class="col-sm-2 control-label">جوانتي تجميل</label>
-                                <div class="col-sm-3"><select class="form-control as-sel" data-sec="comp" data-name="جوانتي تجميل" data-ph="النوع"><option></option><option>رجالي</option><option>حريمي</option><option>أطفال</option></select></div>
-                            </div>
-                        </div>
+                        <div class="as-fitting"></div>
                     </div>
 
                     <div class="as-actions">
@@ -1805,6 +1771,7 @@
         .ms-spacer{height:26px}
         #msBody > .ms-notes{margin-top:14px;border-top:1px solid #333;padding-top:10px}
         #msBody > .ms-notes textarea{min-height:80px}
+        #msPartsWrap .as-row-footsize{display:none}
         .ms-empty-tpl{padding:40px;text-align:center;color:#8a6d3b;background:#fcf8e3;border-radius:4px;font-size:14px}
         #measureModal.ms-readonly input::placeholder{color:transparent}
         .ms-parts{direction:rtl;text-align:right;max-width:930px;margin:14px auto 0;border:2px solid #333;padding:4px 18px 10px;background:#fff}
@@ -2417,11 +2384,30 @@
         var PARTS_CATALOG = [
             { sec: 'acc', title: 'الاكسسوارات', items: [
                 { name: 'جوانتى سيليكون' }, { name: 'تريكو' },
-                { name: 'بطانة', opts: ['3 مم', '5 مم', '8 مم'] }, { name: 'سكوتش', opts: ['2.5 سم', '4 سم', '5 سم'] }] },
+                { name: 'بطانة', opts: ['3 مم', '5 مم', '8 مم'], ph: 'تخانة' }, { name: 'سكوتش', opts: ['2.5 سم', '4 سم', '5 سم'], ph: 'عرضه' },
+                { name: 'شاوما' }, { name: 'شراب شاوما' }, { name: 'ركبة قماش' }, { name: 'شراب تريكو' }, { name: 'سوفت سوكيت TPU' },
+                { name: 'شراب قطن' }, { name: 'شراب جيل' }, { name: 'حزام' }] },
             { sec: 'comp', title: 'المكونات', items: [
-                { name: 'ذراع', opts: ['ذراع تجميلي', 'ذراع ميكانيكي', 'ذراع كهربائي'] }, { name: 'كف تصنيع داخلي' },
-                { name: 'جوانتي تجميل', opts: ['رجالي', 'حريمي', 'أطفال'] }] }
+                { name: 'نوع القدم', opts: ['SACH', 'Single Axis', 'Multi Axis', 'Dynamic (Carbon)'], ph: 'نوع القدم' },
+                { name: 'مقاس القدم', num: true },
+                { name: 'نوع الركبة', opts: ['Single Axis (قفل يدوي)', 'Polycentric (4-Bar)', 'Pneumatic', 'Hydraulic'], ph: 'نوع الركبة' }] }
         ];
+        // a demo value for an item
+        function partsDemoValue(it, h) { return it.num ? String(36 + h % 10) : it.opts ? it.opts[h % it.opts.length] : true; }
+        // the accessories / components form, built from the catalog (popup + measurement report)
+        function buildPartsForm() {
+            $('.as-fitting').html(PARTS_CATALOG.map(function (sec) {
+                return '<div class="as-section as-' + sec.sec + '"><span>' + sec.title + '</span></div>' +
+                    '<div class="as-section-tools"><button type="button" class="btn btn-sm as-export" data-sec="' + sec.sec + '"><i class="fa fa-file-excel-o"></i> تصدير كملف إكسيل</button></div>' +
+                    sec.items.map(function (it) {
+                        var at = ' data-sec="' + sec.sec + '" data-name="' + it.name + '"', ctl;
+                        if (it.num) ctl = '<input type="number" class="form-control as-native" step="1" min="10" max="50" placeholder="EUR"' + at + '>';
+                        else if (it.opts) ctl = '<select class="form-control as-sel"' + at + ' data-ph="' + (it.ph || '') + '"><option></option>' + it.opts.map(function (o) { return '<option>' + o + '</option>'; }).join('') + '</select>';
+                        else ctl = '<input type="checkbox" class="as-chk"' + at + '>';
+                        return '<div class="form-group' + (it.num ? ' as-row-footsize' : '') + '"><label class="col-sm-2 control-label">' + it.name + '</label><div class="col-sm-3">' + ctl + '</div></div>';
+                    }).join('');
+            }).join(''));
+        }
         function partsHash(id, salt) { return Math.abs(((id + 11) * 2654435761 + salt * 40503) % 1000); }
         function seedParts(row) {
             if (row.parts) return row.parts;
@@ -2432,20 +2418,21 @@
             PARTS_CATALOG.forEach(function (sec) {
                 sec.items.forEach(function (it) {
                     n++;
-                    if (partsHash(row.id, n) % 100 < 50) design[sec.sec + ':' + it.name] = it.opts ? it.opts[partsHash(row.id, n + 50) % it.opts.length] : true;
+                    if (it.num || partsHash(row.id, n) % 100 < 50) design[sec.sec + ':' + it.name] = partsDemoValue(it, partsHash(row.id, n + 50));
                 });
             });
             // a design always has at least a couple of items
             for (var extra = 0; Object.keys(design).length < 2 && extra < 10; extra++) {
                 var all2 = []; PARTS_CATALOG.forEach(function (sec) { sec.items.forEach(function (it) { all2.push({ key: sec.sec + ':' + it.name, it: it }); }); });
                 var pk = all2[partsHash(row.id, 200 + extra) % all2.length];
-                if (design[pk.key] === undefined) design[pk.key] = pk.it.opts ? pk.it.opts[partsHash(row.id, 300 + extra) % pk.it.opts.length] : true;
+                if (design[pk.key] === undefined) design[pk.key] = partsDemoValue(pk.it, partsHash(row.id, 300 + extra));
             }
             parts.design = design;
             var ALL_PARTS = []; PARTS_CATALOG.forEach(function (sec) { sec.items.forEach(function (it) { ALL_PARTS.push({ key: sec.sec + ':' + it.name, it: it }); }); });
             function mutate(set, salt) {     // add / remove an item or change its value
                 var pick = ALL_PARTS[partsHash(row.id, salt) % ALL_PARTS.length];
-                if (set[pick.key] === undefined) set[pick.key] = pick.it.opts ? pick.it.opts[partsHash(row.id, salt + 1) % pick.it.opts.length] : true;
+                if (set[pick.key] === undefined) set[pick.key] = partsDemoValue(pick.it, partsHash(row.id, salt + 1));
+                else if (pick.it.num) set[pick.key] = String(+set[pick.key] + 1);
                 else if (pick.it.opts) set[pick.key] = pick.it.opts[(pick.it.opts.indexOf(set[pick.key]) + 1) % pick.it.opts.length];
                 else delete set[pick.key];
             }
@@ -3401,6 +3388,7 @@
                     $(this).select2({ dropdownParent: $parent, placeholder: $(this).data('ph'), allowClear: true, minimumResultsForSearch: -1, width: '100%' });
                 });
             }
+            buildPartsForm();
             initPartsSelect($('#assessmentModal'));
             // التقييم الطبي والقياسات / تقييم الصيانة: the parts go inside تقرير القياسات — التسليم: they stay in the popup
             function placeParts(inForm) {
@@ -3814,7 +3802,10 @@
             }
             function msCollect() {
                 var d = { tpl: msState.tpl, head: $.extend({}, msState.head), values: msValues() };
-                if (modalCtx && modalCtx.partsInForm) d.parts = partsFromForm();
+                if (modalCtx && modalCtx.partsInForm) {
+                    d.parts = partsFromForm();
+                    if (d.values.footLen) d.parts['comp:مقاس القدم'] = String(d.values.footLen); else delete d.parts['comp:مقاس القدم'];
+                }
                 return d;
             }
             function msOpen(d, readonly) {
@@ -4078,7 +4069,11 @@
                 if ($('#modalNotes').val()) row.notes = $('#modalNotes').val();
                 if (withParts && row.type === 'new' && (stage === 'new_mdm' || stage === 'new_fitting')) {
                     seedParts(row);
-                    if (stage === 'new_mdm') row.parts.design = partsFromForm();
+                    if (stage === 'new_mdm') {
+                        row.parts.design = partsFromForm();
+                        var fl = modalCtx.report && modalCtx.report.values && modalCtx.report.values.footLen;
+                        if (fl) row.parts.design['comp:مقاس القدم'] = String(fl); else delete row.parts.design['comp:مقاس القدم'];
+                    }
                     else row.parts.delivery = partsFromForm();
                 }
                 if (withParts) {
