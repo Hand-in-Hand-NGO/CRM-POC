@@ -1,7 +1,7 @@
 /* نسخة تجريبية: بديل api.php يعمل داخل المتصفح ويحفظ البيانات في localStorage */
 (function ($) {
     'use strict';
-    var KEY = 'custody-demo-v53';
+    var KEY = 'custody-demo-v54';
     var SESSION_IDLE = 21600, SESSION_WARN = 300;   // نفس session_minutes و session_warn_minutes
     var SCAN_LIMITS = { file_mb: 15, total_mb: 60, files: 20 };
     var SEED_TYPES = window.CUSTODY_TYPES;   // نفس custody/types.json، يضمّنه build.py
@@ -326,6 +326,8 @@
         // طلب صيانة سارة: وافق مديرها ومستني قرار اللجنة
         var ms = DB.maint.filter(function (m) { return m.employee_id === 4; })[0];
         if (ms) $.extend(ms, { status: 'committee', manager_user_id: 10, manager_at: ms.created_at, assigned_to: null, committee_user_id: null, committee_at: null });
+        // سيناريو تجربة إخلاء الطرف: سارة بدأ إخلاء طرفها وما زالت معها عهدة لم تُرجَع، وباقي الموظفين «نشط» ويظهرون في قائمة «بدء إنهاء خدمة موظف»
+        $.extend(byId('employees', 4), { hr_status: 'إخلاء طرف', hr_offboard: { reason: 'استقالة', last_day: today(7), notes: 'مثال تجريبي', checks: { account: false, handover: false, settlement: false }, started_at: today() + ' 09:00:00', started_by: 'نرمين', returned: [] } });
         DB.log = [];
         log('إنشاء البيانات التجريبية', null, null, '');
         save();
