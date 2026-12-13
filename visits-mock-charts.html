@@ -1801,7 +1801,20 @@
         .ms-sec{font-size:15px;font-weight:bold;margin-bottom:8px}
         .ms-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;margin-bottom:10px}
         .ms-tones label{display:inline-flex;align-items:center;gap:3px;margin-right:12px}
-        .ms-tones i{display:inline-block;width:18px;height:18px;border-radius:50%;border:1px solid #999}
+        .ms-tones i{display:inline-block;width:22px;height:22px;border-radius:50%;border:1px solid #888;margin:0 3px}
+        .ms-tones label{margin-right:18px}
+        .ms-b.ms-bi{display:flex;align-items:center;gap:4px;width:auto;white-space:nowrap;background:#fff;padding:2px 4px;border:1px solid #cfe6f7;border-radius:4px}
+        .ms-sheet .ms-b.ms-bi input{width:52px;height:24px;border:1px solid #555;text-align:center}
+        .ms-b.ms-bs{width:92px;text-align:center}
+        .ms-b.ms-bs .ms-in{justify-content:center}
+        .ms-sheet .ms-b.ms-bs input{width:56px}
+        .ms-fingers{display:flex;flex-wrap:nowrap;align-items:center;gap:10px;font-size:12px;margin-bottom:12px}
+        .ms-sheet .ms-fingers label{margin:0}
+        .ms-fingers{flex-wrap:wrap;row-gap:6px}
+        .ms-fingers b{flex-basis:100%}
+        .ms-body.ms-hand{gap:0}
+        .ms-hand-aff{flex:0 0 300px !important;padding-right:20px}
+        .ms-hand-un{border-left:1px solid #ccc;padding-left:24px}
         .ms-ratio{align-items:flex-start}
         .ms-ratio > div > div{display:flex;align-items:center;gap:6px;margin-bottom:4px}
         .ms-sheet .ms-ratio input[type=text]{width:160px}
@@ -3502,10 +3515,11 @@
                     [0, 1, 2, 3, 4, 5].map(function (i) { return '<label><input type="radio" name="msTissue" value="' + i + '" data-k="tissue">' + i + '</label>'; }).join('') +
                     '</div><div class="ms-scale-ends"><span>Very Bony</span><span>Very Soft</span></div></div>';
             }
-            var SKIN_TONES = ['#f7e0cb', '#ecc7a5', '#d9a97c', '#b88158', '#8c5a3a', '#5a3822'];
+            // upper-limb colors we make — the first two taken from the photo of our arms, the third (burnt brown) is not in it
+            var SKIN_TONES = [{ v: '1', c: '#E8D3C2', n: 'Light', ar: 'فاتح' }, { v: '2', c: '#A99886', n: 'Taupe', ar: 'رمادي بني' }, { v: '3', c: '#7B4B2A', n: 'Burnt Brown', ar: 'بني محروق' }];
             function complexionB() {
-                return '<div class="ms-row"><b>Complexion:</b><span class="ms-tones">' + SKIN_TONES.map(function (c, i) {
-                    return '<label title="' + (i + 1) + '"><input type="radio" name="msTone" value="' + (i + 1) + '" data-k="complexion"><i style="background:' + c + '"></i>' + (i + 1) + '</label>';
+                return '<div class="ms-row"><b>Complexion:</b><span class="ms-tones">' + SKIN_TONES.map(function (t) {
+                    return '<label title="' + t.ar + '"><input type="radio" name="msTone" value="' + t.v + '" data-k="complexion"><i style="background:' + t.c + '"></i>' + t.n + '</label>';
                 }).join('') + '</span></div>';
             }
             function ratioB() {
@@ -3637,34 +3651,47 @@
                     name: 'الكف / أصابع اليد — HandPO', title: 'HandPO Measurements', arm: true,
                     notes: [],
                     render: function () {
-                        function stub(i, label, k, arrow, rings) {
+                        function stub(label, k, arrow) {
                             var a = arrow === 'h' ? ARR(108, 12, 152, 12) + GUIDE(108, 8, 108, 30) + GUIDE(152, 8, 152, 30) : ARR(166, 26, 166, 54);
                             return '<div class="ms-stub">' + svgAt(0, 0, 180, 66,
-                                '<path d="M6,4 L34,4 L34,62 L6,62 Z" ' + SKIN + '/><path d="M34,22 L140,24 C156,24 156,56 140,56 L34,58 Z" ' + RES + '/>' + a + (rings ? RINGS_G : '')) +
+                                '<path d="M6,4 L34,4 L34,62 L6,62 Z" ' + SKIN + '/><path d="M34,22 L140,24 C156,24 156,56 140,56 L34,58 Z" ' + RES + '/>' + a) +
                                 '<div class="ms-b" style="left:186px;top:8px;width:110px">' + label + '<div class="ms-in"><input type="number" step="0.5" min="0" data-k="' + k + '"><span class="ms-unit">cm</span></div></div></div>';
                         }
-                        var fingers = '<rect x="112" y="70" width="28" height="150" rx="14" ' + SKIN + '/><rect x="146" y="40" width="28" height="180" rx="14" ' + SKIN + '/>' +
-                            '<rect x="180" y="60" width="28" height="160" rx="14" ' + SKIN + '/><rect x="214" y="110" width="26" height="110" rx="13" ' + SKIN + '/>' +
-                            '<path d="M116,322 C98,304 72,272 58,244 C50,228 64,212 80,224 C94,238 106,250 116,256 Z" ' + SKIN + '/>' +
-                            '<path d="M110,196 L244,196 C250,250 248,300 236,336 L124,336 C112,300 108,250 110,196 Z" ' + SKIN + '/>' +
-                            '<path d="M130,336 L230,336 L232,396 L128,396 Z" ' + SKIN + '/>' +
-                            GUIDE(126, 76, 126, 196) + GUIDE(160, 46, 160, 196) + GUIDE(194, 66, 194, 196) + GUIDE(227, 116, 227, 196) +
-                            ARR(112, 262, 242, 262) + ARR(262, 199, 262, 333) + GUIDE(244, 196, 270, 196) + GUIDE(236, 336, 270, 336);
-                        var un = svgAt(80, 60, 360, 400, fingers);
+                        // open hand, palm view, thumb on the left (same as the paper); drawn at (90,50) inside a 500 x 470 area
+                        var X = 90, Y = 50;
+                        function P(x, y) { return [x + X, y + Y]; }
+                        var hand = '<path transform="translate(' + X + ',' + Y + ')" d="M140,412 L138,364 C128,350 112,330 98,312 C86,296 70,276 64,262 C58,248 66,236 78,240 C92,246 108,266 122,280 L123,240 ' +
+                            'C122,190 121,140 124,104 C126,86 150,86 152,104 L155,228 C156,180 156,110 158,76 C160,56 186,56 188,76 L190,226 C191,180 191,130 192,96 C194,78 220,78 222,96 ' +
+                            'L222,230 C224,200 226,170 228,150 C231,130 252,132 252,152 C252,190 250,220 250,240 C252,290 248,330 236,364 L232,412 Z" fill="#fff" stroke="#222" stroke-width="3" stroke-linejoin="round"/>' +
+                            '<g transform="translate(' + X + ',' + Y + ')" fill="none" stroke="#222" stroke-width="2" stroke-linecap="round"><path d="M128,226 Q138,232 150,226"/><path d="M162,222 Q174,228 186,222"/><path d="M196,224 Q208,230 218,224"/><path d="M230,232 Q240,236 248,232"/><path d="M150,372 Q180,380 214,372"/></g>';
+                        var tips = { thumb: P(66, 250), index: P(138, 92), middle: P(173, 60), ring: P(207, 82), little: P(240, 136) }, wrist = P(181, 408);
+                        var lines = '';
+                        ['index', 'middle', 'ring', 'little'].forEach(function (f) { lines += '<line x1="' + wrist[0] + '" y1="' + wrist[1] + '" x2="' + tips[f][0] + '" y2="' + tips[f][1] + '" stroke="#999" stroke-width="1" stroke-dasharray="2 3"/>'; });
+                        // finger-base line, wrist-crease line, palm length (vertical), palm width (horizontal), thumb (diagonal)
+                        var base = P(0, 232)[1], crease = P(0, 364)[1];
+                        lines += GUIDE(170, base, 400, base) + GUIDE(170, crease, 400, crease) +
+                            ARR(392, base + 3, 392, crease - 3) + ARR(P(125, 0)[0], P(0, 300)[1], P(247, 0)[0], P(0, 300)[1]) + ARR(P(44, 264)[0], P(44, 264)[1], P(96, 346)[0], P(96, 346)[1]);
+                        // leader lines: fingertip -> its number box
+                        function lead(from, x, y) { return '<line x1="' + from[0] + '" y1="' + from[1] + '" x2="' + x + '" y2="' + y + '" stroke="#0093e9" stroke-width="1.2"/><circle cx="' + from[0] + '" cy="' + from[1] + '" r="3" fill="#0093e9"/>'; }
+                        lines += lead(tips.middle, tips.middle[0], 34) + lead(tips.index, 172, 74) + lead(tips.ring, 330, 74) + lead(tips.little, 372, 158) + lead(P(52, 280), 120, 286);
+                        function FB(label, k, x, y) {
+                            return '<div class="ms-b ms-bi" style="left:' + x + 'px;top:' + y + 'px"><span>' + label + '</span><input type="number" step="0.5" min="0" data-k="' + k + '"><span class="ms-unit">cm</span></div>';
+                        }
+                        var un = svgAt(0, 0, 500, 470, hand + lines);
                         return complexionB() +
-                            '<div class="ms-body ms-two"><div style="flex:0 0 300px">' + SEC('From <u>AFFECTED</u> hand') +
-                            '<div class="ms-row ms-fingers"><b>Fingers:</b>' + ['Thumb', 'Index', 'Middle', 'Ring', 'Little'].map(function (n) {
+                            '<div class="ms-body ms-two ms-hand"><div class="ms-hand-aff">' + SEC('From <u>AFFECTED</u> hand') +
+                            '<div class="ms-fingers"><b>Fingers:</b>' + ['Thumb', 'Index', 'Middle', 'Ring', 'Little'].map(function (n) {
                                 return '<label><input type="checkbox" data-k="aff' + n + '"> ' + n + '</label>';
                             }).join('') + '</div>' +
-                            stub(0, 'Residual Length', 'resLen', 'h', true) + stub(1, 'Width', 'resWidth', 'v') + stub(2, 'Thickness', 'resThick', 'v') + RTBL() + notesB() + '</div>' +
-                            '<div>' + SEC('From <u>UNAFFECTED</u> hand') + DG(500, 470, un +
-                                BOX('Middle', 'fMiddle', 190, 0, { w: 100 }) + BOX('Index', 'fIndex', 60, 52, { w: 100 }) + BOX('Ring', 'fRing', 310, 52, { w: 100 }) +
-                                BOX('Little', 'fLittle', 370, 130, { w: 100 }) + BOX('Thumb', 'fThumb', 0, 236, { w: 100 }) +
-                                BOX('Palm Width', 'palmWidth', 0, 330, { w: 100 }) + BOX('Palm Length', 'palmLen', 380, 300, { w: 100 })) +
+                            stub('Residual Length', 'resLen', 'h') + stub('Width', 'resWidth', 'v') + stub('Thickness', 'resThick', 'v') + notesB() + '</div>' +
+                            '<div class="ms-hand-un">' + SEC('From <u>UNAFFECTED</u> hand') + DG(500, 470, un +
+                                FB('Middle', 'fMiddle', tips.middle[0] - 62, 6) + FB('Index', 'fIndex', 50, 60) + FB('Ring', 'fRing', 330, 60) +
+                                FB('Little', 'fLittle', 372, 144) + FB('Thumb', 'fThumb', 0, 272) +
+                                '<div class="ms-b ms-bs" style="left:' + (P(186, 0)[0] - 45) + 'px;top:' + (P(0, 300)[1] - 44) + 'px">Palm Width<div class="ms-in"><input type="number" step="0.5" min="0" data-k="palmWidth"><span class="ms-unit">cm</span></div></div>' +
+                                '<div class="ms-b ms-bs" style="left:402px;top:' + ((base + crease) / 2 - 22) + 'px">Palm Length<div class="ms-in"><input type="number" step="0.5" min="0" data-k="palmLen"><span class="ms-unit">cm</span></div></div>') +
                             '<div class="ms-lengths">' + field('Wrist Length', 'wristLen') + field('Wrist Circumference', 'wristCirc') + '</div></div></div>';
                     },
-                    rings: { dir: 'h', a: 38, b: 150, L: [[34, 22], [140, 24], [150, 30], [155, 40]], R: [[34, 58], [140, 56], [150, 50], [155, 40]], cols: ['Circ.'] },
-                    fake: function (f) { return { complexion: '2', affIndex: true, rings: [{ t: 0.2, c: f(6, 7) }, { t: 0.75, c: f(5, 6) }], resLen: f(2, 5), resWidth: f(1.5, 2.5), resThick: f(1.5, 2.5), fThumb: f(5.5, 6.5), fIndex: f(6.5, 7.5), fMiddle: f(7, 8), fRing: f(6.5, 7.5), fLittle: f(5, 6), palmWidth: f(7, 8.5), palmLen: f(9, 10.5), wristLen: f(16, 18.5), wristCirc: f(13, 16) }; }
+                    fake: function (f) { return { complexion: '1', affIndex: true, resLen: f(2, 5), resWidth: f(1.5, 2.5), resThick: f(1.5, 2.5), fThumb: f(5.5, 6.5), fIndex: f(6.5, 7.5), fMiddle: f(7, 8), fRing: f(6.5, 7.5), fLittle: f(5, 6), palmWidth: f(7, 8.5), palmLen: f(9, 10.5), wristLen: f(16, 18.5), wristCirc: f(13, 16) }; }
                 },
                 // فوق الكوع — new draft for review
                 ae: {
