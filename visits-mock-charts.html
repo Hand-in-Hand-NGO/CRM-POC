@@ -3548,8 +3548,8 @@
             var RINGS_G = '<g class="ms-rings"></g>';
             function RTBL() {
                 return '<div class="ms-rings-box"><table class="ms-circ ms-rtbl"></table>' +
-                    '<div class="ms-edit-only ms-ring-tools" dir="rtl"><button type="button" class="btn btn-primary btn-xs ms-ring-add"><i class="fa fa-plus"></i> إضافة قطر</button>' +
-                    '<span class="ms-ring-hint"><i class="fa fa-arrows-v"></i> اسحب القطر على المجسم بالماوس لتحديد مكانه</span></div></div>';
+                    '<div class="ms-edit-only ms-ring-tools" dir="rtl"><button type="button" class="btn btn-primary btn-xs ms-ring-add" title="+"><i class="fa fa-plus"></i></button>' +
+                    '<span class="ms-ring-hint"><i class="fa fa-arrows-v"></i> اسحب القطر على المجسم لتحديد مكانه</span></div></div>';
             }
             // demo rings spread along the limb, getting thinner towards the end
             function FR(f, n, top, step, two) {
@@ -3626,14 +3626,13 @@
                     name: 'تحت الركبة — Transtibial', title: 'Transtibial Prosthetic Measurements', foot: true,
                     notes: ['**Distance between the residual limb and the floor should be a minimum of 12 cm', '**Residual limb should be between 10-15 cm (minimum 5 cm)'],
                     render: function () {
-                        var svg = TT_LEGS(RINGS_G);
+                        var svg = TT_LEGS();
                         return '<div class="ms-body">' + DG(500, 404, svg +
                             BOX('Stump Length', 'stump', 0, 245) + BOX('Stump → Floor', 'floor', 0, 335, { calc: true }) +
                             BOX('Unaffected Leg Length', 'leg', 380, 292)) +
-                            '<div class="ms-right">' + RTBL() + field('Circumference of Lower Socket', 'socketCirc') + '</div></div>' +
+                            '<div class="ms-right">' + field('Circumference of Lower Socket', 'socketCirc') + '</div></div>' +
                             '<div class="ms-bottom">' + footB() + '</div>';
                     },
-                    rings: { dir: 'v', a: 236, b: 310, L: [[232, 48], [270, 46], [300, 52], [312, 62]], R: [[232, 92], [270, 91.5], [300, 88], [312, 78]], cols: ['Circ.'] },
                     calc: function (v) { return { floor: v.leg !== '' && v.stump !== '' && v.leg != null && v.stump != null ? f2(+v.leg - +v.stump) : '' }; },
                     warn: function (v) {
                         var w = [];
@@ -3641,7 +3640,7 @@
                         if (v.floor !== '' && v.floor != null && +v.floor < 12) w.push('floor');
                         return w;
                     },
-                    fake: function (f) { var leg = f(44, 50), st = f(9, 16); return { leg: leg, stump: st, floor: f2(leg - st), rings: FR(f, 2 + Math.floor(f(0, 2)), f(34, 38), 2, false), socketCirc: f(26, 32), footLen: Math.round(f(39, 45)) }; }
+                    fake: function (f) { var leg = f(44, 50), st = f(9, 16); return { leg: leg, stump: st, floor: f2(leg - st), socketCirc: f(26, 32), footLen: Math.round(f(39, 45)) }; }
                 },
                 // مشط القدم — the Transtibial paper with the socket sketch drawn on it (DR64)
                 pf: {
@@ -3782,7 +3781,7 @@
                     return '<tr data-i="' + i + '"' + (msHl === String(i) ? ' class="ms-hl"' : '') + '><td class="ms-num">' + (i + 1) + '</td>' + cols.map(function (c, j) {
                         var key = j ? 'u' : 'c';
                         return '<td><input type="number" step="0.5" min="0" data-ring="' + i + '" data-col="' + key + '" data-ell="' + i + '" value="' + (r[key] == null ? '' : esc(r[key])) + '"' + (ro ? ' disabled' : '') + '></td>';
-                    }).join('') + '<td class="ms-edit-only"><button type="button" class="btn btn-link btn-xs ms-ring-del" data-i="' + i + '" title="حذف القطر"><i class="fa fa-times text-danger"></i></button></td></tr>';
+                    }).join('') + '<td class="ms-edit-only">' + (msState.rings.length > 1 ? '<button type="button" class="btn btn-link btn-xs ms-ring-del" data-i="' + i + '" title="حذف"><i class="fa fa-times text-danger"></i></button>' : '') + '</td></tr>';
                 }).join('') : '<tr><td colspan="' + (cols.length + 2) + '" class="ms-ring-empty">No circumferences yet — press + to add one</td></tr>';
                 $('#msBody .ms-rtbl').html(html + '</tbody>');
             }
@@ -3804,6 +3803,7 @@
                 $('#msDraft').toggle(!!(t && t.draft));
                 $('#msHead').html(headHtml(msState.head));
                 msState.rings = (msState.values.rings || []).map(function (r) { return $.extend({}, r); });
+                if (t && t.rings && !msState.rings.length) msState.rings.push({ t: 0.5, c: '', u: '' });
                 msHl = null;
                 $('#msBody').html(t ? t.render() + notesB() : '<div class="ms-empty-tpl" dir="rtl"><i class="fa fa-info-circle"></i> لا يوجد نموذج قياس لمستوى البتر «' + esc(msState.head.level || '-') + '»' + (msState.head.level === 'فوق الكوع' ? ' — مقاسات فوق الكوع بتتعمل من بره.' : ' — اختر نوع النموذج من الأعلى.') + '</div>');
                 $('#msFootnote').html(t ? t.notes.join('<br>') : '');
