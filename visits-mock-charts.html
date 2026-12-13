@@ -2073,10 +2073,10 @@
             if (row.id % 4 === 0) row.level = 'فوق الركبة';
             else if (row.id % 4 === 1) row.level = 'تحت الركبة';
         });
-        // ...and two of today's visits waiting for "تم أخد مقاس" (one above knee, one below knee) so the sheets show up in the default view
+        // ...and today's visits waiting for "تم أخد مقاس" — one per sheet (above/below knee, below/above elbow, hand, fingers) so the sheets show up in the default view
         (function () {
             var waiting = ROWS.filter(function (r) { return r.type === 'new' && !r.assessments.new_fitting && (!r.assessments.new_mdm || +r.assessments.new_mdm.id !== 1); });
-            [['فوق الركبة', waiting[0]], ['تحت الركبة', waiting[1]]].forEach(function (x) {
+            ['فوق الركبة', 'تحت الركبة', 'تحت الكوع', 'فوق الكوع', 'الكف', 'أصابع يد'].map(function (lv, i) { return [lv, waiting[i]]; }).forEach(function (x) {
                 if (!x[1]) return;
                 x[1].level = x[0]; x[1].visitDate = TODAY.format('YYYY-MM-DD'); x[1].attended = 1; x[1].code = '-';
                 delete x[1].assessments.new_mdm;
