@@ -3527,6 +3527,30 @@
             }
 
             // ---- the sheets ----
+            var BONE_FILL = '#fdfbf7', BONE_LINE = '#9c958c';
+            function BONE(x1, y1, x2, y2, w) {
+                var at = ' x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke-linecap="round"';
+                return '<line' + at + ' stroke="' + BONE_LINE + '" stroke-width="' + (w + 3) + '"/><line' + at + ' stroke="' + BONE_FILL + '" stroke-width="' + w + '"/>';
+            }
+            function BONE_E(cx, cy, rx, ry, knee) {
+                return '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '" fill="' + (knee ? '#ffe9a8' : BONE_FILL) + '" stroke="' + (knee ? '#c98f00' : BONE_LINE) + '" stroke-width="1.5"/>';
+            }
+            // cut: 'tf' = femur ends in the thigh, 'tt' = knee kept and tibia / fibula end below it (affected side only)
+            function BONES(cut) {
+                function side(m, c) {
+                    var b = BONE_E(m(150), 96, 8, 8) + BONE(m(152), 100, m(160), 112, 6);
+                    if (c === 'tf') return b + BONE(m(160), 110, m(168), 192, 9);
+                    b += BONE(m(160), 110, m(170), 216, 9) +
+                        BONE_E(m(171), 224, 14, 8) + BONE_E(m(171), 240, 13, 5) + BONE_E(m(173), 226, 5.5, 8, true) +
+                        BONE(m(168), 246, m(166), c === 'tt' ? 296 : 360, 7) + BONE(m(181), 250, m(180), c === 'tt' ? 290 : 356, 3);
+                    if (c === 'tt') return b;
+                    return b + BONE_E(m(168), 372, 7, 5) + BONE(m(162), 386, m(160), 394, 5) + BONE(m(172), 378, m(200), 390, 3) + BONE(m(168), 380, m(192), 394, 3);
+                }
+                var pelvis = '<path d="M54,46 C60,22 96,18 110,38 C114,46 116,56 120,62 C124,56 126,46 130,38 C144,18 180,22 186,46 C190,66 178,82 162,90 C150,98 140,110 120,112 C100,110 90,98 78,90 C62,82 50,66 54,46 Z" fill="' + BONE_FILL + '" stroke="' + BONE_LINE + '" stroke-width="1.5"/>' +
+                    '<path d="M111,40 L129,40 L125,82 L115,82 Z" fill="#efebe4" stroke="' + BONE_LINE + '" stroke-width="1.2"/>' +
+                    '<ellipse cx="103" cy="98" rx="6" ry="5" fill="#f6e7d8" stroke="' + BONE_LINE + '"/><ellipse cx="137" cy="98" rx="6" ry="5" fill="#f6e7d8" stroke="' + BONE_LINE + '"/>';
+                return '<g class="ms-bones">' + pelvis + side(function (x) { return x; }, null) + side(function (x) { return 240 - x; }, cut) + '</g>';
+            }
             function TT_LEGS(extra) {
                 return svgAt(125, 0, 250, 404,
                     '<path d="M48,8 L192,8 C198,40 206,62 204,84 L124,120 L116,120 L36,84 C34,62 42,40 48,8 Z" ' + SKIN + '/>' +
@@ -3536,8 +3560,8 @@
                     '<path d="M150,232 Q170,240 190,232" fill="none" stroke="#999" stroke-dasharray="3 2"/>' +
                     '<line x1="4" y1="401" x2="246" y2="401" stroke="#333" stroke-width="2"/>' +
                     GUIDE(14, 232, 48, 232) + GUIDE(14, 312, 70, 312) + GUIDE(192, 232, 240, 232) +
-                    ARR(20, 235, 20, 309) + ARR(20, 315, 20, 397, true) + ARR(230, 235, 230, 397) +
-                    '<text x="44" y="360" font-size="10" fill="#d9534f">min 12</text>' + (extra || ''));
+                    BONES('tt') +
+                    ARR(20, 235, 20, 309) + ARR(20, 315, 20, 397, true) + ARR(230, 235, 230, 397) + (extra || ''));
             }
             var MS_TEMPLATES = {
                 // فوق الركبة
@@ -3549,7 +3573,7 @@
                             '<path d="M48,8 L192,8 C198,40 206,62 204,84 L124,120 L116,120 L36,84 C34,62 42,40 48,8 Z" ' + SKIN + '/>' +
                             '<path d="M204,84 C208,150 196,200 192,232 C196,276 192,322 184,370 L210,386 C216,392 212,398 204,398 L152,398 C148,388 152,378 158,370 C152,322 148,276 148,232 C144,196 130,150 124,120 Z" ' + SKIN + '/>' +
                             '<path d="M150,232 Q170,240 190,232" fill="none" stroke="#999" stroke-dasharray="3 2"/>' +
-                            '<path d="M36,84 C32,130 38,172 52,196 C64,216 96,216 106,196 C114,170 118,146 116,120 Z" ' + RES + '/>' +
+                            '<path d="M36,84 C32,130 38,172 52,196 C64,216 96,216 106,196 C114,170 118,146 116,120 Z" ' + RES + '/>' + BONES('tf') +
                             '<line x1="130" y1="401" x2="246" y2="401" stroke="#333" stroke-width="2"/>' + GUIDE(124, 120, 240, 120) + GUIDE(192, 232, 240, 232) +
                             ARR(230, 123, 230, 229) + ARR(230, 235, 230, 397) + RINGS_G);
                         return '<div class="ms-body">' + DG(372, 404, svg + BOX('Unaffected Thigh Length', 'thigh', 255, 150) + BOX('Unaffected Leg Length', 'leg', 255, 292)) +
