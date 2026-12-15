@@ -263,10 +263,7 @@
         .vs-funnel-table td small { display: block; font-size: 10px; color: var(--vs-text-faint); font-weight: normal; margin-top: 1px; }
         .vs-funnel-table td:first-child .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-left: 6px; }
         .vs-funnel-table { margin-top: 0; }
-        .vs-act-cell { position: relative; cursor: help; }
-        .vs-act-cell:hover { background: #eef4ff !important; }
         .vs-act-pop { display: none; position: absolute; left: 0; top: 100%; z-index: 40; width: 300px; background: #fff; border: 1px solid var(--vs-border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.14); padding: 8px 10px; text-align: right; }
-        .vs-act-cell:hover .vs-act-pop { display: block; }
         .vs-act-title { font-weight: 700; font-size: 11.5px; color: var(--vs-text); margin-bottom: 6px; }
         .vs-act-row { display: grid; grid-template-columns: 1fr 28px 38px; gap: 2px 6px; align-items: center; font-size: 11px; margin-bottom: 5px; }
         .vs-act-row .n { color: var(--vs-text-dim); }
@@ -281,7 +278,6 @@
         .vs-kpi-pop { display: block; top: calc(100% - 4px); right: -1px; left: auto; width: 300px; max-width: calc(200% + 10px); }
         .vs-kpi-grid .vs-kpi-hasact:last-child .vs-kpi-pop { left: -1px; right: auto; }   /* leftmost card (RTL): open inward */
         .vs-act-title small { font-weight: normal; color: var(--vs-text-faint); }
-        .vs-act-hint { color: var(--vs-accent); font-size: 10px; margin-left: 5px; opacity: .7; }
         .vs-act-note { font-size: 10.5px; color: var(--vs-text-dim); border-top: 1px dashed var(--vs-border); padding-top: 5px; margin-top: 2px; }
         .vs-act-empty { font-size: 11px; color: var(--vs-text-faint); }
         .vs-act-row .bar i { display: block; height: 100%; background: var(--vs-accent); border-radius: 4px; }
@@ -4334,7 +4330,7 @@
             rows.forEach(function (r) { r.actions = acts[r.stage]; });
             return { rows: rows, totals: tot };
         }
-        // الإجراءات الهندسية behind "تم التقييم": table rows keep their real status; seeded history gets a
+        // per-stage assessment list (the cards' "كل التقييمات" button): table rows keep their real status; seeded history gets a
         // deterministic status (main action of the stage most of the time)
         var MAIN_ACTION = { new_mdm: 1, new_fitting: 3, maintenance_mdm: 15, maintenance_fitting: 3 };
         function historyAction(stage, i) {
@@ -4967,19 +4963,7 @@
                                             <td><span className="dot" style={{ background: STAGE_COLORS[r.stage] }}></span>{r.label}</td>
                                             <td>{r.booked.toLocaleString("en-US")}</td>
                                             <td>{r.attended.toLocaleString("en-US")}<small>{pctOf(r.attended, r.booked)} من الحجز</small></td>
-                                            <td className="vs-act-cell">{r.actions.length > 0 && <i className="fa fa-list-ul vs-act-hint"></i>}{r.assessed.toLocaleString("en-US")}<small>{pctOf(r.assessed, r.attended)} من الحضور</small>
-                                                {r.actions.length > 0 && (
-                                                    <div className="vs-act-pop">
-                                                        <div className="vs-act-title">الإجراءات الهندسية — {r.label}</div>
-                                                        {r.actions.map(a => (
-                                                            <div className="vs-act-row" key={a.name}>
-                                                                <span className="n">{a.name}</span><b>{a.count}</b><span className="p">{a.pct}%</span>
-                                                                <span className="bar"><i style={{ width: a.pct + "%" }}></i></span>
-                                                            </div>
-                                                        ))}
-                                                    </div>
-                                                )}
-                                            </td>
+                                            <td>{r.assessed.toLocaleString("en-US")}<small>{pctOf(r.assessed, r.attended)} من الحضور</small></td>
                                         </tr>
                                     ))}
                                 </tbody>
