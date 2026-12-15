@@ -289,6 +289,9 @@
         .vs-kpi-sub.zero b { color: var(--vs-text-faint); }
         .vs-kpi-sub + .vs-kpi-sub { margin-top: 0; padding-top: 4px; }
         .vs-kpi-mismatch b { color: #d9343f; margin-right: 0; }
+        .vs-kpi-post b { margin-right: 0; }
+        .vs-kpi-post small { font-size: 10px; color: var(--vs-text-faint); }
+        .vs-kpi-post .mm-lbl { font-size: 10.5px; line-height: 1.4; margin-bottom: 2px; }
         .vs-kpi-mismatch .mm-lbl { font-size: 10.5px; line-height: 1.4; margin-bottom: 2px; }
         .vs-kpi-mismatch small { font-size: 10px; color: var(--vs-text-faint); }
         .vs-kpi-grid.vs-kpi-rest { grid-template-columns: repeat(2, 1fr); }
@@ -4421,12 +4424,13 @@
         function buildStatsPeriod(key, anchor, ev) {
             ev = ev || statEvents();
             var r = periodRange(key, anchor || TODAY), f = r.from.format('YYYY-MM-DD'), t = r.to.format('YYYY-MM-DD');
+            var values = countBetween(ev, f, t);
             var meta = TREND_META[key];
             var trendEnd = moment.min(r.to.clone(), TODAY.clone()); // trend ends at the selected period (never in the future)
             var isCurrent = r.from.isSameOrBefore(TODAY) && r.to.isSameOrAfter(TODAY, 'day');
             return {
                 key: key, label: PERIOD_LABELS[key], range: r.range, from: f, to: t, isCurrent: isCurrent,
-                values: countBetween(ev, f, t), target: TARGETS[key] || null,
+                values: values, target: TARGETS[key] || null,
                 avgDays: avgDaysBetween(f, t),
                 partsMismatch: partsMismatchBetween(f, t),
                 byLevel: stageLevelBetween(f, t),
@@ -4434,9 +4438,10 @@
                 postponed: (function () {   // "مؤجل" actions in the period, per stage (same order as the first 4 STAT_KEYS)
                     var acts = stageActionsBetween(f, t), out = {};
                     STAGE_KEYS.forEach(function (k, i) {
-                        var n = 0;
+                        var n = 0;   // postponed out of (done + postponed) — the card's own number plus the postponed
                         acts[k].forEach(function (a) { if (a.name === 'مؤجل') n += a.count; });
-                        out[STAT_KEYS[i]] = n;
+                        var total = values[STAT_KEYS[i]] + n;
+                        out[STAT_KEYS[i]] = { n: n, total: total, pct: total ? Math.round(n / total * 1000) / 10 : null };
                     });
                     return out;
                 })(),
@@ -4499,8 +4504,8 @@
                     var tg = p.target && p.target[k];
                     lines.push([q(STAT_LABELS[k]), p.values[k], tg != null ? tg : '-', tg ? Math.round(p.values[k] / tg * 100) + '%' : '-'].join(','));
                 });
-                lines.push('', [q('المرحلة'), q('مؤجل')].join(','));
-                STAT_KEYS.slice(0, 4).forEach(function (k) { lines.push([q(STAT_LABELS[k]), p.postponed[k]].join(',')); });
+                lines.push('', [q('المرحلة'), q('مؤجل'), q('الإجمالي (تم + مؤجل)'), q('نسبة المؤجل')].join(','));
+                STAT_KEYS.slice(0, 4).forEach(function (k) { var x = p.postponed[k]; lines.push([q(STAT_LABELS[k]), x.n, x.total, x.pct === null ? '-' : x.pct + '%'].join(',')); });
                 lines.push('', [q('نسبة عدم تطابق الاكسسوارات والمكونات'), p.partsMismatch.pct === null ? '-' : p.partsMismatch.pct + '%', q(p.partsMismatch.diff + ' من ' + p.partsMismatch.n + ' تسليم')].join(','));
                 lines.push([q('متوسط أيام المقاس والتسليم'), p.avgDays.avg === null ? '-' : p.avgDays.avg, q(p.avgDays.n + ' حالة')].join(','));
                 lines.push('', q('الحجز والحضور والتقييم'));
@@ -4850,8 +4855,11 @@
                             <div key={k} className={`vs-kpi ${period.values[k] === 0 ? "zero" : ""}`}>
                                 <div className="num">{period.values[k].toLocaleString("en-US")}</div>
                                 <div className="lbl">{labels[k]}</div>
-                                <div className={`vs-kpi-sub ${period.postponed[k] === 0 ? "zero" : ""}`}>
-                                    مؤجل <b>{period.postponed[k].toLocaleString("en-US")}</b>
+                                <div className={`vs-kpi-sub vs-kpi-post ${period.postponed[k].n === 0 ? "zero" : ""}`}
+                                    title={`${period.postponed[k].n} مؤجل من ${period.postponed[k].total} (${period.values[k]} تم + ${period.postponed[k].n} مؤجل)`}>
+                                    <div className="mm-lbl">مؤجل</div>
+                                    <b dir="ltr">{period.postponed[k].pct === null ? "-" : period.postponed[k].pct + "%"}</b>
+                                    <small> ({period.postponed[k].n.toLocaleString("en-US")} من {period.postponed[k].total.toLocaleString("en-US")})</small>
                                 </div>
                                 {k === "deliveries" && (
                                     <div className={`vs-kpi-sub vs-kpi-mismatch ${!period.partsMismatch.diff ? "zero" : ""}`}
