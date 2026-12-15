@@ -284,8 +284,10 @@
         .vs-level-table tfoot td { font-weight: 700; background: var(--vs-surface-2); }
         .vs-kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 22px; }
         .vs-kpi-grid.vs-kpi-stages { grid-template-columns: repeat(4, 1fr); margin-bottom: 10px; }
-        .vs-kpi-postponed .num { color: #c27c0e; }
-        .vs-kpi-grid.vs-kpi-rest { grid-template-columns: repeat(3, 1fr); }
+        .vs-kpi-sub { margin-top: auto; padding-top: 6px; border-top: 1px dashed var(--vs-border); font-size: 11px; color: var(--vs-text-dim); }
+        .vs-kpi-sub b { font-family: var(--vs-font-mono); font-size: 14px; color: #c27c0e; margin-right: 4px; font-variant-numeric: tabular-nums; }
+        .vs-kpi-sub.zero b { color: var(--vs-text-faint); }
+        .vs-kpi-grid.vs-kpi-rest { grid-template-columns: repeat(2, 1fr); }
         .vs-kpi-stages .vs-kpi .lbl { line-height: 1.4; }
         .vs-kpi { background: var(--vs-bg); border: 1px solid var(--vs-border); border-radius: var(--vs-radius); padding: 12px 10px; display: flex; flex-direction: column; gap: 5px; }
         .vs-kpi .num { font-family: var(--vs-font-mono); font-size: 20px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
@@ -4406,10 +4408,14 @@
                 avgDays: avgDaysBetween(f, t),
                 byLevel: stageLevelBetween(f, t),
                 funnel: funnelBetween(f, t),
-                postponed: (function () {   // "مؤجل" actions in the period, all four stages
-                    var acts = stageActionsBetween(f, t), n = 0;
-                    STAGE_KEYS.forEach(function (k) { acts[k].forEach(function (a) { if (a.name === 'مؤجل') n += a.count; }); });
-                    return n;
+                postponed: (function () {   // "مؤجل" actions in the period, per stage (same order as the first 4 STAT_KEYS)
+                    var acts = stageActionsBetween(f, t), out = {};
+                    STAGE_KEYS.forEach(function (k, i) {
+                        var n = 0;
+                        acts[k].forEach(function (a) { if (a.name === 'مؤجل') n += a.count; });
+                        out[STAT_KEYS[i]] = n;
+                    });
+                    return out;
                 })(),
                 trend: buildTrendBuckets(ev, key === 'week' ? r.to.clone() : trendEnd, meta.unit, meta.count),
                 trendLabel: meta.label + (isCurrent ? '' : ' — حتى ' + trendEnd.format('YYYY-MM-DD'))
@@ -4470,7 +4476,8 @@
                     var tg = p.target && p.target[k];
                     lines.push([q(STAT_LABELS[k]), p.values[k], tg != null ? tg : '-', tg ? Math.round(p.values[k] / tg * 100) + '%' : '-'].join(','));
                 });
-                lines.push([q('مؤجل'), p.postponed].join(','));
+                lines.push('', [q('المرحلة'), q('مؤجل')].join(','));
+                STAT_KEYS.slice(0, 4).forEach(function (k) { lines.push([q(STAT_LABELS[k]), p.postponed[k]].join(',')); });
                 lines.push([q('متوسط أيام المقاس والتسليم'), p.avgDays.avg === null ? '-' : p.avgDays.avg, q(p.avgDays.n + ' حالة')].join(','));
                 lines.push('', q('الحجز والحضور والتقييم'));
                 lines.push([q('المرحلة'), q('الحجز'), q('الحضور'), q('نسبة الحضور'), q('تم التقييم'), q('نسبة التقييم من الحضور')].join(','));
@@ -4819,14 +4826,13 @@
                             <div key={k} className={`vs-kpi ${period.values[k] === 0 ? "zero" : ""}`}>
                                 <div className="num">{period.values[k].toLocaleString("en-US")}</div>
                                 <div className="lbl">{labels[k]}</div>
+                                <div className={`vs-kpi-sub ${period.postponed[k] === 0 ? "zero" : ""}`}>
+                                    مؤجل <b>{period.postponed[k].toLocaleString("en-US")}</b>
+                                </div>
                             </div>
                         ))}
                     </div>
                     <div className="vs-kpi-grid vs-kpi-rest">
-                        <div className={`vs-kpi vs-kpi-postponed ${period.postponed === 0 ? "zero" : ""}`}>
-                            <div className="num">{period.postponed.toLocaleString("en-US")}</div>
-                            <div className="lbl">مؤجل</div>
-                        </div>
                         {keys.slice(4).map(k => (
                             <div key={k} className={`vs-kpi ${period.values[k] === 0 ? "zero" : ""}`}>
                                 <div className="num">{period.values[k].toLocaleString("en-US")}</div>
