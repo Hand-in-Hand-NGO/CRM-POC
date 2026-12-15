@@ -273,13 +273,13 @@
         .vs-act-row b { text-align: center; color: var(--vs-text); }
         .vs-act-row .p { color: var(--vs-accent); font-weight: 700; text-align: left; }
         .vs-act-row .bar { grid-column: 1 / -1; height: 4px; background: var(--vs-surface-2); border-radius: 4px; overflow: hidden; }
-        .vs-kpi-hasact { position: relative; cursor: help; transition: border-color .15s, background .15s; outline: none; }
-        .vs-kpi-hasact:hover, .vs-kpi-hasact:focus { border-color: #9cbcf5; background: #eef4ff; }
-        .vs-kpi-more { position: absolute; top: 9px; left: 9px; font-size: 10px; color: var(--vs-accent); opacity: .75; }
-        .vs-kpi-hasact:hover .vs-kpi-more, .vs-kpi-hasact:focus .vs-kpi-more { opacity: 1; }
-        .vs-kpi-pop { top: calc(100% - 4px); right: -1px; left: auto; width: 300px; max-width: calc(200% + 10px); }
+        .vs-kpi-hasact { position: relative; }
+        .vs-kpi-hasact.open { border-color: #9cbcf5; background: #eef4ff; z-index: 41; }
+        .vs-kpi-more { margin-top: auto; align-self: flex-start; background: none; border: 1px solid #c9dafb; border-radius: 12px; padding: 2px 9px; font-size: 10.5px; color: var(--vs-accent); cursor: pointer; }
+        .vs-kpi-more:hover, .vs-kpi-hasact.open .vs-kpi-more { background: var(--vs-accent); color: #fff; border-color: var(--vs-accent); }
+        .vs-kpi-more .fa-chevron-down, .vs-kpi-more .fa-chevron-up { font-size: 8px; margin-right: 3px; }
+        .vs-kpi-pop { display: block; top: calc(100% - 4px); right: -1px; left: auto; width: 300px; max-width: calc(200% + 10px); }
         .vs-kpi-grid .vs-kpi-hasact:last-child .vs-kpi-pop { left: -1px; right: auto; }   /* leftmost card (RTL): open inward */
-        .vs-kpi-hasact:hover .vs-kpi-pop, .vs-kpi-hasact:focus .vs-kpi-pop { display: block; }
         .vs-act-title small { font-weight: normal; color: var(--vs-text-faint); }
         .vs-act-hint { color: var(--vs-accent); font-size: 10px; margin-left: 5px; opacity: .7; }
         .vs-act-note { font-size: 10.5px; color: var(--vs-text-dim); border-top: 1px dashed var(--vs-border); padding-top: 5px; margin-top: 2px; }
@@ -4181,7 +4181,6 @@
         function statKey(stage, id) {
             id = +id;
             if (stage === 'new_mdm' && id === 1) return 'measurements';
-            if ((stage === 'new_fitting' || stage === 'maintenance_mdm' || stage === 'maintenance_fitting') && id === 7) return 'measurements';
             if (stage === 'new_fitting' && id === 3) return 'deliveries';
             if (stage === 'maintenance_mdm' && id === 15) return 'maintenanceAssess';
             if (stage === 'maintenance_fitting' && id === 3) return 'maintenanceDeliver';
@@ -4235,7 +4234,7 @@
                 if (!f || f.date < from || f.date > to || !(c = compareParts(row)) || !c.executed) return;
                 n++; if (c.diffs) diff++;
             });
-            return { n: n, diff: diff, pct: n ? Math.round(diff / n * 1000) / 10 : null };
+            return { n: n, diff: diff, pct: n ? (diff / n * 100).toFixed(1) : null };
         }
 
         // متوسط عدد الأيام بين المقاس والتسليم — per delivery date (table rows + seeded history)
@@ -4356,13 +4355,13 @@
             var res = {};
             STAGE_KEYS.forEach(function (k) {
                 var total = 0; Object.keys(out[k]).forEach(function (n) { total += out[k][n]; });
-                res[k] = Object.keys(out[k]).map(function (n) { return { name: n, count: out[k][n], pct: total ? Math.round(out[k][n] / total * 100) : 0 }; })
+                res[k] = Object.keys(out[k]).map(function (n) { return { name: n, count: out[k][n], pct: total ? (out[k][n] / total * 100).toFixed(1) : '0.0' }; })
                     .sort(function (a, b) { return b.count - a.count; });
             });
             return res;
         }
 
-        function pctOf(a, b) { return b ? Math.round(a / b * 100) + '%' : '-'; }
+        function pctOf(a, b) { return b ? (a / b * 100).toFixed(1) + '%' : '-'; }
 
         function fmt(n) { return n === null || n === undefined ? '-' : Number(n).toLocaleString('en-US'); }
 
@@ -4436,9 +4435,6 @@
             var r = periodRange(key, anchor || TODAY), f = r.from.format('YYYY-MM-DD'), t = r.to.format('YYYY-MM-DD');
             var values = countBetween(ev, f, t);
             // رفض الاستلام / إعادة تصنيع, split by the stage they were recorded in
-            // "تم أخذ مقاس جديد" recorded in the other stages also counts in the measurements card
-            var measOther = 0;
-            ev.forEach(function (e) { if (e.key === 'measurements' && e.stage && e.stage !== 'new_mdm' && e.date >= f && e.date <= t) measOther++; });
             var outc = { deliveries: { rejected: 0, remake: 0 }, maintenanceDeliver: { remake: 0 } };
             ev.forEach(function (e) {
                 if (e.date < f || e.date > t || (e.key !== 'rejected' && e.key !== 'remake')) return;
@@ -4450,7 +4446,7 @@
             var isCurrent = r.from.isSameOrBefore(TODAY) && r.to.isSameOrAfter(TODAY, 'day');
             return {
                 key: key, label: PERIOD_LABELS[key], range: r.range, from: f, to: t, isCurrent: isCurrent,
-                values: values, measOther: measOther, target: TARGETS[key] || null,
+                values: values, target: TARGETS[key] || null,
                 avgDays: avgDaysBetween(f, t),
                 partsMismatch: partsMismatchBetween(f, t),
                 byLevel: stageLevelBetween(f, t),
@@ -4461,7 +4457,7 @@
                         var n = 0, total = 0, ck = STAT_KEYS[i], o = outc[ck] || {};
                         // out of every assessment recorded in the stage (= the total in the card's popover)
                         acts[k].forEach(function (a) { total += a.count; if (a.name === 'مؤجل') n += a.count; });
-                        function rate(c) { return { n: c, total: total, pct: total ? Math.round(c / total * 1000) / 10 : null }; }
+                        function rate(c) { return { n: c, total: total, pct: total ? (c / total * 100).toFixed(1) : null }; }
                         out[ck] = rate(n);
                         if (o.rejected !== undefined) out[ck].rejected = rate(o.rejected);
                         if (o.remake !== undefined) out[ck].remake = rate(o.remake);
@@ -4525,7 +4521,7 @@
                 ];
                 STAT_KEYS.forEach(function (k) {
                     var tg = p.target && p.target[k];
-                    lines.push([q(STAT_LABELS[k]), p.values[k], tg != null ? tg : '-', tg ? Math.round(p.values[k] / tg * 100) + '%' : '-'].join(','));
+                    lines.push([q(STAT_LABELS[k]), p.values[k], tg != null ? tg : '-', tg ? (p.values[k] / tg * 100).toFixed(1) + '%' : '-'].join(','));
                 });
                 lines.push('', [q('المرحلة'), q('مؤجل'), q('إجمالي التقييمات في المرحلة'), q('نسبة المؤجل')].join(','));
                 STAT_KEYS.slice(0, 4).forEach(function (k) { var x = p.postponed[k]; lines.push([q(STAT_LABELS[k]), x.n, x.total, x.pct === null ? '-' : x.pct + '%'].join(',')); });
@@ -4856,6 +4852,13 @@
         function VisitsStatsPanel({ data }) {
             const { periods, keys, labels } = data;
             const [periodKey, setPeriodKey] = useState(() => (periods.some(p => p.key === "year") ? "year" : periods[0].key));
+            const [openCard, setOpenCard] = useState(null);   // which stage card has its "كل التقييمات" list open
+            useEffect(() => {
+                if (!openCard) return;
+                const close = e => { if (!e.target.closest(".vs-kpi-hasact.open")) setOpenCard(null); };
+                document.addEventListener("mousedown", close);
+                return () => document.removeEventListener("mousedown", close);
+            }, [openCard]);
             const todayStr = TODAY.format("YYYY-MM-DD");
             const [anchors, setAnchors] = useState({ today: todayStr, week: todayStr, month: todayStr, quarter: todayStr, year: todayStr });
             const anchor = anchors[periodKey];
@@ -4885,23 +4888,11 @@
                         {keys.slice(0, 4).map((k, ki) => {
                             const fr = period.funnel.rows.find(r => r.stage === STAGE_ORDER[ki]) || { actions: [] };
                             const actTotal = fr.actions.reduce((t, a) => t + a.count, 0);
+                            const open = openCard === k;
                             return (
-                            <div key={k} tabIndex={0} className={`vs-kpi vs-kpi-hasact ${period.values[k] === 0 ? "zero" : ""}`}>
-                                <span className="vs-kpi-more" aria-hidden="true"><i className="fa fa-list-ul"></i> كل التقييمات</span>
+                            <div key={k} className={`vs-kpi vs-kpi-hasact ${open ? "open" : ""} ${period.values[k] === 0 ? "zero" : ""}`}>
                                 <div className="num">{period.values[k].toLocaleString("en-US")}</div>
                                 <div className="lbl">{labels[k]}</div>
-                                {[["n", "مؤجل", "vs-kpi-post"], ["rejected", "رفض الاستلام", "vs-kpi-rej"], ["remake", "إعادة تصنيع", "vs-kpi-remake"]].map(([o, lbl, cls]) => {
-                                    const x = o === "n" ? period.postponed[k] : period.postponed[k][o];
-                                    if (!x) return null;
-                                    return (
-                                        <div key={o} className={`vs-kpi-sub vs-kpi-post ${cls} ${x.n === 0 ? "zero" : ""}`}
-                                            title={`${x.n} ${lbl} من ${x.total} تقييم مسجل في المرحلة`}>
-                                            <div className="mm-lbl">{lbl}</div>
-                                            <b dir="ltr">{x.pct === null ? "-" : x.pct + "%"}</b>
-                                            <small> ({x.n.toLocaleString("en-US")} من {x.total.toLocaleString("en-US")})</small>
-                                        </div>
-                                    );
-                                })}
                                 {k === "deliveries" && (
                                     <div className={`vs-kpi-sub vs-kpi-mismatch ${!period.partsMismatch.diff ? "zero" : ""}`}
                                         title={`${period.partsMismatch.diff} من ${period.partsMismatch.n} تسليم التنفيذ فيه مختلف عن التصميم`}>
@@ -4910,18 +4901,21 @@
                                         <small> ({period.partsMismatch.diff} من {period.partsMismatch.n})</small>
                                     </div>
                                 )}
-                                <div className="vs-act-pop vs-kpi-pop">
-                                    <div className="vs-act-title">كل التقييمات — {fr.label || labels[k]} <small>({actTotal.toLocaleString("en-US")} تقييم)</small></div>
-                                    {fr.actions.length === 0 ? <div className="vs-act-empty">لا توجد تقييمات في الفترة</div> : fr.actions.map(a => (
-                                        <div className="vs-act-row" key={a.name}>
-                                            <span className="n">{a.name}</span><b>{a.count.toLocaleString("en-US")}</b><span className="p">{a.pct}%</span>
-                                            <span className="bar"><i style={{ width: a.pct + "%" }}></i></span>
-                                        </div>
-                                    ))}
-                                    {k === "measurements" && period.measOther > 0 && (
-                                        <div className="vs-act-note">+ {period.measOther.toLocaleString("en-US")} مقاس جديد اتاخد في مراحل تانية (تسليم / صيانة) — محسوب في رقم المربع</div>
-                                    )}
-                                </div>
+                                <button type="button" className="vs-kpi-more" aria-expanded={open}
+                                    onClick={() => setOpenCard(open ? null : k)}>
+                                    <i className="fa fa-list-ul"></i> كل التقييمات <i className={`fa fa-chevron-${open ? "up" : "down"}`}></i>
+                                </button>
+                                {open && (
+                                    <div className="vs-act-pop vs-kpi-pop">
+                                        <div className="vs-act-title">كل التقييمات — {fr.label || labels[k]} <small>({actTotal.toLocaleString("en-US")} تقييم)</small></div>
+                                        {fr.actions.length === 0 ? <div className="vs-act-empty">لا توجد تقييمات في الفترة</div> : fr.actions.map(a => (
+                                            <div className="vs-act-row" key={a.name}>
+                                                <span className="n">{a.name}</span><b>{a.count.toLocaleString("en-US")}</b><span className="p">{a.pct}%</span>
+                                                <span className="bar"><i style={{ width: a.pct + "%" }}></i></span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
                             </div>
                             );
                         })}
@@ -4944,14 +4938,14 @@
                                             const actual = period.values[k];
                                             const target = period.target[k];
                                             const pct = target ? +(actual / target * 100).toFixed(1) : 0;
-                                            const ok = pct >= 100;
+                                            const ok = pct >= 100, pctTxt = target ? (actual / target * 100).toFixed(1) : "0.0";
                                             return (
                                                 <div key={k} className="vs-target-card">
                                                     <div className="name">{labels[k]}</div>
                                                     <div className="row"><span>الفعلي</span><b>{actual.toLocaleString("en-US")}</b></div>
                                                     <div className="row"><span>المستهدف</span><b>{target.toLocaleString("en-US")}</b></div>
                                                     <div className="vs-bar-track"><div className={`vs-bar-fill ${ok ? "ok" : ""}`} style={{ width: `${Math.min(100, pct)}%` }}></div></div>
-                                                    <span className={`vs-pct-badge ${ok ? "ok" : "warn"}`}>{pct}%</span>
+                                                    <span className={`vs-pct-badge ${ok ? "ok" : "warn"}`}>{pctTxt}%</span>
                                                 </div>
                                             );
                                         })}
