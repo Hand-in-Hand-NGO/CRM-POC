@@ -273,6 +273,17 @@
         .vs-act-row b { text-align: center; color: var(--vs-text); }
         .vs-act-row .p { color: var(--vs-accent); font-weight: 700; text-align: left; }
         .vs-act-row .bar { grid-column: 1 / -1; height: 4px; background: var(--vs-surface-2); border-radius: 4px; overflow: hidden; }
+        .vs-kpi-hasact { position: relative; cursor: help; transition: border-color .15s, background .15s; outline: none; }
+        .vs-kpi-hasact:hover, .vs-kpi-hasact:focus { border-color: #9cbcf5; background: #eef4ff; }
+        .vs-kpi-more { position: absolute; top: 9px; left: 9px; font-size: 10px; color: var(--vs-accent); opacity: .75; }
+        .vs-kpi-hasact:hover .vs-kpi-more, .vs-kpi-hasact:focus .vs-kpi-more { opacity: 1; }
+        .vs-kpi-pop { top: calc(100% - 4px); right: -1px; left: auto; width: 300px; max-width: calc(200% + 10px); }
+        .vs-kpi-grid .vs-kpi-hasact:last-child .vs-kpi-pop { left: -1px; right: auto; }   /* leftmost card (RTL): open inward */
+        .vs-kpi-hasact:hover .vs-kpi-pop, .vs-kpi-hasact:focus .vs-kpi-pop { display: block; }
+        .vs-act-title small { font-weight: normal; color: var(--vs-text-faint); }
+        .vs-act-hint { color: var(--vs-accent); font-size: 10px; margin-left: 5px; opacity: .7; }
+        .vs-act-note { font-size: 10.5px; color: var(--vs-text-dim); border-top: 1px dashed var(--vs-border); padding-top: 5px; margin-top: 2px; }
+        .vs-act-empty { font-size: 11px; color: var(--vs-text-faint); }
         .vs-act-row .bar i { display: block; height: 100%; background: var(--vs-accent); border-radius: 4px; }
         .vs-level-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 12px; font-variant-numeric: tabular-nums; }
         .vs-level-table th, .vs-level-table td { border: 1px solid var(--vs-border); padding: 6px 6px; text-align: center; }
@@ -4179,29 +4190,20 @@
             return null;
         }
 
-        var HISTORY = (function () {
-            var out = [], hs = 99, ss = 31;
-            function hr() { hs = (hs * 9301 + 49297) % 233280; return hs / 233280; }
-            function sr() { ss = (ss * 9301 + 49297) % 233280; return ss / 233280; }
-            var rates = { measurements: 4.2, deliveries: 3.6, maintenanceAssess: 1.1, maintenanceDeliver: 0.8, rejected: 0.12, remake: 0.08 };
-            var d = TODAY.clone().subtract(2, 'years').startOf('year'); // 2 past years so past periods can be picked in the calendar
-            var stop = TODAY.clone().subtract(35, 'days'); // the table rows cover the last ~5 weeks
-            for (; d.isBefore(stop); d.add(1, 'day')) {
-                if (d.day() === 5 || d.day() === 6) continue; // Friday / Saturday off
-                STAT_KEYS.forEach(function (k) {
-                    var x = hr(), n = rates[k] < 0.5 ? (x < rates[k] ? 1 : 0) : Math.floor(rates[k] * 2 * x);   // rare events: 0 or 1 a day
-                    for (var i = 0; i < n; i++) {
-                        // rejected only happens in تسليم طرف جديد; remake in تسليم طرف جديد or تسليم الصيانة
-                        var st = k === 'rejected' ? 'new_fitting' : k === 'remake' ? (sr() < 0.7 ? 'new_fitting' : 'maintenance_fitting') : null;
-                        out.push({ key: k, date: d.format('YYYY-MM-DD'), stage: st });
-                    }
-                });
-            }
-            return out;
-        })();
-
+        // the KPI counts come from the same seeded stage history as the per-stage action lists
+        // (STAGE_HISTORY + historyAction), so a card and its "كل التقييمات" popover always agree
+        var HISTORY_EV = null;
+        function historyEvents() {
+            if (HISTORY_EV) return HISTORY_EV;
+            HISTORY_EV = [];
+            STAGE_HISTORY.forEach(function (e, i) {
+                var k = statKey(e.stage, historyAction(e.stage, i));
+                if (k) HISTORY_EV.push({ key: k, date: e.date, stage: e.stage });
+            });
+            return HISTORY_EV;
+        }
         function statEvents() {
-            var ev = HISTORY.slice();
+            var ev = historyEvents().slice();
             ROWS.forEach(function (r) {
                 Object.keys(r.assessments).forEach(function (stage) {
                     var a = r.assessments[stage], k = statKey(stage, a.id);
@@ -4223,7 +4225,7 @@
         function partsMismatchBetween(from, to) {
             var n = 0, diff = 0, s = 17;
             function r() { s = (s * 9301 + 49297) % 233280; return s / 233280; }
-            HISTORY.forEach(function (e) {
+            historyEvents().forEach(function (e) {
                 if (e.key !== 'deliveries') return;
                 var bad = r() < 0.3;
                 if (e.date >= from && e.date <= to) { n++; if (bad) diff++; }
@@ -4267,7 +4269,7 @@
             function r() { s = (s * 9301 + 49297) % 233280; return s / 233280; }
             var weights = [3, 1, 5, 0.8, 1.5, 4, 0.6, 0.5, 0.4, 0.5, 0.6], wSum = weights.reduce(function (a, b) { return a + b; }, 0);
             function level() { var x = r() * wSum; for (var i = 0; i < weights.length; i++) { x -= weights[i]; if (x <= 0) return AMPUTATION_LEVELS[i]; } return AMPUTATION_LEVELS[0]; }
-            var rates = { new_mdm: 4, new_fitting: 3.4, maintenance_mdm: 1.6, maintenance_fitting: 1.2 };
+            var rates = { new_mdm: 7, new_fitting: 6, maintenance_mdm: 1.6, maintenance_fitting: 1.2 };
             var d = TODAY.clone().subtract(2, 'years').startOf('year'), stop = TODAY.clone().subtract(35, 'days');
             for (; d.isBefore(stop); d.add(1, 'day')) {
                 if (d.day() === 5 || d.day() === 6) continue;
@@ -4434,6 +4436,9 @@
             var r = periodRange(key, anchor || TODAY), f = r.from.format('YYYY-MM-DD'), t = r.to.format('YYYY-MM-DD');
             var values = countBetween(ev, f, t);
             // رفض الاستلام / إعادة تصنيع, split by the stage they were recorded in
+            // "تم أخذ مقاس جديد" recorded in the other stages also counts in the measurements card
+            var measOther = 0;
+            ev.forEach(function (e) { if (e.key === 'measurements' && e.stage && e.stage !== 'new_mdm' && e.date >= f && e.date <= t) measOther++; });
             var outc = { deliveries: { rejected: 0, remake: 0 }, maintenanceDeliver: { remake: 0 } };
             ev.forEach(function (e) {
                 if (e.date < f || e.date > t || (e.key !== 'rejected' && e.key !== 'remake')) return;
@@ -4445,7 +4450,7 @@
             var isCurrent = r.from.isSameOrBefore(TODAY) && r.to.isSameOrAfter(TODAY, 'day');
             return {
                 key: key, label: PERIOD_LABELS[key], range: r.range, from: f, to: t, isCurrent: isCurrent,
-                values: values, target: TARGETS[key] || null,
+                values: values, measOther: measOther, target: TARGETS[key] || null,
                 avgDays: avgDaysBetween(f, t),
                 partsMismatch: partsMismatchBetween(f, t),
                 byLevel: stageLevelBetween(f, t),
@@ -4453,10 +4458,9 @@
                 postponed: (function () {   // "مؤجل" actions in the period, per stage (same order as the first 4 STAT_KEYS)
                     var acts = stageActionsBetween(f, t), out = {};
                     STAGE_KEYS.forEach(function (k, i) {
-                        var n = 0;   // postponed out of (done + postponed) — the card's own number plus the postponed
-                        acts[k].forEach(function (a) { if (a.name === 'مؤجل') n += a.count; });
-                        var ck = STAT_KEYS[i], o = outc[ck] || {}, extra = (o.rejected || 0) + (o.remake || 0);
-                        var total = values[ck] + n + extra;   // everything that ended in this stage: done + postponed + rejected + remake
+                        var n = 0, total = 0, ck = STAT_KEYS[i], o = outc[ck] || {};
+                        // out of every assessment recorded in the stage (= the total in the card's popover)
+                        acts[k].forEach(function (a) { total += a.count; if (a.name === 'مؤجل') n += a.count; });
                         function rate(c) { return { n: c, total: total, pct: total ? Math.round(c / total * 1000) / 10 : null }; }
                         out[ck] = rate(n);
                         if (o.rejected !== undefined) out[ck].rejected = rate(o.rejected);
@@ -4523,7 +4527,7 @@
                     var tg = p.target && p.target[k];
                     lines.push([q(STAT_LABELS[k]), p.values[k], tg != null ? tg : '-', tg ? Math.round(p.values[k] / tg * 100) + '%' : '-'].join(','));
                 });
-                lines.push('', [q('المرحلة'), q('مؤجل'), q('الإجمالي (تم + مؤجل)'), q('نسبة المؤجل')].join(','));
+                lines.push('', [q('المرحلة'), q('مؤجل'), q('إجمالي التقييمات في المرحلة'), q('نسبة المؤجل')].join(','));
                 STAT_KEYS.slice(0, 4).forEach(function (k) { var x = p.postponed[k]; lines.push([q(STAT_LABELS[k]), x.n, x.total, x.pct === null ? '-' : x.pct + '%'].join(',')); });
                 lines.push('', [q('المرحلة'), q('النتيجة'), q('العدد'), q('الإجمالي'), q('النسبة')].join(','));
                 STAT_KEYS.slice(0, 4).forEach(function (k) {
@@ -4686,6 +4690,7 @@
         const { useState, useMemo, useEffect, useRef } = React;
         const { ResponsiveContainer, XAxis, YAxis, CartesianGrid, Tooltip: RTooltip, LineChart, Line, Legend, BarChart, Bar } = Recharts;
         const STAGE_COLORS = { new_mdm: "#2f6fed", new_fitting: "#15803d", maintenance_mdm: "#f96a74", maintenance_fitting: "#ff6a00" };
+        const STAGE_ORDER = ["new_mdm", "new_fitting", "maintenance_mdm", "maintenance_fitting"];   // same order as the 4 stage cards
 
         const STAT_COLORS = ["#2f6fed", "#0d9488", "#7c6ef0", "#9333ea", "#dc2626", "#15803d"];
 
@@ -4877,19 +4882,20 @@
                     </div>
 
                     <div className="vs-kpi-grid vs-kpi-stages">
-                        {keys.slice(0, 4).map(k => (
-                            <div key={k} className={`vs-kpi ${period.values[k] === 0 ? "zero" : ""}`}>
+                        {keys.slice(0, 4).map((k, ki) => {
+                            const fr = period.funnel.rows.find(r => r.stage === STAGE_ORDER[ki]) || { actions: [] };
+                            const actTotal = fr.actions.reduce((t, a) => t + a.count, 0);
+                            return (
+                            <div key={k} tabIndex={0} className={`vs-kpi vs-kpi-hasact ${period.values[k] === 0 ? "zero" : ""}`}>
+                                <span className="vs-kpi-more" aria-hidden="true"><i className="fa fa-list-ul"></i> كل التقييمات</span>
                                 <div className="num">{period.values[k].toLocaleString("en-US")}</div>
                                 <div className="lbl">{labels[k]}</div>
                                 {[["n", "مؤجل", "vs-kpi-post"], ["rejected", "رفض الاستلام", "vs-kpi-rej"], ["remake", "إعادة تصنيع", "vs-kpi-remake"]].map(([o, lbl, cls]) => {
                                     const x = o === "n" ? period.postponed[k] : period.postponed[k][o];
                                     if (!x) return null;
-                                    const pp = period.postponed[k], parts = [`${period.values[k]} تم`, `${pp.n} مؤجل`];
-                                    if (pp.rejected) parts.push(`${pp.rejected.n} رفض الاستلام`);
-                                    if (pp.remake) parts.push(`${pp.remake.n} إعادة تصنيع`);
                                     return (
                                         <div key={o} className={`vs-kpi-sub vs-kpi-post ${cls} ${x.n === 0 ? "zero" : ""}`}
-                                            title={`${x.n} ${lbl} من ${x.total} (${parts.join(" + ")})`}>
+                                            title={`${x.n} ${lbl} من ${x.total} تقييم مسجل في المرحلة`}>
                                             <div className="mm-lbl">{lbl}</div>
                                             <b dir="ltr">{x.pct === null ? "-" : x.pct + "%"}</b>
                                             <small> ({x.n.toLocaleString("en-US")} من {x.total.toLocaleString("en-US")})</small>
@@ -4904,8 +4910,21 @@
                                         <small> ({period.partsMismatch.diff} من {period.partsMismatch.n})</small>
                                     </div>
                                 )}
+                                <div className="vs-act-pop vs-kpi-pop">
+                                    <div className="vs-act-title">كل التقييمات — {fr.label || labels[k]} <small>({actTotal.toLocaleString("en-US")} تقييم)</small></div>
+                                    {fr.actions.length === 0 ? <div className="vs-act-empty">لا توجد تقييمات في الفترة</div> : fr.actions.map(a => (
+                                        <div className="vs-act-row" key={a.name}>
+                                            <span className="n">{a.name}</span><b>{a.count.toLocaleString("en-US")}</b><span className="p">{a.pct}%</span>
+                                            <span className="bar"><i style={{ width: a.pct + "%" }}></i></span>
+                                        </div>
+                                    ))}
+                                    {k === "measurements" && period.measOther > 0 && (
+                                        <div className="vs-act-note">+ {period.measOther.toLocaleString("en-US")} مقاس جديد اتاخد في مراحل تانية (تسليم / صيانة) — محسوب في رقم المربع</div>
+                                    )}
+                                </div>
                             </div>
-                        ))}
+                            );
+                        })}
                     </div>
                     <div className="vs-kpi-grid vs-kpi-rest">
                         <div className={`vs-kpi vs-kpi-days ${period.avgDays.avg === null ? "zero" : ""}`}>
@@ -4954,7 +4973,7 @@
                                             <td><span className="dot" style={{ background: STAGE_COLORS[r.stage] }}></span>{r.label}</td>
                                             <td>{r.booked.toLocaleString("en-US")}</td>
                                             <td>{r.attended.toLocaleString("en-US")}<small>{pctOf(r.attended, r.booked)} من الحجز</small></td>
-                                            <td className="vs-act-cell">{r.assessed.toLocaleString("en-US")}<small>{pctOf(r.assessed, r.attended)} من الحضور</small>
+                                            <td className="vs-act-cell">{r.actions.length > 0 && <i className="fa fa-list-ul vs-act-hint"></i>}{r.assessed.toLocaleString("en-US")}<small>{pctOf(r.assessed, r.attended)} من الحضور</small>
                                                 {r.actions.length > 0 && (
                                                     <div className="vs-act-pop">
                                                         <div className="vs-act-title">الإجراءات الهندسية — {r.label}</div>
