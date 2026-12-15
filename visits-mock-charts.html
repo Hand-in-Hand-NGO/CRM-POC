@@ -283,10 +283,14 @@
         .vs-level-table td.tot { font-weight: 700; background: var(--vs-bg); }
         .vs-level-table tfoot td { font-weight: 700; background: var(--vs-surface-2); }
         .vs-kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 22px; }
-        .vs-kpi-grid.vs-kpi-stages { grid-template-columns: repeat(4, 1fr); margin-bottom: 10px; }
-        .vs-kpi-sub { margin-top: auto; padding-top: 6px; border-top: 1px dashed var(--vs-border); font-size: 11px; color: var(--vs-text-dim); }
+        .vs-kpi-grid.vs-kpi-stages { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 10px; }
+        .vs-kpi-sub { padding-top: 6px; border-top: 1px dashed var(--vs-border); font-size: 11px; color: var(--vs-text-dim); }
         .vs-kpi-sub b { font-family: var(--vs-font-mono); font-size: 14px; color: #c27c0e; margin-right: 4px; font-variant-numeric: tabular-nums; }
         .vs-kpi-sub.zero b { color: var(--vs-text-faint); }
+        .vs-kpi-sub + .vs-kpi-sub { margin-top: 0; padding-top: 4px; }
+        .vs-kpi-mismatch b { color: #d9343f; margin-right: 0; }
+        .vs-kpi-mismatch .mm-lbl { font-size: 10.5px; line-height: 1.4; margin-bottom: 2px; }
+        .vs-kpi-mismatch small { font-size: 10px; color: var(--vs-text-faint); }
         .vs-kpi-grid.vs-kpi-rest { grid-template-columns: repeat(2, 1fr); }
         .vs-kpi-stages .vs-kpi .lbl { line-height: 1.4; }
         .vs-kpi { background: var(--vs-bg); border: 1px solid var(--vs-border); border-radius: var(--vs-radius); padding: 12px 10px; display: flex; flex-direction: column; gap: 5px; }
@@ -4203,6 +4207,24 @@
             return c;
         }
 
+        // عدم تطابق الاكسسوارات والمكونات — new-limb deliveries where execution differs from the design
+        // (table rows via compareParts + a seeded flag for the history deliveries)
+        function partsMismatchBetween(from, to) {
+            var n = 0, diff = 0, s = 17;
+            function r() { s = (s * 9301 + 49297) % 233280; return s / 233280; }
+            HISTORY.forEach(function (e) {
+                if (e.key !== 'deliveries') return;
+                var bad = r() < 0.3;
+                if (e.date >= from && e.date <= to) { n++; if (bad) diff++; }
+            });
+            ROWS.forEach(function (row) {
+                var f = row.assessments.new_fitting, c;
+                if (!f || f.date < from || f.date > to || !(c = compareParts(row)) || !c.executed) return;
+                n++; if (c.diffs) diff++;
+            });
+            return { n: n, diff: diff, pct: n ? Math.round(diff / n * 1000) / 10 : null };
+        }
+
         // متوسط عدد الأيام بين المقاس والتسليم — per delivery date (table rows + seeded history)
         var DAYS_HISTORY = (function () {
             var out = [], s = 7;
@@ -4406,6 +4428,7 @@
                 key: key, label: PERIOD_LABELS[key], range: r.range, from: f, to: t, isCurrent: isCurrent,
                 values: countBetween(ev, f, t), target: TARGETS[key] || null,
                 avgDays: avgDaysBetween(f, t),
+                partsMismatch: partsMismatchBetween(f, t),
                 byLevel: stageLevelBetween(f, t),
                 funnel: funnelBetween(f, t),
                 postponed: (function () {   // "مؤجل" actions in the period, per stage (same order as the first 4 STAT_KEYS)
@@ -4478,6 +4501,7 @@
                 });
                 lines.push('', [q('المرحلة'), q('مؤجل')].join(','));
                 STAT_KEYS.slice(0, 4).forEach(function (k) { lines.push([q(STAT_LABELS[k]), p.postponed[k]].join(',')); });
+                lines.push('', [q('نسبة عدم تطابق الاكسسوارات والمكونات'), p.partsMismatch.pct === null ? '-' : p.partsMismatch.pct + '%', q(p.partsMismatch.diff + ' من ' + p.partsMismatch.n + ' تسليم')].join(','));
                 lines.push([q('متوسط أيام المقاس والتسليم'), p.avgDays.avg === null ? '-' : p.avgDays.avg, q(p.avgDays.n + ' حالة')].join(','));
                 lines.push('', q('الحجز والحضور والتقييم'));
                 lines.push([q('المرحلة'), q('الحجز'), q('الحضور'), q('نسبة الحضور'), q('تم التقييم'), q('نسبة التقييم من الحضور')].join(','));
@@ -4829,6 +4853,14 @@
                                 <div className={`vs-kpi-sub ${period.postponed[k] === 0 ? "zero" : ""}`}>
                                     مؤجل <b>{period.postponed[k].toLocaleString("en-US")}</b>
                                 </div>
+                                {k === "deliveries" && (
+                                    <div className={`vs-kpi-sub vs-kpi-mismatch ${!period.partsMismatch.diff ? "zero" : ""}`}
+                                        title={`${period.partsMismatch.diff} من ${period.partsMismatch.n} تسليم التنفيذ فيه مختلف عن التصميم`}>
+                                        <div className="mm-lbl">عدم تطابق الاكسسوارات والمكونات</div>
+                                        <b dir="ltr">{period.partsMismatch.pct === null ? "-" : period.partsMismatch.pct + "%"}</b>
+                                        <small> ({period.partsMismatch.diff} من {period.partsMismatch.n})</small>
+                                    </div>
+                                )}
                             </div>
                         ))}
                     </div>
