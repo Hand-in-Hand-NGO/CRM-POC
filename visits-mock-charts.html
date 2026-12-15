@@ -290,6 +290,9 @@
         .vs-kpi-sub + .vs-kpi-sub { margin-top: 0; padding-top: 4px; }
         .vs-kpi-mismatch b { color: #d9343f; margin-right: 0; }
         .vs-kpi-post b { margin-right: 0; }
+        .vs-kpi-rej b { color: #d9343f; }
+        .vs-kpi-remake b { color: #7b4fc9; }
+        .vs-kpi-post.zero b { color: var(--vs-text-faint); }
         .vs-kpi-post small { font-size: 10px; color: var(--vs-text-faint); }
         .vs-kpi-post .mm-lbl { font-size: 10.5px; line-height: 1.4; margin-bottom: 2px; }
         .vs-kpi-mismatch .mm-lbl { font-size: 10.5px; line-height: 1.4; margin-bottom: 2px; }
@@ -4177,16 +4180,21 @@
         }
 
         var HISTORY = (function () {
-            var out = [], hs = 99;
+            var out = [], hs = 99, ss = 31;
             function hr() { hs = (hs * 9301 + 49297) % 233280; return hs / 233280; }
+            function sr() { ss = (ss * 9301 + 49297) % 233280; return ss / 233280; }
             var rates = { measurements: 4.2, deliveries: 3.6, maintenanceAssess: 1.1, maintenanceDeliver: 0.8, rejected: 0.12, remake: 0.08 };
             var d = TODAY.clone().subtract(2, 'years').startOf('year'); // 2 past years so past periods can be picked in the calendar
             var stop = TODAY.clone().subtract(35, 'days'); // the table rows cover the last ~5 weeks
             for (; d.isBefore(stop); d.add(1, 'day')) {
                 if (d.day() === 5 || d.day() === 6) continue; // Friday / Saturday off
                 STAT_KEYS.forEach(function (k) {
-                    var n = Math.floor(rates[k] * 2 * hr());
-                    for (var i = 0; i < n; i++) out.push({ key: k, date: d.format('YYYY-MM-DD') });
+                    var x = hr(), n = rates[k] < 0.5 ? (x < rates[k] ? 1 : 0) : Math.floor(rates[k] * 2 * x);   // rare events: 0 or 1 a day
+                    for (var i = 0; i < n; i++) {
+                        // rejected only happens in تسليم طرف جديد; remake in تسليم طرف جديد or تسليم الصيانة
+                        var st = k === 'rejected' ? 'new_fitting' : k === 'remake' ? (sr() < 0.7 ? 'new_fitting' : 'maintenance_fitting') : null;
+                        out.push({ key: k, date: d.format('YYYY-MM-DD'), stage: st });
+                    }
                 });
             }
             return out;
@@ -4197,7 +4205,7 @@
             ROWS.forEach(function (r) {
                 Object.keys(r.assessments).forEach(function (stage) {
                     var a = r.assessments[stage], k = statKey(stage, a.id);
-                    if (k) ev.push({ key: k, date: a.date });
+                    if (k) ev.push({ key: k, date: a.date, stage: stage });
                 });
             });
             return ev;
@@ -4425,6 +4433,13 @@
             ev = ev || statEvents();
             var r = periodRange(key, anchor || TODAY), f = r.from.format('YYYY-MM-DD'), t = r.to.format('YYYY-MM-DD');
             var values = countBetween(ev, f, t);
+            // رفض الاستلام / إعادة تصنيع, split by the stage they were recorded in
+            var outc = { deliveries: { rejected: 0, remake: 0 }, maintenanceDeliver: { remake: 0 } };
+            ev.forEach(function (e) {
+                if (e.date < f || e.date > t || (e.key !== 'rejected' && e.key !== 'remake')) return;
+                var card = e.stage === 'maintenance_fitting' ? 'maintenanceDeliver' : 'deliveries';
+                if (outc[card][e.key] !== undefined) outc[card][e.key]++;
+            });
             var meta = TREND_META[key];
             var trendEnd = moment.min(r.to.clone(), TODAY.clone()); // trend ends at the selected period (never in the future)
             var isCurrent = r.from.isSameOrBefore(TODAY) && r.to.isSameOrAfter(TODAY, 'day');
@@ -4440,8 +4455,12 @@
                     STAGE_KEYS.forEach(function (k, i) {
                         var n = 0;   // postponed out of (done + postponed) — the card's own number plus the postponed
                         acts[k].forEach(function (a) { if (a.name === 'مؤجل') n += a.count; });
-                        var total = values[STAT_KEYS[i]] + n;
-                        out[STAT_KEYS[i]] = { n: n, total: total, pct: total ? Math.round(n / total * 1000) / 10 : null };
+                        var ck = STAT_KEYS[i], o = outc[ck] || {}, extra = (o.rejected || 0) + (o.remake || 0);
+                        var total = values[ck] + n + extra;   // everything that ended in this stage: done + postponed + rejected + remake
+                        function rate(c) { return { n: c, total: total, pct: total ? Math.round(c / total * 1000) / 10 : null }; }
+                        out[ck] = rate(n);
+                        if (o.rejected !== undefined) out[ck].rejected = rate(o.rejected);
+                        if (o.remake !== undefined) out[ck].remake = rate(o.remake);
                     });
                     return out;
                 })(),
@@ -4506,6 +4525,13 @@
                 });
                 lines.push('', [q('المرحلة'), q('مؤجل'), q('الإجمالي (تم + مؤجل)'), q('نسبة المؤجل')].join(','));
                 STAT_KEYS.slice(0, 4).forEach(function (k) { var x = p.postponed[k]; lines.push([q(STAT_LABELS[k]), x.n, x.total, x.pct === null ? '-' : x.pct + '%'].join(',')); });
+                lines.push('', [q('المرحلة'), q('النتيجة'), q('العدد'), q('الإجمالي'), q('النسبة')].join(','));
+                STAT_KEYS.slice(0, 4).forEach(function (k) {
+                    ['rejected', 'remake'].forEach(function (o) {
+                        var x = p.postponed[k][o]; if (!x) return;
+                        lines.push([q(STAT_LABELS[k]), q(STAT_LABELS[o]), x.n, x.total, x.pct === null ? '-' : x.pct + '%'].join(','));
+                    });
+                });
                 lines.push('', [q('نسبة عدم تطابق الاكسسوارات والمكونات'), p.partsMismatch.pct === null ? '-' : p.partsMismatch.pct + '%', q(p.partsMismatch.diff + ' من ' + p.partsMismatch.n + ' تسليم')].join(','));
                 lines.push([q('متوسط أيام المقاس والتسليم'), p.avgDays.avg === null ? '-' : p.avgDays.avg, q(p.avgDays.n + ' حالة')].join(','));
                 lines.push('', q('الحجز والحضور والتقييم'));
@@ -4855,12 +4881,21 @@
                             <div key={k} className={`vs-kpi ${period.values[k] === 0 ? "zero" : ""}`}>
                                 <div className="num">{period.values[k].toLocaleString("en-US")}</div>
                                 <div className="lbl">{labels[k]}</div>
-                                <div className={`vs-kpi-sub vs-kpi-post ${period.postponed[k].n === 0 ? "zero" : ""}`}
-                                    title={`${period.postponed[k].n} مؤجل من ${period.postponed[k].total} (${period.values[k]} تم + ${period.postponed[k].n} مؤجل)`}>
-                                    <div className="mm-lbl">مؤجل</div>
-                                    <b dir="ltr">{period.postponed[k].pct === null ? "-" : period.postponed[k].pct + "%"}</b>
-                                    <small> ({period.postponed[k].n.toLocaleString("en-US")} من {period.postponed[k].total.toLocaleString("en-US")})</small>
-                                </div>
+                                {[["n", "مؤجل", "vs-kpi-post"], ["rejected", "رفض الاستلام", "vs-kpi-rej"], ["remake", "إعادة تصنيع", "vs-kpi-remake"]].map(([o, lbl, cls]) => {
+                                    const x = o === "n" ? period.postponed[k] : period.postponed[k][o];
+                                    if (!x) return null;
+                                    const pp = period.postponed[k], parts = [`${period.values[k]} تم`, `${pp.n} مؤجل`];
+                                    if (pp.rejected) parts.push(`${pp.rejected.n} رفض الاستلام`);
+                                    if (pp.remake) parts.push(`${pp.remake.n} إعادة تصنيع`);
+                                    return (
+                                        <div key={o} className={`vs-kpi-sub vs-kpi-post ${cls} ${x.n === 0 ? "zero" : ""}`}
+                                            title={`${x.n} ${lbl} من ${x.total} (${parts.join(" + ")})`}>
+                                            <div className="mm-lbl">{lbl}</div>
+                                            <b dir="ltr">{x.pct === null ? "-" : x.pct + "%"}</b>
+                                            <small> ({x.n.toLocaleString("en-US")} من {x.total.toLocaleString("en-US")})</small>
+                                        </div>
+                                    );
+                                })}
                                 {k === "deliveries" && (
                                     <div className={`vs-kpi-sub vs-kpi-mismatch ${!period.partsMismatch.diff ? "zero" : ""}`}
                                         title={`${period.partsMismatch.diff} من ${period.partsMismatch.n} تسليم التنفيذ فيه مختلف عن التصميم`}>
@@ -4873,12 +4908,6 @@
                         ))}
                     </div>
                     <div className="vs-kpi-grid vs-kpi-rest">
-                        {keys.slice(4).map(k => (
-                            <div key={k} className={`vs-kpi ${period.values[k] === 0 ? "zero" : ""}`}>
-                                <div className="num">{period.values[k].toLocaleString("en-US")}</div>
-                                <div className="lbl">{labels[k]}</div>
-                            </div>
-                        ))}
                         <div className={`vs-kpi vs-kpi-days ${period.avgDays.avg === null ? "zero" : ""}`}>
                             <div className="num">{period.avgDays.avg === null ? "-" : period.avgDays.avg} <small>يوم</small></div>
                             <div className="lbl">متوسط أيام المقاس والتسليم ({period.avgDays.n} حالة)</div>
