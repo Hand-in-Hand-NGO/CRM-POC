@@ -1751,7 +1751,8 @@
         .ms-ratio > div > div{display:flex;align-items:center;gap:6px;margin-bottom:4px}
         .ms-sheet .ms-ratio input[type=text]{width:160px}
         .ms-sheet .ms-ratio input.ms-pct{width:50px;text-align:center}
-        .ms-stub{position:relative;height:70px;margin-bottom:10px}
+        .ms-stub{position:relative;height:136px;margin-bottom:6px}
+        .ms-stub .ms-stub-b{position:absolute;left:150px;top:92px;width:130px}
         .ms-stub svg{position:absolute}
         .ms-rings-box{margin-bottom:12px}
         .ms-ring-tools{display:flex;align-items:center;gap:10px;margin-top:-6px}
@@ -3656,19 +3657,29 @@
                     notes: [],
                     render: function () {
                         function stub(label, k, view) {
-                            // forearm coming in from the left down to the wrist (with its curves), then the residual part past the
-                            // wrist (red) — same as the paper sheet. view: 'h' / 'w' = from above (wider), 't' = from the side (thinner)
-                            var tt = view === 't', r1 = tt ? 21 : 17, r2 = tt ? 47 : 51;
-                            var res = '<path d="M88,20 C104,' + (r1 + 1) + ' 120,' + r1 + ' 134,' + (r1 + 1) + ' C150,' + (r1 + 3) + ' 154,29 154,34 C154,40 150,' + (r2 - 3) + ' 134,' + (r2 - 1) + ' C120,' + r2 + ' 104,' + (r2 - 1) + ' 88,48 Z" ' + RES + '/>';
-                            var arm = '<path d="M-2,8 C30,9 66,13 84,17 C90,18 93,19 96,20 L96,48 C92,49 89,51 84,51 C66,52 30,56 -2,60 Z" fill="#f6e7d8"/>' +
-                                '<g fill="none" stroke="#555" stroke-width="1.5" stroke-linecap="round"><path d="M-2,8 C30,9 66,13 84,17 C90,18 93,19 96,20"/>' +
-                                '<path d="M-2,60 C30,56 66,52 80,51 C84,53 89,51 96,48"/></g>' +                                                   // ulnar bump at the wrist
-                                '<path d="M96,20 C92,28 92,40 96,48" fill="none" stroke="#b9967a" stroke-width="1.2"/>' +                            // wrist crease
-                                '<path d="M40,14 C56,22 60,40 46,54" fill="none" stroke="#e3cdb8" stroke-width="5" opacity=".6"/>';                  // soft shade
-                            var a = view === 'h' ? ARR(96, 7, 154, 7) + GUIDE(96, 3, 96, 19) + GUIDE(154, 3, 154, 32)
-                                : GUIDE(134, r1 + 1, 172, r1 + 1) + GUIDE(134, r2 - 1, 172, r2 - 1) + ARR(166, r1 + 4, 166, r2 - 4);
-                            return '<div class="ms-stub">' + svgAt(0, 0, 180, 66, res + arm + a) +
-                                '<div class="ms-b" style="left:186px;top:8px;width:110px">' + label + '<div class="ms-in"><input type="number" step="0.5" min="0" data-k="' + k + '"><span class="ms-unit">cm</span></div></div></div>';
+                            // forearm from the left to the wrist (muscle, tendons, ulnar head), then the residual part past the wrist
+                            // (red tint, rounded with its scar) — like the paper sheet. 'h' / 'w' = seen from above, 't' = from the side
+                            var g = 'msSk' + k, sy = view === 't' ? 0.76 : 1, T = function (y) { return Math.round((48 + (y - 48) * sy) * 10) / 10; };
+                            var outline = 'M-2,14 C40,12 90,16 120,22 C134,25 144,28 150,28 C158,28 166,24 178,23 C198,22 214,26 222,36 C228,44 226,56 218,64 ' +
+                                'C208,72 190,72 176,70 C166,69 158,66 150,66 C145,67 141,71 135,72 C126,73 112,73 100,74 C60,77 30,80 -2,82 Z';
+                            var resid = 'M150,28 C158,28 166,24 178,23 C198,22 214,26 222,36 C228,44 226,56 218,64 C208,72 190,72 176,70 C166,69 158,66 150,66 C146,56 146,38 150,28 Z';
+                            var shape = '<defs><linearGradient id="' + g + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3dcc6"/><stop offset=".28" stop-color="#fbefe3"/>' +
+                                '<stop offset=".62" stop-color="#f3dbc4"/><stop offset="1" stop-color="#d9b391"/></linearGradient></defs>' +
+                                '<g transform="translate(0,' + (48 - 48 * sy) + ') scale(1,' + sy + ')">' +
+                                '<path d="' + outline + '" fill="url(#' + g + ')" stroke="#6b5a4e" stroke-width="1.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>' +
+                                '<g fill="none" stroke-linecap="round" vector-effect="non-scaling-stroke">' +
+                                '<path d="M14,30 C50,33 84,40 114,46" stroke="#e2c4a8" stroke-width="1.3"/>' +                  // forearm muscle
+                                '<path d="M92,38 C114,40 132,42 146,43 M96,52 C116,52 132,52 146,52" stroke="#e8cfb6" stroke-width="1.1"/>' +   // tendons to the wrist
+                                '<path d="M128,69 C131,65 137,65 141,68" stroke="#c9a88a" stroke-width="1.1"/></g>' +           // ulnar head
+                                '<path d="' + resid + '" fill="rgba(217,83,79,.14)" stroke="#d9534f" stroke-width="1.6" vector-effect="non-scaling-stroke"/>' +
+                                '<path d="M150,28 C146,38 146,56 150,66" fill="none" stroke="#b08868" stroke-width="1.3" vector-effect="non-scaling-stroke"/>' +   // wrist crease
+                                '<path d="M214,38 C220,45 220,55 214,62 M213,42 L219,41 M215,48 L221,48 M215,54 L221,55 M213,59 L219,60" fill="none" stroke="#c0504d" stroke-width="1" vector-effect="non-scaling-stroke"/>' +   // scar
+                                '</g>';
+                            var y1 = T(23), y2 = T(71);
+                            var a = view === 'h' ? ARR(150, 8, 226, 8) + GUIDE(150, 4, 150, T(28)) + GUIDE(226, 4, 226, 44)
+                                : GUIDE(196, y1, 262, y1) + GUIDE(196, y2, 262, y2) + ARR(256, y1 + 3, 256, y2 - 3);
+                            return '<div class="ms-stub">' + svgAt(0, 0, 280, 92, shape + a) +
+                                '<div class="ms-b ms-stub-b">' + label + '<div class="ms-in"><input type="number" step="0.5" min="0" data-k="' + k + '"><span class="ms-unit">cm</span></div></div></div>';
                         }
                         // open hand, palm view, thumb on the left (same as the paper); drawn at (90,50) inside a 500 x 470 area
                         var X = 90, Y = 50;
