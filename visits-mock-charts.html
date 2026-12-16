@@ -3663,7 +3663,7 @@
                             '<div class="ms-right">' + field('Circumference of Lower Socket', 'socketCirc') + '</div></div>' +
                             '<div class="ms-body">' + DG(510, 420, sock + BOX('Socket Height', 'socketHeight', 0, 150) + BOX('Leg Length Discrepancy (LLD)', 'lld', 0, 320) +
                                 BOX('Top Circumference', 'circTop', 390, 30, { ell: 'top' }) + BOX('Middle Circumference', 'circMid', 390, 240, { ell: 'mid' }) + BOX('Foot Circumference', 'circFoot', 390, 340, { ell: 'foot' })) + '</div>' +
-                            '<div class="ms-bottom">' + footB() + '</div>';
+                            '<div class="ms-bottom">' + footB() + tissueB() + '</div>';
                     },
                     warn: function (v) { return v.stump !== '' && v.stump != null && (+v.stump < 10 || +v.stump > 15) ? ['stump'] : []; },
                     fake: function (f) { return { leg: f(44, 50), stump: f(10, 15), socketCirc: f(26, 32), socketHeight: f(22, 30), lld: f(3, 8), circTop: f(20, 26), circMid: f(19, 24), circFoot: f(28, 34), footLen: Math.round(f(39, 45)) }; }
