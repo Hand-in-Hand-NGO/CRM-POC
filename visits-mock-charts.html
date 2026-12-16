@@ -3673,26 +3673,31 @@
                     name: 'تحت الكوع — Kwawu Arm', title: 'Kwawu Arm Measurements', arm: true,
                     notes: ['**Measurements should be at thickest points'],
                     render: function () {
-                        // natural arm, front view: shoulder, biceps, elbow, forearm swell, narrow wrist, hand with thumb + fingers
-                        var ARM = '<path d="M60,46 C56,20 78,8 100,8 C124,8 140,22 138,48 C138,80 134,112 130,142 C127,166 124,180 121,192 ' +
-                            'C126,210 129,232 125,256 C121,284 115,308 112,326 C117,333 121,344 122,358 C123,372 120,386 112,394 C105,400 89,400 83,394 ' +
-                            'C76,386 73,372 73,358 C73,346 77,334 81,326 C79,306 70,282 67,256 C64,232 64,212 70,192 C66,170 62,140 60,110 C58,90 58,66 60,46 Z" ' + SKIN + '/>' +
-                            '<path d="M79,334 C67,338 62,352 65,366 C67,375 75,376 78,368" ' + SKIN + '/>' +                         // thumb
-                            '<g fill="none" stroke="#555" stroke-width="1.2" stroke-linecap="round">' +
-                            '<path d="M90,374 L89,397"/><path d="M98,374 L98,399"/><path d="M106,374 L107,397"/>' +       // fingers
-                            '<path d="M84,326 Q96,330 110,326" stroke="#999"/>' +                                               // wrist crease
-                            '<path d="M80,192 Q95,198 112,192" stroke="#999"/></g>' +                                           // elbow crease
-                            '<g opacity=".75">' + BONE(97, 26, 95, 178, 9) + BONE_E(95, 188, 15, 7, true) +                    // humerus + elbow (reference)
-                            BONE(87, 198, 88, 318, 5) + BONE(105, 198, 104, 318, 5) + BONE_E(96, 334, 13, 6) + '</g>';         // radius / ulna + carpals
-                        var aff = svgAt(0, 0, 200, 400, ARM + ELL('bicep', 96, 110, 37, 6) + ELL('forearm', 96, 232, 32, 5) + ELL('wrist', 96, 326, 16, 4) +
-                            GUIDE(133, 110, 205, 110) + GUIDE(128, 232, 205, 232) + GUIDE(112, 326, 205, 326));
+                        // natural arm hanging down, palm forward: shoulder, biceps, elbow, forearm, narrow wrist, full-size hand
+                        var ARM = '<path d="M62,44 C58,18 80,6 102,6 C126,6 142,22 139,46 C138,70 133,92 132,112 C131,135 126,155 121,175 ' +
+                            'C127,192 131,212 128,234 C125,258 117,282 113,300 ' +                                                        // forearm → wrist
+                            'C120,312 122,328 121,346 C121,358 120,370 118,378 A4.5,4.5 0 0 1 110,379 L109.5,362 ' +                // palm edge + little finger
+                            'L108,388 A4.5,4.5 0 0 1 99,389 L98.5,368 L97,394 A4.5,4.5 0 0 1 88,394 L87.5,366 ' +                     // ring, middle
+                            'L86,386 A4.5,4.5 0 0 1 77,385 L76,354 ' +                                                                 // index
+                            'C74,360 70,368 67,373 A4.5,4.5 0 0 1 59,369 C61,356 64,342 70,330 C74,320 79,310 81,300 ' +               // thumb, hanging relaxed
+                            'C78,282 69,258 66,234 C63,212 65,192 71,175 C67,155 61,130 60,110 C59,88 59,66 62,44 Z" ' + SKIN + '/>' +
+                            '<g fill="none" stroke-linecap="round">' +
+                            '<path d="M128,60 C134,90 130,130 122,168 C128,200 128,240 116,290" stroke="#d9b89a" stroke-width="5" opacity=".45"/>' +   // soft shade
+                            '<path d="M74,72 C80,100 84,128 82,150" stroke="#c9a88a" stroke-width="1.2"/>' +                                       // biceps line
+                            '<path d="M80,178 Q96,186 112,177" stroke="#b9967a" stroke-width="1.2"/>' +                                            // elbow crease
+                            '<path d="M84,302 Q97,306 110,301" stroke="#b9967a" stroke-width="1.1"/>' +                                            // wrist crease
+                            '<path d="M80,334 Q100,342 119,332" stroke="#c9a88a" stroke-width="1.1"/>' +                                           // palm crease
+                            '<path d="M109.5,362 L109.5,349 M98.5,368 L98.5,347 M87.5,366 L87.5,348" stroke="#8a7464" stroke-width="1.1"/>' +                // fingers
+                            '<path d="M74,326 C77,336 77,346 76,354" stroke="#b9967a" stroke-width="1"/></g>';                                    // thumb crease
+                        var aff = svgAt(0, 0, 200, 400, ARM + ELL('bicep', 97, 100, 37, 6) + ELL('forearm', 97, 215, 33, 5) + ELL('wrist', 97, 300, 16, 4) +
+                            GUIDE(134, 100, 205, 100) + GUIDE(130, 215, 205, 215) + GUIDE(113, 300, 205, 300));
                         var un = svgAt(0, 0, 200, 400, ARM +
-                            GUIDE(122, 192, 160, 192) + GUIDE(112, 326, 160, 326) + GUIDE(112, 397, 160, 397) +
-                            ARR(152, 195, 152, 323) + ARR(172, 329, 172, 394) + ARR(76, 352, 120, 352));
+                            GUIDE(121, 175, 160, 175) + GUIDE(113, 300, 160, 300) + GUIDE(93, 398, 160, 398) +
+                            ARR(152, 178, 152, 297) + ARR(172, 303, 172, 395) + ARR(76, 344, 121, 344));
                         return complexionB() + ratioB() +
                             '<div class="ms-body ms-two"><div>' + SEC('From <u>AFFECTED</u> Arm') + '<div class="ms-lengths ms-one">' + field('Affected Arm Length', 'affLen') + '</div>' +
-                            DG(330, 400, aff + BOX('Bicep Circumference', 'bicep', 205, 88, { ell: 'bicep' }) + BOX('Forearm Circumference', 'forearm', 205, 210, { ell: 'forearm' }) +
-                                BOX('Wrist Circumference', 'wrist', 205, 304, { ell: 'wrist' })) + '</div>' +
+                            DG(330, 400, aff + BOX('Bicep Circumference', 'bicep', 205, 78, { ell: 'bicep' }) + BOX('Forearm Circumference', 'forearm', 205, 188, { ell: 'forearm' }) +
+                                BOX('Wrist Circumference', 'wrist', 205, 278, { ell: 'wrist' })) + '</div>' +
                             '<div>' + SEC('From <u>UNAFFECTED</u> Arm') + '<div class="ms-lengths ms-one ms-spacer"></div>' +
                             DG(330, 400, un + BOX('Arm Length', 'armLen', 205, 230) + BOX('Hand Length', 'handLen', 205, 290) + BOX('Hand Width', 'handWidth', 205, 345)) + '</div></div>';
                     },
