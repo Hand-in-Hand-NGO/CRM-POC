@@ -3635,8 +3635,7 @@
                         var svg = TT_LEGS();
                         return '<div class="ms-body">' + DG(500, 404, svg +
                             BOX('Stump Length', 'stump', 0, 245) + BOX('Stump → Floor', 'floor', 0, 335, { calc: true }) +
-                            BOX('Unaffected Leg Length', 'leg', 380, 292)) +
-                            '<div class="ms-right">' + field('Circumference of Lower Socket', 'socketCirc') + '</div></div>' +
+                            BOX('Unaffected Leg Length', 'leg', 380, 292)) + '</div>' +
                             '<div class="ms-bottom">' + footB() + '</div>';
                     },
                     calc: function (v) { return { floor: v.leg !== '' && v.stump !== '' && v.leg != null && v.stump != null ? f2(+v.leg - +v.stump) : '' }; },
@@ -3646,7 +3645,7 @@
                         if (v.floor !== '' && v.floor != null && +v.floor < 12) w.push('floor');
                         return w;
                     },
-                    fake: function (f) { var leg = f(44, 50), st = f(9, 16); return { leg: leg, stump: st, floor: f2(leg - st), socketCirc: f(26, 32), footLen: Math.round(f(39, 45)) }; }
+                    fake: function (f) { var leg = f(44, 50), st = f(9, 16); return { leg: leg, stump: st, floor: f2(leg - st), footLen: Math.round(f(39, 45)) }; }
                 },
                 // مشط القدم — the Transtibial paper with the socket sketch drawn on it (DR64)
                 pf: {
@@ -3661,14 +3660,13 @@
                             GUIDE(14, 40, 70, 40) + ARR(20, 43, 20, 395) + GUIDE(36, 300, 62, 300) + ARR(42, 303, 42, 395) +
                             ELL('top', 100, 52, 31, 5) + ELL('mid', 95, 262, 30, 5) + ELL('foot', 98, 362, 56, 9) +
                             GUIDE(131, 52, 245, 52) + GUIDE(125, 262, 245, 262) + GUIDE(154, 362, 245, 362));
-                        return '<div class="ms-body">' + DG(500, 404, TT_LEGS() + BOX('Stump Length', 'stump', 0, 245) + BOX('Unaffected Leg Length', 'leg', 380, 292)) +
-                            '<div class="ms-right">' + field('Circumference of Lower Socket', 'socketCirc') + '</div></div>' +
+                        return '<div class="ms-body">' + DG(500, 404, TT_LEGS() + BOX('Stump Length', 'stump', 0, 245) + BOX('Unaffected Leg Length', 'leg', 380, 292)) + '</div>' +
                             '<div class="ms-body">' + DG(510, 420, sock + BOX('Socket Height', 'socketHeight', 0, 150) + BOX('Leg Length Discrepancy (LLD)', 'lld', 0, 320) +
                                 BOX('Top Circumference', 'circTop', 390, 30, { ell: 'top' }) + BOX('Middle Circumference', 'circMid', 390, 240, { ell: 'mid' }) + BOX('Foot Circumference', 'circFoot', 390, 340, { ell: 'foot' })) + '</div>' +
                             '<div class="ms-bottom">' + footB() + tissueB() + '</div>';
                     },
                     warn: function (v) { return v.stump !== '' && v.stump != null && (+v.stump < 10 || +v.stump > 15) ? ['stump'] : []; },
-                    fake: function (f) { return { leg: f(44, 50), stump: f(10, 15), socketCirc: f(26, 32), socketHeight: f(22, 30), lld: f(3, 8), circTop: f(20, 26), circMid: f(19, 24), circFoot: f(28, 34), footLen: Math.round(f(39, 45)) }; }
+                    fake: function (f) { return { leg: f(44, 50), stump: f(10, 15), socketHeight: f(22, 30), lld: f(3, 8), circTop: f(20, 26), circMid: f(19, 24), circFoot: f(28, 34), footLen: Math.round(f(39, 45)) }; }
                 },
                 // تحت الكوع — Kwawu
                 be: {
