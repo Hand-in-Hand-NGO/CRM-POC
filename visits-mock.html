@@ -1733,15 +1733,16 @@
         .ms-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;margin-bottom:10px}
         .ms-tones label{display:inline-flex;align-items:center;gap:3px;margin-right:12px}
         .ms-tones i{display:inline-block;width:22px;height:22px;border-radius:50%;border:1px solid #888;margin:0 3px}
-        .ms-tones label{margin-right:18px}
+        .ms-tones label{margin-right:14px;cursor:pointer}
         .ms-b.ms-bi{display:flex;align-items:center;gap:4px;width:auto;white-space:nowrap;background:#fff;padding:2px 4px;border:1px solid #cfe6f7;border-radius:4px}
         .ms-sheet .ms-b.ms-bi input{width:52px;height:24px;border:1px solid #555;text-align:center}
         .ms-b.ms-bs{width:92px;text-align:center}
         .ms-b.ms-bs .ms-in{justify-content:center}
         .ms-sheet .ms-b.ms-bs input{width:56px}
-        .ms-fingers{display:flex;flex-wrap:nowrap;align-items:center;gap:10px;font-size:12px;margin-bottom:12px}
+        .ms-fingers{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;font-size:12px;margin-bottom:12px}
+        .ms-fingers label{white-space:nowrap;display:inline-flex;align-items:center;gap:3px}
         .ms-sheet .ms-fingers label{margin:0}
-        .ms-fingers{flex-wrap:wrap;row-gap:6px}
+        .ms-fingers{flex-wrap:wrap;row-gap:6px;column-gap:9px}
         .ms-fingers b{flex-basis:100%}
         .ms-body.ms-hand{gap:0}
         .ms-hand-aff{flex:0 0 300px !important;padding-right:20px}
@@ -3483,7 +3484,7 @@
             var SKIN_TONES = [{ v: '1', c: '#E8D3C2', n: 'Light', ar: 'فاتح' }, { v: '2', c: '#A99886', n: 'Taupe', ar: 'رمادي بني' }, { v: '3', c: '#7B4B2A', n: 'Burnt Brown', ar: 'بني محروق' }];
             function complexionB() {
                 return '<div class="ms-row"><b>Complexion:</b><span class="ms-tones">' + SKIN_TONES.map(function (t) {
-                    return '<label title="' + t.ar + '"><input type="radio" name="msTone" value="' + t.v + '" data-k="complexion"><i style="background:' + t.c + '"></i>' + t.n + '</label>';
+                    return '<label title="' + t.n + ' — ' + t.ar + '"><input type="radio" name="msTone" value="' + t.v + '" data-k="complexion"><i style="background:' + t.c + '"></i></label>';
                 }).join('') + '</span></div>';
             }
             function ratioB() {
@@ -3655,9 +3656,13 @@
                     notes: [],
                     render: function () {
                         function stub(label, k, arrow) {
-                            var a = arrow === 'h' ? ARR(108, 12, 152, 12) + GUIDE(108, 8, 108, 30) + GUIDE(152, 8, 152, 30) : ARR(166, 26, 166, 54);
-                            return '<div class="ms-stub">' + svgAt(0, 0, 180, 66,
-                                '<path d="M6,4 L34,4 L34,62 L6,62 Z" ' + SKIN + '/><path d="M34,22 L140,24 C156,24 156,56 140,56 L34,58 Z" ' + RES + '/>' + a) +
+                            var a = arrow === 'h' ? ARR(40, 8, 148, 8) + GUIDE(40, 4, 40, 20) + GUIDE(148, 4, 148, 30)
+                                : GUIDE(128, 21, 170, 21) + GUIDE(128, 53, 170, 53) + ARR(164, 24, 164, 50);
+                            var finger = '<path d="M30,20 C60,17 100,19 126,21 C143,22 150,30 150,37 C150,45 143,53 126,53 C100,54 60,55 30,54 Z" ' + RES + '/>' +
+                                '<g fill="none" stroke="#e8a3a1" stroke-width="1.2" stroke-linecap="round"><path d="M74,22 C71,30 71,44 74,52"/><path d="M110,22 C107,30 107,44 110,52"/></g>';
+                            var palm = '<path d="M2,2 C14,0 28,4 36,14 C42,24 43,48 37,57 C29,64 14,66 2,64 Z" ' + SKIN + '/>' +
+                                '<path d="M30,14 C36,24 37,46 32,56" fill="none" stroke="#c9a88a" stroke-width="1.1"/>';     // knuckle
+                            return '<div class="ms-stub">' + svgAt(0, 0, 180, 66, finger + palm + a) +
                                 '<div class="ms-b" style="left:186px;top:8px;width:110px">' + label + '<div class="ms-in"><input type="number" step="0.5" min="0" data-k="' + k + '"><span class="ms-unit">cm</span></div></div></div>';
                         }
                         // open hand, palm view, thumb on the left (same as the paper); drawn at (90,50) inside a 500 x 470 area
