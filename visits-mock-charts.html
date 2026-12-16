@@ -3780,16 +3780,18 @@
                             '<path d="M74,326 C77,336 77,346 76,354" stroke="#b9967a" stroke-width="1"/></g>';                                    // thumb crease
                         var aff = svgAt(0, 0, 200, 400, ARM + ELL('bicep', 97, 100, 37, 6) + ELL('forearm', 97, 215, 33, 5) + ELL('wrist', 97, 300, 16, 4) +
                             PTR(134, 100, 202, 108) + PTR(130, 215, 202, 218) + PTR(113, 300, 202, 308));
-                        var un = svgAt(0, 0, 200, 400, ARM +
-                            GUIDE(121, 175, 160, 175) + GUIDE(113, 300, 160, 300) + GUIDE(93, 398, 160, 398) +
-                            ARR(152, 178, 152, 297) + ARR(172, 303, 172, 395) + ARR(76, 344, 121, 344) +
-                            PTR(154, 250, 202, 260) + PTR(174, 330, 202, 320) + PTR(122, 344, 202, 375));
+                        // sound arm drawn mirrored (thumb on the right) so the hand width can point to a box on the free left side;
+                        // each box sits at the middle of its own line
+                        var un = svgAt(0, 0, 430, 400, '<g transform="translate(110,0)"><g transform="matrix(-1 0 0 1 194 0)">' + ARM + '</g>' +
+                            GUIDE(123, 175, 160, 175) + GUIDE(113, 300, 160, 300) + GUIDE(101, 398, 180, 398) +
+                            ARR(152, 178, 152, 297) + ARR(172, 303, 172, 395) + ARR(75, 344, 117, 344) +
+                            PTR(154, 237, 193, 237) + PTR(174, 349, 193, 349) + PTR(73, 344, 10, 344) + '</g>');
                         return complexionB() + ratioB() +
                             '<div class="ms-body ms-two"><div>' + SEC('From <u>AFFECTED</u> Arm') + '<div class="ms-lengths ms-one">' + field('Affected Arm Length', 'affLen') + '</div>' +
                             DG(330, 400, aff + BOX('Bicep', 'bicep', 205, 78, { ell: 'bicep' }) + BOX('Forearm', 'forearm', 205, 188, { ell: 'forearm' }) +
                                 BOX('Wrist', 'wrist', 205, 278, { ell: 'wrist' })) + '</div>' +
                             '<div>' + SEC('From <u>UNAFFECTED</u> Arm') + '<div class="ms-lengths ms-one ms-spacer"></div>' +
-                            DG(330, 400, un + BOX('Arm Length', 'armLen', 205, 230) + BOX('Hand Length', 'handLen', 205, 290) + BOX('Hand Width', 'handWidth', 205, 345)) + '</div></div>';
+                            DG(430, 400, un + BOX('Hand Width', 'handWidth', 0, 314) + BOX('Arm Length', 'armLen', 305, 207) + BOX('Hand Length', 'handLen', 305, 319)) + '</div></div>';
                     },
                     fake: function (f) { return { complexion: '2', ratio: 'same', bicep: f(20, 28), forearm: f(18, 25), wrist: f(14, 17), affLen: f(8, 22), armLen: f(23, 28), handLen: f(16, 19.5), handWidth: f(7.5, 9.5) }; }
                 },
