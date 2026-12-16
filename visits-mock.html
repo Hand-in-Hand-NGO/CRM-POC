@@ -1751,8 +1751,8 @@
         .ms-ratio > div > div{display:flex;align-items:center;gap:6px;margin-bottom:4px}
         .ms-sheet .ms-ratio input[type=text]{width:160px}
         .ms-sheet .ms-ratio input.ms-pct{width:50px;text-align:center}
-        .ms-stub{position:relative;height:136px;margin-bottom:6px}
-        .ms-stub .ms-stub-b{position:absolute;left:150px;top:92px;width:130px}
+        .ms-stub{position:relative;height:140px;margin-bottom:4px}
+        .ms-stub .ms-stub-b{position:absolute;left:150px;top:94px;width:130px}
         .ms-stub svg{position:absolute}
         .ms-rings-box{margin-bottom:12px}
         .ms-ring-tools{display:flex;align-items:center;gap:10px;margin-top:-6px}
@@ -3657,39 +3657,55 @@
                     notes: [],
                     render: function () {
                         function stub(label, k, view) {
-                            // a whole forearm + hand lying flat, shown in three turns:
-                            // 'h' = back of the hand (length), 'w' = palm up (width), 't' = from the side (thickness)
-                            var g = 'msSk' + k;
-                            var grad = '<defs><linearGradient id="' + g + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#efd3ba"/><stop offset=".3" stop-color="#fbeee2"/>' +
-                                '<stop offset=".65" stop-color="#f3dac3"/><stop offset="1" stop-color="#d6ae8b"/></linearGradient></defs>';
-                            var ST = ' fill="url(#' + g + ')" stroke="#6b5a4e" stroke-width="1.3" stroke-linejoin="round"';
-                            var L = function (d, c, w) { return '<path d="' + d + '" fill="none" stroke="' + (c || '#b9967a') + '" stroke-width="' + (w || 1) + '" stroke-linecap="round"/>'; };
+                            // a whole forearm + hand lying flat, in three turns: 'h' = back of the hand (length),
+                            // 'w' = palm up (width), 't' = from the side (thickness). One shading for every part so there are no seams.
+                            var g = 'msSk' + k, fz = 'msBl' + k;
+                            var defs = '<defs><linearGradient id="' + g + '" gradientUnits="userSpaceOnUse" x1="0" y1="18" x2="0" y2="82">' +
+                                '<stop offset="0" stop-color="#e9c9ad"/><stop offset=".22" stop-color="#f8e6d6"/><stop offset=".5" stop-color="#f6dfcb"/>' +
+                                '<stop offset=".8" stop-color="#e8c6a7"/><stop offset="1" stop-color="#cfa27e"/></linearGradient>' +
+                                '<filter id="' + fz + '" x="-10%" y="-200%" width="120%" height="500%"><feGaussianBlur stdDeviation="2.5"/></filter></defs>';
+                            var OL = '#a8846a', FILL = ' fill="url(#' + g + ')"', ST = FILL + ' stroke="' + OL + '" stroke-width="1" stroke-linejoin="round"';
+                            function L(d, c, w, o) { return '<path d="' + d + '" fill="none" stroke="' + (c || '#c49d80') + '" stroke-width="' + (w || .9) + '" stroke-linecap="round"' + (o ? ' opacity="' + o + '"' : '') + '/>'; }
+                            // one finger lying along +x: base at x0 between y0..y1, tip at x0+len, bending by `bend`
+                            function F(x0, y0, y1, len, bend) {
+                                var c = (y0 + y1) / 2, w = (y1 - y0) / 2, t = w * .8, xt = x0 + len - t, cy = c + bend;
+                                return { d: 'M' + x0 + ',' + y0 + ' C' + (x0 + len * .45) + ',' + (y0 + bend * .35) + ' ' + (xt - t * 2) + ',' + (cy - t) + ' ' + xt + ',' + (cy - t) +
+                                    ' A' + t + ',' + t + ' 0 0 1 ' + xt + ',' + (cy + t) + ' C' + (xt - t * 2) + ',' + (cy + t) + ' ' + (x0 + len * .45) + ',' + (y1 + bend * .35) + ' ' + x0 + ',' + y1 + ' Z',
+                                    tip: [xt + t, cy], t: t, cy: cy, xt: xt, x0: x0, len: len, c: c, bend: bend };
+                            }
+                            function nail(f) { var x = f.xt - f.t * 1.9, h = f.t * .62; return L('M' + x + ',' + (f.cy - h) + ' L' + (f.xt + f.t * .35) + ',' + (f.cy - h * .9) + ' A' + h + ',' + h + ' 0 0 1 ' + (f.xt + f.t * .35) + ',' + (f.cy + h * .9) + ' L' + x + ',' + (f.cy + h) + ' C' + (x - 2) + ',' + (f.cy + h * .5) + ' ' + (x - 2) + ',' + (f.cy - h * .5) + ' ' + x + ',' + (f.cy - h), '#b9927a', .8); }
+                            function joint(f, at, palmSide) { var x = f.x0 + f.len * at, yb = f.c + f.bend * at * .8, h = f.t * .75; return palmSide ? L('M' + x + ',' + (yb - h) + ' L' + x + ',' + (yb + h), '#c9a184', .8) : L('M' + (x - 1.5) + ',' + (yb - h * .6) + ' C' + (x + 1.5) + ',' + (yb - h * .3) + ' ' + (x + 1.5) + ',' + (yb + h * .3) + ' ' + (x - 1.5) + ',' + (yb + h * .6), '#d2ae93', .8); }
+                            var ground = '<ellipse cx="135" cy="86" rx="132" ry="3.5" fill="#000" opacity=".12" filter="url(#' + fz + ')"/>';
                             var shape, a;
                             if (view === 't') {
-                                shape = '<path d="M-2,24 C40,24 90,30 120,34 C146,36 170,35 188,36 C214,38 240,41 254,44 A4,4 0 0 1 255,52 C238,54 214,56 192,58 ' +
-                                    'C176,60 160,66 146,66 C134,66 126,62 120,60 C90,64 40,70 -2,74 Z"' + ST + '/>' +
-                                    '<path d="M138,58 C156,54 178,52 198,52 A3.5,3.5 0 0 1 198,59 C182,60 162,62 146,63 Z"' + ST + '/>' +           // thumb in front
-                                    L('M120,34 C117,42 117,52 120,60') + L('M212,39 C211,42 211,45 213,47') + L('M234,42 C233,45 233,48 235,50') +       // wrist, finger joints
-                                    L('M244,43.5 C248,43 251,44 253,45.5', '#a88d78') + L('M16,40 C50,42 84,46 110,48', '#e2c4a8', 1.2);              // nail, muscle
-                                a = GUIDE(176, 35, 272, 35) + GUIDE(176, 64, 272, 64) + ARR(266, 38, 266, 61);
+                                var idx = F(178, 37, 47, 78, 3.5);
+                                var th = F(0, -5, 5, 62, -1);
+                                shape = ground + '<path d="' + idx.d + '"' + ST + '/>' +
+                                    '<g transform="translate(138,59) rotate(-4)"><path d="' + th.d + '"' + ST + '/>' + nail(th) + '</g>' +
+                                    '<path d="M-2,26 C40,25 88,30 116,35 C140,37 162,35 182,36 L182,48 C170,54 156,63 140,64 C130,64 124,62 116,61 C88,65 40,71 -2,74 Z"' + FILL + '/>' +
+                                    L('M-2,26 C40,25 88,30 116,35 C140,37 162,35 182,36', OL, 1) + L('M182,48 C170,54 156,63 140,64 C130,64 124,62 116,61 C88,65 40,71 -2,74', OL, 1) +
+                                    nail(idx) + joint(idx, .38) + joint(idx, .68) +
+                                    L('M116,35 C113,44 113,53 116,61', '#c9a184', .9) + L('M18,42 C50,44 84,47 108,49', '#e3c5aa', 1.2) + L('M150,36.5 C160,35.5 170,35.5 180,36.5', '#d2ae93', .8, .8);
+                                a = GUIDE(166, 35.5, 272, 35.5) + GUIDE(160, 64, 272, 64) + ARR(266, 38.5, 266, 61);
                             } else {
-                                var flip = view === 'w' ? ' transform="translate(0,96) scale(1,-1)"' : '';
-                                var hand = '<path d="M-2,22 C40,22 90,27 120,32 C128,30 134,26 142,22 C154,15 172,10 189,9 A4.6,4.6 0 0 1 192,17.5 C182,22 172,27 166,30 ' +
-                                    'C174,30 182,29 190,29 C214,28 236,29 248,30 A4.2,4.2 0 0 1 249,38 L256,39 A4.2,4.2 0 0 1 256,47.5 L252,48 A4.2,4.2 0 0 1 252,56.5 ' +
-                                    'L241,57 A3.8,3.8 0 0 1 240,64.5 C222,66 200,67 186,66 C160,66 136,65 120,64 C90,68 40,74 -2,78 Z"' + ST + '/>' +
-                                    L('M196,38.2 L249,38.2 M198,47.4 L256,47.4 M196,56.6 L252,56.6', '#8a7464') +                                      // fingers
-                                    L('M120,32 C116,42 116,54 120,64') + L('M16,38 C50,40 84,44 110,46', '#e2c4a8', 1.2);                                // wrist, muscle
-                                var back = L('M186,31 C189,33 189,36 186,37.5 M186,40 C189,42 189,45 186,47 M185,49 C188,51 188,54 185,56 M184,58 C187,60 187,63 184,64.5', '#c9a88a') +   // knuckles
-                                    L('M240,31.5 C245,31 248,32 248,34.5 C248,36.5 245,37 240,36.5 M248,40.5 C253,40 256,41 256,43.5 C256,45.5 253,46 248,45.5 ' +
-                                        'M244,49.5 C249,49 252,50 252,52.5 C252,54.5 249,55 244,54.5 M233,58.5 C237,58 240,59 240,61 C240,63 237,63.5 233,63', '#a88d78') +             // nails
-                                    L('M100,34 C112,38 120,40 132,40 M100,58 C112,56 120,55 132,55', '#e8cfb6');                                       // tendons
-                                var palm = L('M150,34 C160,44 160,56 150,62', '#c9a88a', 1.1) + L('M168,36 C180,40 186,48 184,60 M174,52 C180,56 184,58 188,60', '#d4b398') +   // thenar + palm creases
-                                    L('M212,32 L212,37 M214,41 L214,46 M213,50 L213,55 M208,58.5 L208,63', '#d4b398');                              // finger creases
-                                shape = '<g' + flip + '>' + hand + (view === 'w' ? palm : back) + '</g>';
-                                a = view === 'h' ? GUIDE(120, 66, 120, 90) + GUIDE(260, 50, 260, 90) + ARR(123, 86, 257, 86)
-                                    : GUIDE(190, 29, 276, 29) + GUIDE(190, 67, 276, 67) + ARR(270, 32, 270, 64);
+                                var palmUp = view === 'w';
+                                var fs = [F(178, 28.5, 38.5, 70, -1.5), F(180, 38.5, 48.5, 80, 0), F(179, 48.5, 58, 74, 1), F(176, 58, 66.5, 60, 2.5)];
+                                var th2 = F(0, -5.5, 5.5, 50, -1);
+                                var thumb = '<g transform="translate(150,37) rotate(-22)"><path d="' + th2.d + '"' + ST + '/>' + (palmUp ? joint(th2, .5, true) : nail(th2) + joint(th2, .5)) + '</g>';
+                                var fingers = fs.map(function (f, i) { return '<path d="' + f.d + '"' + ST + '/>' + (palmUp ? joint(f, .36, true) + joint(f, .66, true) : nail(f) + joint(f, .4) + joint(f, .7)); }).join('');
+                                var body = '<path d="M-2,22 C40,22 88,27 116,32 C140,32 162,27 186,28.5 C190,40 190,56 184,67 C162,68 140,66 116,65 C88,68 40,74 -2,79 Z"' + FILL + '/>' +
+                                    L('M-2,22 C40,22 88,27 116,32 C140,32 162,27 184,28.5', OL, 1) + L('M182,66.8 C162,68 140,66 116,65 C88,68 40,74 -2,79', OL, 1) +
+                                    L('M116,32 C112,43 112,55 116,65', '#c9a184', .9) + L('M18,38 C50,40 84,44 108,46', '#e3c5aa', 1.2);
+                                var detail = palmUp
+                                    ? L('M150,34 C162,42 164,56 156,64', '#c9a184', 1) + L('M164,36 C176,42 182,50 182,60', '#d2ae93', .9) + L('M160,52 C168,55 176,57 184,58', '#d2ae93', .9)   // thenar + palm creases
+                                    : L('M184,31 C187,33 187,36 184,38 M186,40.5 C189,42.5 189,46 186,48 M185,50.5 C188,52.5 188,55.5 185,57.5 M182,59.5 C185,61.5 185,64 182,65.5', '#d2ae93') +   // knuckles
+                                      L('M96,36 C112,38 124,40 136,40 M96,58 C112,57 124,56 136,56 M140,42 C150,42 162,40 178,36 M142,54 C154,55 166,58 176,62', '#e7ccb3', .9);                // tendons
+                                shape = ground + '<g' + (palmUp ? ' transform="translate(0,96) scale(1,-1)"' : '') + '>' + thumb + fingers + body + detail + '</g>';
+                                var tip = fs[1].tip[0];
+                                a = view === 'h' ? GUIDE(116, 66, 116, 92) + GUIDE(tip, 50, tip, 92) + ARR(119, 88, tip - 3, 88)
+                                    : GUIDE(184, 29, 276, 29) + GUIDE(184, 67, 276, 67) + ARR(270, 32, 270, 64);
                             }
-                            return '<div class="ms-stub">' + svgAt(0, 0, 280, 92, grad + shape + a) +
+                            return '<div class="ms-stub">' + svgAt(0, 0, 280, 94, defs + shape + a) +
                                 '<div class="ms-b ms-stub-b">' + label + '<div class="ms-in"><input type="number" step="0.5" min="0" data-k="' + k + '"><span class="ms-unit">cm</span></div></div></div>';
                         }
                         // open hand, palm view, thumb on the left (same as the paper); drawn at (90,50) inside a 500 x 470 area
