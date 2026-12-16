@@ -3506,7 +3506,7 @@
             // ---- drawing helpers (no right / left: only the limb's lengths and circumferences matter) ----
             var SKIN = 'fill="#f6e7d8" stroke="#555" stroke-width="1.5"', RES = 'fill="#fde4e4" stroke="#d9534f" stroke-width="2"';
             function svgAt(x, y, w, h, inner) {
-                return '<svg style="left:' + x + 'px;top:' + y + 'px" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '"><defs><marker id="msArr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker></defs>' + inner + '</svg>';
+                return '<svg style="left:' + x + 'px;top:' + y + 'px" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '"><defs><marker id="msArr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker><marker id="msPtr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6a3fb5"/></marker></defs>' + inner + '</svg>';
             }
             function ELL(id, cx, cy, rx, ry) { return '<ellipse class="ms-ell" data-ell="' + id + '" cx="' + cx + '" cy="' + cy + '" rx="' + rx + '" ry="' + (ry || 3.6) + '" fill="none" stroke="#d9534f" stroke-width="1.6"/>'; }
             function ARR(x1, y1, x2, y2, dash) { return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#333" stroke-width="1"' + (dash ? ' stroke-dasharray="4 3"' : '') + ' marker-start="url(#msArr)" marker-end="url(#msArr)"/>'; }
@@ -3606,22 +3606,108 @@
                     BONES('tt') +
                     ARR(20, 235, 20, 309) + ARR(20, 315, 20, 397, true) + ARR(230, 235, 230, 397) + (extra || ''));
             }
+            // ---- realistic lower body, medical style (grey skin with soft shading + white bones), 250 x 404 frame ----
+            // drawn for the RIGHT half (x > 120) and mirrored for the left. cut: null = whole leg, 'tt' = below-knee stump,
+            // 'tf' = above-knee stump. affRight: the cut leg is on the right of the picture (like the paper sheet).
+            var LEG_SKIN = 'url(#msLegG)', LEG_LINE = '#8d8d8d', BN_F = '#fbfbfb', BN_L = '#9e9e9e';
+            var LEG_PATH = {
+                full: 'M206,84 C211,120 211,160 206,190 C202,210 197,222 195,232 C194,240 194,247 196,254 C203,270 205,290 201,310 C197,330 189,350 185,366 ' +
+                    'C186,373 189,379 194,384 C201,390 205,396 199,399 L157,399 C151,397 151,390 155,384 C159,378 161,372 160,366 C158,350 150,330 146,310 ' +
+                    'C142,290 144,272 150,256 C152,248 152,240 151,232 C147,208 137,170 129,142 C126,132 124,126 122,120 Z',
+                tt: 'M206,84 C211,120 211,160 206,190 C202,210 197,222 195,232 C194,240 194,247 196,254 C202,270 203,288 200,300 C197,314 186,320 174,320 ' +
+                    'C162,320 152,314 149,300 C146,288 146,270 150,256 C152,248 152,240 151,232 C147,208 137,170 129,142 C126,132 124,126 122,120 Z',
+                tf: 'M206,84 C209,112 206,145 203,165 C200,182 194,194 186,202 C180,209 170,214 160,214 C152,214 146,210 142,204 C137,197 134,190 132,180 ' +
+                    'C130,165 127,145 124,128 C123,124 122,122 122,120 Z'
+            };
+            var TT_RES = 'M151,232 C152,240 152,248 150,256 C146,270 146,288 149,300 C152,314 162,320 174,320 C186,320 197,314 200,300 C203,288 202,270 196,254 C194,247 194,240 195,232 Q173,238 151,232 Z';
+            function legBones(cut) {
+                var bs = ' fill="' + BN_F + '" stroke="' + BN_L + '" stroke-width="1.1" stroke-linejoin="round"';
+                var femur = cut === 'tf'
+                    ? '<path d="M157,84 C166,82 176,90 184,98 C192,100 194,110 188,116 C184,150 180,178 178,192 C176,199 168,199 166,193 C167,176 171,150 172,118 C166,110 158,100 152,94 Z"' + bs + '/>'
+                    : '<path d="M157,84 C166,82 176,90 184,98 C192,100 194,110 188,116 C184,150 178,190 177,214 C183,218 189,224 187,232 C185,240 177,242 171,240 L163,240 ' +
+                      'C155,242 149,236 151,228 C153,222 159,218 165,214 C167,190 172,150 172,118 C166,110 158,100 152,94 Z"' + bs + '/>' +
+                      '<path d="M170,222 L170,236" stroke="' + BN_L + '" stroke-width=".8"/>';
+                if (cut === 'tf') return femur;
+                var patella = '<ellipse cx="169" cy="225" rx="7" ry="9" fill="#fff4cc" stroke="#c9a227" stroke-width="1.1"/>';
+                var tibia = cut === 'tt'
+                    ? '<path d="M152,246 C160,242 182,242 190,246 C192,254 186,260 180,264 C179,280 178,292 178,298 C176,304 166,304 164,298 C164,290 163,278 162,264 C156,260 150,254 152,246 Z"' + bs + '/>' +
+                      '<path d="M186,259 C190,257 194,259 193,263 L191,288 C190,293 186,293 186,288 Z"' + bs + '/>'
+                    : '<path d="M152,246 C160,242 182,242 190,246 C192,254 186,260 180,264 C178,300 177,340 178,362 C182,366 182,374 176,378 L164,378 C158,374 158,366 162,362 ' +
+                      'C164,340 164,300 162,264 C156,260 150,254 152,246 Z"' + bs + '/>' +
+                      '<path d="M186,259 C190,257 194,259 193,263 L190,356 C194,360 194,370 188,374 C184,370 184,362 186,356 Z"' + bs + '/>' +
+                      '<path d="M162,381 L184,381 C190,384 194,390 196,396 L156,396 C156,390 158,384 162,381 Z"' + bs + '/>' +
+                      '<path d="M162,388 L160,396 M170,388 L170,396 M178,388 L180,396 M186,388 L189,396" stroke="' + BN_L + '" stroke-width=".7"/>';
+                return femur + patella + tibia;
+            }
+            function oneLeg(cut, mirror, bones) {
+                var path = LEG_PATH[cut || 'full'], g = '<g' + (mirror ? ' transform="matrix(-1 0 0 1 240 0)"' : '') + '>';
+                if (bones) return g + legBones(cut) + '</g>';
+                return g + '<path d="' + path + '" fill="' + LEG_SKIN + '" stroke="' + LEG_LINE + '" stroke-width="1"/>' +
+                    (cut ? '<path d="' + (cut === 'tt' ? TT_RES : path) + '" fill="rgba(217,83,79,.12)" stroke="#d9534f" stroke-width="1.3"/>' : '') +
+                    (cut === 'tf' ? '' : '<path d="M152,231 Q172,238 194,231" fill="none" stroke="#a9a9a9" stroke-width=".8" stroke-dasharray="2 2"/>') +   // knee line
+                    '</g>';
+            }
+            function LEGS(cut, affRight) {
+                var half = function (m) {
+                    var bs = ' fill="' + BN_F + '" stroke="' + BN_L + '" stroke-width="1.1" stroke-linejoin="round"';
+                    return '<g' + (m ? ' transform="matrix(-1 0 0 1 240 0)"' : '') + '>' +
+                        '<path d="M127,52 C134,36 158,28 176,35 C185,39 186,52 180,61 C175,68 171,75 169,83 C165,88 159,88 154,86 C147,82 141,78 137,72 C131,66 128,59 127,52 Z"' + bs + '/>' +
+                        '<path d="M152,92 C156,98 156,106 150,112 C142,118 130,118 122,114 L122,106 C128,108 134,106 138,102 C142,98 146,94 152,92 Z"' + bs + '/>' +
+                        '<ellipse cx="140" cy="105" rx="6" ry="4.5" fill="#d6d6d6" stroke="' + BN_L + '" stroke-width=".9"/></g>';
+                };
+                var defs = '<defs><linearGradient id="msLegG" x1="0" y1="0" x2="1" y2="0">' +
+                    '<stop offset="0" stop-color="#b9b9b9"/><stop offset=".22" stop-color="#dedede"/><stop offset=".5" stop-color="#ececec"/>' +
+                    '<stop offset=".78" stop-color="#d8d8d8"/><stop offset="1" stop-color="#b3b3b3"/></linearGradient></defs>';
+                var torso = '<path d="M50,6 C46,30 36,56 34,84 C34,102 40,114 50,122 L190,122 C200,114 206,102 206,84 C204,56 194,30 190,6 Z" fill="' + LEG_SKIN + '" stroke="' + LEG_LINE + '" stroke-width="1"/>';
+                var sacrum = '<path d="M110,42 L130,42 C131,58 127,72 120,82 C113,72 109,58 110,42 Z" fill="#f2f2f2" stroke="' + BN_L + '" stroke-width="1.1"/>';
+                // skin first, then the pelvis, then the leg bones over it (like an X-ray), then the femoral heads
+                var rc = affRight ? cut : null, lc = affRight ? null : cut;
+                return defs + torso + oneLeg(rc, false) + oneLeg(lc, true) + half(false) + half(true) + sacrum +
+                    oneLeg(rc, false, true) + oneLeg(lc, true, true) +
+                    '<circle cx="159" cy="90" r="8.5" fill="' + BN_F + '" stroke="' + BN_L + '" stroke-width="1.1"/><circle cx="81" cy="90" r="8.5" fill="' + BN_F + '" stroke="' + BN_L + '" stroke-width="1.1"/>';
+            }
+            // pointer from a measured spot to its box (arrow head at the spot)
+            function PTR(x1, y1, x2, y2) { return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#6a3fb5" stroke-width="1.3" marker-start="url(#msPtr)"/>'; }
+            // below-knee view as on the paper: sound leg on the left, stump on the right; every measured spot points to its box
+            function TT_VIEW(full) {
+                var O = 110, svg = LEGS('tt', true) +
+                    '<line x1="10" y1="401" x2="230" y2="401" stroke="#333" stroke-width="2"/>' +
+                    GUIDE(14, 232, 90, 232) + ARR(20, 235, 20, 398) +                                           // unaffected leg length
+                    GUIDE(112, 232, 152, 232) + GUIDE(112, 320, 172, 320) + ARR(120, 235, 120, 317);              // stump length
+                var html = BOX('Unaffected Leg Length', 'leg', 0, 292);
+                if (full) {
+                    svg += ARR(120, 323, 120, 398, true) + '<text x="126" y="366" font-size="9" fill="#555">Min</text>' +
+                        ELL('tt1', 175, 262, 26, 4.5) + ELL('tt2', 174, 306, 22, 4) + ARR(151, 242, 195, 242) +
+                        PTR(173, 241, 268, 136) + PTR(201, 262, 268, 206) + PTR(204, 284, 268, 284) + PTR(197, 306, 268, 336) + PTR(123, 384, 268, 384);
+                    html += BOX('Medial Lateral (ML)', 'ml', 380, 105) + BOX('', 'circ1', 380, 190, { ell: 'tt1', w: 96 }) +
+                        BOX('Stump Length', 'stump', 380, 253) + BOX('', 'circ2', 380, 320, { ell: 'tt2', w: 96 }) +
+                        BOX('Stump → Floor (Min)', 'floor', 380, 353, { calc: true });
+                } else {
+                    svg += PTR(204, 284, 268, 284);
+                    html += BOX('Stump Length', 'stump', 380, 253);
+                }
+                return DG(520, 404, svgAt(O, 0, 410, 404, svg) + html);
+            }
             var MS_TEMPLATES = {
                 // فوق الركبة
                 tf: {
                     name: 'فوق الركبة — Transfemoral', title: 'Transfemoral Prosthetic Measurements', foot: true,
                     notes: ['**Residual limb should be a minimum of 10 cm'],
                     render: function () {
-                        var svg = svgAt(0, 0, 250, 404,
-                            '<path d="M48,8 L192,8 C198,40 206,62 204,84 L124,120 L116,120 L36,84 C34,62 42,40 48,8 Z" ' + SKIN + '/>' +
-                            '<path d="M204,84 C208,150 196,200 192,232 C196,276 192,322 184,370 L210,386 C216,392 212,398 204,398 L152,398 C148,388 152,378 158,370 C152,322 148,276 148,232 C144,196 130,150 124,120 Z" ' + SKIN + '/>' +
-                            '<path d="M150,232 Q170,240 190,232" fill="none" stroke="#999" stroke-dasharray="3 2"/>' +
-                            '<path d="M36,84 C32,130 38,172 52,196 C64,216 96,216 106,196 C114,170 118,146 116,120 Z" ' + RES + '/>' + BONES('tf') +
+                        // stump on the left; lateral / medial lengths drawn on it, each pointing to its box
+                        var g = '<g transform="translate(120,0)">' + LEGS('tf', false) +
                             '<line x1="130" y1="401" x2="246" y2="401" stroke="#333" stroke-width="2"/>' + GUIDE(124, 120, 240, 120) + GUIDE(192, 232, 240, 232) +
-                            ARR(230, 123, 230, 229) + ARR(230, 235, 230, 397) + RINGS_G);
-                        return '<div class="ms-body">' + DG(372, 404, svg + BOX('Unaffected Thigh Length', 'thigh', 255, 150) + BOX('Unaffected Leg Length', 'leg', 255, 292)) +
+                            ARR(230, 123, 230, 229) + ARR(230, 235, 230, 397) +
+                            GUIDE(30, 100, 52, 100) + GUIDE(30, 207, 62, 207) + ARR(44, 103, 44, 204) +             // lateral length
+                            GUIDE(96, 121, 112, 121) + GUIDE(92, 211, 108, 211) + ARR(102, 124, 102, 208) +         // medial length
+                            PTR(42, 150, 4, 156) + PTR(100, 198, 66, 293) + RINGS_G + '</g>';
+                        return '<div class="ms-body">' + DG(492, 404, svgAt(0, 0, 492, 404, g) +
+                            BOX('Lateral Length', 'lateral', 0, 126) + BOX('Medial Length', 'medial', 125, 298) +
+                            BOX('Unaffected Thigh Length', 'thigh', 375, 150) + BOX('Unaffected Leg Length', 'leg', 375, 292)) +
                             '<div class="ms-right">' + RTBL() +
-                            lens4() + '</div></div><div class="ms-bottom">' + footB() + tissueB() + '</div>';
+                            '<div class="ms-lengths">' + ['Posterior', 'Anterior'].map(function (n) {
+                                return '<div class="ms-len">' + n + ' Length<span class="ms-in"><input type="number" step="0.5" min="0" data-k="' + n.toLowerCase() + '"><span class="ms-unit">cm</span></span></div>';
+                            }).join('') + '</div></div></div><div class="ms-bottom">' + footB() + tissueB() + '</div>';
                     },
                     rings: { dir: 'v', a: 122, b: 206, L: [[120, 34], [160, 37], [196, 52], [208, 66]], R: [[120, 116], [160, 113], [196, 106], [208, 94]], cols: ['Compressed Circ.', 'Uncompressed Circ.'] },
                     warn: function (v) { return ['medial', 'lateral', 'posterior', 'anterior'].filter(function (k) { return v[k] !== '' && v[k] != null && +v[k] < 10; }); },
@@ -3634,18 +3720,7 @@
                     name: 'تحت الركبة — Transtibial', title: 'Transtibial Prosthetic Measurements', foot: true,
                     notes: ['**Distance between the residual limb and the floor should be a minimum of 12 cm', '**Residual limb should be between 10-15 cm (minimum 5 cm)'],
                     render: function () {
-                        // two circumferences on the stump (under the knee / at its end) + the medial-lateral width at the knee
-                        function num(n, x, y) { return '<text x="' + x + '" y="' + y + '" font-size="11" font-weight="bold" fill="#d9534f" text-anchor="middle">' + n + '</text>'; }
-                        var svg = TT_LEGS(ELL('tt1', 70, 248, 22, 4) + ELL('tt2', 70, 296, 18, 4) + num(1, 40, 252) + num(2, 45, 300) +
-                            ARR(47, 222, 93, 222) + '<text x="70" y="216" font-size="9" font-weight="bold" fill="#333" text-anchor="middle">ML</text>');
-                        function fe(label, k, ell) { return '<div class="ms-len">' + label + '<span class="ms-in"><input type="number" step="0.5" min="0" data-k="' + k + '"' + (ell ? ' data-ell="' + ell + '"' : '') + '><span class="ms-unit">cm</span></span></div>'; }
-                        return '<div class="ms-body">' + DG(500, 404, svg +
-                            BOX('Stump Length', 'stump', 0, 245) + BOX('Stump → Floor', 'floor', 0, 335, { calc: true }) +
-                            BOX('Unaffected Leg Length', 'leg', 380, 292)) +
-                            '<div class="ms-right ms-tt-right"><div class="ms-lengths ms-one">' +
-                            fe('<span class="ms-ringno">1</span> Circumference under the knee', 'circ1', 'tt1') +
-                            fe('<span class="ms-ringno">2</span> Circumference at the stump end', 'circ2', 'tt2') +
-                            fe('Medial Lateral Distance (ML)', 'ml') + '</div></div></div>' +
+                        return '<div class="ms-body">' + TT_VIEW(true) + '</div>' +
                             '<div class="ms-bottom">' + footB() + '</div>';
                     },
                     calc: function (v) { return { floor: v.leg !== '' && v.stump !== '' && v.leg != null && v.stump != null ? f2(+v.leg - +v.stump) : '' }; },
@@ -3669,8 +3744,8 @@
                             '<line x1="10" y1="398" x2="226" y2="398" stroke="#333" stroke-width="2"/>' +
                             GUIDE(14, 40, 70, 40) + ARR(20, 43, 20, 395) + GUIDE(36, 300, 62, 300) + ARR(42, 303, 42, 395) +
                             ELL('top', 100, 52, 31, 5) + ELL('mid', 95, 262, 30, 5) + ELL('foot', 98, 362, 56, 9) +
-                            GUIDE(131, 52, 245, 52) + GUIDE(125, 262, 245, 262) + GUIDE(154, 362, 245, 362));
-                        return '<div class="ms-body">' + DG(500, 404, TT_LEGS() + BOX('Stump Length', 'stump', 0, 245) + BOX('Unaffected Leg Length', 'leg', 380, 292)) + '</div>' +
+                            PTR(131, 52, 247, 60) + PTR(125, 262, 247, 270) + PTR(154, 362, 247, 370));
+                        return '<div class="ms-body">' + TT_VIEW(false) + '</div>' +
                             '<div class="ms-body">' + DG(510, 420, sock + BOX('Socket Height', 'socketHeight', 0, 150) + BOX('Leg Length Discrepancy (LLD)', 'lld', 0, 320) +
                                 BOX('Top Circumference', 'circTop', 390, 30, { ell: 'top' }) + BOX('Middle Circumference', 'circMid', 390, 240, { ell: 'mid' }) + BOX('Foot Circumference', 'circFoot', 390, 340, { ell: 'foot' })) + '</div>' +
                             '<div class="ms-bottom">' + footB() + tissueB() + '</div>';
@@ -3700,14 +3775,15 @@
                             '<path d="M109.5,362 L109.5,349 M98.5,368 L98.5,347 M87.5,366 L87.5,348" stroke="#8a7464" stroke-width="1.1"/>' +                // fingers
                             '<path d="M74,326 C77,336 77,346 76,354" stroke="#b9967a" stroke-width="1"/></g>';                                    // thumb crease
                         var aff = svgAt(0, 0, 200, 400, ARM + ELL('bicep', 97, 100, 37, 6) + ELL('forearm', 97, 215, 33, 5) + ELL('wrist', 97, 300, 16, 4) +
-                            GUIDE(134, 100, 205, 100) + GUIDE(130, 215, 205, 215) + GUIDE(113, 300, 205, 300));
+                            PTR(134, 100, 202, 108) + PTR(130, 215, 202, 218) + PTR(113, 300, 202, 308));
                         var un = svgAt(0, 0, 200, 400, ARM +
                             GUIDE(121, 175, 160, 175) + GUIDE(113, 300, 160, 300) + GUIDE(93, 398, 160, 398) +
-                            ARR(152, 178, 152, 297) + ARR(172, 303, 172, 395) + ARR(76, 344, 121, 344));
+                            ARR(152, 178, 152, 297) + ARR(172, 303, 172, 395) + ARR(76, 344, 121, 344) +
+                            PTR(154, 250, 202, 260) + PTR(174, 330, 202, 320) + PTR(122, 344, 202, 375));
                         return complexionB() + ratioB() +
                             '<div class="ms-body ms-two"><div>' + SEC('From <u>AFFECTED</u> Arm') + '<div class="ms-lengths ms-one">' + field('Affected Arm Length', 'affLen') + '</div>' +
-                            DG(330, 400, aff + BOX('Bicep Circumference', 'bicep', 205, 78, { ell: 'bicep' }) + BOX('Forearm Circumference', 'forearm', 205, 188, { ell: 'forearm' }) +
-                                BOX('Wrist Circumference', 'wrist', 205, 278, { ell: 'wrist' })) + '</div>' +
+                            DG(330, 400, aff + BOX('Bicep', 'bicep', 205, 78, { ell: 'bicep' }) + BOX('Forearm', 'forearm', 205, 188, { ell: 'forearm' }) +
+                                BOX('Wrist', 'wrist', 205, 278, { ell: 'wrist' })) + '</div>' +
                             '<div>' + SEC('From <u>UNAFFECTED</u> Arm') + '<div class="ms-lengths ms-one ms-spacer"></div>' +
                             DG(330, 400, un + BOX('Arm Length', 'armLen', 205, 230) + BOX('Hand Length', 'handLen', 205, 290) + BOX('Hand Width', 'handWidth', 205, 345)) + '</div></div>';
                     },
