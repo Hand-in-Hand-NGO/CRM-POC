@@ -1790,9 +1790,6 @@
                     <h4 class="modal-title">إدخال تقرير القياسات</h4>
                 </div>
                 <div class="modal-body">
-                    <div class="ms-tplbar ms-edit-only" dir="rtl"><label>نوع نموذج القياس:</label> <select id="msTpl" class="form-control input-sm"></select>
-                        <span class="label label-warning" id="msDraft" style="display:none">مسودة — للمراجعة</span>
-                        <span class="text-muted ms-auto-note"><i class="fa fa-lock"></i> البيانات الأساسية بتتملي تلقائي من السيستم</span></div>
                     <div class="ms-sheet" dir="ltr">
                         <div class="ms-title" id="msTitle"></div>
                         <table class="ms-head" id="msHead"></table>
@@ -3931,7 +3928,7 @@
                 msOpen(r ? $.extend({}, r, { head: popupHead() }) : { tpl: LEVEL_TPL[modalCtx.row.level] || '', head: popupHead(), values: {} }, false);
             });
             $('#msSave').on('click', function () {
-                if (!msState.tpl) return toast('اختر نوع نموذج القياس');
+                if (!msState.tpl) return toast('لا يوجد نموذج قياس لهذا المستوى');
                 modalCtx.report = msCollect();
                 updateMeasureStatus();
                 $('#measureModal').modal('hide');
