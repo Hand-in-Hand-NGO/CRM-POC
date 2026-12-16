@@ -3619,14 +3619,22 @@
                     name: 'تحت الكوع — Kwawu Arm', title: 'Kwawu Arm Measurements', arm: true,
                     notes: ['**Measurements should be at thickest points'],
                     render: function () {
-                        var ARM = '<path d="M58,40 C58,20 80,12 100,12 C122,12 136,22 136,44 C134,100 128,150 122,190 L68,190 C64,150 60,100 58,40 Z" ' + SKIN + '/>' +
-                            '<path d="M68,190 L122,190 C122,240 116,290 112,330 L80,330 C76,290 70,240 68,190 Z" ' + SKIN + '/>' +
-                            '<path d="M80,330 L112,330 C120,344 122,362 114,384 L82,384 C72,362 72,344 80,330 Z" ' + SKIN + '/>';
-                        var aff = svgAt(0, 0, 200, 400, ARM + ELL('bicep', 97, 110, 37, 6) + ELL('forearm', 95, 232, 26, 5) + ELL('wrist', 96, 326, 17, 4) +
-                            GUIDE(134, 110, 205, 110) + GUIDE(121, 232, 205, 232) + GUIDE(113, 326, 205, 326));
+                        // natural arm, front view: shoulder, biceps, elbow, forearm swell, narrow wrist, hand with thumb + fingers
+                        var ARM = '<path d="M60,46 C56,20 78,8 100,8 C124,8 140,22 138,48 C138,80 134,112 130,142 C127,166 124,180 121,192 ' +
+                            'C126,210 129,232 125,256 C121,284 115,308 112,326 C117,333 121,344 122,358 C123,372 120,386 112,394 C105,400 89,400 83,394 ' +
+                            'C76,386 73,372 73,358 C73,346 77,334 81,326 C79,306 70,282 67,256 C64,232 64,212 70,192 C66,170 62,140 60,110 C58,90 58,66 60,46 Z" ' + SKIN + '/>' +
+                            '<path d="M79,334 C67,338 62,352 65,366 C67,375 75,376 78,368" ' + SKIN + '/>' +                         // thumb
+                            '<g fill="none" stroke="#555" stroke-width="1.2" stroke-linecap="round">' +
+                            '<path d="M90,374 L89,397"/><path d="M98,374 L98,399"/><path d="M106,374 L107,397"/>' +       // fingers
+                            '<path d="M84,326 Q96,330 110,326" stroke="#999"/>' +                                               // wrist crease
+                            '<path d="M80,192 Q95,198 112,192" stroke="#999"/></g>' +                                           // elbow crease
+                            '<g opacity=".75">' + BONE(97, 26, 95, 178, 9) + BONE_E(95, 188, 15, 7, true) +                    // humerus + elbow (reference)
+                            BONE(87, 198, 88, 318, 5) + BONE(105, 198, 104, 318, 5) + BONE_E(96, 334, 13, 6) + '</g>';         // radius / ulna + carpals
+                        var aff = svgAt(0, 0, 200, 400, ARM + ELL('bicep', 96, 110, 37, 6) + ELL('forearm', 96, 232, 32, 5) + ELL('wrist', 96, 326, 16, 4) +
+                            GUIDE(133, 110, 205, 110) + GUIDE(128, 232, 205, 232) + GUIDE(112, 326, 205, 326));
                         var un = svgAt(0, 0, 200, 400, ARM +
-                            GUIDE(122, 190, 160, 190) + GUIDE(112, 330, 160, 330) + GUIDE(114, 384, 160, 384) +
-                            ARR(152, 193, 152, 327) + ARR(172, 333, 172, 381) + ARR(77, 352, 117, 352));
+                            GUIDE(122, 192, 160, 192) + GUIDE(112, 326, 160, 326) + GUIDE(112, 397, 160, 397) +
+                            ARR(152, 195, 152, 323) + ARR(172, 329, 172, 394) + ARR(76, 352, 120, 352));
                         return complexionB() + ratioB() +
                             '<div class="ms-body ms-two"><div>' + SEC('From <u>AFFECTED</u> Arm') + '<div class="ms-lengths ms-one">' + field('Affected Arm Length', 'affLen') + '</div>' +
                             DG(330, 400, aff + BOX('Bicep Circumference', 'bicep', 205, 88, { ell: 'bicep' }) + BOX('Forearm Circumference', 'forearm', 205, 210, { ell: 'forearm' }) +
