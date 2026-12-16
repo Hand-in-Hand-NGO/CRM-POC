@@ -3655,14 +3655,19 @@
                     name: 'الكف / أصابع اليد — HandPO', title: 'HandPO Measurements', arm: true,
                     notes: [],
                     render: function () {
-                        function stub(label, k, arrow) {
-                            var a = arrow === 'h' ? ARR(40, 8, 148, 8) + GUIDE(40, 4, 40, 20) + GUIDE(148, 4, 148, 30)
-                                : GUIDE(128, 21, 170, 21) + GUIDE(128, 53, 170, 53) + ARR(164, 24, 164, 50);
-                            var finger = '<path d="M30,20 C60,17 100,19 126,21 C143,22 150,30 150,37 C150,45 143,53 126,53 C100,54 60,55 30,54 Z" ' + RES + '/>' +
-                                '<g fill="none" stroke="#e8a3a1" stroke-width="1.2" stroke-linecap="round"><path d="M74,22 C71,30 71,44 74,52"/><path d="M110,22 C107,30 107,44 110,52"/></g>';
-                            var palm = '<path d="M2,2 C14,0 28,4 36,14 C42,24 43,48 37,57 C29,64 14,66 2,64 Z" ' + SKIN + '/>' +
-                                '<path d="M30,14 C36,24 37,46 32,56" fill="none" stroke="#c9a88a" stroke-width="1.1"/>';     // knuckle
-                            return '<div class="ms-stub">' + svgAt(0, 0, 180, 66, finger + palm + a) +
+                        function stub(label, k, view) {
+                            // forearm coming in from the left down to the wrist (with its curves), then the residual part past the
+                            // wrist (red) — same as the paper sheet. view: 'h' / 'w' = from above (wider), 't' = from the side (thinner)
+                            var tt = view === 't', r1 = tt ? 21 : 17, r2 = tt ? 47 : 51;
+                            var res = '<path d="M88,20 C104,' + (r1 + 1) + ' 120,' + r1 + ' 134,' + (r1 + 1) + ' C150,' + (r1 + 3) + ' 154,29 154,34 C154,40 150,' + (r2 - 3) + ' 134,' + (r2 - 1) + ' C120,' + r2 + ' 104,' + (r2 - 1) + ' 88,48 Z" ' + RES + '/>';
+                            var arm = '<path d="M-2,8 C30,9 66,13 84,17 C90,18 93,19 96,20 L96,48 C92,49 89,51 84,51 C66,52 30,56 -2,60 Z" fill="#f6e7d8"/>' +
+                                '<g fill="none" stroke="#555" stroke-width="1.5" stroke-linecap="round"><path d="M-2,8 C30,9 66,13 84,17 C90,18 93,19 96,20"/>' +
+                                '<path d="M-2,60 C30,56 66,52 80,51 C84,53 89,51 96,48"/></g>' +                                                   // ulnar bump at the wrist
+                                '<path d="M96,20 C92,28 92,40 96,48" fill="none" stroke="#b9967a" stroke-width="1.2"/>' +                            // wrist crease
+                                '<path d="M40,14 C56,22 60,40 46,54" fill="none" stroke="#e3cdb8" stroke-width="5" opacity=".6"/>';                  // soft shade
+                            var a = view === 'h' ? ARR(96, 7, 154, 7) + GUIDE(96, 3, 96, 19) + GUIDE(154, 3, 154, 32)
+                                : GUIDE(134, r1 + 1, 172, r1 + 1) + GUIDE(134, r2 - 1, 172, r2 - 1) + ARR(166, r1 + 4, 166, r2 - 4);
+                            return '<div class="ms-stub">' + svgAt(0, 0, 180, 66, res + arm + a) +
                                 '<div class="ms-b" style="left:186px;top:8px;width:110px">' + label + '<div class="ms-in"><input type="number" step="0.5" min="0" data-k="' + k + '"><span class="ms-unit">cm</span></div></div></div>';
                         }
                         // open hand, palm view, thumb on the left (same as the paper); drawn at (90,50) inside a 500 x 470 area
@@ -3691,7 +3696,7 @@
                             '<div class="ms-fingers"><b>Fingers:</b>' + ['Thumb', 'Index', 'Middle', 'Ring', 'Little'].map(function (n) {
                                 return '<label><input type="checkbox" data-k="aff' + n + '"> ' + n + '</label>';
                             }).join('') + '</div>' +
-                            stub('Residual Length', 'resLen', 'h') + stub('Width', 'resWidth', 'v') + stub('Thickness', 'resThick', 'v') + '</div>' +
+                            stub('Residual Length', 'resLen', 'h') + stub('Width', 'resWidth', 'w') + stub('Thickness', 'resThick', 't') + '</div>' +
                             '<div class="ms-hand-un">' + SEC('From <u>UNAFFECTED</u> hand') + DG(500, 470, un +
                                 FB('Middle', 'fMiddle', tips.middle[0] - 62, 6) + FB('Index', 'fIndex', 50, 60) + FB('Ring', 'fRing', 330, 60) +
                                 FB('Little', 'fLittle', 372, 144) + FB('Thumb', 'fThumb', 0, 272) +
