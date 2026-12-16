@@ -3861,6 +3861,7 @@
                             ARR(392, base + 3, 392, crease - 3) + ARR(P(125, 0)[0], P(0, 300)[1], P(247, 0)[0], P(0, 300)[1]) + ARR(P(44, 264)[0], P(44, 264)[1], P(96, 346)[0], P(96, 346)[1]);
                         // leader lines: fingertip -> its number box
                         function lead(from, x, y) { return '<line x1="' + from[0] + '" y1="' + from[1] + '" x2="' + x + '" y2="' + y + '" stroke="#0093e9" stroke-width="1.2"/><circle cx="' + from[0] + '" cy="' + from[1] + '" r="3" fill="#0093e9"/>'; }
+                        lines += PTR(P(247, 0)[0] + 1, P(0, 300)[1] + 2, 400, crease + 32);   // palm width → its box (outside the hand)
                         lines += lead(tips.middle, tips.middle[0], 34) + lead(tips.index, 172, 74) + lead(tips.ring, 330, 74) + lead(tips.little, 372, 158) + lead(P(52, 280), 120, 286);
                         function FB(label, k, x, y) {
                             return '<div class="ms-b ms-bi" style="left:' + x + 'px;top:' + y + 'px"><span>' + label + '</span><input type="number" step="0.5" min="0" data-k="' + k + '"><span class="ms-unit">cm</span></div>';
@@ -3875,7 +3876,7 @@
                             '<div class="ms-hand-un">' + SEC('From <u>UNAFFECTED</u> hand') + DG(500, 470, un +
                                 FB('Middle', 'fMiddle', tips.middle[0] - 62, 6) + FB('Index', 'fIndex', 50, 60) + FB('Ring', 'fRing', 330, 60) +
                                 FB('Little', 'fLittle', 372, 144) + FB('Thumb', 'fThumb', 0, 272) +
-                                '<div class="ms-b ms-bs" style="left:' + (P(186, 0)[0] - 45) + 'px;top:' + (P(0, 300)[1] - 44) + 'px">Palm Width<div class="ms-in"><input type="number" step="0.5" min="0" data-k="palmWidth"><span class="ms-unit">cm</span></div></div>' +
+                                '<div class="ms-b ms-bs" style="left:402px;top:' + (crease + 2) + 'px">Palm Width<div class="ms-in"><input type="number" step="0.5" min="0" data-k="palmWidth"><span class="ms-unit">cm</span></div></div>' +
                                 '<div class="ms-b ms-bs" style="left:402px;top:' + ((base + crease) / 2 - 22) + 'px">Palm Length<div class="ms-in"><input type="number" step="0.5" min="0" data-k="palmLen"><span class="ms-unit">cm</span></div></div>') +
                             '<div class="ms-lengths">' + field('Wrist Length', 'wristLen') + field('Wrist Circumference', 'wristCirc') + '</div></div></div>';
                     },
