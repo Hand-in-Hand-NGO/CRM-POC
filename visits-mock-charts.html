@@ -1724,6 +1724,8 @@
         .ms-ell.ms-hl{stroke:#f0ad4e;stroke-width:3}
         .ms-unit{color:#777;font-size:11px;font-weight:normal}
         .ms-right{flex:1;min-width:0}
+        .ms-tt-right{padding-top:200px}
+        .ms-ringno{display:inline-block;width:16px;height:16px;line-height:16px;border-radius:50%;background:#d9534f;color:#fff;font-size:10px;text-align:center;margin-right:4px}
         .ms-circ{width:100%;border-collapse:collapse;margin-bottom:12px}
         .ms-circ th,.ms-circ td{border:1px solid #333;padding:3px 6px;text-align:center;font-size:12px}
         .ms-circ th{background:#f2f2f2}
@@ -3632,10 +3634,18 @@
                     name: 'تحت الركبة — Transtibial', title: 'Transtibial Prosthetic Measurements', foot: true,
                     notes: ['**Distance between the residual limb and the floor should be a minimum of 12 cm', '**Residual limb should be between 10-15 cm (minimum 5 cm)'],
                     render: function () {
-                        var svg = TT_LEGS();
+                        // two circumferences on the stump (under the knee / at its end) + the medial-lateral width at the knee
+                        function num(n, x, y) { return '<text x="' + x + '" y="' + y + '" font-size="11" font-weight="bold" fill="#d9534f" text-anchor="middle">' + n + '</text>'; }
+                        var svg = TT_LEGS(ELL('tt1', 70, 248, 22, 4) + ELL('tt2', 70, 296, 18, 4) + num(1, 40, 252) + num(2, 45, 300) +
+                            ARR(47, 222, 93, 222) + '<text x="70" y="216" font-size="9" font-weight="bold" fill="#333" text-anchor="middle">ML</text>');
+                        function fe(label, k, ell) { return '<div class="ms-len">' + label + '<span class="ms-in"><input type="number" step="0.5" min="0" data-k="' + k + '"' + (ell ? ' data-ell="' + ell + '"' : '') + '><span class="ms-unit">cm</span></span></div>'; }
                         return '<div class="ms-body">' + DG(500, 404, svg +
                             BOX('Stump Length', 'stump', 0, 245) + BOX('Stump → Floor', 'floor', 0, 335, { calc: true }) +
-                            BOX('Unaffected Leg Length', 'leg', 380, 292)) + '</div>' +
+                            BOX('Unaffected Leg Length', 'leg', 380, 292)) +
+                            '<div class="ms-right ms-tt-right"><div class="ms-lengths ms-one">' +
+                            fe('<span class="ms-ringno">1</span> Circumference under the knee', 'circ1', 'tt1') +
+                            fe('<span class="ms-ringno">2</span> Circumference at the stump end', 'circ2', 'tt2') +
+                            fe('Medial Lateral Distance (ML)', 'ml') + '</div></div></div>' +
                             '<div class="ms-bottom">' + footB() + '</div>';
                     },
                     calc: function (v) { return { floor: v.leg !== '' && v.stump !== '' && v.leg != null && v.stump != null ? f2(+v.leg - +v.stump) : '' }; },
@@ -3645,7 +3655,7 @@
                         if (v.floor !== '' && v.floor != null && +v.floor < 12) w.push('floor');
                         return w;
                     },
-                    fake: function (f) { var leg = f(44, 50), st = f(9, 16); return { leg: leg, stump: st, floor: f2(leg - st), footLen: Math.round(f(39, 45)) }; }
+                    fake: function (f) { var leg = f(44, 50), st = f(9, 16); return { leg: leg, stump: st, floor: f2(leg - st), circ1: f(33, 38), circ2: f(34, 40), ml: f(9, 12), footLen: Math.round(f(39, 45)) }; }
                 },
                 // مشط القدم — the Transtibial paper with the socket sketch drawn on it (DR64)
                 pf: {
