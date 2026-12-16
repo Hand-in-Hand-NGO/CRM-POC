@@ -3711,28 +3711,39 @@
                     notes: [],
                     render: function () {
                         function stub(label, k, view) {
-                            // forearm from the left to the wrist (muscle, tendons, ulnar head), then the residual part past the wrist
-                            // (red tint, rounded with its scar) — like the paper sheet. 'h' / 'w' = seen from above, 't' = from the side
-                            var g = 'msSk' + k, sy = view === 't' ? 0.76 : 1, T = function (y) { return Math.round((48 + (y - 48) * sy) * 10) / 10; };
-                            var outline = 'M-2,14 C40,12 90,16 120,22 C134,25 144,28 150,28 C158,28 166,24 178,23 C198,22 214,26 222,36 C228,44 226,56 218,64 ' +
-                                'C208,72 190,72 176,70 C166,69 158,66 150,66 C145,67 141,71 135,72 C126,73 112,73 100,74 C60,77 30,80 -2,82 Z';
-                            var resid = 'M150,28 C158,28 166,24 178,23 C198,22 214,26 222,36 C228,44 226,56 218,64 C208,72 190,72 176,70 C166,69 158,66 150,66 C146,56 146,38 150,28 Z';
-                            var shape = '<defs><linearGradient id="' + g + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3dcc6"/><stop offset=".28" stop-color="#fbefe3"/>' +
-                                '<stop offset=".62" stop-color="#f3dbc4"/><stop offset="1" stop-color="#d9b391"/></linearGradient></defs>' +
-                                '<g transform="translate(0,' + (48 - 48 * sy) + ') scale(1,' + sy + ')">' +
-                                '<path d="' + outline + '" fill="url(#' + g + ')" stroke="#6b5a4e" stroke-width="1.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>' +
-                                '<g fill="none" stroke-linecap="round" vector-effect="non-scaling-stroke">' +
-                                '<path d="M14,30 C50,33 84,40 114,46" stroke="#e2c4a8" stroke-width="1.3"/>' +                  // forearm muscle
-                                '<path d="M92,38 C114,40 132,42 146,43 M96,52 C116,52 132,52 146,52" stroke="#e8cfb6" stroke-width="1.1"/>' +   // tendons to the wrist
-                                '<path d="M128,69 C131,65 137,65 141,68" stroke="#c9a88a" stroke-width="1.1"/></g>' +           // ulnar head
-                                '<path d="' + resid + '" fill="rgba(217,83,79,.14)" stroke="#d9534f" stroke-width="1.6" vector-effect="non-scaling-stroke"/>' +
-                                '<path d="M150,28 C146,38 146,56 150,66" fill="none" stroke="#b08868" stroke-width="1.3" vector-effect="non-scaling-stroke"/>' +   // wrist crease
-                                '<path d="M214,38 C220,45 220,55 214,62 M213,42 L219,41 M215,48 L221,48 M215,54 L221,55 M213,59 L219,60" fill="none" stroke="#c0504d" stroke-width="1" vector-effect="non-scaling-stroke"/>' +   // scar
-                                '</g>';
-                            var y1 = T(23), y2 = T(71);
-                            var a = view === 'h' ? ARR(150, 8, 226, 8) + GUIDE(150, 4, 150, T(28)) + GUIDE(226, 4, 226, 44)
-                                : GUIDE(196, y1, 262, y1) + GUIDE(196, y2, 262, y2) + ARR(256, y1 + 3, 256, y2 - 3);
-                            return '<div class="ms-stub">' + svgAt(0, 0, 280, 92, shape + a) +
+                            // a whole forearm + hand lying flat, shown in three turns:
+                            // 'h' = back of the hand (length), 'w' = palm up (width), 't' = from the side (thickness)
+                            var g = 'msSk' + k;
+                            var grad = '<defs><linearGradient id="' + g + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#efd3ba"/><stop offset=".3" stop-color="#fbeee2"/>' +
+                                '<stop offset=".65" stop-color="#f3dac3"/><stop offset="1" stop-color="#d6ae8b"/></linearGradient></defs>';
+                            var ST = ' fill="url(#' + g + ')" stroke="#6b5a4e" stroke-width="1.3" stroke-linejoin="round"';
+                            var L = function (d, c, w) { return '<path d="' + d + '" fill="none" stroke="' + (c || '#b9967a') + '" stroke-width="' + (w || 1) + '" stroke-linecap="round"/>'; };
+                            var shape, a;
+                            if (view === 't') {
+                                shape = '<path d="M-2,24 C40,24 90,30 120,34 C146,36 170,35 188,36 C214,38 240,41 254,44 A4,4 0 0 1 255,52 C238,54 214,56 192,58 ' +
+                                    'C176,60 160,66 146,66 C134,66 126,62 120,60 C90,64 40,70 -2,74 Z"' + ST + '/>' +
+                                    '<path d="M138,58 C156,54 178,52 198,52 A3.5,3.5 0 0 1 198,59 C182,60 162,62 146,63 Z"' + ST + '/>' +           // thumb in front
+                                    L('M120,34 C117,42 117,52 120,60') + L('M212,39 C211,42 211,45 213,47') + L('M234,42 C233,45 233,48 235,50') +       // wrist, finger joints
+                                    L('M244,43.5 C248,43 251,44 253,45.5', '#a88d78') + L('M16,40 C50,42 84,46 110,48', '#e2c4a8', 1.2);              // nail, muscle
+                                a = GUIDE(176, 35, 272, 35) + GUIDE(176, 64, 272, 64) + ARR(266, 38, 266, 61);
+                            } else {
+                                var flip = view === 'w' ? ' transform="translate(0,96) scale(1,-1)"' : '';
+                                var hand = '<path d="M-2,22 C40,22 90,27 120,32 C128,30 134,26 142,22 C154,15 172,10 189,9 A4.6,4.6 0 0 1 192,17.5 C182,22 172,27 166,30 ' +
+                                    'C174,30 182,29 190,29 C214,28 236,29 248,30 A4.2,4.2 0 0 1 249,38 L256,39 A4.2,4.2 0 0 1 256,47.5 L252,48 A4.2,4.2 0 0 1 252,56.5 ' +
+                                    'L241,57 A3.8,3.8 0 0 1 240,64.5 C222,66 200,67 186,66 C160,66 136,65 120,64 C90,68 40,74 -2,78 Z"' + ST + '/>' +
+                                    L('M196,38.2 L249,38.2 M198,47.4 L256,47.4 M196,56.6 L252,56.6', '#8a7464') +                                      // fingers
+                                    L('M120,32 C116,42 116,54 120,64') + L('M16,38 C50,40 84,44 110,46', '#e2c4a8', 1.2);                                // wrist, muscle
+                                var back = L('M186,31 C189,33 189,36 186,37.5 M186,40 C189,42 189,45 186,47 M185,49 C188,51 188,54 185,56 M184,58 C187,60 187,63 184,64.5', '#c9a88a') +   // knuckles
+                                    L('M240,31.5 C245,31 248,32 248,34.5 C248,36.5 245,37 240,36.5 M248,40.5 C253,40 256,41 256,43.5 C256,45.5 253,46 248,45.5 ' +
+                                        'M244,49.5 C249,49 252,50 252,52.5 C252,54.5 249,55 244,54.5 M233,58.5 C237,58 240,59 240,61 C240,63 237,63.5 233,63', '#a88d78') +             // nails
+                                    L('M100,34 C112,38 120,40 132,40 M100,58 C112,56 120,55 132,55', '#e8cfb6');                                       // tendons
+                                var palm = L('M150,34 C160,44 160,56 150,62', '#c9a88a', 1.1) + L('M168,36 C180,40 186,48 184,60 M174,52 C180,56 184,58 188,60', '#d4b398') +   // thenar + palm creases
+                                    L('M212,32 L212,37 M214,41 L214,46 M213,50 L213,55 M208,58.5 L208,63', '#d4b398');                              // finger creases
+                                shape = '<g' + flip + '>' + hand + (view === 'w' ? palm : back) + '</g>';
+                                a = view === 'h' ? GUIDE(120, 66, 120, 90) + GUIDE(260, 50, 260, 90) + ARR(123, 86, 257, 86)
+                                    : GUIDE(190, 29, 276, 29) + GUIDE(190, 67, 276, 67) + ARR(270, 32, 270, 64);
+                            }
+                            return '<div class="ms-stub">' + svgAt(0, 0, 280, 92, grad + shape + a) +
                                 '<div class="ms-b ms-stub-b">' + label + '<div class="ms-in"><input type="number" step="0.5" min="0" data-k="' + k + '"><span class="ms-unit">cm</span></div></div></div>';
                         }
                         // open hand, palm view, thumb on the left (same as the paper); drawn at (90,50) inside a 500 x 470 area
