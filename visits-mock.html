@@ -3651,8 +3651,9 @@
                 var html = BOX('Unaffected Leg Length', 'leg', 0, legMid - 30) + BOX('Stump Length', 'stump', bx, stMid - 30);
                 if (full) {
                     svg += ARR(dx, end + 3, dx, floor - 2, true) + PTR(dx + 2, minMid, bx - 4, minMid) +                              // stump → floor (min)
-                        ELL('tt1', X(392), Y(690), 60 * k, 4.5) + ELL('tt2', X(390), Y(790), 58 * k, 4.5) + ARR(X(325), Y(640), X(458), Y(640)) +
-                        PTR(X(459), Y(640), bx - 4, 150) + PTR(X(453), Y(690), bx - 4, 216) + PTR(X(449), Y(790), bx - 4, 340);
+                        ELL('tt1', X(392), Y(690), 60 * k, 4.5) + ELL('tt2', X(390), Y(790), 58 * k, 4.5) + ARR(X(322), Y(558), X(474), Y(558)) +                                                            // ML: right above the knee bone
+                        
+                        PTR(X(476), Y(558), bx - 4, 150) + PTR(X(453), Y(690), bx - 4, 216) + PTR(X(449), Y(790), bx - 4, 340);
                     html += BOX('Medial Lateral (ML)', 'ml', bx, 120) + BOX('', 'circ1', bx, 200, { ell: 'tt1', w: 96 }) +
                         BOX('', 'circ2', bx, 324, { ell: 'tt2', w: 96 }) + BOX('Stump → Floor (Min)', 'floor', bx, minMid - 30, { calc: true });
                 }
