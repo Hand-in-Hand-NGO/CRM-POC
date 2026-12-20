@@ -3703,27 +3703,65 @@
                     },
                     fake: function (f) { var leg = f(44, 50), st = f(9, 16); return { leg: leg, stump: st, floor: f2(leg - st), circ1: f(33, 38), circ2: f(34, 40), ml: f(9, 12), footLen: Math.round(f(39, 45)) }; }
                 },
-                // مشط القدم — the Transtibial paper with the socket sketch drawn on it (DR64)
+                // مشط القدم + فرق الطول — one sheet: (1) leg length difference + end of socket on the real picture,
+                // (2) foot & shin from the side with draggable circumferences, (3) the foot from above with the missing forefoot
+                // hatched (remaining length / width), (4) foot size with its chart
                 pf: {
-                    name: 'مشط القدم — Partial Foot', title: 'Partial Foot Prosthetic Measurements', foot: true,
-                    notes: ['**Distance between the residual limb and the floor should be a minimum of 12 cm', '**Residual limb should be between 10-15 cm (minimum 5 cm)'],
+                    name: 'مشط القدم / فرق الطول — Partial Foot & LLD', title: 'Partial Foot & Leg Length Discrepancy', foot: true,
+                    notes: [],
                     render: function () {
-                        // the socket: three circumferences at fixed places, socket height and foot height (LLD)
-                        var sock = svgAt(0, 0, 510, 410, '<g transform="translate(140,0)">' +
-                            '<path d="M70,40 L130,40 C134,120 128,200 124,280 C140,300 150,320 152,340 L152,394 L56,394 C44,394 40,382 44,362 C48,330 60,300 66,280 C62,200 66,120 70,40 Z" ' + SKIN + '/>' +
-                            '<path d="M152,340 C170,350 200,360 210,372 C216,382 214,394 204,394 L152,394" fill="none" stroke="#aaa" stroke-dasharray="4 3"/>' +
-                            '<line x1="10" y1="398" x2="226" y2="398" stroke="#333" stroke-width="2"/>' +
-                            GUIDE(14, 40, 70, 40) + ARR(20, 43, 20, 395) + GUIDE(36, 300, 62, 300) + ARR(42, 303, 42, 395) +
-                            ELL('top', 100, 52, 31, 5) + ELL('mid', 95, 262, 30, 5) + ELL('foot', 98, 362, 56, 9) +
-                            PTR(131, 52, 247, 60) + PTR(125, 262, 247, 270) + PTR(154, 362, 247, 370) +
-                            PTR(18, 180, -18, 180) + PTR(40, 328, -18, 362) + '</g>');
-                        return '<div class="ms-body">' + TT_VIEW(false) + '</div>' +
-                            '<div class="ms-body">' + DG(510, 420, sock + BOX('Socket Height', 'socketHeight', 0, 150) + BOX('Leg Length Discrepancy (LLD)', 'lld', 0, 320) +
-                                BOX('Top Circumference', 'circTop', 390, 30, { ell: 'top' }) + BOX('Middle Circumference', 'circMid', 390, 240, { ell: 'mid' }) + BOX('Foot Circumference', 'circFoot', 390, 340, { ell: 'foot' })) + '</div>' +
-                            '<div class="ms-bottom">' + footB() + tissueB() + '</div>';
+                        // (1) both legs from the real picture; the right one drawn shorter (squeezed from the hip down) and standing on a raise
+                        var ox = 150, oy = 4, k = 0.36, lld = 70, f = (1205 - lld) / 1205;
+                        function X(px) { return Math.round((ox + px * k) * 10) / 10; }
+                        function Y(py) { return Math.round((oy + py * k) * 10) / 10; }
+                        var tr = 'translate(' + ox + ',' + oy + ') scale(' + k + ')', img = '<image href="' + LEG_IMG + '" x="0" y="0" width="564" height="1240"';
+                        var legs = '<defs><clipPath id="msPfL"><rect x="-10" y="-10" width="297" height="1270"/></clipPath><clipPath id="msPfR"><rect x="287" y="-10" width="300" height="1270"/></clipPath></defs>' +
+                            '<g transform="' + tr + '"><g clip-path="url(#msPfL)">' + img + '/></g><g clip-path="url(#msPfR)">' + img + ' transform="scale(1,' + f + ')"/></g>' +
+                            // the socket that will be made: from mid-knee of the short leg down to the floor
+                            '<path d="M318,' + Math.round(625 * f) + ' L468,' + Math.round(625 * f) + ' L462,1080 C500,1110 522,1150 522,1205 L298,1205 C298,1150 312,1110 326,1080 Z" fill="rgba(0,147,233,.07)" stroke="#0093e9" stroke-width="2" stroke-dasharray="7 5" vector-effect="non-scaling-stroke"/></g>' +
+                            '<text x="' + ox + '" y="' + (oy + 1240 * k + 10) + '" font-size="7" fill="#aaa">Image: Anatomography (BodyParts3D), CC BY-SA 2.1 JP</text>';
+                        var knee = Y(625), floor = Y(1205), shortFoot = Y(1205 - lld), ex = X(8), lx = X(548);
+                        legs += '<line x1="' + X(-30) + '" y1="' + (floor + 1) + '" x2="' + X(600) + '" y2="' + (floor + 1) + '" stroke="#333" stroke-width="2"/>' +
+                            GUIDE(ex - 6, knee, X(250), knee) + ARR(ex, knee + 3, ex, floor - 2) +                                     // end of socket: floor → mid-knee of the sound leg
+                            GUIDE(X(470), shortFoot, lx + 6, shortFoot) + ARR(lx, shortFoot + 3, lx, floor - 2);                      // LLD: the gap under the short leg
+                        var part1 = SEC('Leg Length Discrepancy') + '<div class="ms-body">' + DG(540, 470, svgAt(0, 0, 540, 470, legs) +
+                            BOX('End of Socket', 'endSocket', 18, Math.round((knee + floor) / 2) - 30) +
+                            BOX('Leg Length Discrepancy (LLD)', 'lld', lx + 12, Math.round((shortFoot + floor) / 2) - 44)) + '</div>';
+
+                        // (2) foot and shin from the side, toes to the right; circumferences dragged along the shin
+                        var shin = svgAt(0, 0, 250, 340,
+                            '<defs><linearGradient id="msPfSk" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e7c9ad"/><stop offset=".35" stop-color="#f8e8da"/>' +
+                            '<stop offset=".75" stop-color="#f3dcc6"/><stop offset="1" stop-color="#ddb593"/></linearGradient></defs>' +
+                            '<path d="M74,8 C62,40 54,80 60,120 C66,160 82,200 92,236 C94,256 86,276 86,292 C86,310 96,318 112,318 L214,316 C228,315 234,308 232,300 ' +
+                            'C230,292 222,290 212,288 C190,282 170,272 158,258 C151,250 148,238 149,220 C150,160 151,80 150,8" fill="url(#msPfSk)" stroke="#8a6f5c" stroke-width="1.4" stroke-linejoin="round"/>' +
+                            '<g fill="none" stroke-linecap="round"><path d="M88,150 C92,190 96,220 100,250" stroke="#cfae92" stroke-width="1.2"/>' +           // achilles tendon
+                            '<ellipse cx="128" cy="262" rx="9" ry="7" stroke="#cfae92" stroke-width="1.1"/>' +                                               // ankle bone
+                            '<path d="M196,290 C198,298 198,306 196,313 M210,291 C212,298 212,306 210,314" stroke="#cfae92" stroke-width="1"/></g>' +      // toes
+                            '<line x1="70" y1="321" x2="240" y2="321" stroke="#333" stroke-width="1.5"/>' + RINGS_G);
+                        var part2 = SEC('Circumferences') + '<div class="ms-body">' + DG(250, 340, shin) + '<div class="ms-right">' + RTBL() + '</div></div>';
+
+                        // (3) the foot from above, toes up; the missing forefoot is hatched, the rest is measured
+                        var cut = 122;
+                        var footPath = 'M98,322 C72,322 60,302 60,276 C60,240 56,212 54,186 C52,160 48,130 50,104 C51,86 54,70 60,58 C62,40 66,22 78,16 C90,10 98,20 98,34 ' +
+                            'C100,28 106,24 112,26 C120,28 122,36 122,44 C126,38 132,36 137,40 C142,44 142,50 142,56 C146,52 151,52 154,56 C158,60 158,66 157,72 ' +
+                            'C161,70 165,72 166,77 C168,84 164,96 160,110 C156,136 152,166 150,196 C148,230 146,262 144,284 C142,308 124,322 98,322 Z';
+                        var top = svgAt(0, 0, 330, 340,
+                            '<defs><pattern id="msPfHatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="#d9534f" stroke-width="1.6"/></pattern>' +
+                            '<clipPath id="msPfFoot"><path d="' + footPath + '"/></clipPath>' +
+                            '<linearGradient id="msPfSk2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e7c9ad"/><stop offset=".4" stop-color="#f8e8da"/><stop offset="1" stop-color="#e2bf9f"/></linearGradient></defs>' +
+                            '<path d="' + footPath + '" fill="url(#msPfSk2)"/>' +
+                            '<g clip-path="url(#msPfFoot)"><rect x="0" y="0" width="200" height="' + cut + '" fill="#fff"/><rect x="0" y="0" width="200" height="' + cut + '" fill="url(#msPfHatch)" opacity=".75"/></g>' +
+                            '<path d="' + footPath + '" fill="none" stroke="#8a6f5c" stroke-width="1.4"/>' +
+                            '<line x1="44" y1="' + cut + '" x2="172" y2="' + cut + '" stroke="#d9534f" stroke-width="2" stroke-dasharray="6 4"/>' +
+                            GUIDE(158, cut, 196, cut) + GUIDE(110, 322, 196, 322) + ARR(190, cut + 3, 190, 319) +            // remaining length: amputation line → heel
+                            ARR(52, 150, 156, 150) + PTR(157, 150, 212, 86));                                              // remaining width
+                        var part3 = SEC('Residual Foot') + '<div class="ms-body">' + DG(330, 340, top +
+                            BOX('Residual Length', 'resLen', 200, Math.round((cut + 322) / 2) - 30) + BOX('Residual Width', 'resWidth', 214, 56)) +
+                            '<div class="ms-right">' + footB() + '</div></div>';
+                        return part1 + part2 + part3;
                     },
-                    warn: function (v) { return v.stump !== '' && v.stump != null && (+v.stump < 10 || +v.stump > 15) ? ['stump'] : []; },
-                    fake: function (f) { return { leg: f(44, 50), stump: f(10, 15), socketHeight: f(22, 30), lld: f(3, 8), circTop: f(20, 26), circMid: f(19, 24), circFoot: f(28, 34), footLen: Math.round(f(39, 45)) }; }
+                    rings: { dir: 'v', a: 24, b: 232, L: [[24, 67], [80, 58], [120, 60], [160, 68], [200, 82], [232, 91]], R: [[24, 150], [120, 150], [232, 149]], cols: ['Circumference'] },
+                    fake: function (f) { return { endSocket: f(42, 50), lld: f(2, 8), resLen: f(12, 18), resWidth: f(7, 9.5), footLen: Math.round(f(36, 44)), rings: FR(f, 3, 34, 4, false) }; }
                 },
                 // تحت الكوع — Kwawu
                 be: {
@@ -3804,7 +3842,7 @@
                     fake: function (f) { return { complexion: '1', affIndex: true, fThumb: f(5.5, 6.5), fIndex: f(6.5, 7.5), fMiddle: f(7, 8), fRing: f(6.5, 7.5), fLittle: f(5, 6), palmWidth: f(7, 8.5), palmLen: f(9, 10.5), wristLen: f(16, 18.5), wristCirc: f(13, 16) }; }
                 }
             };
-            var LEVEL_TPL = { 'فوق الركبة': 'tf', 'تحت الركبة': 'tt', 'مشط القدم': 'pf', 'تحت الكوع': 'be', 'الكف': 'hand', 'أصابع يد': 'hand' };
+            var LEVEL_TPL = { 'فوق الركبة': 'tf', 'تحت الركبة': 'tt', 'مشط القدم': 'pf', 'فرق طول': 'pf', 'تحت الكوع': 'be', 'الكف': 'hand', 'أصابع يد': 'hand' };
             $('#msTpl').html('<option value="">— اختر —</option>' + Object.keys(MS_TEMPLATES).map(function (k) { return '<option value="' + k + '">' + MS_TEMPLATES[k].name + '</option>'; }).join(''));
 
             // ---- header: always filled from the system ----
