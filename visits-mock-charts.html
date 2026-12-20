@@ -1725,6 +1725,7 @@
         .ms-unit{color:#777;font-size:11px;font-weight:normal}
         .ms-right{flex:1;min-width:0}
         .ms-tt-right{padding-top:200px}
+        .ms-pf-size{padding-left:140px;padding-top:30px}
         .ms-ringno{display:inline-block;width:16px;height:16px;line-height:16px;border-radius:50%;background:#d9534f;color:#fff;font-size:10px;text-align:center;margin-right:4px}
         .ms-circ{width:100%;border-collapse:collapse;margin-bottom:12px}
         .ms-circ th,.ms-circ td{border:1px solid #333;padding:3px 6px;text-align:center;font-size:12px}
@@ -3771,8 +3772,7 @@
                         var tr = 'translate(' + ox + ',' + oy + ') scale(' + k + ')', img = '<image href="' + LEG_IMG + '" x="0" y="0" width="564" height="1240"';
                         var legs = '<defs><clipPath id="msPfL"><rect x="-10" y="-10" width="297" height="1270"/></clipPath><clipPath id="msPfR"><rect x="287" y="-10" width="300" height="1270"/></clipPath></defs>' +
                             '<g transform="' + tr + '"><g clip-path="url(#msPfL)">' + img + '/></g><g clip-path="url(#msPfR)">' + img + ' transform="scale(1,' + f + ')"/></g>' +
-                            // the socket that will be made: from mid-knee of the short leg down to the floor
-                            '<path d="M318,' + Math.round(625 * f) + ' L468,' + Math.round(625 * f) + ' L462,1080 C500,1110 522,1150 522,1205 L298,1205 C298,1150 312,1110 326,1080 Z" fill="rgba(0,147,233,.07)" stroke="#0093e9" stroke-width="2" stroke-dasharray="7 5" vector-effect="non-scaling-stroke"/></g>' +
+                            '</g>' +
                             '<text x="' + ox + '" y="' + (oy + 1240 * k + 10) + '" font-size="7" fill="#aaa">Image: Anatomography (BodyParts3D), CC BY-SA 2.1 JP</text>';
                         var knee = Y(625), floor = Y(1205), shortFoot = Y(1205 - lld), ex = X(8), lx = X(548);
                         legs += '<line x1="' + X(-30) + '" y1="' + (floor + 1) + '" x2="' + X(600) + '" y2="' + (floor + 1) + '" stroke="#333" stroke-width="2"/>' +
@@ -3811,7 +3811,7 @@
                             ARR(52, 150, 156, 150) + PTR(157, 150, 212, 86));                                              // remaining width
                         var part3 = SEC('Residual Foot') + '<div class="ms-body">' + DG(330, 340, top +
                             BOX('Residual Length', 'resLen', 200, Math.round((cut + 322) / 2) - 30) + BOX('Residual Width', 'resWidth', 214, 56)) +
-                            '<div class="ms-right">' + footB() + '</div></div>';
+                            '<div class="ms-right ms-pf-size">' + footB() + '</div></div>';
                         return part1 + part2 + part3;
                     },
                     rings: { dir: 'v', a: 24, b: 232, L: [[24, 67], [80, 58], [120, 60], [160, 68], [200, 82], [232, 91]], R: [[24, 150], [120, 150], [232, 149]], cols: ['Circumference'] },
