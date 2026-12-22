@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>توفير قطع الغيار</title>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/3.3.7/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-rtl/3.4.0/css/bootstrap-rtl.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/css/select2.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-daterangepicker/3.1/daterangepicker.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <!-- same font as the live CMS: Droid Arabic Kufi → Noto Kufi Arabic (its successor) -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root { --live-font: 'Droid Arabic Kufi', 'Noto Kufi Arabic', Tahoma, Arial, sans-serif; }
+        body, h1, h2, h3, h4, h5, h6, .tooltip, .popover, .daterangepicker, .select2-container, .select2-dropdown { font-family: var(--live-font); }
+        body { background: #fff; color: #333; margin: 0; }
+        .main-header {
+            position: fixed;
+            top: 0;
+            right: 0;
+            left: 0;
+            height: 50px;
+            z-index: 1030;
+            background: linear-gradient(90deg, rgba(211, 241, 248, 1) 0%, rgba(235, 246, 237, 1) 17%, rgba(255, 249, 228, 1) 34%, rgba(249, 231, 222, 1) 47%, rgba(248, 242, 228, 1) 57%, rgba(217, 234, 244, 1) 64%, rgba(233, 239, 236, 1) 74%, rgba(186, 234, 230, 1) 100%);
+            box-shadow: 0 0.46875rem 2.1875rem rgba(90, 97, 105, 0.1), 0 0.125rem 0.1875rem rgba(90, 97, 105, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 10px;
+        }
+
+        .main-header a {
+            color: #535252;
+            margin: 0 10px;
+            text-decoration: none;
+        }
+
+        .main-header .user-chip i {
+            font-size: 22px;
+            vertical-align: middle;
+        }
+
+        .main-sidebar {
+            position: fixed;
+            top: 50px;
+            right: 0;
+            bottom: 0;
+            width: 50px;
+            background: #222d32;
+            z-index: 1020;
+            padding-top: 6px;
+            text-align: center;
+        }
+
+        .main-sidebar a {
+            display: block;
+            color: #b8c7ce;
+            padding: 10px 0;
+        }
+
+        .main-sidebar a.active,
+        .main-sidebar a:hover {
+            color: #fff;
+            background: #1e282c;
+        }
+
+        /* ===== side statistics dashboard (slides in from the left) ===== */
+        .content-wrapper {
+            margin-top: 50px;
+            margin-right: 50px;
+            padding: 15px;
+            background-color: white;
+        }
+
+        /* AdminLTE defaults */
+        .form-control {
+            border-radius: 0;
+            box-shadow: none;
+            border-color: #d2d6de;
+        }
+
+        .input-group .input-group-addon {
+            border-radius: 0;
+            border-color: #d2d6de;
+            background-color: #fff;
+        }
+
+        .btn {
+            border-radius: 3px;
+            box-shadow: none;
+            border: 1px solid transparent;
+        }
+
+        .btn-flat {
+            border-radius: 0;
+            border-width: 1px;
+        }
+
+        .btn-default {
+            background-color: #f4f4f4;
+            color: #444;
+            border-color: #ddd;
+        }
+
+        .box-footer {
+            border-top: 1px solid #f4f4f4;
+            padding: 10px;
+            background-color: #fff;
+        }
+
+        .box-body {
+            padding: 10px;
+        }
+
+        .well {
+            background: #f5f5f5;
+        }
+
+        .text-yellow {
+            color: #f39c12 !important;
+        }
+
+        /* theme button palette (dist/css/arabic/style.css) */
+        .btn-primary {
+            background-color: #0093e9;
+            border-color: #0084d2;
+            color: #fff;
+        }
+
+        .btn-success {
+            background-color: #31c860;
+            border-color: #2db457;
+            color: #fff;
+        }
+
+        .btn-danger {
+            background-color: #f96a74;
+            border-color: #f85561;
+            color: #fff;
+        }
+
+        .btn-warning {
+            background-color: #ff6a00;
+            border-color: #e65f00;
+            color: #fff;
+        }
+
+        .btn-primary:hover,
+
+        .panel-primary { border-style: inherit; }
+        .panel-primary>.panel-heading, .modal-header {
+            color: #535252 !important;
+            background: linear-gradient(90deg, #d3f1f8 0%, #ebf6ed 17%, #fff9e4 34%, #f9e7de 47%, #f8f2e4 57%, #d9eaf4 64%, #e9efec 74%, #baeae6 100%);
+            border: 0 !important;
+        }
+        .panel { box-shadow: 0 .47rem 2.19rem rgba(90,97,105,.1), 0 .94rem 1.4rem rgba(90,97,105,.1), 0 .25rem .53rem rgba(90,97,105,.12), 0 .125rem .19rem rgba(90,97,105,.1) !important; }
+        .page-title { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 20px; font-weight: 700; color: #333; }
+        .page-title .fa { color: #0093e9; }
+        .page-title small { font-size: 12px; color: #888; font-weight: normal; }
+
+        /* filters: one per line, only as wide as needed, buttons next to the field */
+        #search-form .filters-row { margin: 0 -8px; }
+        #search-form .filters-row>[class*="col-"] { padding: 0 8px; float: right; clear: both; }
+        #search-form .filter-item { margin-bottom: 15px; }
+        #search-form .filter-item .control-label { display: block; float: none; text-align: right; padding-top: 0; margin-bottom: 5px; font-weight: bold; }
+        #search-form .filter-inline { display: flex; align-items: center; gap: 4px; }
+        #search-form .filter-inline>.filter-field { flex: 1 1 0; min-width: 0; }
+        #search-form .filter-inline>.btn-group { flex: 0 0 auto; display: flex; white-space: nowrap; }
+        #search-form .filter-inline>.btn-group>.btn { float: none; margin: 0 2px !important; padding: 6px 9px; font-size: 12px; border-radius: 10px !important; }
+        .btn-group-justified .btn { border-radius: 0 !important; }
+        .btn-group-justified .btn.active.toggle-all { background: #b7b7b7; color: #fff; }
+        .btn-group-justified .btn.active.toggle-wait { background: #ff6a00; border-color: #ff6a00; color: #fff; }
+        .btn-group-justified .btn.active.toggle-part { background: #f0ad4e; border-color: #f0ad4e; color: #fff; }
+        .btn-group-justified .btn.active.toggle-done { background: #5bb75b; border-color: #5bb75b; color: #fff; }
+        .btn-group-justified .btn.active.toggle-stage { background: #f96a74; border-color: #f96a74; color: #fff; }
+        .search-actions { border-top: 1px solid #eee; padding-top: 12px; text-align: left; }
+        .search-actions .btn { border-radius: 10px !important; padding: 6px 22px; }
+
+        /* summary cards (click = filter) */
+        .sp-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 4px 0 16px; }
+        .sp-card { background: #f6f6f6; border: 1px solid #d7dbe0; border-radius: 10px; padding: 12px 14px; cursor: pointer; transition: border-color .15s, box-shadow .15s; display: flex; align-items: center; gap: 12px; }
+        .sp-card:hover { border-color: #67b9ec; }
+        .sp-card.active { border-color: #0093e9; box-shadow: 0 0 0 2px rgba(0,147,233,.15); background: #fff; }
+        .sp-card .ic { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 17px; flex: 0 0 auto; }
+        .sp-card .num { font-size: 22px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+        .sp-card .lbl { font-size: 12px; color: #666; margin-top: 4px; }
+
+        /* table */
+        .table-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; gap: 10px; flex-wrap: wrap; }
+        .table-toolbar .tt-right { display: flex; align-items: center; gap: 8px; }
+        .table-toolbar select { width: 70px; display: inline-block; }
+        .table-toolbar .btn { border-radius: 10px !important; }
+        .table-scroll { overflow-x: auto; }
+        #sp-table > thead > tr > th { text-align: center; white-space: nowrap; vertical-align: middle; background: #f5f6f8; }
+        #sp-table > tbody > tr > td { text-align: center; vertical-align: middle; }
+        #sp-table tbody tr > td { background: #f2dede; }
+        #sp-table tbody tr:hover > td { background: #dbc6c6; }
+        #sp-table tbody tr > td.key { background: #fbe8e8; }
+        #sp-table tbody tr.is-done > td { background: #dff0d8; }
+        #sp-table tbody tr.is-done:hover > td { background: #cfe6c5; }
+        #sp-table tbody tr.is-done > td.key { background: #eef8ea; }
+        .info-cell { text-align: right !important; white-space: nowrap; line-height: 1.9; font-size: 13px; }
+        .info-label { color: gray; }
+        .code-val { display: inline-flex; align-items: center; gap: 4px; }
+        .code-val b { direction: ltr; }
+        .code-val .btn-xs { border-radius: 10px !important; padding: 1px 7px; }
+        .code-val .copied { background: #31c860 !important; border-color: #31c860 !important; }
+        .stage-chip { display: inline-block; padding: 2px 10px; border-radius: 12px; background: #f96a74; color: #fff; font-size: 12px; }
+        .req-meta { font-size: 12px; color: #666; margin-top: 5px; line-height: 1.7; white-space: nowrap; }
+        .parts-cell { text-align: right !important; min-width: 220px; }
+        .parts-cell ul { list-style: none; padding: 0; margin: 0; }
+        .parts-cell li { display: flex; align-items: center; gap: 6px; line-height: 24px; font-size: 13px; white-space: nowrap; }
+        .parts-cell li .fa-check-circle { color: #31c860; }
+        .parts-cell li .fa-clock-o { color: #ff6a00; }
+        .parts-cell li .qty { background: #fff; border: 1px solid #d7dbe0; border-radius: 8px; padding: 0 6px; font-size: 11px; font-variant-numeric: tabular-nums; }
+        .parts-cell li.ok span.n { color: #3c763d; }
+        .wait-badge { display: inline-block; min-width: 54px; padding: 3px 8px; border-radius: 12px; color: #fff; font-weight: bold; font-size: 12px; font-variant-numeric: tabular-nums; }
+        .wait-ok { background: #31c860; } .wait-mid { background: #ff6a00; } .wait-late { background: #d9343f; } .wait-done { background: #b7b7b7; }
+        .st-badge { display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; white-space: nowrap; }
+        .st-wait { background: #fff1e6; color: #d35400; border: 1px solid #ffc59a; }
+        .st-part { background: #fdf6df; color: #a07800; border: 1px solid #f3d98a; }
+        .st-done { background: #e8f8ec; color: #1f9d48; border: 1px solid #9fdcb3; }
+        .st-meta { font-size: 11.5px; color: #666; margin-top: 5px; line-height: 1.7; white-space: nowrap; }
+        .ops-sent { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 11.5px; color: #0093e9; white-space: nowrap; }
+        .act-cell .btn { border-radius: 10px !important; white-space: nowrap; }
+        .act-cell .btn-link { font-size: 12px; color: #f96a74; }
+        .pager { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+        .pager .pagination { margin: 0; }
+        .empty-row td { padding: 30px !important; color: #999; background: #fff !important; }
+
+        /* confirm modal */
+        .modal-header { border-radius: 6px 6px 0 0; }
+        .modal-title { font-weight: bold; }
+        .cf-case { background: #f6f6f6; border: 1px solid #d7dbe0; border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px; font-size: 13px; }
+        .cf-parts { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+        .cf-parts th { background: #d9e8f7; padding: 6px 8px; border: 1px solid #ccc; text-align: center; font-size: 13px; }
+        .cf-parts td { border: 1px solid #ddd; padding: 6px 8px; text-align: center; font-size: 13px; }
+        .cf-parts td.n { text-align: right; }
+        .cf-parts tr.done td { background: #eef8ea; color: #888; }
+        .cf-parts input[type=checkbox] { width: 17px; height: 17px; vertical-align: middle; }
+        .cf-all { font-size: 12px; font-weight: normal; margin-right: 6px; cursor: pointer; }
+        .cf-result { padding: 9px 12px; border-radius: 8px; font-size: 13px; margin-top: 6px; }
+        .cf-result.full { background: #e8f8ec; color: #1f9d48; border: 1px solid #9fdcb3; }
+        .cf-result.part { background: #fdf6df; color: #a07800; border: 1px solid #f3d98a; }
+        .cf-result.none { background: #f6f6f6; color: #888; border: 1px solid #ddd; }
+        .modal-footer .btn { border-radius: 10px !important; }
+
+        /* toast */
+        .sp-toast { position: fixed; left: 20px; bottom: 20px; z-index: 3000; background: #fff; border-right: 4px solid #31c860; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.18); padding: 12px 16px; max-width: 420px; font-size: 13px; display: none; }
+        .sp-toast b { display: block; margin-bottom: 3px; }
+        .sp-toast .fa-bell { color: #0093e9; margin-left: 4px; }
+    </style>
+</head>
+
+<body>
+    <header class="main-header">
+        <div>
+            <a href="#"><i class="fa fa-home"></i></a>
+            <a href="#"><i class="fa fa-bars"></i></a>
+        </div>
+        <div>
+            <a href="#"><i class="fa fa-calendar"></i></a>
+            <a href="#"><i class="fa fa-sun-o" style="color:#f0ad4e"></i></a>
+            <a href="#">EN</a>
+            <a href="#" class="user-chip"><i class="fa fa-user-circle"></i> يوسف محمد</a>
+        </div>
+    </header>
+
+    <aside class="main-sidebar">
+        <a href="#" title="الرئيسية"><i class="fa fa-home"></i></a>
+        <a href="#" title="لوحة التحكم"><i class="fa fa-dashboard"></i></a>
+        <a href="#" title="قسم الطلبات"><i class="fa fa-folder-open"></i></a>
+        <a href="#" title="قسم طلبات الصيانة"><i class="fa fa-folder-open"></i></a>
+        <a href="#" title="قسم الأبحاث"><i class="fa fa-search"></i></a>
+        <a href="#" title="قسم التوقيع"><i class="fa fa-pencil"></i></a>
+        <a href="#" title="الكول سنتر"><i class="fa fa-phone"></i></a>
+        <a href="#" title="قسم الإستقبال"><i class="fa fa-file"></i></a>
+        <a href="#" title="القسم النفسى"><i class="fa fa-user-md"></i></a>
+        <a href="#" title="القسم الهندسى"><i class="fa fa-briefcase"></i></a>
+        <a href="#" title="المخزن — توفير قطع الغيار" class="active"><i class="fa fa-cubes"></i></a>
+        <a href="#" title="المتابعات"><i class="fa fa-calendar"></i></a>
+        <a href="#" title="إعدادات نظام الحالات"><i class="fa fa-cog"></i></a>
+        <a href="#" title="السجلات"><i class="fa fa-history"></i></a>
+    </aside>
+
+    <div class="content-wrapper">
+        <h1 class="page-title"><i class="fa fa-cubes"></i> توفير قطع الغيار <small>طلبات الصيانة اللي اتسجل لها «توفير قطع غيار» في صفحة الزيارات</small></h1>
+
+        <!-- ===== filters ===== -->
+        <div class="panel panel-primary flat">
+            <div class="panel-heading"><h4 class="panel-title"><i class="fa fa-fw fa-search"></i></h4></div>
+            <div class="panel-body">
+                <form class="form-horizontal" id="search-form" autocomplete="off" onsubmit="return false;">
+                    <div class="row filters-row">
+                        <div class="col-lg-5 col-md-8 col-sm-12">
+                            <div class="filter-item">
+                                <label for="q" class="control-label">اسم الحالة / كود الطلب / التليفون</label>
+                                <div class="filter-inline">
+                                    <div class="filter-field"><input type="text" id="q" class="form-control" placeholder="ابحث بالاسم أو الكود أو التليفون"></div>
+                                    <div class="btn-group">
+                                        <button type="button" class="btn btn-danger" data-clear="q"><i class="fa fa-times"></i> مسح</button>
+                                        <button type="button" class="btn btn-primary" id="copyQ"><i class="fa fa-copy"></i> نسخ</button>
+                                        <button type="button" class="btn btn-success" id="pasteQ"><i class="fa fa-paste"></i> لصق</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-3 col-md-6 col-sm-12">
+                            <div class="filter-item">
+                                <label for="city" class="control-label">المحافظة</label>
+                                <select id="city" multiple class="form-control"></select>
+                            </div>
+                        </div>
+                        <div class="col-lg-3 col-md-6 col-sm-12">
+                            <div class="filter-item">
+                                <label for="level" class="control-label">مستوى البتر</label>
+                                <select id="level" multiple class="form-control"></select>
+                            </div>
+                        </div>
+                        <div class="col-lg-3 col-md-6 col-sm-12">
+                            <div class="filter-item">
+                                <label for="part" class="control-label">قطعة الغيار</label>
+                                <select id="part" multiple class="form-control"></select>
+                            </div>
+                        </div>
+                        <div class="col-lg-5 col-md-8 col-sm-12">
+                            <div class="filter-item">
+                                <label for="reqDate" class="control-label">تاريخ الطلب</label>
+                                <div class="filter-inline">
+                                    <div class="filter-field"><input type="text" id="reqDate" class="form-control" placeholder="اختر الفترة" readonly></div>
+                                    <div class="btn-group">
+                                        <button type="button" class="btn btn-danger" data-clear="reqDate"><i class="fa fa-times"></i> مسح</button>
+                                        <button type="button" class="btn btn-primary" id="dToday"><i class="fa fa-calendar-o"></i> اليوم</button>
+                                        <button type="button" class="btn btn-success" id="dWeek"><i class="fa fa-calendar-o"></i> هذا الأسبوع</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-4 col-md-6 col-sm-12">
+                            <div class="filter-item">
+                                <label class="control-label">المرحلة</label>
+                                <div class="btn-group btn-group-justified" id="stageToggle">
+                                    <a class="btn btn-default active toggle-all" data-v="">الكل</a>
+                                    <a class="btn btn-default toggle-stage" data-v="تقييم الصيانة">تقييم الصيانة</a>
+                                    <a class="btn btn-default toggle-stage" data-v="تسليم الصيانة">تسليم الصيانة</a>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-5 col-md-8 col-sm-12">
+                            <div class="filter-item">
+                                <label class="control-label">حالة التوفير</label>
+                                <div class="btn-group btn-group-justified" id="statusToggle">
+                                    <a class="btn btn-default active toggle-all" data-v="">الكل</a>
+                                    <a class="btn btn-default toggle-wait" data-v="wait">في انتظار التوفير</a>
+                                    <a class="btn btn-default toggle-part" data-v="part">توفير جزئي</a>
+                                    <a class="btn btn-default toggle-done" data-v="done">تم التوفير</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="search-actions">
+                        <button type="button" class="btn btn-default" id="resetAll"><i class="fa fa-eraser"></i> مسح الكل</button>
+                        <button type="button" class="btn btn-success" id="doSearch"><i class="glyphicon glyphicon-search"></i> بحث</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- ===== summary (click a card to filter) ===== -->
+        <div class="sp-cards" id="spCards"></div>
+
+        <!-- ===== table ===== -->
+        <div class="table-toolbar">
+            <div class="tt-right">
+                <span>عرض</span>
+                <select id="perPage" class="form-control input-sm"><option>10</option><option selected>20</option><option>50</option><option>100</option></select>
+                <span id="countInfo" class="text-muted"></span>
+            </div>
+            <button type="button" class="btn btn-success btn-sm" id="exportCsv"><i class="fa fa-file-excel-o"></i> اكسيل</button>
+        </div>
+        <div class="table-scroll">
+            <table id="sp-table" class="table table-bordered table-hover">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>كود الطلب</th>
+                        <th>بيانات الحالة</th>
+                        <th>مستوى البتر</th>
+                        <th>الطلب من صفحة الزيارات</th>
+                        <th>قطع الغيار المطلوبة</th>
+                        <th>مدة الانتظار</th>
+                        <th>حالة التوفير</th>
+                        <th>إجراء</th>
+                    </tr>
+                </thead>
+                <tbody id="spBody"></tbody>
+            </table>
+        </div>
+        <div class="pager"><span id="pageInfo" class="text-muted"></span><ul class="pagination pagination-sm" id="pagination"></ul></div>
+    </div>
+
+    <!-- ===== confirm "تم التوفير" ===== -->
+    <div class="modal fade" id="provideModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <h4 class="modal-title"><i class="fa fa-cubes"></i> توفير قطع الغيار</h4>
+                </div>
+                <div class="modal-body">
+                    <div class="cf-case" id="cfCase"></div>
+                    <table class="cf-parts">
+                        <thead><tr><th style="width:44px"><input type="checkbox" id="cfAll" title="الكل"></th><th>القطعة</th><th>الكمية</th><th>الحالة</th></tr></thead>
+                        <tbody id="cfParts"></tbody>
+                    </table>
+                    <div class="row">
+                        <div class="col-sm-5 form-group">
+                            <label>تاريخ التوفير</label>
+                            <input type="date" id="cfDate" class="form-control">
+                        </div>
+                        <div class="col-sm-7 form-group">
+                            <label>ملاحظات المخزن</label>
+                            <input type="text" id="cfNotes" class="form-control" placeholder="اختياري">
+                        </div>
+                    </div>
+                    <div class="cf-result" id="cfResult"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">إلغاء</button>
+                    <button type="button" class="btn btn-success" id="cfSave"><i class="fa fa-check"></i> حفظ</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="sp-toast" id="spToast"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/2.1.4/jquery.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/3.3.7/js/bootstrap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.4/moment.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-daterangepicker/3.1/daterangepicker.min.js"></script>
+    <script>
+    // =====================================================================
+    // توفير قطع الغيار — mock with fake data.
+    // Every maintenance visit recorded with "توفير قطع غيار" (تقييم الصيانة / تسليم الصيانة) lands here.
+    // The store marks the parts as provided → the case goes to Operations to book a delivery visit.
+    // =====================================================================
+    $(function () {
+        var TODAY = moment().startOf('day');
+        var CITIES = ['القاهرة', 'الجيزة', 'الإسكندرية', 'الدقهلية', 'الشرقية', 'المنيا', 'أسيوط', 'سوهاج', 'قنا', 'أسوان', 'الغربية', 'البحيرة'];
+        var LEVELS = ['تحت الركبة', 'فوق الركبة', 'مشط القدم', 'تحت الكوع', 'الكف'];
+        var ENGINEERS = ['سامح', 'محمود عادل', 'أحمد فوزي', 'هبة سمير', 'كريم نبيل'];
+        var NAMES = ['محمد صالح أحمد', 'فاطمة عبدالرحمن جمال', 'إبراهيم فتحي محمد', 'حسن جمال محمد', 'سارة محمود علي', 'يوسف إبراهيم حسن', 'مريم عادل سعيد',
+            'عمر خالد عبدالله', 'نور الدين مصطفى', 'هالة سمير فؤاد', 'خالد عبدالعزيز', 'منى رضا كامل', 'أحمد سيد عويس', 'رحمة حسين علي', 'طارق نبيل شاكر',
+            'إسراء محمد فهمي', 'مصطفى عبدالحميد', 'شيماء أشرف', 'علي حسن الشافعي', 'دينا وليد', 'كريم مجدي', 'آية طارق', 'زياد هشام', 'عبدالله فتحي'];
+        // spare parts by amputation level (the store's list)
+        var PARTS = {
+            leg: ['قدم SACH', 'قدم Single Axis', 'ركبة Polycentric', 'بايلون (Pylon)', 'أدابتر (Adapter)', 'قفل (Shuttle Lock)', 'بطانة سيليكون (Liner)', 'شراب تريكو', 'حزام', 'سكوتش 4 سم', 'سوفت سوكيت TPU'],
+            arm: ['كف Kwawu', 'أصابع بديلة', 'وتر (Cable)', 'حزام كتف', 'جوانتى سيليكون', 'شراب قطن', 'سكوتش 2.5 سم']
+        };
+        function isArm(l) { return /الكوع|الكف|يد/.test(l); }
+        var seed = 7; function rnd() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
+        function pick(a) { return a[Math.floor(rnd() * a.length)]; }
+
+        var ROWS = [];
+        for (var i = 0; i < 26; i++) {
+            var level = pick(LEVELS), list = PARTS[isArm(level) ? 'arm' : 'leg'], n = 1 + Math.floor(rnd() * 3), parts = [];
+            while (parts.length < n) { var p = pick(list); if (!parts.some(function (x) { return x.name === p; })) parts.push({ name: p, qty: rnd() < .8 ? 1 : 2, ok: false, okDate: null }); }
+            var age = Math.floor(rnd() * 28), req = TODAY.clone().subtract(age, 'days');
+            var r = { id: i + 1, code: 'M-' + (2400 + Math.floor(rnd() * 900)), name: NAMES[i % NAMES.length], phone: '01' + pick(['0', '1', '2', '5']) + String(10000000 + Math.floor(rnd() * 89999999)),
+                city: pick(CITIES), level: level, stage: rnd() < .65 ? 'تقييم الصيانة' : 'تسليم الصيانة', reqDate: req.format('YYYY-MM-DD'), engineer: pick(ENGINEERS),
+                visitNotes: pick(['', '', 'القدم متآكلة من الكعب', 'البطانة مقطوعة', 'الحزام مش ماسك', 'الأدابتر فيه لعب']), parts: parts, doneDate: null, doneBy: null, storeNotes: '' };
+            // some are already provided, some partly
+            var x = rnd();
+            if (age > 3 && x < .38) { r.parts.forEach(function (pp) { pp.ok = true; pp.okDate = req.clone().add(1 + Math.floor(rnd() * Math.min(age, 8)), 'days').format('YYYY-MM-DD'); }); r.doneDate = r.parts.reduce(function (m, pp) { return pp.okDate > m ? pp.okDate : m; }, ''); r.doneBy = pick(['أمين المخزن', 'محمد رمضان']); }
+            else if (r.parts.length > 1 && x < .55) { r.parts[0].ok = true; r.parts[0].okDate = req.clone().add(1, 'days').format('YYYY-MM-DD'); }
+            ROWS.push(r);
+        }
+        ROWS.sort(function (a, b) { return a.reqDate < b.reqDate ? 1 : -1; });
+
+        function status(r) { var c = r.parts.filter(function (p) { return p.ok; }).length; return c === r.parts.length ? 'done' : c ? 'part' : 'wait'; }
+        function waitDays(r) { return (status(r) === 'done' ? moment(r.doneDate) : TODAY).diff(moment(r.reqDate), 'days'); }
+        function esc(s) { return $('<div>').text(s == null ? '' : s).html(); }
+
+        // ---- filters ----
+        $('#city').html(CITIES.map(function (c) { return '<option>' + c + '</option>'; }).join('')).select2({ placeholder: 'اختر المحافظة', dir: 'rtl', width: '100%' });
+        $('#level').html(LEVELS.map(function (c) { return '<option>' + c + '</option>'; }).join('')).select2({ placeholder: 'اختر مستوى البتر', dir: 'rtl', width: '100%' });
+        $('#part').html(PARTS.leg.concat(PARTS.arm).map(function (c) { return '<option>' + c + '</option>'; }).join('')).select2({ placeholder: 'اختر قطعة', dir: 'rtl', width: '100%' });
+        var range = null;
+        $('#reqDate').daterangepicker({ autoUpdateInput: false, singleDatePicker: false, opens: 'left', locale: { format: 'YYYY-MM-DD', applyLabel: 'تطبيق', cancelLabel: 'إلغاء' } });
+        function setRange(a, b) { range = a ? [a.format('YYYY-MM-DD'), b.format('YYYY-MM-DD')] : null; $('#reqDate').val(range ? 'من ' + range[0] + ' إلى ' + range[1] : ''); render(1); }
+        $('#reqDate').on('apply.daterangepicker', function (e, p) { setRange(p.startDate, p.endDate); });
+        $('#dToday').on('click', function () { setRange(TODAY, TODAY); });
+        $('#dWeek').on('click', function () { var s = TODAY.clone().subtract(TODAY.day(), 'days'); setRange(s, s.clone().add(6, 'days')); });
+        $('[data-clear]').on('click', function () { var id = $(this).data('clear'); if (id === 'reqDate') setRange(null); else { $('#' + id).val(''); render(1); } });
+        $('#copyQ').on('click', function () { var v = $('#q').val(); if (navigator.clipboard) navigator.clipboard.writeText(v).catch(function () {}); });
+        $('#pasteQ').on('click', function () { if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(function (t) { $('#q').val(t); render(1); }).catch(function () {}); });
+        $('.btn-group-justified').on('click', '.btn', function () { $(this).addClass('active').siblings().removeClass('active'); render(1); });
+        $('#q').on('input', function () { render(1); });
+        $('#city, #level, #part').on('change', function () { render(1); });
+        $('#perPage').on('change', function () { render(1); });
+        $('#doSearch').on('click', function () { render(1); });
+        $('#resetAll').on('click', function () {
+            $('#q').val(''); $('#city, #level, #part').val(null).trigger('change.select2'); range = null; $('#reqDate').val('');
+            $('.btn-group-justified').each(function () { $(this).find('.btn').removeClass('active').first().addClass('active'); });
+            render(1);
+        });
+
+        function filtered(ignoreStatus) {
+            var q = $.trim($('#q').val()).toLowerCase(), cities = $('#city').val() || [], levels = $('#level').val() || [], parts = $('#part').val() || [];
+            var stage = $('#stageToggle .active').data('v'), st = $('#statusToggle .active').data('v');
+            return ROWS.filter(function (r) {
+                if (q && (r.name + ' ' + r.code + ' ' + r.phone).toLowerCase().indexOf(q) === -1) return false;
+                if (cities.length && cities.indexOf(r.city) === -1) return false;
+                if (levels.length && levels.indexOf(r.level) === -1) return false;
+                if (parts.length && !r.parts.some(function (p) { return parts.indexOf(p.name) !== -1; })) return false;
+                if (range && (r.reqDate < range[0] || r.reqDate > range[1])) return false;
+                if (stage && r.stage !== stage) return false;
+                if (!ignoreStatus && st && status(r) !== st) return false;
+                return true;
+            });
+        }
+
+        // ---- summary cards ----
+        function renderCards() {
+            var base = filtered(true), st = $('#statusToggle .active').data('v') || '';
+            var c = { all: base.length, wait: 0, part: 0, done: 0, late: 0 };
+            base.forEach(function (r) { var s = status(r); c[s]++; if (s !== 'done' && waitDays(r) > 7) c.late++; });
+            var cards = [['', 'fa-list', '#0093e9', c.all, 'كل الطلبات'], ['wait', 'fa-hourglass-half', '#ff6a00', c.wait, 'في انتظار التوفير'],
+                ['part', 'fa-adjust', '#f0ad4e', c.part, 'توفير جزئي'], ['done', 'fa-check', '#31c860', c.done, 'تم التوفير — اتبعت للأوبريشن'],
+                ['late', 'fa-exclamation-triangle', '#d9343f', c.late, 'متأخر أكتر من 7 أيام']];
+            $('#spCards').html(cards.map(function (k) {
+                return '<div class="sp-card' + (k[0] === st || (k[0] === 'late' && st === 'late') ? ' active' : '') + '" data-v="' + k[0] + '"><div class="ic" style="background:' + k[2] + '"><i class="fa ' + k[1] + '"></i></div>' +
+                    '<div><div class="num">' + k[3] + '</div><div class="lbl">' + k[4] + '</div></div></div>';
+            }).join(''));
+        }
+        $('#spCards').on('click', '.sp-card', function () {
+            var v = $(this).data('v');
+            var $b = $('#statusToggle .btn[data-v="' + (v === 'late' ? '' : v) + '"]');
+            $b.addClass('active').siblings().removeClass('active');
+            lateOnly = v === 'late';
+            render(1);
+        });
+        var lateOnly = false;
+
+        // ---- table ----
+        var page = 1;
+        function render(p) {
+            page = p || page;
+            if (p && !$(document.activeElement).closest('#spCards').length) { }
+            var rows = filtered().filter(function (r) { return !lateOnly || (status(r) !== 'done' && waitDays(r) > 7); });
+            renderCards();
+            if (lateOnly) $('#spCards .sp-card').removeClass('active').filter('[data-v="late"]').addClass('active');
+            var per = +$('#perPage').val(), pages = Math.max(1, Math.ceil(rows.length / per));
+            page = Math.min(page, pages);
+            var slice = rows.slice((page - 1) * per, page * per);
+            $('#countInfo').text('عرض ' + (rows.length ? (page - 1) * per + 1 : 0) + ' إلي ' + ((page - 1) * per + slice.length) + ' من ' + rows.length + ' طلب');
+            $('#spBody').html(slice.length ? slice.map(function (r, i) {
+                var s = status(r), d = waitDays(r);
+                var waitCls = s === 'done' ? 'wait-done' : d > 7 ? 'wait-late' : d > 3 ? 'wait-mid' : 'wait-ok';
+                var stHtml = s === 'done'
+                    ? '<span class="st-badge st-done"><i class="fa fa-check-circle"></i> تم التوفير</span><div class="st-meta">' + r.doneDate + ' — ' + esc(r.doneBy) + '</div>' +
+                      '<div class="ops-sent"><i class="fa fa-bell"></i> اتبعت للأوبريشن لحجز ميعاد الاستلام</div>'
+                    : s === 'part'
+                        ? '<span class="st-badge st-part"><i class="fa fa-adjust"></i> توفير جزئي</span><div class="st-meta">' + r.parts.filter(function (p) { return p.ok; }).length + ' من ' + r.parts.length + ' قطع</div>'
+                        : '<span class="st-badge st-wait"><i class="fa fa-hourglass-half"></i> في انتظار التوفير</span>';
+                return '<tr class="' + (s === 'done' ? 'is-done' : '') + '" data-id="' + r.id + '">' +
+                    '<td>' + ((page - 1) * per + i + 1) + '</td>' +
+                    '<td class="key"><span class="code-val"><b>' + r.code + '</b><button type="button" class="btn btn-primary btn-xs copy-code" data-v="' + r.code + '">نسخ</button></span></td>' +
+                    '<td class="info-cell key"><span class="info-label">الاسم:</span> ' + esc(r.name) + '<br><span class="info-label">التليفون:</span> <span dir="ltr">' + r.phone + '</span><br><span class="info-label">المحافظة:</span> ' + r.city + '</td>' +
+                    '<td>' + r.level + '</td>' +
+                    '<td><span class="stage-chip">' + r.stage + '</span><div class="req-meta"><i class="fa fa-calendar-o"></i> ' + r.reqDate + '<br><i class="fa fa-user"></i> م. ' + esc(r.engineer) +
+                        (r.visitNotes ? '<br><i class="fa fa-comment-o"></i> ' + esc(r.visitNotes) : '') + '</div></td>' +
+                    '<td class="parts-cell"><ul>' + r.parts.map(function (p) {
+                        return '<li class="' + (p.ok ? 'ok' : '') + '"><i class="fa ' + (p.ok ? 'fa-check-circle' : 'fa-clock-o') + '"></i><span class="n">' + esc(p.name) + '</span><span class="qty">× ' + p.qty + '</span></li>';
+                    }).join('') + '</ul></td>' +
+                    '<td><span class="wait-badge ' + waitCls + '">' + d + ' يوم</span></td>' +
+                    '<td>' + stHtml + '</td>' +
+                    '<td class="act-cell">' + (s === 'done'
+                        ? '<button type="button" class="btn btn-link btn-xs undo" data-id="' + r.id + '"><i class="fa fa-undo"></i> تراجع</button>'
+                        : '<button type="button" class="btn btn-success btn-sm provide" data-id="' + r.id + '"><i class="fa fa-check"></i> تم التوفير</button>') + '</td>' +
+                    '</tr>';
+            }).join('') : '<tr class="empty-row"><td colspan="9">لم يتم العثور علي أي نتائج</td></tr>');
+            $('#pageInfo').text('صفحة ' + page + ' من ' + pages);
+            var pg = ''; for (var k = 1; k <= pages; k++) pg += '<li class="' + (k === page ? 'active' : '') + '"><a href="#" data-p="' + k + '">' + k + '</a></li>';
+            $('#pagination').html(pg);
+        }
+        $('#statusToggle').on('click', '.btn', function () { lateOnly = false; });
+        $('#pagination').on('click', 'a', function (e) { e.preventDefault(); render(+$(this).data('p')); });
+        $('#spBody').on('click', '.copy-code', function () {
+            var $b = $(this); if (navigator.clipboard) navigator.clipboard.writeText($b.data('v')).catch(function () {});
+            $b.addClass('copied').text('تم'); setTimeout(function () { $b.removeClass('copied').text('نسخ'); }, 1000);
+        });
+
+        // ---- "تم التوفير" ----
+        var cur = null;
+        $('#spBody').on('click', '.provide', function () {
+            cur = ROWS.filter(function (r) { return r.id === +$(this).data('id'); }, this)[0];
+            $('#cfCase').html('<div><span class="info-label">الحالة:</span> ' + esc(cur.name) + '</div><div><span class="info-label">كود الطلب:</span> <b dir="ltr">' + cur.code + '</b></div>' +
+                '<div><span class="info-label">مستوى البتر:</span> ' + cur.level + '</div><div><span class="info-label">الطلب:</span> ' + cur.stage + ' — <span dir="ltr">' + cur.reqDate + '</span></div>');
+            $('#cfParts').html(cur.parts.map(function (p, i) {
+                return '<tr class="' + (p.ok ? 'done' : '') + '"><td><input type="checkbox" class="cf-p" data-i="' + i + '"' + (p.ok ? ' checked disabled' : ' checked') + '></td>' +
+                    '<td class="n">' + esc(p.name) + '</td><td>' + p.qty + '</td><td>' + (p.ok ? 'متوفرة من <span dir="ltr">' + p.okDate + '</span>' : 'هتتعلم متوفرة') + '</td></tr>';
+            }).join(''));
+            $('#cfDate').val(TODAY.format('YYYY-MM-DD')); $('#cfNotes').val('');
+            updateResult();
+            $('#provideModal').modal('show');
+        });
+        function updateResult() {
+            var boxes = $('#cfParts .cf-p'), checked = boxes.filter(':checked').length, total = boxes.length;
+            $('#cfAll').prop('checked', checked === total);
+            var $r = $('#cfResult');
+            if (checked === total) $r.attr('class', 'cf-result full').html('<i class="fa fa-check-circle"></i> كل القطع متوفرة — الحالة هتتبعت لصفحة <b>الأوبريشن</b> عشان يتحجز لها ميعاد استلام.');
+            else if (checked > (cur.parts.filter(function (p) { return p.ok; }).length)) $r.attr('class', 'cf-result part').html('<i class="fa fa-adjust"></i> توفير جزئي (' + checked + ' من ' + total + ') — الطلب هيفضل في انتظار باقي القطع ومش هيتبعت للأوبريشن.');
+            else $r.attr('class', 'cf-result none').html('اختار القطع اللي اتوفرت.');
+            $('#cfSave').prop('disabled', checked === cur.parts.filter(function (p) { return p.ok; }).length);
+        }
+        $('#cfParts').on('change', '.cf-p', updateResult);
+        $('#cfAll').on('change', function () { $('#cfParts .cf-p:not(:disabled)').prop('checked', this.checked); updateResult(); });
+        $('#cfSave').on('click', function () {
+            var date = $('#cfDate').val() || TODAY.format('YYYY-MM-DD');
+            $('#cfParts .cf-p:checked:not(:disabled)').each(function () { var p = cur.parts[+$(this).data('i')]; p.ok = true; p.okDate = date; });
+            cur.storeNotes = $('#cfNotes').val();
+            var full = status(cur) === 'done';
+            if (full) { cur.doneDate = date; cur.doneBy = 'يوسف محمد'; }
+            $('#provideModal').modal('hide');
+            render();
+            toast(full ? '<b><i class="fa fa-bell"></i> تم التوفير — ' + esc(cur.name) + '</b>الحالة اتبعتت لصفحة الأوبريشن، وهيوصلهم تنبيه عشان يحجزوا لها ميعاد استلام.'
+                : '<b><i class="fa fa-adjust"></i> توفير جزئي — ' + esc(cur.name) + '</b>اتسجلت القطع اللي اتوفرت، والطلب لسه في انتظار الباقي.', full ? '#31c860' : '#f0ad4e');
+        });
+        $('#spBody').on('click', '.undo', function () {
+            var r = ROWS.filter(function (x) { return x.id === +$(this).data('id'); }, this)[0];
+            if (!confirm('ترجّع الطلب لـ «في انتظار التوفير»؟ هيتشال من صفحة الأوبريشن.')) return;
+            r.parts.forEach(function (p) { p.ok = false; p.okDate = null; }); r.doneDate = r.doneBy = null;
+            render();
+        });
+        function toast(html, color) {
+            $('#spToast').stop(true, true).css('border-right-color', color).html(html).fadeIn(150);
+            clearTimeout(toast.t); toast.t = setTimeout(function () { $('#spToast').fadeOut(300); }, 4500);
+        }
+
+        // ---- export ----
+        $('#exportCsv').on('click', function () {
+            var lines = [['كود الطلب', 'الاسم', 'التليفون', 'المحافظة', 'مستوى البتر', 'المرحلة', 'تاريخ الطلب', 'المهندس', 'قطع الغيار', 'مدة الانتظار (يوم)', 'حالة التوفير', 'تاريخ التوفير'].join(',')];
+            filtered().forEach(function (r) {
+                var s = { wait: 'في انتظار التوفير', part: 'توفير جزئي', done: 'تم التوفير' }[status(r)];
+                lines.push([r.code, r.name, r.phone, r.city, r.level, r.stage, r.reqDate, r.engineer, r.parts.map(function (p) { return p.name + ' x' + p.qty + (p.ok ? ' ✓' : ''); }).join(' | '), waitDays(r), s, r.doneDate || '-']
+                    .map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(','));
+            });
+            var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv' })); a.download = 'spare-parts-' + TODAY.format('YYYY-MM-DD') + '.csv'; a.click();
+        });
+
+        render(1);
+    });
+    </script>
+</body>
+
+</html>
