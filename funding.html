@@ -1591,6 +1591,25 @@ label { font-weight: bold; }
   .postpone-box b.ppr{direction:rtl;}
   .rem-in{width:92px !important;min-width:0;}
   .vs-cell{display:flex;flex-direction:column;align-items:center;gap:2px;}
+  /* case name = link to ملف الحالة (new tab) */
+  a.case-link{color:#0093e9;text-decoration:none;cursor:pointer;font-weight:inherit;}
+  a.case-link:hover{text-decoration:underline;color:#0b7fc7;}
+  /* ملف الحالة in its own tab: the file is the page itself (as in the case-file page) */
+  .cfp .pf-scrim, .cfp .pf-modal .cms-close, .cfp .pf-modal .cf-cancel{display:none !important;}
+  .cfp .pf-modal{position:static;transform:none;width:auto;max-width:1300px;max-height:none;margin:18px auto 0;border-radius:14px;}
+  .cfp .pf-modal .prof-body{overflow:visible;}
+  .cfp .pf-modal .prof-foot{position:sticky;bottom:0;background:#fff;border-radius:0 0 14px 14px;z-index:30;}
+  .cfp .pf-modal.cf .cf-side{top:70px;max-height:calc(100vh - 150px);}
+  .cfp .pf-modal.cf .cf-left .prof-body{overflow:visible;}
+  .cfp .pf-modal.cf .cf-side{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 130px);}
+  .cfp .pf-modal.cf .bm-card .bm-svg{height:calc(100vh - 290px);}
+  .cfp .cf-req-map{top:12px;}
+  .app.cfp{zoom:.8;min-height:125vh;}
+  .cfp .cf-req-map{max-height:calc(125vh - 200px);}
+  .cfp .pf-modal{margin-top:12px;}
+  .cfp .pf-modal .prof-foot.cf-clean{display:none;}
+  .app.cfp{background:#f3f4f7;padding:1px 0 24px;}
+  .cfp-none{max-width:600px;margin:60px auto;display:flex;align-items:center;justify-content:center;gap:8px;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:24px;font-weight:700;color:#475569;}
     /*__PFCSS_END__*/
   </style>
 </head>
@@ -4240,6 +4259,9 @@ Object.assign(ACT, {
   },
 });
 // always on its own line under the case name
+// the case name as a link: opens ملف الحالة in a new tab (this page with #case=ID)
+function caseUrl(id){ return location.href.split('#')[0] + '#case=' + encodeURIComponent(id); }
+function caseLink(id, name){ return '<a class="case-link" href="'+esc(caseUrl(id))+'" target="_blank" rel="noopener">'+esc(name)+'</a>'; }
 function profBtn(id){ return '<span class="prof-line"><button class="prof-btn" title="ملف الحالة"'+A('openProfile', id)+'>'+pfIc('user',12)+' ملف الحالة</button></span>'; }
 var PROFILE_LABELS = {};
 NC_ROWS.forEach(function(r){ r.forEach(function(f){ if (f) PROFILE_LABELS[f[0]] = f[1]; }); });
