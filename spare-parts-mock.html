@@ -228,7 +228,20 @@
         .st-meta { font-size: 11.5px; color: #666; margin-top: 5px; line-height: 1.7; white-space: nowrap; }
         .ops-sent { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 11.5px; color: #0093e9; white-space: nowrap; }
         .act-cell .btn { border-radius: 10px !important; white-space: nowrap; }
-        .act-cell .btn-link { font-size: 12px; color: #f96a74; }
+        .act-cell .btn + .btn { margin-top: 5px; }
+        /* tabs: requests / total parts */
+        .sp-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+        .sp-tabs .btn { border-radius: 10px !important; }
+        .sp-tabs .btn.active { background: #f96a74; border-color: #f96a74; color: #fff; }
+        .sp-tabs .badge { background: rgba(0,0,0,.18); margin-right: 4px; }
+        .sp-tabs .btn:not(.active) .badge { background: #b7b7b7; }
+        #totals-table > thead > tr > th { text-align: center; white-space: nowrap; background: #f5f6f8; }
+        #totals-table > tbody > tr > td, #totals-table > tfoot > tr > td { text-align: center; vertical-align: middle; }
+        #totals-table td.n { text-align: right; font-weight: bold; }
+        #totals-table td .big { display: inline-block; min-width: 46px; padding: 3px 10px; border-radius: 12px; background: #ff6a00; color: #fff; font-weight: bold; font-variant-numeric: tabular-nums; }
+        #totals-table tfoot td { background: #eef2f6; font-weight: bold; }
+        #totals-table .lv { font-size: 12px; color: #666; }
+        .totals-note { font-size: 12px; color: #888; margin-bottom: 8px; }
         .pager { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
         .pager .pagination { margin: 0; }
         .empty-row td { padding: 30px !important; color: #999; background: #fff !important; }
@@ -241,7 +254,9 @@
         .cf-parts th { background: #d9e8f7; padding: 6px 8px; border: 1px solid #ccc; text-align: center; font-size: 13px; }
         .cf-parts td { border: 1px solid #ddd; padding: 6px 8px; text-align: center; font-size: 13px; }
         .cf-parts td.n { text-align: right; }
-        .cf-parts tr.done td { background: #eef8ea; color: #888; }
+        .cf-parts tr.done td { background: #eef8ea; }
+        .cf-parts tr.undo td { background: #fdeef0; }
+        .cf-result.warn { background: #fdeef0; color: #c9302c; border: 1px solid #f5b5bb; }
         .cf-parts input[type=checkbox] { width: 17px; height: 17px; vertical-align: middle; }
         .cf-all { font-size: 12px; font-weight: normal; margin-right: 6px; cursor: pointer; }
         .cf-result { padding: 9px 12px; border-radius: 8px; font-size: 13px; margin-top: 6px; }
@@ -353,7 +368,29 @@
         <!-- ===== summary (click a card to filter) ===== -->
         <div class="sp-cards" id="spCards"></div>
 
-        <!-- ===== table ===== -->
+        <!-- ===== tabs ===== -->
+        <div class="sp-tabs" id="spTabs">
+            <button type="button" class="btn btn-default active" data-tab="requests"><i class="fa fa-list"></i> الطلبات <span class="badge" id="tabReqCount"></span></button>
+            <button type="button" class="btn btn-default" data-tab="totals"><i class="fa fa-calculator"></i> إجمالي القطع المطلوبة <span class="badge" id="tabPartCount"></span></button>
+        </div>
+
+        <!-- ===== total parts still needed ===== -->
+        <div id="totalsView" style="display:none">
+            <div class="table-toolbar">
+                <div class="totals-note"><i class="fa fa-info-circle"></i> مجموع القطع التي لم تتوفر بعد في الطلبات المعروضة (حسب الفلاتر).</div>
+                <button type="button" class="btn btn-success btn-sm" id="exportTotals"><i class="fa fa-file-excel-o"></i> اكسيل</button>
+            </div>
+            <div class="table-scroll">
+                <table id="totals-table" class="table table-bordered table-hover">
+                    <thead><tr><th>القطعة</th><th>الكمية المطلوبة</th><th>عدد الطلبات</th><th>مستويات البتر</th><th></th></tr></thead>
+                    <tbody id="totalsBody"></tbody>
+                    <tfoot id="totalsFoot"></tfoot>
+                </table>
+            </div>
+        </div>
+
+        <!-- ===== requests table ===== -->
+        <div id="requestsView">
         <div class="table-toolbar">
             <div class="tt-right">
                 <span>عرض</span>
@@ -380,6 +417,7 @@
             </table>
         </div>
         <div class="pager"><span id="pageInfo" class="text-muted"></span><ul class="pagination pagination-sm" id="pagination"></ul></div>
+        </div>
     </div>
 
     <!-- ===== confirm "تم التوفير" ===== -->
@@ -388,7 +426,7 @@
             <div class="modal-content">
                 <div class="modal-header">
                     <button type="button" class="close" data-dismiss="modal">&times;</button>
-                    <h4 class="modal-title"><i class="fa fa-cubes"></i> توفير قطع الغيار</h4>
+                    <h4 class="modal-title" id="cfTitle"><i class="fa fa-cubes"></i> توفير قطع الغيار</h4>
                 </div>
                 <div class="modal-body">
                     <div class="cf-case" id="cfCase"></div>
@@ -518,7 +556,8 @@
         function render(p) {
             page = p || page;
             var rows = filtered();
-            renderCards();
+            renderCards(); renderTotals();
+            $('#tabReqCount').text(rows.length);
             var per = +$('#perPage').val(), pages = Math.max(1, Math.ceil(rows.length / per));
             page = Math.min(page, pages);
             var slice = rows.slice((page - 1) * per, page * per);
@@ -544,8 +583,9 @@
                     '<td><span class="wait-badge ' + waitCls + '">' + d + ' يوم</span></td>' +
                     '<td>' + stHtml + '</td>' +
                     '<td class="act-cell">' + (s === 'done'
-                        ? '<button type="button" class="btn btn-link btn-xs undo" data-id="' + r.id + '"><i class="fa fa-undo"></i> تراجع</button>'
-                        : '<button type="button" class="btn btn-success btn-sm provide" data-id="' + r.id + '"><i class="fa fa-check"></i> تم التوفير</button>') + '</td>' +
+                        ? '<button type="button" class="btn btn-default btn-sm provide" data-id="' + r.id + '" data-mode="edit"><i class="fa fa-pencil"></i> تعديل التوفير</button>'
+                        : '<button type="button" class="btn btn-success btn-sm provide" data-id="' + r.id + '"><i class="fa fa-check"></i> تم التوفير</button>' +
+                          (s === 'part' ? '<br><button type="button" class="btn btn-default btn-xs provide" data-id="' + r.id + '" data-mode="edit"><i class="fa fa-pencil"></i> تعديل</button>' : '')) + '</td>' +
                     '</tr>';
             }).join('') : '<tr class="empty-row"><td colspan="7">لم يتم العثور علي أي نتائج</td></tr>');
             $('#pageInfo').text('صفحة ' + page + ' من ' + pages);
@@ -553,51 +593,106 @@
             $('#pagination').html(pg);
         }
         $('#pagination').on('click', 'a', function (e) { e.preventDefault(); render(+$(this).data('p')); });
+
+        // ---- total parts still needed (all filtered requests, whatever card is chosen) ----
+        function totals() {
+            var m = {};
+            filtered(true).forEach(function (r) {
+                r.parts.forEach(function (p) {
+                    if (p.ok) return;
+                    var t = m[p.name] || (m[p.name] = { name: p.name, qty: 0, reqs: 0, levels: {} });
+                    t.qty += p.qty; t.reqs++; t.levels[r.level] = 1;
+                });
+            });
+            return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.qty - a.qty || a.name.localeCompare(b.name, 'ar'); });
+        }
+        function renderTotals() {
+            var t = totals(), q = 0, rq = 0;
+            t.forEach(function (x) { q += x.qty; rq += x.reqs; });
+            $('#tabPartCount').text(q);
+            $('#totalsBody').html(t.length ? t.map(function (x) {
+                return '<tr><td class="n">' + esc(x.name) + '</td><td><span class="big">' + x.qty + '</span></td><td>' + x.reqs + '</td>' +
+                    '<td class="lv">' + Object.keys(x.levels).join('، ') + '</td>' +
+                    '<td><button type="button" class="btn btn-default btn-xs show-part" data-part="' + esc(x.name) + '"><i class="fa fa-list"></i> عرض الطلبات</button></td></tr>';
+            }).join('') : '<tr class="empty-row"><td colspan="5">لا توجد قطع مطلوبة</td></tr>');
+            $('#totalsFoot').html(t.length ? '<tr><td class="n">الإجمالي</td><td>' + q + '</td><td>' + t.length + ' صنف</td><td></td><td></td></tr>' : '');
+        }
+        $('#spTabs').on('click', '.btn', function () {
+            $(this).addClass('active').siblings().removeClass('active');
+            var tot = $(this).data('tab') === 'totals';
+            $('#totalsView').toggle(tot); $('#requestsView').toggle(!tot);
+        });
+        // "عرض الطلبات": the requests that still wait for this part
+        $('#totalsBody').on('click', '.show-part', function () {
+            $('#part').val([$(this).data('part')]).trigger('change.select2');
+            statusFilter = '';
+            $('#spTabs .btn[data-tab="requests"]').click();
+            render(1);
+        });
+        $('#exportTotals').on('click', function () {
+            var lines = [['القطعة', 'الكمية المطلوبة', 'عدد الطلبات', 'مستويات البتر'].join(',')];
+            totals().forEach(function (x) { lines.push(['"' + x.name + '"', x.qty, x.reqs, '"' + Object.keys(x.levels).join('، ') + '"'].join(',')); });
+            var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv' })); a.download = 'spare-parts-totals-' + TODAY.format('YYYY-MM-DD') + '.csv'; a.click();
+        });
         $('#spBody').on('click', '.copy-code', function () {
             var $b = $(this); if (navigator.clipboard) navigator.clipboard.writeText($b.data('v')).catch(function () {});
             $b.addClass('copied').text('تم'); setTimeout(function () { $b.removeClass('copied').text('نسخ'); }, 1000);
         });
 
-        // ---- "تم التوفير" ----
-        var cur = null;
+        // ---- "تم التوفير" / "تعديل التوفير" ----
+        // every part can be checked or unchecked, so a part marked "متوفرة" by mistake can be taken back.
+        var cur = null, wasDone = false;
         $('#spBody').on('click', '.provide', function () {
             cur = ROWS.filter(function (r) { return r.id === +$(this).data('id'); }, this)[0];
+            var edit = $(this).data('mode') === 'edit';
+            wasDone = status(cur) === 'done';
+            $('#cfTitle').html('<i class="fa fa-cubes"></i> ' + (edit ? 'تعديل توفير قطع الغيار' : 'توفير قطع الغيار'));
             $('#cfCase').html('<div><span class="info-label">الحالة:</span> ' + esc(cur.name) + '</div><div><span class="info-label">كود الطلب:</span> <b dir="ltr">' + cur.code + '</b></div>' +
                 '<div><span class="info-label">مستوى البتر:</span> ' + cur.level + '</div><div><span class="info-label">تاريخ الطلب:</span> <span dir="ltr">' + cur.reqDate + '</span></div>');
             $('#cfParts').html(cur.parts.map(function (p, i) {
-                return '<tr class="' + (p.ok ? 'done' : '') + '"><td><input type="checkbox" class="cf-p" data-i="' + i + '"' + (p.ok ? ' checked disabled' : ' checked') + '></td>' +
-                    '<td class="n">' + esc(p.name) + '</td><td>' + p.qty + '</td><td>' + (p.ok ? 'متوفرة منذ <span dir="ltr">' + p.okDate + '</span>' : 'غير متوفرة') + '</td></tr>';
+                // "تم التوفير" suggests all parts; "تعديل" opens with what is recorded now
+                var on = p.ok || !edit;
+                return '<tr class="' + (p.ok ? 'done' : '') + '"><td><input type="checkbox" class="cf-p" data-i="' + i + '"' + (on ? ' checked' : '') + '></td>' +
+                    '<td class="n">' + esc(p.name) + '</td><td>' + p.qty + '</td><td class="st">' + (p.ok ? 'متوفرة منذ <span dir="ltr">' + p.okDate + '</span>' : 'غير متوفرة') + '</td></tr>';
             }).join(''));
             $('#cfDate').val(TODAY.format('YYYY-MM-DD'));
             updateResult();
             $('#provideModal').modal('show');
         });
         function updateResult() {
-            var boxes = $('#cfParts .cf-p'), checked = boxes.filter(':checked').length, total = boxes.length;
+            var boxes = $('#cfParts .cf-p'), total = boxes.length, checked = boxes.filter(':checked').length, changed = 0, undone = 0;
+            boxes.each(function () {
+                var p = cur.parts[+$(this).data('i')], on = this.checked;
+                if (on !== p.ok) changed++;
+                if (p.ok && !on) undone++;
+                $(this).closest('tr').toggleClass('undo', p.ok && !on);
+            });
             $('#cfAll').prop('checked', checked === total);
             var $r = $('#cfResult');
-            if (checked === total) $r.attr('class', 'cf-result full').html('<i class="fa fa-check-circle"></i> جميع القطع متوفرة، وسيتم إرسال الحالة إلى <b>الأوبريشن</b> لحجز موعد الاستلام.');
-            else if (checked > (cur.parts.filter(function (p) { return p.ok; }).length)) $r.attr('class', 'cf-result part').html('<i class="fa fa-adjust"></i> توفير جزئي (' + checked + ' من ' + total + ')، وسيظل الطلب في انتظار باقي القطع دون إرساله إلى الأوبريشن.');
-            else $r.attr('class', 'cf-result none').html('اختر القطع التي تم توفيرها.');
-            $('#cfSave').prop('disabled', checked === cur.parts.filter(function (p) { return p.ok; }).length);
+            if (!changed) $r.attr('class', 'cf-result none').html(wasDone ? 'لا يوجد تعديل. أزِل العلامة عن أي قطعة سُجِّلت كمتوفرة بالخطأ.' : 'اختر القطع التي تم توفيرها.');
+            else if (checked === total) $r.attr('class', 'cf-result full').html('<i class="fa fa-check-circle"></i> جميع القطع متوفرة، وسيتم إرسال الحالة إلى <b>الأوبريشن</b> لحجز موعد الاستلام.');
+            else if (wasDone) $r.attr('class', 'cf-result warn').html('<i class="fa fa-exclamation-triangle"></i> سيتم سحب الحالة من <b>الأوبريشن</b> وإعادتها إلى ' + (checked ? '«توفير جزئي» (' + checked + ' من ' + total + ')' : '«في انتظار التوفير»') + '.');
+            else if (checked) $r.attr('class', 'cf-result part').html('<i class="fa fa-adjust"></i> توفير جزئي (' + checked + ' من ' + total + ')، وسيظل الطلب في انتظار باقي القطع دون إرساله إلى الأوبريشن.' + (undone ? ' سيتم إلغاء توفير ' + undone + ' قطعة.' : ''));
+            else $r.attr('class', 'cf-result warn').html('<i class="fa fa-undo"></i> سيعود الطلب إلى «في انتظار التوفير».');
+            $('#cfSave').prop('disabled', !changed);
         }
         $('#cfParts').on('change', '.cf-p', updateResult);
-        $('#cfAll').on('change', function () { $('#cfParts .cf-p:not(:disabled)').prop('checked', this.checked); updateResult(); });
+        $('#cfAll').on('change', function () { $('#cfParts .cf-p').prop('checked', this.checked); updateResult(); });
         $('#cfSave').on('click', function () {
             var date = $('#cfDate').val() || TODAY.format('YYYY-MM-DD');
-            $('#cfParts .cf-p:checked:not(:disabled)').each(function () { var p = cur.parts[+$(this).data('i')]; p.ok = true; p.okDate = date; });
-            var full = status(cur) === 'done';
-            if (full) { cur.doneDate = date; cur.doneBy = 'يوسف محمد'; }
+            $('#cfParts .cf-p').each(function () {
+                var p = cur.parts[+$(this).data('i')];
+                if (this.checked && !p.ok) { p.ok = true; p.okDate = date; }
+                else if (!this.checked && p.ok) { p.ok = false; p.okDate = null; }
+            });
+            var now = status(cur);
+            if (now === 'done' && !wasDone) { cur.doneDate = date; cur.doneBy = 'يوسف محمد'; }
+            if (now !== 'done') { cur.doneDate = cur.doneBy = null; }
             $('#provideModal').modal('hide');
             render();
-            toast(full ? '<b><i class="fa fa-bell"></i> تم التوفير — ' + esc(cur.name) + '</b>تم إرسال الحالة إلى الأوبريشن مع تنبيه لحجز موعد الاستلام.'
-                : '<b><i class="fa fa-adjust"></i> توفير جزئي — ' + esc(cur.name) + '</b>تم تسجيل القطع المتوفرة، والطلب في انتظار باقي القطع.', full ? '#31c860' : '#f0ad4e');
-        });
-        $('#spBody').on('click', '.undo', function () {
-            var r = ROWS.filter(function (x) { return x.id === +$(this).data('id'); }, this)[0];
-            if (!confirm('هل تريد إعادة الطلب إلى «في انتظار التوفير»؟ سيتم سحبه من الأوبريشن.')) return;
-            r.parts.forEach(function (p) { p.ok = false; p.okDate = null; }); r.doneDate = r.doneBy = null;
-            render();
+            if (now === 'done' && !wasDone) toast('<b><i class="fa fa-bell"></i> تم التوفير — ' + esc(cur.name) + '</b>تم إرسال الحالة إلى الأوبريشن مع تنبيه لحجز موعد الاستلام.', '#31c860');
+            else if (wasDone && now !== 'done') toast('<b><i class="fa fa-undo"></i> تم تعديل التوفير — ' + esc(cur.name) + '</b>تم سحب الحالة من الأوبريشن، والطلب الآن «' + (now === 'part' ? 'توفير جزئي' : 'في انتظار التوفير') + '».', '#f96a74');
+            else toast('<b><i class="fa fa-check"></i> تم الحفظ — ' + esc(cur.name) + '</b>الطلب الآن «' + { wait: 'في انتظار التوفير', part: 'توفير جزئي', done: 'تم التوفير' }[now] + '».', now === 'part' ? '#f0ad4e' : '#0093e9');
         });
         function toast(html, color) {
             $('#spToast').stop(true, true).css('border-right-color', color).html(html).fadeIn(150);
