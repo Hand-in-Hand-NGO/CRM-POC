@@ -227,8 +227,9 @@
         .st-done { background: #e8f8ec; color: #1f9d48; border: 1px solid #9fdcb3; }
         .st-meta { font-size: 11.5px; color: #666; margin-top: 5px; line-height: 1.7; white-space: nowrap; }
         .ops-sent { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 11.5px; color: #0093e9; white-space: nowrap; }
-        .act-cell .btn { border-radius: 10px !important; white-space: nowrap; }
-        .act-cell .btn + .btn { margin-top: 5px; }
+        button.st-badge { cursor: pointer; transition: box-shadow .15s, transform .15s; }
+        button.st-badge:hover { box-shadow: 0 2px 6px rgba(0,0,0,.15); transform: translateY(-1px); }
+        button.st-badge .fa-pencil { opacity: .55; margin-right: 6px; font-size: 11px; }
         /* tabs: requests / total parts */
         .sp-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
         .sp-tabs .btn { border-radius: 10px !important; }
@@ -410,7 +411,6 @@
                         <th>قطع الغيار المطلوبة</th>
                         <th>مدة الانتظار</th>
                         <th>حالة التوفير</th>
-                        <th>إجراء</th>
                     </tr>
                 </thead>
                 <tbody id="spBody"></tbody>
@@ -566,11 +566,11 @@
                 var s = status(r), d = waitDays(r);
                 var waitCls = s === 'done' ? 'wait-done' : d > 7 ? 'wait-late' : d > 3 ? 'wait-mid' : 'wait-ok';
                 var stHtml = s === 'done'
-                    ? '<span class="st-badge st-done"><i class="fa fa-check-circle"></i> تم التوفير</span><div class="st-meta">' + r.doneDate + ' — ' + esc(r.doneBy) + '</div>' +
+                    ? '<button type="button" class="st-badge st-done provide" data-id="' + r.id + '" title="اضغط لتسجيل أو تعديل التوفير"><i class="fa fa-check-circle"></i> تم التوفير<i class="fa fa-pencil"></i></button><div class="st-meta">' + r.doneDate + ' — ' + esc(r.doneBy) + '</div>' +
                       '<div class="ops-sent"><i class="fa fa-bell"></i> أُرسلت إلى الأوبريشن لحجز موعد الاستلام</div>'
                     : s === 'part'
-                        ? '<span class="st-badge st-part"><i class="fa fa-adjust"></i> توفير جزئي</span><div class="st-meta">' + r.parts.filter(function (p) { return p.ok; }).length + ' من ' + r.parts.length + ' قطع متوفرة</div>'
-                        : '<span class="st-badge st-wait"><i class="fa fa-hourglass-half"></i> في انتظار التوفير</span>';
+                        ? '<button type="button" class="st-badge st-part provide" data-id="' + r.id + '" title="اضغط لتسجيل أو تعديل التوفير"><i class="fa fa-adjust"></i> توفير جزئي<i class="fa fa-pencil"></i></button><div class="st-meta">' + r.parts.filter(function (p) { return p.ok; }).length + ' من ' + r.parts.length + ' قطع متوفرة</div>'
+                        : '<button type="button" class="st-badge st-wait provide" data-id="' + r.id + '" title="اضغط لتسجيل أو تعديل التوفير"><i class="fa fa-hourglass-half"></i> في انتظار التوفير<i class="fa fa-pencil"></i></button>';
                 return '<tr class="' + (s === 'done' ? 'is-done' : '') + '" data-id="' + r.id + '">' +
                                         '<td class="key"><span class="code-val"><b>' + r.code + '</b><button type="button" class="btn btn-primary btn-xs copy-code" data-v="' + r.code + '">نسخ</button></span></td>' +
                     '<td class="info-cell key"><span class="info-label">الاسم:</span> ' + esc(r.name) + '<br><span class="info-label">التليفون:</span> <span dir="ltr">' + r.phone + '</span><br><span class="info-label">المحافظة:</span> ' + r.city + '</td>' +
@@ -582,10 +582,6 @@
                     }).join('') + '</ul></td>' +
                     '<td><span class="wait-badge ' + waitCls + '">' + d + ' يوم</span></td>' +
                     '<td>' + stHtml + '</td>' +
-                    '<td class="act-cell">' + (s === 'done'
-                        ? '<button type="button" class="btn btn-default btn-sm provide" data-id="' + r.id + '" data-mode="edit"><i class="fa fa-pencil"></i> تعديل التوفير</button>'
-                        : '<button type="button" class="btn btn-success btn-sm provide" data-id="' + r.id + '"><i class="fa fa-check"></i> تم التوفير</button>' +
-                          (s === 'part' ? '<br><button type="button" class="btn btn-default btn-xs provide" data-id="' + r.id + '" data-mode="edit"><i class="fa fa-pencil"></i> تعديل</button>' : '')) + '</td>' +
                     '</tr>';
             }).join('') : '<tr class="empty-row"><td colspan="7">لم يتم العثور علي أي نتائج</td></tr>');
             $('#pageInfo').text('صفحة ' + page + ' من ' + pages);
@@ -644,7 +640,7 @@
         var cur = null, wasDone = false;
         $('#spBody').on('click', '.provide', function () {
             cur = ROWS.filter(function (r) { return r.id === +$(this).data('id'); }, this)[0];
-            var edit = $(this).data('mode') === 'edit';
+            var edit = status(cur) !== 'wait';
             wasDone = status(cur) === 'done';
             $('#cfTitle').html('<i class="fa fa-cubes"></i> ' + (edit ? 'تعديل توفير قطع الغيار' : 'توفير قطع الغيار'));
             $('#cfCase').html('<div><span class="info-label">الحالة:</span> ' + esc(cur.name) + '</div><div><span class="info-label">كود الطلب:</span> <b dir="ltr">' + cur.code + '</b></div>' +
