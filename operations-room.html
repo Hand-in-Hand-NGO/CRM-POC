@@ -1956,9 +1956,9 @@
     .sp-parts{list-style:none;margin:5px 0 0;padding:0;font-size:12px;line-height:1.75;}
     .sp-parts li{display:flex;align-items:center;gap:5px;white-space:nowrap;} .sp-parts li.ok{color:#15803d;} .sp-parts li:not(.ok){color:#475569;}
     .sp-parts .q{font-size:11px;color:#64748b;border:1px solid #e2e8f0;border-radius:6px;padding:0 5px;background:#fff;}
-    .sp-inline{margin-inline-start:8px;vertical-align:middle;}
     .sp-focus{margin:8px 0 0;padding:8px 12px;border:1px dashed #9ccbd6;border-radius:10px;background:#f3fafc;font-size:13px;}
     .sp-focus .sp-parts{display:flex;flex-wrap:wrap;gap:4px 14px;}
+    .sp-none{color:#94a3b8;}
     .pool-btn{
       display:flex;align-items:center;gap:12px;border:1px solid var(--border);border-right:4px solid var(--edge);background:#fff;border-radius:10px;padding:10px 14px;cursor:pointer;
       font-family:inherit;text-align:right;box-shadow:var(--shadow-sm);transition:box-shadow .12s ease, transform .12s ease;
@@ -2304,10 +2304,6 @@ var TASK_TYPES = {
     iconPath:'M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z M6 6h12v14H6z M9 13l2 2 4-4'},
   maintDelivery: {label:'تسليم الصيانة', short:'تسليم صيانة', stage:'maintenance_fitting', reception:2, order:'maintenance', color:'#7c3aed', tint:'#f2eafd',
     iconPath:'M14.3 6.4a4 4 0 0 0-5.2 5.2L4 16.7V20h3.3l5.1-5.1a4 4 0 0 0 5.2-5.2l-2.7 2.7-2.3-2.3z'},
-  // تقييم الصيانة «توفير قطع غيار» on صفحة الزيارات → صفحة طلبات توفير قطع الغيار (المخزن) → here.
-  // The case can be booked whether the store provided the parts or not; the provision status shows everywhere.
-  spareParts: {label:'توفير قطع الغيار', short:'قطع غيار', stage:'maintenance_parts', reception:2, order:'maintenance', color:'#0e7490', tint:'#e2f4f7',
-    iconPath:'M12 3l8 4.5v9L12 21l-8-4.5v-9z M12 12l8-4.5 M12 12v9 M12 12L4 7.5 M8 5.3l8 4.4'},
 };
 var ORG_ICON_PATH = 'M4 21V8l8-5 8 5v13M9 21v-6h6v6M4 21h16';
 var CONVOY_ICON_PATH = 'M3 16V8a1 1 0 0 1 1-1h9v9M13 10h4l3 3v3M3 16a2 2 0 0 0 4 0M13 16a2 2 0 0 0 4 0M3 16h1M17 16h1';
@@ -2474,16 +2470,17 @@ var CASES = [
   mk('C-1052','عمر خالد فؤاد','الجيزة','تمويل مؤسسة','بتر أسفل الركبة',22,0,'داخل المؤسسة','measurement',45,0,{person:'C-1010'}),
   mk('C-1053','أحمد جمال توفيق','المنيا','تمويل مؤسسة','بتر أسفل الركبة',55,0,'','measurement',28,0,{person:'C-1006'}),
   mk('C-1054','وليد عبد الناصر','قنا','تمويل مؤسسة','بتر أعلى الركبة',38,0,'','maintEval',25,5,{person:'C-1014'}),
-  // توفير قطع الغيار: parts = what تقييم الصيانة asked for; ok = provided by the store (صفحة طلبات توفير قطع الغيار)
-  mk('C-1071','رحمة حسين علي','المنيا','تمويل مؤسسة','بتر الساعد',29,0,'داخل المؤسسة','spareParts',11,0,{parts:[['سكوتش 2.5 سم',1,1]]}),
-  mk('C-1072','نور الدين مصطفى','القاهرة','تمويل مؤسسة','بتر أسفل الركبة',44,0,'داخل المؤسسة','spareParts',10,0,{parts:[['بطانة سيليكون (Liner)',1,1],['شراب قطن',2,1]]}),
-  mk('C-1073','ديانا وليد','الدقهلية','ممول خاص','بتر أعلى الركبة',17,0,'','spareParts',6,0,{parts:[['سوفت سوكيت TPU',2,1],['بطانة سيليكون (Liner)',1,0]]}),
-  mk('C-1074','عمر خالد عبدالله','الشرقية','تمويل مؤسسة','بتر أسفل الركبة',38,0,'داخل المؤسسة','spareParts',5,0,{parts:[['سكوتش 4 سم',2,1],['قدم Single Axis',1,0]]}),
-  mk('C-1075','سارة محمود علي','البحيرة','مشروع اليونيسف','بتر أصابع القدم',8,0,'','spareParts',9,0,{parts:[['ركبة Polycentric',1,0],['حزام',1,0]]}),
-  mk('C-1076','عبدالله فتحي','الشرقية','تمويل مؤسسة','بتر أعلى الركبة',52,0,'قافلة','spareParts',12,4,{parts:[['قدم Single Axis',1,0]]}),
-  mk('C-1077','شيماء أشرف','الجيزة','تمويل مؤسسة','بتر الساعد',31,1,'داخل المؤسسة','spareParts',13,0,{parts:[['أصابع بديلة',1,1],['كف Kwawu',1,0],['سكوتش 2.5 سم',1,0]]}),
-  mk('C-1078','إبراهيم فتحي محمد','الإسكندرية','تمويل ذاتي','بتر أصابع القدم',60,0,'','spareParts',4,0,{parts:[['قدم Single Axis',1,0]]}),
-  mk('C-1079','منى رضا كامل','الشرقية','تمويل مؤسسة','بتر الساعد',26,0,'داخل المؤسسة','spareParts',7,0,{parts:[['سكوتش 2.5 سم',1,1],['شراب قطن',1,1]]}),
+  // تسليم الصيانة after تقييم الصيانة «توفير قطع غيار»: parts = what the evaluation asked for;
+  // ok = provided by the store (صفحة طلبات توفير قطع الغيار). They are booked like any تسليم صيانة, provided or not.
+  mk('C-1071','رحمة حسين علي','المنيا','تمويل مؤسسة','بتر الساعد',29,0,'داخل المؤسسة','maintDelivery',11,0,{parts:[['سكوتش 2.5 سم',1,1]]}),
+  mk('C-1072','نور الدين مصطفى','القاهرة','تمويل مؤسسة','بتر أسفل الركبة',44,0,'داخل المؤسسة','maintDelivery',10,0,{parts:[['بطانة سيليكون (Liner)',1,1],['شراب قطن',2,1]]}),
+  mk('C-1073','ديانا وليد','الدقهلية','ممول خاص','بتر أعلى الركبة',17,0,'','maintDelivery',6,0,{parts:[['سوفت سوكيت TPU',2,1],['بطانة سيليكون (Liner)',1,0]]}),
+  mk('C-1074','عمر خالد عبدالله','الشرقية','تمويل مؤسسة','بتر أسفل الركبة',38,0,'داخل المؤسسة','maintDelivery',5,0,{parts:[['سكوتش 4 سم',2,1],['قدم Single Axis',1,0]]}),
+  mk('C-1075','سارة محمود علي','البحيرة','مشروع اليونيسف','بتر أصابع القدم',8,0,'','maintDelivery',9,0,{parts:[['ركبة Polycentric',1,0],['حزام',1,0]]}),
+  mk('C-1076','عبدالله فتحي','الشرقية','تمويل مؤسسة','بتر أعلى الركبة',52,0,'قافلة','maintDelivery',12,4,{parts:[['قدم Single Axis',1,0]]}),
+  mk('C-1077','شيماء أشرف','الجيزة','تمويل مؤسسة','بتر الساعد',31,1,'داخل المؤسسة','maintDelivery',13,0,{parts:[['أصابع بديلة',1,1],['كف Kwawu',1,0],['سكوتش 2.5 سم',1,0]]}),
+  mk('C-1078','إبراهيم فتحي محمد','الإسكندرية','تمويل ذاتي','بتر أصابع القدم',60,0,'','maintDelivery',4,0,{parts:[['قدم Single Axis',1,0]]}),
+  mk('C-1079','منى رضا كامل','الشرقية','تمويل مؤسسة','بتر الساعد',26,0,'داخل المؤسسة','maintDelivery',7,0,{parts:[['سكوتش 2.5 سم',1,1],['شراب قطن',1,1]]}),
 ];
 CASES.forEach(function(c){ if (c.parts) c.parts = c.parts.map(function(p){ return {name:p[0], qty:p[1], ok:!!p[2]}; }); });
 // postponements recorded in a later stage (the case comes back to that stage's pool) + profile samples
@@ -2537,7 +2534,7 @@ function fmtPhone(p){ return p.slice(0,3)+' '+p.slice(3,7)+' '+p.slice(7); }
 
 function defaultSettings(){
   return {
-    dayHours:8, typeMinutes:{measurement:30, newDelivery:45, maintEval:20, maintDelivery:30, spareParts:20}, emergencyMax:5,
+    dayHours:8, typeMinutes:{measurement:30, newDelivery:45, maintEval:20, maintDelivery:30}, emergencyMax:5,
     retryMinutes:120, maxPerDay:3, hardToReachAfter:5,
     riskDays:2, riskPct:50, standbyMax:3, noShowFlag:2, surveyDelay:1, surveyTries:3, followMonths:3, followTries:3, followDaily:10,
     msgOn:true, msgChannel:'whatsapp', reminderOn:true, reminderTime:'10:00', orgMapUrl:'',
@@ -2553,8 +2550,8 @@ function defaultSettings(){
 var S = {
   role:'فريق العمليات', agentId:'a1', mainView:'calendar',
   weekOffset:0, monthOffset:0, viewMode:'week',
-  activeTypes:['measurement','newDelivery','maintEval','maintDelivery','spareParts'],
-  tasks:[], bookings:{measurement:{}, newDelivery:{}, maintEval:{}, maintDelivery:{}, spareParts:{}}, attendance:{},
+  activeTypes:['measurement','newDelivery','maintEval','maintDelivery'],
+  tasks:[], bookings:{measurement:{}, newDelivery:{}, maintEval:{}, maintDelivery:{}}, attendance:{},
   callLog:[], nextCallAt:{}, htrBase:{}, dayCapacity:{},
   settings: defaultSettings(),
   simOffset:0,
@@ -2964,13 +2961,13 @@ function priorityOf(ctx, c){
   else if (hasNoShow(c.id)){ score += 10; reasons.push({t:'لم يحضر موعد سابق', k:'child'}); }
   if (c.age < 12){ score += 25; reasons.push({t:'طفل (' + c.age + ' سنة)', k:'child'}); }
   else if (c.age <= 18){ score += 10; reasons.push({t:'أقل من 18 سنة', k:'teen'}); }
-  if (ctx.type==='spareParts' && spStatus(c)){
+  if (ctx.type==='maintDelivery' && spStatus(c)){
     var sps = spStatus(c);
     if (sps==='done'){ score += 20; reasons.push({t:'قطع الغيار متوفرة', k:'pref'}); }
     else if (sps==='part'){ score += 5; reasons.push({t:'توفير جزئي لقطع الغيار', k:'teen'}); }
     else reasons.push({t:'قطع الغيار لم تتوفر بعد', k:'neg'});
   }
-  if ((ctx.type==='maintDelivery' || ctx.type==='maintEval' || ctx.type==='spareParts') && c.maintOverdue > 0){
+  if ((ctx.type==='maintDelivery' || ctx.type==='maintEval') && c.maintOverdue > 0){
     score += Math.min(30, c.maintOverdue); reasons.push({t:'صيانة متأخرة ' + c.maintOverdue + ' يوم', k:'overdue'});
   }
   if (ctx.loc==='convoy' && ctx.gov && c.gov===ctx.gov){ score += 20; reasons.push({t:'نفس محافظة القافلة', k:'gov'}); }
@@ -3019,7 +3016,6 @@ var CALL_CATS = [
   {k:'measurement', label:'حجز المقاسات', dir:'out'},
   {k:'delivery', label:'حجز الاستلامات (طرف جديد + صيانة)', dir:'out'},
   {k:'maintEval', label:'حجز تقييم الصيانة', dir:'out'},
-  {k:'spareParts', label:'حجز توفير قطع الغيار', dir:'out'},
   {k:'confirm', label:'تأكيد الحجز', dir:'out'},
   {k:'committee', label:'تبليغ اللجنة', dir:'out'},
   {k:'survey', label:'متابعة جودة الخدمة (Survey)', dir:'out'},
@@ -3139,8 +3135,8 @@ function safeUrl(u){ return /^https?:\/\//i.test(u||'') ? u : ''; }
   // past visits for the service-quality survey
   S.tasks.push(task('t10','measurement',-2,'org',null,6,['C-1020','C-1033','C-1018'],'published'));
   S.tasks.push(task('t11','maintDelivery',-1,'org',null,4,['C-1024'],'published'));
-  S.tasks.push(task('t12','spareParts',2,'org',null,4,['C-1071','C-1072','C-1074'],'published'));
-  b.spareParts = b.spareParts || {}; b.spareParts['C-1071']='t12';
+  S.tasks.push(task('t12','maintDelivery',2,'org',null,4,['C-1071','C-1072','C-1074'],'published'));
+  b.maintDelivery['C-1071']='t12';
   ['C-1020','C-1033','C-1018'].forEach(function(c){ S.attendance[nextCallKey('t10', c)] = {status:'attended', timeIn:'09:30'}; });
   S.attendance[nextCallKey('t11','C-1024')] = {status:'attended', timeIn:'11:00'};
   S.surveys[nextCallKey('t6','C-1038')] = {status:'done', at:now() - 3*86400000, by:'a2', alert:true,
@@ -3846,7 +3842,7 @@ var ACT = {
   openSettings: function(){
     var s = S.settings;
     S.settingsDraft = {
-      'dayHours':String(s.dayHours), 'min_measurement':String(typeMin('measurement')), 'min_newDelivery':String(typeMin('newDelivery')), 'min_maintEval':String(typeMin('maintEval')), 'min_maintDelivery':String(typeMin('maintDelivery')), 'min_spareParts':String(typeMin('spareParts')), 'emergencyMax':String(s.emergencyMax),
+      'dayHours':String(s.dayHours), 'min_measurement':String(typeMin('measurement')), 'min_newDelivery':String(typeMin('newDelivery')), 'min_maintEval':String(typeMin('maintEval')), 'min_maintDelivery':String(typeMin('maintDelivery')), 'emergencyMax':String(s.emergencyMax),
       'retryMinutes':String(s.retryMinutes), 'maxPerDay':String(s.maxPerDay), 'hardToReachAfter':String(s.hardToReachAfter),
       'riskDays':String(s.riskDays), 'riskPct':String(s.riskPct), 'standbyMax':String(s.standbyMax), 'noShowFlag':String(s.noShowFlag), 'surveyDelay':String(s.surveyDelay), 'surveyTries':String(s.surveyTries), 'followMonths':String(s.followMonths), 'followTries':String(s.followTries),
       'msgOn':s.msgOn, 'msgChannel':s.msgChannel, 'reminderOn':s.reminderOn, 'reminderTime':s.reminderTime, 'orgMapUrl':s.orgMapUrl, 'msgBookTpl':s.msgBookTpl, 'msgRemindTpl':s.msgRemindTpl, 'msgInfoTpl':s.msgInfoTpl,
@@ -4087,7 +4083,10 @@ function renderSubbar(){
   return h;
 }
 
-// provision status of a spare-parts case (what the store recorded on صفحة طلبات توفير قطع الغيار)
+var POOL_NAMES = {measurement:'حصالة التقييم الطبي والقياسات', newDelivery:'مخزن الأطراف الجديد', maintEval:'حصالة تقييم صيانة', maintDelivery:'مخزن أطراف الصيانة', spareParts:'حصالة توفير قطع الغيار'};
+// ---- توفير قطع الغيار: not a task type – the cases are تسليم صيانة cases whose تقييم الصيانة was «توفير قطع غيار».
+// The extra pool lists them with what the store provided; they are booked in a «تسليم الصيانة» task.
+var SP_POOL = {label:'توفير قطع الغيار', color:'#0e7490', tint:'#e2f4f7', iconPath:'M12 3l8 4.5v9L12 21l-8-4.5v-9z M12 12l8-4.5 M12 12v9 M12 12L4 7.5 M8 5.3l8 4.4'};
 function spStatus(c){ var p = c.parts || [], n = p.filter(function(x){ return x.ok; }).length; return !p.length ? null : n===p.length ? 'done' : n ? 'part' : 'wait'; }
 var SP_LABEL = {done:'تم توفير القطع', part:'توفير جزئي', wait:'في انتظار التوفير'};
 function spBadge(c){ var s = spStatus(c); if (!s) return '';
@@ -4095,8 +4094,10 @@ function spBadge(c){ var s = spStatus(c); if (!s) return '';
   return '<span class="sp-st '+s+'">'+(s==='done' ? ic('check',11,'#15803d',2.6) : '')+SP_LABEL[s]+(s==='part' ? ' ('+n+' من '+c.parts.length+')' : '')+'</span>'; }
 function spList(c){ return '<ul class="sp-parts">'+(c.parts||[]).map(function(p){
   return '<li class="'+(p.ok?'ok':'')+'">'+(p.ok ? ic('check',11,'#15803d',2.6) : ic('clock',11,'#c2410c',2.2))+esc(p.name)+' <span class="q">× '+p.qty+'</span></li>'; }).join('')+'</ul>'; }
-function spCell(c){ return spBadge(c) + spList(c); }
-var POOL_NAMES = {measurement:'حصالة التقييم الطبي والقياسات', newDelivery:'مخزن الأطراف الجديد', maintEval:'حصالة تقييم صيانة', maintDelivery:'مخزن أطراف الصيانة', spareParts:'حصالة توفير قطع الغيار'};
+function spCell(c){ return spStatus(c) ? spBadge(c) + spList(c) : '<span class="sp-none">—</span>'; }
+function poolType(k){ return k==='spareParts' ? 'maintDelivery' : k; }
+function poolCasesOf(k){ return k==='spareParts' ? poolCases('maintDelivery').filter(function(c){ return !!spStatus(c); }) : poolCases(k); }
+function poolGroupsOf(k){ if (k!=='spareParts') return poolGroups(k); return {pp:poolGroups('maintDelivery').pp.filter(function(x){ return !!spStatus(x.c); })}; }
 // cases available to book in a stage (any governorate)
 // every case that is not «المتاحة للحجز» (any list of the pool, or rejected by the committee)
 function postponedIds(k){ var o = {}, g = poolGroups(k); Object.keys(g).forEach(function(l){ if (l!=='av') g[l].forEach(function(x){ o[x.c.id] = true; }); }); return o; }
@@ -4211,7 +4212,10 @@ function renderPools(){
     return '<button class="pool-btn" style="--edge:'+m.color+';--tint:'+m.tint+';"'+A('openPool', k)+'>'+
       '<span class="pool-num">'+n+'</span><span class="pool-text"><span class="pool-name">'+POOL_NAMES[k]+'</span>'+(function(){ var n = Object.keys(postponedIds(k)).length; return n ? '<span class="pool-pp">قوائم أخرى '+n+'</span>' : ''; })()+'</span>'+
       '<span class="pool-ic">'+pathIc(m.iconPath,16,m.color)+'</span></button>';
-  }).join('') + '</div></div>';
+  }).join('') + (function(){ var m = SP_POOL, n = poolCasesOf('spareParts').length, pp = poolGroupsOf('spareParts').pp.length;
+    return '<button class="pool-btn" style="--edge:'+m.color+';--tint:'+m.tint+';"'+A('openPool', 'spareParts')+' title="حالات تسليم الصيانة بعد تقييم «توفير قطع غيار» – تُحجز في مهمة تسليم الصيانة">'+
+      '<span class="pool-num">'+n+'</span><span class="pool-text"><span class="pool-name">'+POOL_NAMES.spareParts+'</span>'+(pp ? '<span class="pool-pp">قوائم أخرى '+pp+'</span>' : '')+'</span>'+
+      '<span class="pool-ic">'+pathIc(m.iconPath,16,m.color)+'</span></button>'; })() + '</div></div>';
 }
 // ---- filters used by the pools and the task "الحالات" window (both tabs): name / code / phone, governorate, level
 function caseMatchQ(c, q, withCode){
@@ -4252,10 +4256,10 @@ function ppRemField(lt, gt, act, keys){
 function fltFields(list, key){ var o = []; list.forEach(function(c){ if (c[key] && o.indexOf(c[key])===-1) o.push(c[key]); }); return o; }
 function renderPoolModal(){
   var k = S.poolOpen; if (!k) return '';
-  var m = TASK_TYPES[k], q = (S.poolSearch||'').trim(), lv = S.poolLevel || '', gv = S.poolGov || '';
+  var isSP = k==='spareParts', K = poolType(k), spF = isSP ? (S.poolSP || '') : '';
+  var m = isSP ? SP_POOL : TASK_TYPES[k], q = (S.poolSearch||'').trim(), lv = S.poolLevel || '', gv = S.poolGov || '';
   var hasCode = k!=='measurement';   // cases in the medical evaluation pool don't have a limb code yet
   var fundF = S.poolFund || '';   // c.funding = the funding page's allocation, else the case's own funder
-  var isSP = k==='spareParts', spF = isSP ? (S.poolSP || '') : '';
   function passes(c){
     if (spF && spStatus(c)!==spF) return false;
     if (!caseMatchQ(c, q, hasCode)) return false;
@@ -4264,7 +4268,7 @@ function renderPoolModal(){
     if (fundF && (fundF==='بدون' ? c.funding!=='بدون' : c.funding!==fundF)) return false;
     return true;
   }
-  var list = poolCases(k).filter(passes);
+  var list = poolCasesOf(k).filter(passes);
   var srt = S.poolSort;
   if (srt) list = list.slice().sort(function(a,b){
     if (srt==='gov') return a.gov.localeCompare(b.gov, 'ar') || a.age - b.age;
@@ -4278,10 +4282,10 @@ function renderPoolModal(){
     return '<th class="sort-th'+(on?' on':'')+'"'+A('poolSortBy', next)+'>'+label+' '+(on ? (srt===keyDesc ? '▼' : '▲') : '⇅')+'</th>';
   }
   var h = '<div class="scrim"'+A('closePool')+'></div><div class="modal" style="width:1000px;max-width:96vw;"><div class="modal-head"><div><div class="drawer-title" style="color:'+m.color+';">'+POOL_NAMES[k]+'</div>'+
-    '<div class="drawer-sub">'+poolCases(k).length+' حالة</div></div><button class="icon-btn"'+A('closePool')+'>'+ic('x',15,null,2)+'</button></div>';
-  var lists = poolListsOf(k), grp = poolGroups(k); if (!lists.some(function(l){ return l[0]===S.poolTab; })) S.poolTab = 'av';
+    '<div class="drawer-sub">'+poolCasesOf(k).length+' حالة'+(isSP ? ' · تُحجز في مهمة «تسليم الصيانة»' : '')+'</div></div><button class="icon-btn"'+A('closePool')+'>'+ic('x',15,null,2)+'</button></div>';
+  var lists = poolListsOf(k), grp = poolGroupsOf(k); if (!lists.some(function(l){ return l[0]===S.poolTab; })) S.poolTab = 'av';
   var isPP = S.poolTab!=='av', ppR = S.poolPPReason || '', ppAll = isPP ? grp[S.poolTab] : [], pp = ppAll.filter(function(x){ return passes(x.c) && (!ppR || x.tags.indexOf(ppR)!==-1) && (!/^pp/.test(S.poolTab) || ppRemPass(x, S.poolRemLt, S.poolRemGt)); });
-  var both = poolCases(k).concat([].concat.apply([], lists.slice(1).map(function(l){ return grp[l[0]]; })).map(function(x){ return x.c; })), filtOn = q || lv || gv || fundF || spF;
+  var both = poolCasesOf(k).concat([].concat.apply([], lists.slice(1).map(function(l){ return grp[l[0]]; })).map(function(x){ return x.c; })), filtOn = q || lv || gv || fundF || spF;
   var bar = caseFilterBar('pool', fltFields(both, 'gov'), fltFields(both, 'level'),
     '<div class="cff"><label>الممول</label><select class="filter-select" data-change="poolFund"><option value="">كل الجهات</option>'+FUNDING_OPTIONS.filter(function(f){ return f!=='بدون'; }).map(function(f){ return '<option value="'+esc(f)+'"'+(fundF===f?' selected':'')+'>'+esc(f)+'</option>'; }).join('')+
       '<option value="بدون"'+(fundF==='بدون'?' selected':'')+'>غير ممولة</option></select></div>'+
@@ -4289,24 +4293,24 @@ function renderPoolModal(){
     (isPP ? (/^pp/.test(S.poolTab) ? ppReasonSelect(ppAll, ppR, 'poolPPReason') + ppRemField(S.poolRemLt, S.poolRemGt, 'poolRem', ['poolRemLt', 'poolRemGt']) : '') : '<div class="cff"><label>الترتيب</label><select class="filter-select" data-change="poolSortBy">'+sorts.map(function(o){ return '<option value="'+o[0]+'"'+(srt===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select></div>'));
   if (isPP && (ppR || (/^pp/.test(S.poolTab) && (S.poolRemLt || S.poolRemGt)))) filtOn = true;
   var filtNote = function(n, tot){ return filtOn ? '<div class="field-hint" style="margin:-4px 0 8px;">'+n+' من '+tot+' حالة · <button class="link-btn"'+A('poolClear')+'>مسح الفلاتر</button></div>' : ''; };
-  h += '<div class="pool-tabs">'+lists.map(function(l){ var n = l[0]==='av' ? poolCases(k).length : grp[l[0]].length;
-    var inT = l[0]==='av' ? 0 : grp[l[0]].filter(function(x){ return caseTaskMark(k, x.c.id); }).length;
+  h += '<div class="pool-tabs">'+lists.map(function(l){ var n = l[0]==='av' ? poolCasesOf(k).length : grp[l[0]].length;
+    var inT = l[0]==='av' ? 0 : grp[l[0]].filter(function(x){ return caseTaskMark(K, x.c.id); }).length;
     return '<button class="'+(S.poolTab===l[0]?'on':'')+'"'+A('setPoolTab', l[0])+'>'+l[1]+' <span class="count">'+n+'</span>'+(inT ? '<span class="tab-alarm la-blink" title="'+inT+' في مهام">'+pathIc(ALARM_IC, 12, null, 2.6)+inT+'</span>' : '')+'</button>'; }).join('')+'</div>';
   if (isPP){
     h += '<div class="modal-body" data-scroll="poolpp">'+bar+filtNote(pp.length, ppAll.length)+'<table class="cases-table"><thead><tr><th>#</th>'+(hasCode ? '<th>الكود</th>' : '')+'<th>الاسم</th><th>المحافظة</th><th>السن</th><th>مستوى البتر</th><th>'+(/^pp/.test(S.poolTab) ? 'التأجيل' : 'الحالة')+'</th></tr></thead><tbody>';
     pp.forEach(function(x, i){
       var c = x.c;
       h += '<tr><td class="rank-num">'+(i+1)+'</td>'+(hasCode ? '<td dir="ltr" style="text-align:right;font-weight:700;">'+(c.code||'—')+'</td>' : '')+
-        '<td style="font-weight:700;">'+caseLink(c.id, c.name)+caseTaskMark(k, c.id)+'</td><td>'+esc(c.gov)+'</td><td>'+c.age+'</td><td>'+esc(c.level)+'</td>'+
+        '<td style="font-weight:700;">'+caseLink(c.id, c.name)+caseTaskMark(K, c.id)+'</td><td>'+esc(c.gov)+'</td><td>'+c.age+'</td><td>'+esc(c.level)+'</td>'+
         '<td class="pp-td">'+ppCell(x)+'</td></tr>';
     });
     return h + '</tbody></table>' + (pp.length ? '' : '<div class="table-empty">'+(filtOn ? 'لا توجد حالات مطابقة للفلاتر' : POOL_EMPTY[S.poolTab])+'</div>') + '</div></div>';
   }
-  h += '<div class="modal-body" data-scroll="pool">'+bar+filtNote(list.length, poolCases(k).length);
-  h += '<table class="cases-table"><thead><tr><th>#</th>'+(hasCode ? '<th>الكود</th>' : '')+'<th>الاسم</th>'+th('المحافظة','gov')+th('السن','ageAsc','ageDesc')+'<th>مستوى البتر</th>'+(isSP ? '<th>قطع الغيار</th>' : '')+'<th>الممول</th><th>ملاحظات التمويل</th></tr></thead><tbody>';
+  h += '<div class="modal-body" data-scroll="pool">'+bar+filtNote(list.length, poolCasesOf(k).length);
+  h += '<table class="cases-table"><thead><tr><th>#</th>'+(hasCode ? '<th>الكود</th>' : '')+'<th>الاسم</th>'+th('المحافظة','gov')+th('السن','ageAsc','ageDesc')+'<th>مستوى البتر</th>'+(K==='maintDelivery' ? '<th>قطع الغيار</th>' : '')+'<th>الممول</th><th>ملاحظات التمويل</th></tr></thead><tbody>';
   list.forEach(function(c, i){
     h += '<tr><td class="rank-num">'+(i+1)+'</td>'+(hasCode ? '<td dir="ltr" style="text-align:right;font-weight:700;">'+c.code+'</td>' : '')+
-      '<td style="font-weight:700;">'+caseLink(c.id, c.name)+'</td><td>'+esc(c.gov)+'</td><td>'+c.age+'</td><td>'+esc(c.level)+'</td>'+(isSP ? '<td>'+spCell(c)+'</td>' : '')+
+      '<td style="font-weight:700;">'+caseLink(c.id, c.name)+'</td><td>'+esc(c.gov)+'</td><td>'+c.age+'</td><td>'+esc(c.level)+'</td>'+(K==='maintDelivery' ? '<td>'+spCell(c)+'</td>' : '')+
       '<td>'+(c.funding==='بدون' ? '<span class="field-hint" style="margin:0;">غير ممولة</span>' : esc(c.funding))+'</td>'+
       '<td class="fn-cell">'+fundNotesCell(c.id)+'</td></tr>';
   });
@@ -4568,7 +4572,7 @@ function renderAgentFocus(){
     (x.group==='full' ? '<span class="standby-tag">اكتملت المهمة – سجّل احتياطيًا</span>' : '')+'</div>';
   h += '<div class="focus-name">'+caseLink(cid, c.name)+' <span class="case-code" dir="ltr">'+c.code+'</span>'+noShowBadge(cid)+listAlarm(t, cid)+'</div>';
   h += '<div class="focus-phone">'+phoneChip(c)+sendInfoBtns(t, cid)+'</div>';
-  if (t.type==='spareParts' && spStatus(c)) h += '<div class="sp-focus"><b>قطع الغيار:</b> '+spBadge(c)+spList(c)+'</div>';
+  if (t.type==='maintDelivery' && spStatus(c)) h += '<div class="sp-focus"><b>قطع الغيار:</b> '+spBadge(c)+spList(c)+'</div>';
   h += '<div class="focus-grid">'+
     '<div><span>الموعد</span><b>'+dayLabel(t.dateOffset)+(t.dateOffset===todayOffset() ? ' (اليوم)' : '')+'</b></div>'+
     '<div><span>المكان</span><b>'+esc(locLabelFor(t))+(t.loc==='convoy' && t.meetingTime ? ' – '+fmtClock(t.meetingTime) : '')+'</b></div>'+
@@ -5042,12 +5046,12 @@ function renderAddCases(){
   } else {
     h += '<div class="count-bar"><div class="count-main"><b>'+list.length+'</b> حالة في '+POOL_NAMES[ctx.type]+(f.gov ? ' · '+esc(f.gov) : '')+'</div><div class="count-selected">'+(sel.length ? 'تم تحديد '+sel.length+(function(){ var n = sel.filter(function(id){ return allPP.some(function(x){ return x.c.id===id; }); }).length; return n ? ' ('+n+' من المؤجلات)' : ''; })() : 'لا يوجد اختيار = كل الحالات ('+ids.length+')')+(ctx.target ? ' · مطلوب حجز '+ctx.target : '')+'</div></div>';
     h += '<div style="border:1px solid var(--border);border-radius:10px;overflow:auto;max-height:420px;" data-scroll="mantbl"><table class="cases-table"><thead><tr>'+
-      '<th style="width:34px;"></th><th>أولوية الاتصال</th><th>#</th>'+(hasCode ? '<th>الكود</th>' : '')+'<th>الاسم</th><th>المحافظة</th><th>السن</th><th>مستوى البتر</th>'+(ctx.type==='spareParts' ? '<th>قطع الغيار</th>' : '')+'<th>الممول</th><th>ملاحظات التمويل</th></tr></thead><tbody>';
+      '<th style="width:34px;"></th><th>أولوية الاتصال</th><th>#</th>'+(hasCode ? '<th>الكود</th>' : '')+'<th>الاسم</th><th>المحافظة</th><th>السن</th><th>مستوى البتر</th>'+(ctx.type==='maintDelivery' ? '<th>قطع الغيار</th>' : '')+'<th>الممول</th><th>ملاحظات التمويل</th></tr></thead><tbody>';
     list.forEach(function(c, i){
       var can = selectableCase(ctx, c), on = sel.indexOf(c.id)!==-1;
       h += '<tr'+(on?' class="row-on"':'')+'><td><input type="checkbox"'+(on?' checked':'')+(can ? A('toggleCaseSel', c.id) : ' disabled')+'/></td>'+
         '<td style="text-align:center;">'+(can ? prioStar(S.addCasesPrio.indexOf(c.id)!==-1, 'togglePrio', c.id) : '')+'</td><td class="rank-num">'+(i+1)+'</td>'+
-        (hasCode ? '<td dir="ltr" style="text-align:right;font-weight:700;">'+c.code+'</td>' : '')+'<td style="font-weight:700;">'+caseLink(c.id, c.name)+'</td><td>'+esc(c.gov)+'</td><td>'+c.age+'</td><td>'+esc(c.level)+'</td>'+(ctx.type==='spareParts' ? '<td>'+spCell(c)+'</td>' : '')+
+        (hasCode ? '<td dir="ltr" style="text-align:right;font-weight:700;">'+c.code+'</td>' : '')+'<td style="font-weight:700;">'+caseLink(c.id, c.name)+'</td><td>'+esc(c.gov)+'</td><td>'+c.age+'</td><td>'+esc(c.level)+'</td>'+(ctx.type==='maintDelivery' ? '<td>'+spCell(c)+'</td>' : '')+
         '<td>'+(c.funding==='بدون' ? '<span class="field-hint" style="margin:0;">غير ممولة</span>' : esc(c.funding))+'</td><td class="fn-cell">'+fundNotesCell(c.id)+'</td></tr>';
     });
     h += '</tbody></table>'+(list.length ? '' : '<div class="table-empty">لا توجد حالات مطابقة للفلاتر الحالية</div>')+'</div>';
@@ -5113,7 +5117,7 @@ function renderConfirmCard(x, total){
     (x.cf && x.cf.status==='noAnswer' ? '<span class="status-tag" style="background:#fceced;color:#c81e3a;">تعذر الاتصال · محاولة '+x.cf.tries+'</span>' : '')+'</div>';
   h += '<div class="focus-name">'+caseLink(cid, c.name)+' <span class="case-code" dir="ltr">'+c.code+'</span>'+'</div>';
   h += '<div class="focus-phone">'+phoneChip(c)+sendInfoBtns(t, cid)+'</div>';
-  if (t.type==='spareParts' && spStatus(c)) h += '<div class="sp-focus"><b>قطع الغيار:</b> '+spBadge(c)+spList(c)+'</div>';
+  if (t.type==='maintDelivery' && spStatus(c)) h += '<div class="sp-focus"><b>قطع الغيار:</b> '+spBadge(c)+spList(c)+'</div>';
   h += '<div class="focus-grid">'+
     '<div><span>الموعد</span><b>'+dayLabel(t.dateOffset)+(bt ? ' – '+fmtClock(bt) : '')+'</b></div>'+
     '<div><span>المكان</span><b>'+esc(locLabelFor(t))+(t.loc==='convoy' && t.meetingPoint ? ' – '+esc(t.meetingPoint) : '')+'</b></div></div>';
@@ -6173,7 +6177,7 @@ function pfAddDays(iso, n){ var x = parseDay(String(iso||'').slice(0,10)); if (!
 function pfMfg(id, d, c, bb, measDone, delivDone){
   var s = 0; for (var i=0;i<id.length;i++) s = (s*31 + id.charCodeAt(i)) % 9973;
   var p = 0;
-  if (delivDone || bb.d || (c && (c.stage==='maintEval' || c.stage==='maintDelivery' || c.stage==='spareParts'))) p = 5;
+  if (delivDone || bb.d || (c && (c.stage==='maintEval' || c.stage==='maintDelivery'))) p = 5;
   else if (c && c.stage==='newDelivery') p = 4;
   else if (measDone) p = 1 + s % 3;
   var ready = p === 5 ? pfAddDays(bb.d && bb.d.delivered ? bb.d.delivered : pfIso(new Date()), -(5 + s % 6)) : p === 4 ? pfAddDays(pfIso(new Date()), -(s % 9)) : '';
@@ -6387,7 +6391,7 @@ function pfVideos(id, d){
   var code = d.code || (c && c.code) || id, out = {};
   var past = !!bb.d || (c && c.stage && c.stage!=='measurement' && c.stage!=='postponed');
   var researched = !!d.researchDate || (d.committee && d.committee!=='-') || past;
-  var delivered = !!bb.d || (c && (c.stage==='maintEval' || c.stage==='maintDelivery' || c.stage==='spareParts'));
+  var delivered = !!bb.d || (c && (c.stage==='maintEval' || c.stage==='maintDelivery'));
   function at(iso, h, m){ return iso ? iso + ' ' + ('0'+h).slice(-2) + ':' + ('0'+m).slice(-2) : ''; }
   if (researched) out['res|فيديو البحث'] = [{name:code + '_research.mp4', by:d.researcher || 'الباحث', at:at(d.researchDate || pfAddDays(d.date, 9 + s % 6), 13, 20), dur:'0' + (2 + s % 4) + ':' + ('0' + (s % 60)).slice(-2)}];
   if (delivered){
@@ -6488,7 +6492,7 @@ function jrAttStage(a){
 function jrAttDemo(id, d){
   var bb = PF_HOOKS.base(id), c = bb.c, s = 0; for (var i=0;i<id.length;i++) s = (s*31 + id.charCodeAt(i)) % 9973;
   var code = d.code || (c && c.code) || id, out = [], past = !!bb.d || (c && c.stage && c.stage!=='measurement' && c.stage!=='postponed');
-  var R = pfResearch(id, d), delivered = !!bb.d || (c && (c.stage==='maintEval' || c.stage==='maintDelivery' || c.stage==='spareParts'));
+  var R = pfResearch(id, d), delivered = !!bb.d || (c && (c.stage==='maintEval' || c.stage==='maintDelivery'));
   function at(iso, h, m){ return iso ? iso + ' ' + ('0'+h).slice(-2) + ':' + ('0'+m).slice(-2) : ''; }
   var pid = (c && c.person) || id;
   if (R.added) [['بطاقة رقم قومى', pid + '_national_id.jpg'], ['بحث اجتماعي', pid + '_social_research.pdf'], ['شهادة ميلاد', pid + '_birth_certificate.jpg']].forEach(function(x, k){
@@ -6850,7 +6854,7 @@ function jrCyclesHtml(step){
 var MT_NEEDS_MFG = ['تم أخذ مقاس جديد (تعديل فى المقاس السابق)', 'تعديل في التصميم (نفس المقاس السابق)', 'تصنيع قطع غيار'];
 var MT_AGENTS = ['أحمد نبيل', 'محمد عادل', 'سارة حسن'];
 function jrMaintList(id, d){
-  var bb = PF_HOOKS.base(id), c = bb.c, inMaint = !!(c && (c.stage==='maintEval' || c.stage==='maintDelivery' || c.stage==='spareParts'));
+  var bb = PF_HOOKS.base(id), c = bb.c, inMaint = !!(c && (c.stage==='maintEval' || c.stage==='maintDelivery'));
   if (!bb.d && !inMaint) return [];                                             // maintenance only after the limb was delivered
   var s = jrSeed(id), today = pfIso(new Date()), m0 = pfMfg(id, d, c, bb, true, true);
   var dlv = bb.d && bb.d.delivered ? bb.d.delivered : (m0.ready ? pfAddDays(m0.ready, 2) : pfAddDays(today, -9));
@@ -7388,7 +7392,7 @@ function renderProfile(){
   var ppUntil = function(x){ return x && x.until!=null ? (typeof isoDate==='function' ? isoDate(x.until) : String(x.until)) : '-'; };
   var past = !!bb.d || (c && c.stage && c.stage!=='measurement' && c.stage!=='postponed');
   var ppMeas = pp && pp.stage==='measurement' ? pp : null, ppDeliv = pp && pp.stage==='newDelivery' ? pp : null;
-  var measDone = (v.meas.att==='حضر' && !ppMeas) || past, delivDone = !!bb.d || (c && (c.stage==='maintEval' || c.stage==='maintDelivery' || c.stage==='spareParts')) || (v.deliv.att==='حضر' && !ppDeliv);
+  var measDone = (v.meas.att==='حضر' && !ppMeas) || past, delivDone = !!bb.d || (c && (c.stage==='maintEval' || c.stage==='maintDelivery')) || (v.deliv.att==='حضر' && !ppDeliv);
   var jrReal = function(x){ x = String(x==null ? '' : x).trim(); return !!x && x!=='-' && x!=='—'; };
   // postponement shows only when the stage is really postponed
   var ppInfo = function(reason, until, key, force){ var o = []; if (jrReal(reason)) o.push(['سبب التأجيل', reason]); if (jrReal(until) || force) o.push(['مؤجل لتاريخ', key ? {edit:key, v:jrReal(until) ? until : ''} : until]); return o; };
@@ -8146,7 +8150,7 @@ function bookingCount(me){
 function agentTabs(){
   var me = S.agentId, tabs = [];
   // outbound calls (with how many are waiting)
-  if (['measurement','delivery','maintEval','spareParts','confirm'].some(function(k){ return canDo(me, k); })) tabs.push(['calls','الحجز', bookingCount(me)]);
+  if (['measurement','delivery','maintEval','confirm'].some(function(k){ return canDo(me, k); })) tabs.push(['calls','الحجز', bookingCount(me)]);
   if (canDo(me, 'committee')) tabs.push(['committee','تبليغ اللجنة', committeeFor(me).filter(function(k){ return k.status!=='notified'; }).length]);
   if (canDo(me, 'survey')) tabs.push(['survey','متابعة جودة الخدمة (Survey)', surveyItems(me).filter(function(x){ return !x.later; }).length]);
   if (canDo(me, 'followup')) tabs.push(['followup','المتابعات', followItems(me).filter(function(x){ return !x.later; }).length]);
@@ -8332,7 +8336,7 @@ document.addEventListener('dragend', function(){
 // =====================================================================
 // Call-center statistics drawer (same visual system as the visits page)
 // =====================================================================
-var DASH_TYPE_COLORS = {measurement:'#2f6fed', newDelivery:'#15803d', maintEval:'#f96a74', maintDelivery:'#ff6a00', spareParts:'#0e7490'};
+var DASH_TYPE_COLORS = {measurement:'#2f6fed', newDelivery:'#15803d', maintEval:'#f96a74', maintDelivery:'#ff6a00'};
 var DASH_OUTCOME_COLORS = {booked:'#15803d', notInterested:'#97a0ad', noAnswer:'#dc2626', unavailable:'#f97316'};
 var DASH_PERIODS = [['today','اليوم'],['week','الأسبوع'],['month','الشهر'],['quarter','ربع سنوي'],['year','سنوية']];
 var DASH_HOURS = [9,10,11,12,13,14,15,16];
@@ -8342,7 +8346,7 @@ var CALL_HISTORY = (function(){
   var out = [], s = 11;
   function r(){ s = (s*9301 + 49297) % 233280; return s/233280; }
   var prof = {a1:{calls:38, book:.62, show:.84}, a2:{calls:44, book:.52, show:.78}, a3:{calls:31, book:.45, show:.72}};
-  var types = ['measurement','measurement','measurement','measurement','newDelivery','newDelivery','newDelivery','maintEval','maintEval','maintDelivery','spareParts'];
+  var types = ['measurement','measurement','measurement','measurement','newDelivery','newDelivery','newDelivery','maintEval','maintEval','maintDelivery'];
   var ans = {9:.48, 10:.6, 11:.72, 12:.74, 13:.66, 14:.58, 15:.52, 16:.42};
   var T = daysBetween(BASE_SUNDAY, REAL_TODAY);
   var nowH = new Date().getHours();
@@ -8669,7 +8673,7 @@ function maintenanceClosed(id){
   var tid = (S.bookings.maintDelivery||{})[id], att = tid && S.attendance[nextCallKey(tid, id)];
   return !!(att && att.status==='attended');
 }
-function openMaintenance(id){ var c = CASE_MAP[id]; return !!(c && (c.stage==='maintEval' || c.stage==='maintDelivery' || c.stage==='spareParts') && !maintenanceClosed(id)); }
+function openMaintenance(id){ var c = CASE_MAP[id]; return !!(c && (c.stage==='maintEval' || c.stage==='maintDelivery') && !maintenanceClosed(id)); }
 function emptyInboundForm(){ return {date:isoDate(todayOffset()), callType:'وارد', place:'', notes:'', responsible:'', reason:'', showHist:false}; }
 
 function renderInbound(){
@@ -9074,7 +9078,7 @@ Object.assign(ACT, {
       c = mk(d.id, d.name, d.gov, d.funding, d.level, d.age, 0, convoy ? 'قافلة' : 'داخل المؤسسة', 'maintEval', 0, 0);
       c.phone = d.phone; c.code = d.code;
       CASES.push(c); CASE_MAP[c.id] = c;
-    } else { if (S.bookings.maintDelivery) delete S.bookings.maintDelivery[c.id]; if (S.bookings.maintEval) delete S.bookings.maintEval[c.id]; if (S.bookings.spareParts) delete S.bookings.spareParts[c.id]; c.stage = 'maintEval'; c.order = 'maintenance'; c.waitingDays = 0; c.ready = null; c.pref = convoy ? 'قافلة' : 'داخل المؤسسة'; }
+    } else { if (S.bookings.maintDelivery) delete S.bookings.maintDelivery[c.id]; if (S.bookings.maintEval) delete S.bookings.maintEval[c.id]; c.stage = 'maintEval'; c.order = 'maintenance'; c.waitingDays = 0; c.ready = null; c.pref = convoy ? 'قافلة' : 'داخل المؤسسة'; }
     d.requests.push({date:f.date, callType:f.callType, place:f.place, reason:f.reason, notes:f.notes.trim(), responsible:f.responsible, by:agentName(S.agentId)});
     // nearest published "تقييم الصيانة" day with room, in the requested place
     var tOff = todayOffset();
@@ -9231,7 +9235,7 @@ function followMaintRequest(id, reason){
     c = mk(d.id, d.name, d.gov, d.funding, d.level, d.age, 0, 'داخل المؤسسة', 'maintEval', 0, 0);
     c.phone = d.phone; c.code = d.code; CASES.push(c); CASE_MAP[c.id] = c;
   } else {
-    if (S.bookings.maintDelivery) delete S.bookings.maintDelivery[c.id]; if (S.bookings.maintEval) delete S.bookings.maintEval[c.id]; if (S.bookings.spareParts) delete S.bookings.spareParts[c.id];
+    if (S.bookings.maintDelivery) delete S.bookings.maintDelivery[c.id]; if (S.bookings.maintEval) delete S.bookings.maintEval[c.id];
     c.stage = 'maintEval'; c.order = 'maintenance'; c.waitingDays = 0; c.ready = null;
   }
   if (d) d.requests.push({date:isoDate(todayOffset()), callType:'صادر', place:'داخل المؤسسة', reason:reason, notes:'من المتابعة', responsible:'لا', by:agentName(S.agentId)});
