@@ -1950,7 +1950,9 @@
     .prio-badge{display:inline-block;font-size:10.5px;font-weight:800;background:#fff4d6;color:#8a5a00;border:1px solid #f0d58a;border-radius:5px;padding:1px 6px;margin-right:4px;white-space:nowrap;}
     .pools-wrap{padding:12px 22px 14px;background:var(--bg);border-bottom:1px solid var(--border);}
     .section-cap{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:8px;}
-    .pools-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;}
+    .pools-row{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;}
+    .pool-btn.pool-held{border-style:dashed;border-right-style:solid;background:#f8fafc;}
+    .pool-held .pool-sub{color:#64748b;font-weight:700;}
     .sp-st{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:800;white-space:nowrap;border:1px solid;}
     .sp-st.done{background:#e8f8ec;color:#15803d;border-color:#9fdcb3;} .sp-st.part{background:#fdf6df;color:#a07800;border-color:#f3d98a;} .sp-st.wait{background:#fff1e6;color:#c2410c;border-color:#ffc59a;}
     .sp-parts{list-style:none;margin:5px 0 0;padding:0;font-size:12px;line-height:1.75;}
@@ -4207,7 +4209,11 @@ function renderPools(){
   }).join('') + (function(){ var m = SP_POOL, n = poolCasesOf('spareParts').length, pp = poolGroupsOf('spareParts').pp.length;
     return '<button class="pool-btn" style="--edge:'+m.color+';--tint:'+m.tint+';"'+A('openPool', 'spareParts')+' title="حالات تسليم الصيانة بعد تقييم «توفير قطع غيار» – تُحجز في مهمة تسليم الصيانة">'+
       '<span class="pool-num">'+n+'</span><span class="pool-text"><span class="pool-name">'+POOL_NAMES.spareParts+'</span>'+(pp ? '<span class="pool-pp">قوائم أخرى '+pp+'</span>' : '')+'</span>'+
-      '<span class="pool-ic">'+pathIc(m.iconPath,16,m.color)+'</span></button>'; })() + '</div></div>';
+      '<span class="pool-ic">'+pathIc(m.iconPath,16,m.color)+'</span></button>'; })() +
+    // funding holds: a pool to watch only – no task is made from it, the hold is lifted from صفحة التمويل
+    '<button class="pool-btn pool-held" style="--edge:#64748b;--tint:#eef1f5;"'+A('openHolds')+' title="حالات موقوفة من صفحة التمويل – للمتابعة فقط ولا تُحجز في مهمة">'+
+      '<span class="pool-num">'+heldCases().length+'</span><span class="pool-text"><span class="pool-name">الحالات الموقوفة من التمويل</span><span class="pool-sub">للمتابعة فقط</span></span>'+
+      '<span class="pool-ic">'+ic('lock',16,'#64748b')+'</span></button>' + '</div></div>';
 }
 // ---- filters used by the pools and the task "الحالات" window (both tabs): name / code / phone, governorate, level
 function caseMatchQ(c, q, withCode){
@@ -5188,7 +5194,14 @@ var FUND = {companies:[], alloc:{}, batches:[]}, fundOpsLast = '';
 function readStore(k, def){ try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch(e){ return def; } }
 function writeStore(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
 function loadFunding(){
-  FUND = readStore(FUND_KEY, null) || {companies:[], alloc:{}, batches:[]};
+  var stored = readStore(FUND_KEY, null);
+  FUND = stored || {companies:[], alloc:{}, batches:[]};
+  // demo only: while the funding page has saved nothing yet, a few held cases so «الحالات الموقوفة من التمويل» isn't empty
+  if (!stored) FUND.holds = {
+    'C-1007':{at:Date.now() - 3*86400000, by:'أ. منى – التمويل', until:Date.now() + 12*86400000, note:'مراجعة مستندات الممول'},
+    'C-1023':{at:Date.now() - 8*86400000, by:'أ. منى – التمويل', until:null, note:'في انتظار موافقة الجهة الممولة'},
+    'C-1026':{at:Date.now() - 1*86400000, by:'أ. كريم – التمويل', until:Date.now() + 5*86400000, note:'تجاوز سقف التمويل الشهري'}
+  };
   releasePostponed(FUND.released);
   FUND.alloc = FUND.alloc || {}; FUND.holds = FUND.holds || {}; FUND.plans = FUND.plans || [];
   CASES.forEach(function(c){
@@ -5279,7 +5292,7 @@ function holdBtn(cid){
 function renderHolds(){
   var list = heldCases();
   var h = '<div class="scrim"'+A('closePanel')+'></div><div class="modal" style="width:860px;max-width:95vw;">'+
-    panelHead(ic('lock',16,'#475569')+' الحالات الموقوفة', list.length+' حالة')+'<div class="modal-body" data-scroll="holds">';
+    panelHead(ic('lock',16,'#475569')+' الحالات الموقوفة من التمويل', list.length+' حالة')+'<div class="modal-body" data-scroll="holds">';
   if (!list.length) return h + '<div class="table-empty">لا يوجد حالات موقوفة</div></div></div>';
   h += '<table class="cases-table"><thead><tr><th>كود الحالة</th><th>الاسم</th><th>المرحلة</th><th>المدة</th><th>ملاحظات</th><th>أوقفها</th></tr></thead><tbody>';
   list.forEach(function(c){
