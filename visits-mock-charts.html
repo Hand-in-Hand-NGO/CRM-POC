@@ -1828,6 +1828,9 @@
         body.ms-dragging{user-select:none}
         body.ms-dragging-v, body.ms-dragging-v *{cursor:ns-resize !important}
         body.ms-dragging-h, body.ms-dragging-h *{cursor:ew-resize !important}
+        body.ms-dragging-p, body.ms-dragging-p *{cursor:grabbing !important}
+        .ms-ring-hit.ms-ring-p{cursor:grab}
+        .ms-rings text{user-select:none;-webkit-user-select:none;pointer-events:none}
         .ms-ratio label{margin:0 14px 0 0 !important}
         .ms-ratio-pct{display:inline-flex;align-items:center;gap:8px;padding:2px 10px;background:#f1f8fd;border:1px solid #cfe6f7;border-radius:14px}
         .ms-ratio-pct input[type=range]{width:180px;margin:0}
@@ -3815,7 +3818,8 @@
                             '<div class="ms-right ms-pf-size">' + footB() + '</div></div>';
                         return part1 + part2 + part3;
                     },
-                    rings: { dir: 'v', a: 24, b: 232, L: [[24, 67], [80, 58], [120, 60], [160, 68], [200, 82], [232, 91]], R: [[24, 150], [120, 150], [232, 149]], cols: ['Circumference'] },
+                    rings: { dir: 'p', path: [[108, 24, 41, 0], [104, 80, 45, 0], [105, 120, 44, 0], [109, 160, 40, 0], [116, 200, 33, 0], [120, 232, 28, 0], [123, 256, 31, 0],
+                        [142, 283, 30, -45], [162, 290, 27, -90], [182, 298, 20, -90], [204, 303, 14, -90]], cols: ['Circumference'] },
                     fake: function (f) { return { endSocket: f(42, 50), lld: f(2, 8), resLen: f(12, 18), resWidth: f(7, 9.5), footLen: Math.round(f(36, 44)), rings: FR(f, 3, 34, 4, false) }; }
                 },
                 // تحت الكوع — Kwawu
@@ -3920,7 +3924,30 @@
                 for (var i = 1; i < P.length; i++) if (v <= P[i][0]) { var a = P[i - 1], b = P[i]; return a[1] + (b[1] - a[1]) * (v - a[0]) / (b[0] - a[0]); }
                 return P[P.length - 1][1];
             }
+            // rings along a bent centre line: stations [cx, cy, half-width, angle°] (0 = across a vertical limb, 90 = across a horizontal foot)
+            function pathLens(P) { var L = [0]; for (var i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return L; }
+            function pathGeom(P, t) {
+                var L = pathLens(P), d = Math.max(0, Math.min(1, t)) * L[L.length - 1], i = 1;
+                while (i < P.length - 1 && d > L[i]) i++;
+                var a = P[i - 1], b = P[i], u = L[i] === L[i - 1] ? 0 : (d - L[i - 1]) / (L[i] - L[i - 1]);
+                function m(k) { return a[k] + (b[k] - a[k]) * u; }
+                var cx = m(0), cy = m(1), h = m(2), ang = m(3), rad = ang * Math.PI / 180;
+                var ux = Math.cos(rad), uy = Math.sin(rad), o = h + 9;
+                var e = Math.abs(uy) < 0.05 ? (ux > 0 ? -1 : 1) : (uy > 0 ? -1 : 1);   // number at the upper end (left end when flat)
+                return { cx: Math.round(cx * 10) / 10, cy: Math.round(cy * 10) / 10, rx: h, ry: Math.max(3, h * 0.13), ang: ang,
+                    tx: Math.round((cx + e * o * ux) * 10) / 10, ty: Math.round((cy + e * o * uy + 3.5) * 10) / 10 };
+            }
+            function pathT(P, x, y) {   // nearest point of the centre line to (x, y), as 0..1
+                var L = pathLens(P), best = 0, bd = Infinity;
+                for (var i = 1; i < P.length; i++) {
+                    var ax = P[i - 1][0], ay = P[i - 1][1], dx = P[i][0] - ax, dy = P[i][1] - ay, l2 = dx * dx + dy * dy;
+                    var u = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0, px = ax + u * dx, py = ay + u * dy, dd = (x - px) * (x - px) + (y - py) * (y - py);
+                    if (dd < bd) { bd = dd; best = (L[i - 1] + u * (L[i] - L[i - 1])) / L[L.length - 1]; }
+                }
+                return best;
+            }
             function ringGeom(R, t) {
+                if (R.path) return pathGeom(R.path, t);
                 var p = R.a + t * (R.b - R.a), e1 = interp(R.L, p), e2 = interp(R.R, p), h = (e2 - e1) / 2;
                 return R.dir === 'h' ? { cx: p, cy: (e1 + e2) / 2, rx: Math.max(2.5, h * 0.16), ry: h, tx: p, ty: e1 - 4 }
                     : { cx: (e1 + e2) / 2, cy: p, rx: h, ry: Math.max(3, h * 0.13), tx: e1 - 8, ty: p + 3.5 };
@@ -3929,7 +3956,7 @@
                 var t = MS_TEMPLATES[msState.tpl], g = $('#msBody .ms-rings')[0];
                 if (!t || !t.rings || !g) return;
                 g.innerHTML = msState.rings.map(function (r, i) {
-                    var q = ringGeom(t.rings, r.t), at = ' cx="' + q.cx + '" cy="' + q.cy + '" rx="' + q.rx + '" ry="' + q.ry + '"';
+                    var q = ringGeom(t.rings, r.t), at = ' cx="' + q.cx + '" cy="' + q.cy + '" rx="' + q.rx + '" ry="' + q.ry + '"' + (q.ang ? ' transform="rotate(' + q.ang + ' ' + q.cx + ' ' + q.cy + ')"' : '');
                     return '<ellipse class="ms-ell' + (msHl === String(i) ? ' ms-hl' : '') + '" data-ell="' + i + '"' + at + ' fill="none" stroke="#d9534f" stroke-width="1.8"/>' +
                         '<text x="' + q.tx + '" y="' + q.ty + '" font-size="10" font-weight="bold" fill="#d9534f" text-anchor="middle">' + (i + 1) + '</text>' +
                         '<ellipse class="ms-ring-hit ms-ring-' + t.rings.dir + '" data-i="' + i + '"' + at + ' fill="none" stroke="transparent" stroke-width="12"/>';
@@ -4112,12 +4139,12 @@
                 var R = MS_TEMPLATES[msState.tpl].rings, ev = e.originalEvent, pt = msDrag.svg.createSVGPoint();
                 pt.x = ev.clientX; pt.y = ev.clientY;
                 var p = pt.matrixTransform(msDrag.svg.getScreenCTM().inverse()), v = R.dir === 'h' ? p.x : p.y;
-                msState.rings[msDrag.i].t = Math.round(Math.min(1, Math.max(0, (v - R.a) / (R.b - R.a))) * 1000) / 1000;
+                msState.rings[msDrag.i].t = Math.round((R.path ? pathT(R.path, p.x, p.y) : Math.min(1, Math.max(0, (v - R.a) / (R.b - R.a)))) * 1000) / 1000;
                 drawRings();
             }).on('pointerup pointercancel', function () {
                 if (msDrag) {
                     var ni = sortRings(msDrag.i);
-                    msDrag = null; $('body').removeClass('ms-dragging ms-dragging-v ms-dragging-h');
+                    msDrag = null; $('body').removeClass('ms-dragging ms-dragging-v ms-dragging-h ms-dragging-p');
                     msHl = String(ni); renderRingTable(); drawRings();
                 }
             });
