@@ -1690,6 +1690,7 @@
         .ms-fs{font-weight:bold;font-size:13px}
         .ms-fsin{display:flex;gap:5px;align-items:center;margin-top:4px}
         .ms-sheet .ms-fsin input{width:62px}
+        .ms-sheet .ms-fsin input.ms-fs-pick{cursor:pointer;background:#fff;caret-color:transparent}
         .ms-sheet .ms-fsin select{width:58px}
         .ms-fstxt{font-size:18px;font-weight:bold;margin-top:4px;min-height:22px}
         .ms-fstxt small{font-size:13px;color:#555;font-weight:bold}
@@ -3480,7 +3481,7 @@
             function notesB(label) { return '<div class="ms-notes"><div class="ms-lbl">' + (label || 'Notes:') + '</div><textarea data-k="notes"></textarea></div>'; }
             function footB(label) {
                 return '<div class="ms-foot"><svg width="58" height="132" viewBox="0 0 60 140"><g fill="#222"><path d="M31,138 C15,138 11,121 13,101 C15,81 9,64 11,47 C13,30 23,22 35,24 C47,26 53,38 51,57 C49,77 45,93 47,111 C49,129 45,138 31,138 Z"/><ellipse cx="41" cy="11" rx="7" ry="8"/><ellipse cx="29" cy="9" rx="4.6" ry="5.4"/><ellipse cx="20" cy="12" rx="4" ry="4.7"/><ellipse cx="13" cy="17.5" rx="3.5" ry="4"/><ellipse cx="7.5" cy="24.5" rx="3" ry="3.4"/></g></svg>' +
-                    '<div><div class="ms-fs">' + (label || 'Foot Size:') + '</div><div class="ms-fsin"><input type="number" step="1" min="0" data-k="footLen" placeholder="EUR"></div>' +
+                    '<div><div class="ms-fs">' + (label || 'Foot Size:') + '</div><div class="ms-fsin"><input type="text" readonly data-k="footLen" placeholder="EUR" class="ms-fs-pick" title="اختر المقاس من جدول مقاسات القدم"></div>' +
                     '<div class="ms-fstxt"></div><button type="button" class="btn btn-default btn-xs ms-edit-only ms-chart-btn" dir="rtl"><i class="fa fa-table"></i> جدول مقاسات القدم</button></div></div>';
             }
             function tissueB() {
@@ -3913,6 +3914,7 @@
                 msState.rings = (msState.values.rings || []).map(function (r) { return $.extend({}, r); });
                 if (t && t.rings && !msState.rings.length) msState.rings.push({ t: 0.5, c: '', u: '' });
                 msHl = null;
+                $('#msChart').hide().insertBefore('#msFootnote');
                 $('#msBody').html(t ? t.render() + notesB() : '<div class="ms-empty-tpl" dir="rtl"><i class="fa fa-info-circle"></i> لا يوجد نموذج قياس لمستوى البتر «' + esc(msState.head.level || '-') + '»' + (msState.head.level === 'فوق الكوع' ? ' — مقاسات فوق الكوع بتتعمل من بره.' : ' — اختر نوع النموذج من الأعلى.') + '</div>');
                 $('#msFootnote').html(t ? t.notes.join('<br>') : '');
                 $('#msChart').hide();
@@ -4065,7 +4067,11 @@
                     msHl = String(ni); renderRingTable(); drawRings();
                 }
             });
-            $('#measureModal').on('click', '.ms-chart-btn', function () { $('#msChart').slideToggle(150); });
+            $('#measureModal').on('click', '.ms-chart-btn, .ms-fs-pick', function () {
+                var blk = $(this).parentsUntil('#msBody').last(), ch = $('#msChart');
+                if (!ch.prev().is(blk)) { ch.hide().insertAfter(blk); }
+                if ($(this).hasClass('ms-fs-pick')) ch.slideDown(150); else ch.slideToggle(150);
+            });
             $('#msChart').on('click', 'tbody tr', function () {
                 $('#msBody [data-k=footLen]').val($(this).data('eur'));
                 msCheck();
