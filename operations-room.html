@@ -2653,8 +2653,6 @@ function caseStatus(t, cid){
   if (at && at !== t.id) return {key:'lockedElsewhere', label:'تم حجز الحالة في موعد آخر'};
   var cs = t.callStatus[cid];
   if (cs === 'cancelled') return {key:'cancelled', label:'اعتذر عن الموعد'};
-  var si = (t.standby||[]).indexOf(cid);
-  if (si !== -1) return taskBookedCount(t) >= bookingGoal(t) ? {key:'standby', label:'احتياطي #' + (si+1)} : {key:'standbyUp', label:'احتياطي – توفر مكان'};
   if (cs === 'notInterested') return {key:'notInterested', label:'عدم رغبة الحالة'};
   if (isHardToReach(cid)) return {key:'hardToReach', label:'صعب الوصول'};
   if (cs === 'noAnswer') return {key:'noAnswer', label:'لم يتم الرد'};
@@ -3396,9 +3394,8 @@ var ACT = {
       cf.status = 'cancelled';
       delete S.bookings[t.type][cid]; t.callStatus[cid] = 'cancelled';
       (S.bookingCancels = S.bookingCancels || []).push({at:now(), kind:'apology', agentId:cf.agentId, cid:cid, tid:t.id, type:t.type, day:t.dateOffset, reason:'الحالة اعتذرت', note:''});
-      var next = (t.standby||[])[0];
-      msg = c.name + ' اعتذر – توفر مكان وعادت الحالة إلى الحصّالة' + (next ? ' · أول احتياطي: ' + caseById(next).name : '');
-      audit('اعتذار عن الموعد', t, c.name + (next ? ' · أول احتياطي ' + caseById(next).name : ''));
+      msg = c.name + ' اعتذر – توفر مكان في المهمة وعادت الحالة إلى الحصّالة';
+      audit('اعتذار عن الموعد', t, c.name);
     } else {
       cf.status = 'noAnswer'; cf.nextAt = now() + S.settings.retryMinutes*60000;
       msg = 'ستظهر مجددًا ' + fmtTime(cf.nextAt);
@@ -3711,12 +3708,7 @@ var ACT = {
     var wasHTR = isHardToReach(cid);
     var entry = {id:'L'+Date.now(), taskId:t.id, caseId:cid, agentId:S.agentId, at:now(), outcome:o, note:d.note.trim(), callType:d.callType};
     var msg = '';
-    if (o==='standby'){
-      t.standby = t.standby || [];
-      if (t.standby.indexOf(cid)===-1) t.standby.push(cid);
-      delete S.nextCallAt[key]; delete t.callStatus[cid];
-      msg = c.name + ' سُجّل احتياطيًا #' + t.standby.length + ' – إذا اعتذر أحد سيظهر للاتصال فورًا';
-    } else if (o==='booked'){
+    if (o==='booked'){
       var to = findTask(d.bookTid) || t;
       [t, to].forEach(function(x){ if (x.standby){ var si = x.standby.indexOf(cid); if (si!==-1) x.standby.splice(si,1); } });
       S.bookings[t.type][cid] = to.id;
@@ -4411,7 +4403,6 @@ function renderTaskCard(t){
     '<div class="book-nums"><span>حجز <b style="color:'+m.color+';">'+booked+'</b> من <b>'+goal+'</b></span></div>'+
     '<div class="progress-track"><div class="progress-fill" style="width:'+pct+'%;background:'+m.color+';"></div></div>';
   if (t.dateOffset > todayOffset()){
-    if ((t.standby||[]).length) h += '<div class="candidates-line">احتياطي '+t.standby.length+'</div>';
   }
   if (t.owner && !isCC()) h += '<div class="my-line">'+ic('user',11)+' مع '+esc(agentName(t.owner))+'</div>';
   if (isCC()){
@@ -4447,8 +4438,9 @@ function queueItems(agent){
       var st = caseStatus(t, cid);
       if (!isOpenStatus(st.key)) return;
       var nxt = nextCallFor(t, cid);
-      var group = st.key==='hardToReach' ? 'htr' : full ? 'full' : nxt ? 'later' : 'due';
-      items.push({t:t, cid:cid, st:st, nxt:nxt, group:group, prio: !!(t.priority && t.priority[cid]) || st.key==='standbyUp', p:priorityOf(t, caseById(cid))});
+      if (full && st.key!=='hardToReach') return;   // the task is complete: no more booking calls (if someone cancels, its cases come back)
+      var group = st.key==='hardToReach' ? 'htr' : nxt ? 'later' : 'due';
+      items.push({t:t, cid:cid, st:st, nxt:nxt, group:group, prio: !!(t.priority && t.priority[cid]), p:priorityOf(t, caseById(cid))});
     });
   });
   // one row per case: keep the nearest appointment, list the other tasks on it
@@ -4539,7 +4531,7 @@ function renderAgentFocus(){
   var due = items.filter(function(x){ return x.group==='due'; }).sort(queueOrder);
   var other = items.filter(function(x){ return x.group==='other'; }).sort(queueOrder);
   var later = items.filter(function(x){ return x.group==='later'; }).sort(function(a,b){ return a.nxt-b.nxt; });
-  var hunt = items.filter(function(x){ return x.group==='full' && (x.t.standby||[]).length < S.settings.standbyMax; }).sort(queueOrder);
+  var hunt = [];
   var seq = due.concat(other).concat(hunt);
   var conf = confirmItems(S.agentId), confNow = conf.filter(function(x){ return !x.later; });
   var total = due.length + other.length + later.length + hunt.length + conf.length;
@@ -4568,8 +4560,7 @@ function renderAgentFocus(){
   var x = seq[0], t = x.t, cid = x.cid, c = caseById(cid), m = TASK_TYPES[t.type], booked = taskBookedCount(t), key = nextCallKey(t.id, cid);
   h += '<div class="focus-card"><div class="bar" style="background:'+m.color+';"></div>';
   h += '<div class="focus-top"><span class="task-chip" style="background:'+m.tint+';color:'+m.color+';">'+pathIc(m.iconPath,13,m.color)+m.label+'</span>'+
-    (x.prio ? '<span class="prio-badge">★ أولوية اتصال</span>' : '')+(x.group==='other' || x.st.key==='standbyUp' ? statusTag(x.st) : '')+
-    (x.group==='full' ? '<span class="standby-tag">اكتملت المهمة – سجّل احتياطيًا</span>' : '')+'</div>';
+    (x.prio ? '<span class="prio-badge">★ أولوية اتصال</span>' : '')+(x.group==='other' ? statusTag(x.st) : '')+'</div>';
   h += '<div class="focus-name">'+caseLink(cid, c.name)+' <span class="case-code" dir="ltr">'+c.code+'</span>'+noShowBadge(cid)+listAlarm(t, cid)+'</div>';
   h += '<div class="focus-phone">'+phoneChip(c)+sendInfoBtns(t, cid)+'</div>';
   if (t.type==='maintDelivery' && spStatus(c)) h += '<div class="sp-focus"><b>قطع الغيار:</b> '+spBadge(c)+spList(c)+'</div>';
@@ -4700,7 +4691,7 @@ function renderCallModal(){
     ['صادر','وارد'].map(function(v){ return '<option'+(d.callType===v?' selected':'')+'>'+v+'</option>'; }).join('')+'</select></div>'+
     '<label class="cms-label">استجابة المكالمة <span class="req">*</span></label><div class="cms-field"><select class="cms-input" data-change="setCallField" data-a="outcome"><option value="">اختر</option>'+
     OUTCOME_DEFS.filter(function(x){ return (!incoming || FAILED_OUTCOMES.indexOf(x.key)===-1) && (!x.types || x.types.indexOf(t.type)!==-1); }).map(function(x){ return '<option value="'+x.key+'"'+(o===x.key?' selected':'')+'>'+x.label+'</option>'; }).join('')+
-    (taskBookedCount(t) >= bookingGoal(t) ? '<option value="standby"'+(o==='standby'?' selected':'')+'>وافق – قائمة احتياطي</option>' : '')+'</select></div></div>';
+    '</select></div></div>';
   var booking = o==='booked';
   var opts = [{task:t, remaining:bookingGoal(t)-taskBookedCount(t)}].concat(alternativeTasksFor(t, cid));
   h += '<div class="cms-row"><label class="cms-label">تاريخ الحجز'+(booking?' <span class="req">*</span>':'')+'</label><div class="cms-field"><select class="cms-input" data-change="setCallField" data-a="bookTid"'+(booking?'':' disabled')+'>'+
@@ -4717,7 +4708,6 @@ function renderCallModal(){
     else if (ftAfter >= S.settings.maxPerDay) h += '<div class="rule-hint warn">آخر محاولة اليوم · إعادة الاتصال غدًا '+fmtTime(tomorrowNine())+'</div>';
     else h += '<div class="rule-hint">إعادة الاتصال '+fmtTime(now()+S.settings.retryMinutes*60000)+' · محاولة '+ftAfter+'/'+S.settings.maxPerDay+'</div>';
   }
-  if (o==='standby') h += '<div class="rule-hint">ستُسجل احتياطيًا #'+((t.standby||[]).length+1)+'</div>';
   if (booking && S.settings.msgOn){
     var pt = findTask(d.bookTid) || t, saveBT = S.bookTimes[nextCallKey(pt.id, cid)];
     S.bookTimes[nextCallKey(pt.id, cid)] = d.bookTime || saveBT;
@@ -8143,7 +8133,7 @@ function agentDoneToday(me){
 function agentTotal(me){ var save = S.agentId; S.agentId = me; var n = agentTabs().reduce(function(sum, t){ return sum + (t[2]||0); }, 0); S.agentId = save; return n; }
 // booking calls + attendance confirmations waiting for the agent
 function bookingCount(me){
-  var items = queueItems(me).filter(function(x){ return x.group==='due' || x.group==='other' || x.group==='later' || (x.group==='full' && (x.t.standby||[]).length < S.settings.standbyMax); });
+  var items = queueItems(me).filter(function(x){ return x.group==='due' || x.group==='other' || x.group==='later'; });
   return items.length + confirmItems(me).length;
 }
 // only the tabs of the call types the supervisor gave this agent, each with its count
