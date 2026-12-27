@@ -3631,7 +3631,7 @@
                 var id = 'msLegM_' + cut, c = LEG_CUT[cut], tr = 'translate(' + ox + ',' + oy + ') scale(' + s + ')';
                 return '<defs><mask id="' + id + '"><g transform="' + tr + '"><rect x="-10" y="-10" width="600" height="1270" fill="#fff"/><path d="' + c.mask + '" fill="#000"/></g></mask></defs>' +
                     '<image href="' + LEG_IMG + '" x="' + ox + '" y="' + oy + '" width="' + (564 * s) + '" height="' + (1240 * s) + '" mask="url(#' + id + ')" preserveAspectRatio="none"/>' +
-                    '<text x="' + (ox + 2) + '" y="' + (oy + 1240 * s + 10) + '" font-size="7" fill="#aaa">Image: Anatomography (BodyParts3D), CC BY-SA 2.1 JP</text>';
+                    '';
             }
             // below-knee view as on the paper: sound leg on the left, stump on the right; every measured spot points to its box
             function TT_VIEW(full) {
@@ -3662,7 +3662,7 @@
                 // فوق الركبة
                 tf: {
                     name: 'فوق الركبة — Transfemoral', title: 'Transfemoral Prosthetic Measurements', foot: true,
-                    notes: ['**Residual limb should be a minimum of 10 cm'],
+                    notes: [],
                     render: function () {
                         // real anatomy picture, stump on the left; lateral / medial lengths drawn on it, each pointing to its box
                         var g = LEG_PIC('tf', 150, 4, 0.36) +
@@ -3688,7 +3688,7 @@
                 // تحت الركبة
                 tt: {
                     name: 'تحت الركبة — Transtibial', title: 'Transtibial Prosthetic Measurements', foot: true,
-                    notes: ['**Distance between the residual limb and the floor should be a minimum of 12 cm', '**Residual limb should be between 10-15 cm (minimum 5 cm)'],
+                    notes: [],
                     render: function () {
                         return '<div class="ms-body">' + TT_VIEW(true) + '</div>' +
                             '<div class="ms-bottom">' + footB() + '</div>';
@@ -3705,7 +3705,7 @@
                 // تحت الكوع — Kwawu
                 be: {
                     name: 'تحت الكوع — Kwawu Arm', title: 'Kwawu Arm Measurements', arm: true,
-                    notes: ['**Measurements should be at thickest points'],
+                    notes: [],
                     render: function () {
                         // natural arm hanging down, palm forward: shoulder, biceps, elbow, forearm, narrow wrist, full-size hand
                         var ARM = '<path d="M62,44 C58,18 80,6 102,6 C126,6 142,22 139,46 C138,70 133,92 132,112 C131,135 126,155 121,175 ' +
