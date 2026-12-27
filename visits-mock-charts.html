@@ -3775,12 +3775,12 @@
                             '<g transform="' + tr + '"><g clip-path="url(#msPfL)">' + img + '/></g><g clip-path="url(#msPfR)">' + img + ' transform="scale(1,' + f + ')"/></g>' +
                             '</g>' +
                             '';
-                        var knee = Y(625), floor = Y(1205), shortFoot = Y(1205 - lld), ex = X(8), lx = X(548);
+                        var knee = Y(715), floor = Y(1205), shortFoot = Y(1205 - lld), ex = X(8), lx = X(548);   // knee = just below the knee
                         legs += '<line x1="' + X(-30) + '" y1="' + (floor + 1) + '" x2="' + X(600) + '" y2="' + (floor + 1) + '" stroke="#333" stroke-width="2"/>' +
-                            GUIDE(ex - 6, knee, X(250), knee) + ARR(ex, knee + 3, ex, floor - 2) +                                     // end of socket: floor → mid-knee of the sound leg
+                            GUIDE(ex - 6, knee, X(250), knee) + GUIDE(ex - 6, shortFoot, X(470), shortFoot) + ARR(ex, knee + 3, ex, shortFoot - 2) +   // end of socket: just below the knee → level of the short foot
                             GUIDE(X(470), shortFoot, lx + 6, shortFoot) + ARR(lx, shortFoot + 3, lx, floor - 2);                      // LLD: the gap under the short leg
                         var part1 = SEC('Leg Length Discrepancy') + '<div class="ms-body">' + DG(540, 470, svgAt(0, 0, 540, 470, legs) +
-                            BOX('End of Socket', 'endSocket', 18, Math.round((knee + floor) / 2) - 30) +
+                            BOX('End of Socket', 'endSocket', 18, Math.round((knee + shortFoot) / 2) - 30) +
                             BOX('Leg Length Discrepancy (LLD)', 'lld', lx + 12, Math.round((shortFoot + floor) / 2) - 44)) + '</div>';
 
                         // (2) foot and shin from the side, toes to the right; circumferences dragged along the shin
