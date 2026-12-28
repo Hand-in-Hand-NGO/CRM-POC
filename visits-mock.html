@@ -3736,7 +3736,7 @@
                             BOX('Leg Length Discrepancy (LLD)', 'lld', lx + 12, Math.round((shortFoot + floor) / 2) - 44)) + '</div>';
 
                         // (2) foot and shin from the side, toes to the right; circumferences dragged along the shin
-                        var shin = svgAt(0, 0, 250, 340,
+                        var shin = svgAt(0, 0, 250, 400,
                             '<defs><linearGradient id="msPfSk" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e7c9ad"/><stop offset=".35" stop-color="#f8e8da"/>' +
                             '<stop offset=".75" stop-color="#f3dcc6"/><stop offset="1" stop-color="#ddb593"/></linearGradient></defs>' +
                             '<path d="M74,8 C62,40 54,80 60,120 C66,160 82,200 92,236 C94,256 86,276 86,292 C86,310 96,318 112,318 L214,316 C228,315 234,308 232,300 ' +
@@ -3744,8 +3744,12 @@
                             '<g fill="none" stroke-linecap="round"><path d="M88,150 C92,190 96,220 100,250" stroke="#cfae92" stroke-width="1.2"/>' +           // achilles tendon
                             '<ellipse cx="128" cy="262" rx="9" ry="7" stroke="#cfae92" stroke-width="1.1"/>' +                                               // ankle bone
                             '<path d="M196,290 C198,298 198,306 196,313 M210,291 C212,298 212,306 210,314" stroke="#cfae92" stroke-width="1"/></g>' +      // toes
-                            '<line x1="70" y1="321" x2="240" y2="321" stroke="#333" stroke-width="1.5"/>' + RINGS_G);
-                        var part2 = SEC('Circumferences') + '<div class="ms-body">' + DG(250, 340, shin) + '<div class="ms-right">' + RTBL() + '</div></div>';
+                            '<line x1="70" y1="321" x2="240" y2="321" stroke="#333" stroke-width="1.5"/>' +
+                            // End of Socket: fixed ring at the top of the shin (always the first row of the table, can't be moved)
+                            '<ellipse class="ms-ell" data-ell="fx" cx="112" cy="12" rx="38" ry="4.5" fill="none" stroke="#d9534f" stroke-width="1.8"/>' +
+                            // foot length: under the foot, heel → toes
+                            GUIDE(86, 312, 86, 342) + GUIDE(232, 304, 232, 342) + ARR(89, 336, 229, 336) + RINGS_G);
+                        var part2 = SEC('Circumferences') + '<div class="ms-body">' + DG(250, 400, shin + BOX('Foot Length', 'footLength', 100, 346)) + '<div class="ms-right">' + RTBL() + '</div></div>';
 
                         // (3) the foot from above, toes up; the missing forefoot is hatched, the rest is measured
                         var cut = 122;
@@ -3767,9 +3771,10 @@
                             '<div class="ms-right ms-pf-size">' + footB() + '</div></div>';
                         return part1 + part2 + part3;
                     },
-                    rings: { dir: 'p', path: [[108, 24, 41, 0], [104, 80, 45, 0], [105, 120, 44, 0], [109, 160, 40, 0], [116, 200, 33, 0], [120, 232, 28, 0], [123, 256, 31, 0],
-                        [142, 283, 30, -45], [162, 290, 27, -90], [182, 298, 20, -90], [204, 303, 14, -90]], cols: ['Circumference'] },
-                    fake: function (f) { return { kneeFloor: f(44, 52), endSocket: f(18, 26), lld: f(2, 8), resLen: f(12, 18), resWidth: f(7, 9.5), footLen: Math.round(f(36, 44)), rings: FR(f, 3, 34, 4, false) }; }
+                    // the rings move along the shin only, from under End of Socket down to the end of the shin (above the ankle)
+                    rings: { dir: 'p', path: [[107, 34, 42, 0], [104, 80, 45, 0], [105, 120, 44, 0], [109, 160, 40, 0], [116, 200, 33, 0], [120, 232, 28, 0], [122, 248, 27, 0]],
+                        cols: ['Circumference'], fixed: { label: 'End of Socket', k: 'socketCirc' }, none: true },
+                    fake: function (f) { return { kneeFloor: f(44, 52), endSocket: f(18, 26), lld: f(2, 8), socketCirc: f(34, 38), footLength: f(22, 27), resLen: f(12, 18), resWidth: f(7, 9.5), footLen: Math.round(f(36, 44)), rings: FR(f, 3, 31, 3, false) }; }
                 },
                 // تحت الكوع — Kwawu
                 be: {
@@ -3916,12 +3921,17 @@
                 if (!t || !t.rings) return;
                 var cols = t.rings.cols, ro = $('#measureModal').hasClass('ms-readonly');
                 var html = '<thead><tr><th>#</th>' + cols.map(function (c) { return '<th>' + c + ' <span class="ms-unit">(cm)</span></th>'; }).join('') + '<th class="ms-edit-only"></th></tr></thead><tbody>';
+                var fx = t.rings.fixed;
+                if (fx) {   // fixed first row (e.g. End of Socket): not numbered, not moved, not deleted
+                    var fv = $('#msBody [data-k="' + fx.k + '"]').length ? $('#msBody [data-k="' + fx.k + '"]').val() : msState.values[fx.k];
+                    html += '<tr data-i="fx"' + (msHl === 'fx' ? ' class="ms-hl"' : '') + '><td class="ms-num" style="white-space:nowrap">' + fx.label + '</td><td><input type="number" step="0.5" min="0" data-k="' + fx.k + '" data-ell="fx" value="' + (fv == null ? '' : esc(fv)) + '"' + (ro ? ' disabled' : '') + '></td><td class="ms-edit-only"></td></tr>';
+                }
                 html += msState.rings.length ? msState.rings.map(function (r, i) {
                     return '<tr data-i="' + i + '"' + (msHl === String(i) ? ' class="ms-hl"' : '') + '><td class="ms-num">' + (i + 1) + '</td>' + cols.map(function (c, j) {
                         var key = j ? 'u' : 'c';
                         return '<td><input type="number" step="0.5" min="0" data-ring="' + i + '" data-col="' + key + '" data-ell="' + i + '" value="' + (r[key] == null ? '' : esc(r[key])) + '"' + (ro ? ' disabled' : '') + '></td>';
-                    }).join('') + '<td class="ms-edit-only">' + (msState.rings.length > 1 ? '<button type="button" class="btn btn-link btn-xs ms-ring-del" data-i="' + i + '" title="حذف"><i class="fa fa-times text-danger"></i></button>' : '') + '</td></tr>';
-                }).join('') : '<tr><td colspan="' + (cols.length + 2) + '" class="ms-ring-empty">No circumferences yet — press + to add one</td></tr>';
+                    }).join('') + '<td class="ms-edit-only">' + (msState.rings.length > 1 || fx ? '<button type="button" class="btn btn-link btn-xs ms-ring-del" data-i="' + i + '" title="حذف"><i class="fa fa-times text-danger"></i></button>' : '') + '</td></tr>';
+                }).join('') : (fx ? '' : '<tr><td colspan="' + (cols.length + 2) + '" class="ms-ring-empty">No circumferences yet — press + to add one</td></tr>');
                 $('#msBody .ms-rtbl').html(html + '</tbody>');
             }
             // ring numbers follow their place on the limb (1 = nearest the body), like the paper sheet
@@ -3942,7 +3952,7 @@
                 $('#msDraft').toggle(!!(t && t.draft));
                 $('#msHead').html(headHtml(msState.head));
                 msState.rings = (msState.values.rings || []).map(function (r) { return $.extend({}, r); });
-                if (t && t.rings && !msState.rings.length) msState.rings.push({ t: 0.5, c: '', u: '' });
+                if (t && t.rings && !t.rings.none && !msState.rings.length) msState.rings.push({ t: 0.5, c: '', u: '' });
                 msHl = null;
                 $('#msChart').hide().insertBefore('#msFootnote');
                 $('#msBody').html(t ? t.render() + notesB() : '<div class="ms-empty-tpl" dir="rtl"><i class="fa fa-info-circle"></i> لا يوجد نموذج قياس لمستوى البتر «' + esc(msState.head.level || '-') + '»' + (msState.head.level === 'فوق الكوع' ? ' — مقاسات فوق الكوع بتتعمل من بره.' : ' — اختر نوع النموذج من الأعلى.') + '</div>');
@@ -4073,7 +4083,7 @@
                 msState.rings.splice(+$(this).data('i'), 1);
                 msHl = null; renderRingTable(); drawRings();
             });
-            $('#measureModal').on('input', '.ms-rtbl input', function () { msState.rings[+$(this).data('ring')][$(this).data('col')] = this.value; });
+            $('#measureModal').on('input', '.ms-rtbl input[data-ring]', function () { msState.rings[+$(this).data('ring')][$(this).data('col')] = this.value; });
             // drag a ring along the limb with the mouse
             $('#measureModal').on('pointerdown', '.ms-ring-hit', function (e) {
                 if ($('#measureModal').hasClass('ms-readonly')) return;
