@@ -137,6 +137,13 @@
     .as-types button:first-child.on{background:#101828;border-color:#101828;color:#fff;} .as-types button.on span{background:#fff;}
     .sup-type-tabs{margin:0;border:0;flex:1;}
     .queue-wrap.one-col{grid-template-columns:minmax(0,1fr);}
+    .dash-secs{display:flex;flex-wrap:wrap;gap:4px;padding:4px;margin-bottom:12px;border:1px solid var(--border);border-radius:12px;background:#f1f5f9;}
+    .dash-secs button{flex:1;border:0;background:none;border-radius:9px;padding:8px 10px;font:inherit;font-size:12.5px;font-weight:700;color:#475569;cursor:pointer;white-space:nowrap;}
+    .dash-secs button span{display:inline-block;min-width:18px;margin-inline-start:4px;padding:0 6px;border-radius:999px;background:#e2e8f0;font-size:11px;}
+    .dash-secs button.on{background:#fff;color:#1d4ed8;box-shadow:0 1px 3px rgba(16,24,40,.12);}
+    .dash-secs button.on span{background:#dbeafe;}
+    .vs-kpi-grid.dash-grid{grid-template-columns:repeat(auto-fit,minmax(104px,1fr));margin-bottom:12px;}
+    .vs-level-table tr.on td{background:#eef4ff;font-weight:700;}
     .dash-agents{margin-bottom:18px;}
     .dash-agents .side-card{margin:0;}
     .dash-agents .side-card .ag-card{display:block;margin:0;}
@@ -3576,7 +3583,8 @@ var ACT = {
   },
   committeeResult: function(id, result){
     var k = S.committee.filter(function(x){ return x.id===id; })[0]; if (!k) return;
-    k.tries++; k.status = result; k.at = now();
+    k.tries++; k.status = result; k.at = now(); k.by = isCC() ? S.agentId : k.assignee;
+    (S.commLog = S.commLog || []).push({at:k.at, agentId:k.by, res:result, id:k.id, decision:k.decision});
     toast(result==='notified' ? 'تم إبلاغ ' + k.name + ' بقرار اللجنة' : 'تعذر الوصول لـ ' + k.name + ' – ستبقى في القائمة'); render();
   },
   doneConfirmed: function(){ S.justConfirmed = null; render(); },
@@ -4577,29 +4585,6 @@ function renderLists(){
   h += '</div>';
 
   h += '</div><div></div></div>';
-  return h;
-}
-// the agents' load today (cards) – shown in the dashboard, following its agent filter
-function agentLoadCards(only){
-  var h = '', today = nowDate();
-    var loads = agentLoads();
-    var maxLoad = Math.max.apply(null, AGENTS.map(function(a){ return loads[a.id] || 0; }).concat([1]));
-    h += '<div class="side-card"><div class="side-title">'+ic('users',14)+'توزيع الحالات على الموظفين</div>';
-    AGENTS.forEach(function(a){
-      if (only && a.id!==only) return;
-      if (a.sup && !loads[a.id] && !S.callLog.some(function(l){ return l.agentId===a.id && isSameDate(new Date(l.at), today); })) return;
-      var calls = S.callLog.filter(function(l){ return l.agentId===a.id && isSameDate(new Date(l.at), today); });
-      var bk = calls.filter(function(l){ return l.outcome==='booked' || l.outcome==='bookedAlt'; }).length;
-      var open = loads[a.id] || 0, rate = calls.length ? Math.round(bk / calls.length * 100) : null;
-      var stat = function(v, l, cls){ return '<div class="ag-stat'+(cls?' '+cls:'')+'"><b>'+v+'</b><span>'+l+'</span></div>'; };
-      h += '<div class="ag-card">'+
-        '<div class="ag-head"><span class="ag-av">'+esc(a.name.trim().charAt(0))+'</span>'+
-          '<div class="ag-id"><b>'+esc(a.name)+'</b><div class="ag-bar"><i style="width:'+Math.round(open/maxLoad*100)+'%"></i></div></div>'+
-          '<span class="ag-rate'+(!rate?' none':'')+'" title="نسبة الحجز من مكالمات اليوم">'+(rate===null?'—':'حجز '+rate+'%')+'</span></div>'+
-        '<div class="ag-stats">'+stat(open,'المكالمات المستحقة',open?'warn':'')+stat(calls.length,'المكالمات التي تمت')+stat(bk,'حجز',bk?'ok':'')+'</div>'+
-      '</div>';
-    });
-    h += '</div>';
   return h;
 }
 function renderAgentFocus(){
@@ -8528,27 +8513,6 @@ function summarize(ev){
   });
   return s;
 }
-function dashData(){
-  var R = dashRange(S.dashPeriod, S.dashStep);
-  var all = CALL_HISTORY.concat(liveCallEvents()).filter(function(e){ return e.d>=R.from && e.d<=R.to; });
-  var ev = S.dashAgent ? all.filter(function(e){ return e.agentId===S.dashAgent; }) : all;
-  var sum = summarize(ev);
-  var agents = CC_AGENTS.map(function(a){
-    var ae = all.filter(function(e){ return e.agentId===a.id; });
-    var days = {}; ae.forEach(function(e){ days[e.d] = 1; });
-    var s = summarize(ae); s.agent = a; s.days = Object.keys(days).length; return s;
-  });
-  var buckets = dashBuckets(S.dashPeriod, R).map(function(b){
-    var be = ev.filter(b.test);
-    return {label:b.label, calls:be.length, booked:be.filter(function(e){ return e.outcome==='booked'; }).length};
-  });
-  var hours = DASH_HOURS.map(function(h){
-    var he = ev.filter(function(e){ return e.h===h && !e.incoming; });
-    var ans = he.filter(function(e){ return FAILED_OUTCOMES.indexOf(e.outcome)===-1; }).length;
-    return {label:h+':00', calls:he.length, rate:pct(ans, he.length)};
-  });
-  return {R:R, sum:sum, agents:agents, buckets:buckets, hours:hours};
-}
 
 // ---------- tiny SVG charts (Recharts look) ----------
 function niceMax(v){ if (v<=0) return 1; var p = Math.pow(10, Math.floor(Math.log10(v))), n = v/p; return (n<=1?1:n<=2?2:n<=5?5:10)*p; }
@@ -8614,18 +8578,109 @@ function chartCard(title, sub, body){
 }
 function kpiBox(num, lbl, cls){ return '<div class="vs-kpi '+(cls||'')+'"><div class="num">'+num+'</div><div class="lbl">'+lbl+'</div></div>'; }
 
+// =====================================================================
+// Call-center dashboard: one source for every number
+//  · «الآن»       = the open calls, exactly the rows of the supervisor's tabs (assignRows) – the totals match the tab counts
+//  · «خلال الفترة» = what was done, from the real logs (callLog / committee / survey / follow-up logs)
+//  · the agent filter narrows both; the table under each section is the same numbers per agent (sum = total)
+// =====================================================================
+var DASH_SECS = [['book','الحجز'], ['committee','تبليغ اللجنة'], ['survey','متابعة جودة الخدمة (Survey)'], ['follow','المتابعات']];
+var CONFIRM_RES = ['confirmed','cancelled','confirmNoAnswer'];
+function dashIn(at, R){ var d = daysBetween(BASE_SUNDAY, new Date(at)); return d >= R.from && d <= R.to; }
+function dashEv(at, agentId, res, extra){ var dt = new Date(at); return Object.assign({at:at, d:daysBetween(BASE_SUNDAY, dt), h:dt.getHours(), agentId:agentId||'', res:res}, extra||{}); }
+// every logged action of a section (all time; the caller filters by period / agent)
+function dashEvents(sec){
+  if (sec==='book') return S.callLog.filter(function(l){ return l.taskId && l.outcome!=='maintRequest'; }).map(function(l){
+    var t = findTask(l.taskId), conf = CONFIRM_RES.indexOf(l.outcome)!==-1 || l.note==='مكالمة تأكيد الحضور';
+    var res = l.outcome==='bookedAlt' ? 'booked' : l.outcome==='unavailable' ? 'noAnswer' : l.outcome;
+    if (conf) res = l.outcome==='confirmed' || l.outcome==='booked' ? 'confirmed' : l.outcome==='cancelled' ? 'cancelled' : 'noAnswer';
+    return dashEv(l.at, l.agentId, res, {kind: conf ? 'confirm' : 'book', type: t ? t.type : null, incoming: l.callType==='وارد', tid: l.bookTid || l.taskId, cid: l.caseId});
+  });
+  if (sec==='committee') return (S.commLog||[]).map(function(e){ return dashEv(e.at, e.agentId, e.res, {decision:e.decision}); });
+  if (sec==='survey'){
+    var ev = (S.svLog||[]).map(function(e){ return dashEv(e.at, e.agentId, e.res, {key:e.key, alert:e.alert}); });
+    // surveys finished before the log existed (demo data)
+    Object.keys(S.surveys).forEach(function(k){ var sv = S.surveys[k];
+      if (sv.status==='done' && sv.at && !ev.some(function(e){ return e.key===k && e.res==='done'; })) ev.push(dashEv(sv.at, sv.by, 'done', {key:k, alert:!!sv.alert})); });
+    return ev;
+  }
+  if (sec==='follow'){
+    var out = [];
+    Object.keys(S.followUps).forEach(function(id){ followLog(id).forEach(function(e){ if (!e.at) return;
+      var ans = e.callType==='وارد' || e.responding==='reply';
+      out.push(dashEv(e.at, e.agentId, ans ? 'answered' : 'noAnswer', {status:e.status, maint:!!e.maint, done:!!e.done, incoming:e.callType==='وارد'})); }); });
+    return out;
+  }
+  return [];
+}
+// the open calls of a section now (the tab's rows), each with its state
+function dashOpen(sec){
+  var cats = SUP_SCOPES[sec];
+  return assignRows().filter(function(r){ return cats.indexOf(r.cat)!==-1; }).map(function(r){
+    var st = 'open';
+    if (sec==='book'){
+      if (r.cat==='confirm') st = 'confirm';
+      else { var p = r.key.split('|'), t = findTask(p[1]), cid = p[2], cs = t ? caseStatus(t, cid) : null;
+        st = cs && cs.key==='hardToReach' ? 'htr' : caseHoldLabel(cid) ? 'held' : t && t.target>0 && taskBookedCount(t) >= bookingGoal(t) ? 'full' : t && nextCallFor(t, cid) ? 'later' : 'due'; }
+    } else if (sec==='survey'){ st = r.status==='لم يرد' ? 'retry' : 'open'; }
+    else st = r.status==='لم يرد' ? 'retry' : 'open';
+    return {r:r, st:st, agent:r.agent||''};
+  });
+}
+var DASH_OPEN_LABELS = {
+  book:[['due','مستحق الاتصال الآن','warn'],['later','موعد اتصال مجدول',''],['confirm','تأكيد الحضور',''],['htr','صعب الوصول','bad'],['held','موقوفة',''],['full','مهمة مكتملة','']],
+  committee:[['open','لم يتم الاتصال','warn'],['retry','لم يرد – إعادة','bad']],
+  survey:[['open','لم يتم الاتصال','warn'],['retry','لم يرد – إعادة','bad']],
+  follow:[['open','لم يتم الاتصال','warn'],['retry','لم يرد – إعادة','bad']]
+};
+// the period numbers of a section, from a list of events
+function dashSum(sec, ev){
+  var n = function(f){ return ev.filter(f).length; };
+  if (sec==='book'){
+    var bk = ev.filter(function(e){ return e.kind==='book'; }), cf = ev.filter(function(e){ return e.kind==='confirm'; });
+    var booked = bk.filter(function(e){ return e.res==='booked'; });
+    var att = 0, ns = 0; booked.forEach(function(e){ var a = S.attendance[nextCallKey(e.tid, e.cid)]; if (a && a.status==='attended') att++; else if (a && a.status==='noShow') ns++; });
+    return {calls:bk.length, ok:booked.length, noAnswer:bk.filter(function(e){ return e.res==='noAnswer'; }).length, answered:bk.filter(function(e){ return e.res!=='noAnswer'; }).length,
+      notInterested:bk.filter(function(e){ return e.res==='notInterested'; }).length, followUp:bk.filter(function(e){ return e.res==='followUp'; }).length,
+      cancelled:bk.filter(function(e){ return e.res==='bookingCancelled'; }).length,
+      cfCalls:cf.length, cfOk:cf.filter(function(e){ return e.res==='confirmed'; }).length, cfNo:cf.filter(function(e){ return e.res==='cancelled'; }).length, cfNA:cf.filter(function(e){ return e.res==='noAnswer'; }).length,
+      attended:att, noShow:ns, all:ev.length};
+  }
+  if (sec==='committee') return {calls:ev.length, ok:n(function(e){ return e.res==='notified'; }), noAnswer:n(function(e){ return e.res!=='notified'; }), all:ev.length,
+    pp:n(function(e){ return e.res==='notified' && (e.decision||'').indexOf('مؤجل')===0; }), rej:n(function(e){ return e.res==='notified' && (e.decision||'').indexOf('مرفوض')===0; })};
+  if (sec==='survey') return {calls:ev.length, ok:n(function(e){ return e.res==='done'; }), noAnswer:n(function(e){ return e.res==='noAnswer' || e.res==='closed'; }), closed:n(function(e){ return e.res==='closed'; }),
+    alerts:n(function(e){ return e.res==='done' && e.alert; }), all:ev.length};
+  return {calls:ev.length, ok:n(function(e){ return e.res==='answered'; }), noAnswer:n(function(e){ return e.res==='noAnswer'; }), done:n(function(e){ return e.done && e.res==='answered'; }),
+    maint:n(function(e){ return e.maint; }), incoming:n(function(e){ return e.incoming; }), all:ev.length};
+}
+var DASH_OK_LABEL = {book:'تم الحجز', committee:'تم التبليغ', survey:'استبيان مكتمل', follow:'تم الرد'};
+function dashAgentsWith(open, ev){
+  return AGENTS.filter(function(a){ return !a.sup || open.some(function(x){ return x.agent===a.id; }) || ev.some(function(e){ return e.agentId===a.id; }); });
+}
+function dashSec(){ var k = S.dashSec || (SUP_SCOPES[S.supTab] ? S.supTab : 'book'); return SUP_SCOPES[k] ? k : 'book'; }
+function dashModel(){
+  var sec = dashSec(), R = dashRange(S.dashPeriod, S.dashStep), ag = S.dashAgent || '';
+  var allEv = dashEvents(sec).filter(function(e){ return e.d >= R.from && e.d <= R.to; }), allOpen = dashOpen(sec);
+  var ev = ag ? allEv.filter(function(e){ return e.agentId===ag; }) : allEv, open = ag ? allOpen.filter(function(x){ return x.agent===ag; }) : allOpen;
+  return {sec:sec, R:R, ag:ag, ev:ev, open:open, allEv:allEv, allOpen:allOpen, sum:dashSum(sec, ev), agents:dashAgentsWith(allOpen, allEv)};
+}
+function rateTxt(a, b){ return b ? pct(a, b) + '<small>%</small>' : '—'; }
+
 function renderDash(){
   if (isCC()) return '';
   var h = '<button class="stats-toggle'+(S.dashOpen?' open':'')+'" title="إحصائيات مركز الاتصال"'+A('toggleDash')+'>'+pathIc(S.dashOpen ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6',15,'#fff',2.4)+'</button>';
   if (!S.dashOpen) return h;
-  var D = dashData(), s = D.sum, R = D.R;
-  // slide in only on the render that opens it (the page re-renders on its own: toasts, 30s refresh)
+  var M = dashModel(), sec = M.sec, s = M.sum, R = M.R;
   var anim = S.dashAnim; S.dashAnim = false;
   h += '<div class="stats-scrim"'+A('closeDash')+'></div>';
   h += '<div class="stats-panel'+(anim?' anim':'')+'"><div class="stats-head"><span class="stats-title">'+ic('gauge',17,'#2f6fed')+' إحصائيات مركز الاتصال</span><span>'+
     '<button class="vs-btn" title="تحديث"'+A('dashRefresh')+'>'+ic('history',13)+'</button>'+
     '<button class="vs-btn green"'+A('dashExport')+'>'+ic('list',13,'#fff')+' تصدير إلى Excel</button></span></div>';
   h += '<div class="stats-body-scroll" data-scroll="dash">';
+  // the call types (same as the supervisor's tabs)
+  h += '<div class="dash-secs">'+DASH_SECS.map(function(x){
+    var n = (M.ag ? dashOpen(x[0]).filter(function(o){ return o.agent===M.ag; }) : dashOpen(x[0])).length;
+    return '<button class="'+(sec===x[0]?'on':'')+'"'+A('dashSetSec', x[0])+'>'+x[1]+' <span>'+n+'</span></button>'; }).join('')+'</div>';
   // period + agent
   h += '<div class="vs-dash-head"><div class="vs-period-tabs">'+DASH_PERIODS.map(function(p){
     return '<button class="'+(S.dashPeriod===p[0]?'active':'')+'"'+A('dashSetPeriod', p[0])+'>'+p[1]+'</button>';
@@ -8633,97 +8688,105 @@ function renderDash(){
     '<button class="vs-step" title="الفترة السابقة"'+A('dashStepBy','-1')+'>'+pathIc('M9 6l6 6-6 6',13,null,2)+'</button>'+
     '<span class="vs-picker-btn">'+ic('calendar',13,'#2f6fed')+' <span dir="ltr">'+R.label+'</span></span>'+
     '<button class="vs-step" title="الفترة التالية"'+A('dashStepBy','1')+(S.dashStep>=0?' disabled':'')+'>'+pathIc('M15 6l-6 6 6 6',13,null,2)+'</button></div>'+
-    '<select class="vs-picker-btn" style="cursor:pointer;" data-change="dashAgent"><option value="">كل الموظفين</option>'+CC_AGENTS.map(function(a){ return '<option value="'+a.id+'"'+(S.dashAgent===a.id?' selected':'')+'>'+esc(a.name)+'</option>'; }).join('')+'</select></div></div>';
+    '<select class="vs-picker-btn" style="cursor:pointer;" data-change="dashAgent"><option value="">كل الموظفين</option>'+AGENTS.map(function(a){ return '<option value="'+a.id+'"'+(S.dashAgent===a.id?' selected':'')+'>'+esc(a.name)+'</option>'; }).join('')+'</select></div></div>';
 
-  // today: booking calls (as on «الحجز»)
-  (function(){
-    var ag = S.dashAgent || '', items = queueItems(ag), today = nowDate();
-    var logs = S.callLog.filter(function(l){ return isSameDate(new Date(l.at), today) && (!ag || l.agentId===ag); });
-    var due = items.filter(function(x){ return x.group==='due'; }).length, later = items.filter(function(x){ return x.group==='later'; }).length;
-    var bk = logs.filter(function(l){ return l.outcome==='booked' || l.outcome==='bookedAlt'; }).length;
-    h += '<p class="vs-group-label">اليوم – '+esc(dayLabel(todayOffset()))+'</p><div class="vs-kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:18px;">'+
-      kpiBox(nfmt(due), 'مستحق الاتصال الآن', due ? 'warn' : 'zero')+kpiBox(nfmt(later), 'موعد اتصال مجدول', later ? '' : 'zero')+
-      kpiBox(nfmt(logs.length), 'مكالمات اليوم', logs.length ? '' : 'zero')+kpiBox(nfmt(bk), 'حجوزات اليوم', bk ? 'good' : 'zero')+'</div>';
-  })();
-  h += '<div class="dash-agents">'+agentLoadCards(S.dashAgent || '')+'</div>';
-  // KPIs
-  var att = s.attended + s.noShow, attRate = pct(s.attended, att), bookRate = pct(s.booked, s.calls), ansRate = pct(s.answered, s.calls);
-  h += '<div class="vs-kpi-grid last" style="grid-template-columns:repeat(3,1fr);">'+
-    kpiBox(nfmt(s.calls), 'إجمالي المكالمات', s.calls ? '' : 'zero')+
-    kpiBox(nfmt(s.booked), 'تم الحجز', s.booked ? 'good' : 'zero')+
-    kpiBox(ansRate+'<small>%</small>', 'نسبة الرد', s.calls ? '' : 'zero')+
-    kpiBox(bookRate+'<small>%</small>', 'نسبة الحجز من المكالمات', s.calls ? '' : 'zero')+
-    kpiBox(attRate+'<small>%</small>', 'نسبة الحضور من الحجز ('+nfmt(att)+')', att ? (attRate>=80?'good':'warn') : 'zero')+
-    kpiBox(nfmt(s.noShow), 'لم يحضر', s.noShow ? 'bad' : 'zero')+'</div>';
+  // ---- now: the open calls (= the tab's count)
+  var labels = DASH_OPEN_LABELS[sec].filter(function(l){ return l[0]!=='held' && l[0]!=='full' || M.open.some(function(x){ return x.st===l[0]; }); });
+  h += '<p class="vs-group-label">الآن – المكالمات المفتوحة'+(M.ag ? ' · ' + esc(agentName(M.ag)) : '')+'</p>';
+  h += '<div class="vs-kpi-grid dash-grid">'+kpiBox(nfmt(M.open.length), 'الإجمالي', M.open.length ? '' : 'zero')+labels.map(function(l){
+    var n = M.open.filter(function(x){ return x.st===l[0]; }).length; return kpiBox(nfmt(n), l[1], n ? l[2] : 'zero'); }).join('')+
+    (!M.ag ? (function(){ var n = M.open.filter(function(x){ return !x.agent; }).length; return n ? kpiBox(nfmt(n), 'غير مسندة', 'bad') : ''; })() : '')+'</div>';
+  if (sec==='book'){
+    // by visit type: open calls · upcoming tasks booked / target
+    var tOff = todayOffset();
+    h += chartCard('حسب نوع الزيارة', 'المهام المنشورة من اليوم', '<table class="vs-level-table"><thead><tr><th>النوع</th><th>مكالمات مفتوحة</th><th>المحجوز</th><th>المطلوب</th><th>نسبة الحجز</th>'+(M.ag ? '<th>حجزها '+esc(agentName(M.ag))+'</th>' : '')+'</tr></thead><tbody>'+
+      Object.keys(TASK_TYPES).map(function(k){
+        var ts = S.tasks.filter(function(t){ return t.status==='published' && t.dateOffset>=tOff && t.type===k; });
+        var goal = ts.reduce(function(a,t){ return a + bookingGoal(t); }, 0), bk = ts.reduce(function(a,t){ return a + taskBookedCount(t); }, 0);
+        var mine = M.ag ? S.callLog.filter(function(l){ var bt = findTask(l.bookTid || l.taskId); return l.agentId===M.ag && (l.outcome==='booked' || l.outcome==='bookedAlt') && CONFIRM_RES.indexOf(l.outcome)===-1 && l.note!=='مكالمة تأكيد الحضور' && bt && ts.indexOf(bt)!==-1 && (S.bookings[k]||{})[l.caseId]===bt.id; }).length : 0;
+        var op = M.open.filter(function(x){ return x.r.ttype===k; }).length, p = pct(bk, goal);
+        return '<tr><td><span class="vs-level-table"><span class="dot" style="background:'+DASH_TYPE_COLORS[k]+'"></span></span> '+TASK_TYPES[k].label+'</td><td>'+op+'</td><td><b>'+bk+'</b></td><td>'+goal+'</td>'+
+          '<td>'+(goal ? '<span class="vs-pct-badge'+(p>=100?' ok':'')+'">'+p+'%</span>' : '—')+'</td>'+(M.ag ? '<td>'+mine+'</td>' : '')+'</tr>';
+      }).join('')+'</tbody></table>');
+  }
 
-  // booked vs target for the coming 7 days
-  var tOff = todayOffset(), tgt = {};
-  Object.keys(TASK_TYPES).forEach(function(k){ tgt[k] = {target:0, booked:0}; });
-  S.tasks.forEach(function(t){ if (t.status==='published' && t.dateOffset>=tOff && t.dateOffset<tOff+7){ tgt[t.type].target += bookingGoal(t); tgt[t.type].booked += taskBookedCount(t); } });
-  h += '<div class="vs-chart-group"><p class="vs-group-label">الحجز مقابل المستهدف</p>'+chartCard('المحجوز من المستهدف – الأيام السبعة القادمة', isoDate(tOff)+' - '+isoDate(tOff+6),
-    '<div class="vs-target-grid">'+Object.keys(TASK_TYPES).map(function(k){
-      var x = tgt[k], p = pct(x.booked, x.target), ok = p >= 100;
-      return '<div class="vs-target-card"><div class="name"><span class="vs-level-table"><span class="dot" style="background:'+DASH_TYPE_COLORS[k]+'"></span></span>'+TASK_TYPES[k].label+'</div>'+
-        '<div class="row"><span>المحجوز</span><b>'+nfmt(x.booked)+'</b></div><div class="row"><span>المطلوب</span><b>'+nfmt(x.target)+'</b></div>'+
-        '<div class="vs-bar-track"><div class="vs-bar-fill'+(ok?' ok':'')+'" style="width:'+Math.min(100,p)+'%"></div></div><span class="vs-pct-badge'+(ok?' ok':'')+'">'+(x.target ? p+'%' : '-')+'</span></div>';
-    }).join('')+'</div>')+'</div>';
+  // ---- the period: what was done
+  h += '<p class="vs-group-label" style="margin-top:18px;">خلال الفترة – <span dir="ltr">'+R.label+'</span></p>';
+  if (sec==='book'){
+    var at = s.attended + s.noShow;
+    h += '<div class="vs-kpi-grid dash-grid">'+kpiBox(nfmt(s.calls), 'مكالمات الحجز', s.calls ? '' : 'zero')+kpiBox(nfmt(s.ok), 'تم الحجز', s.ok ? 'good' : 'zero')+
+      kpiBox(rateTxt(s.ok, s.calls), 'نسبة الحجز من المكالمات', s.calls ? '' : 'zero')+kpiBox(rateTxt(s.answered, s.calls), 'نسبة الرد', s.calls ? '' : 'zero')+
+      kpiBox(nfmt(s.noAnswer), 'لم يرد / غير متاح', s.noAnswer ? 'bad' : 'zero')+kpiBox(nfmt(s.notInterested), 'عدم رغبة', s.notInterested ? '' : 'zero')+
+      kpiBox(nfmt(s.followUp), 'سيتم التواصل', s.followUp ? '' : 'zero')+kpiBox(nfmt(s.cancelled), 'إلغاء حجز', s.cancelled ? 'bad' : 'zero')+'</div>'+
+      '<div class="vs-kpi-grid dash-grid">'+kpiBox(nfmt(s.cfCalls), 'مكالمات تأكيد الحضور', s.cfCalls ? '' : 'zero')+kpiBox(nfmt(s.cfOk), 'أكد الحضور', s.cfOk ? 'good' : 'zero')+
+      kpiBox(nfmt(s.cfNo), 'اعتذر', s.cfNo ? 'bad' : 'zero')+kpiBox(nfmt(s.cfNA), 'لم يرد على التأكيد', s.cfNA ? 'warn' : 'zero')+
+      kpiBox(rateTxt(s.attended, at), 'نسبة الحضور من الحجز ('+nfmt(at)+')', at ? (pct(s.attended, at)>=80 ? 'good' : 'warn') : 'zero')+'</div>';
+  } else if (sec==='committee'){
+    h += '<div class="vs-kpi-grid dash-grid">'+kpiBox(nfmt(s.calls), 'مكالمات التبليغ', s.calls ? '' : 'zero')+kpiBox(nfmt(s.ok), 'تم التبليغ', s.ok ? 'good' : 'zero')+
+      kpiBox(rateTxt(s.ok, s.calls), 'نسبة الوصول', s.calls ? '' : 'zero')+kpiBox(nfmt(s.noAnswer), 'لم يرد', s.noAnswer ? 'bad' : 'zero')+
+      kpiBox(nfmt(s.pp), 'تبليغ تأجيل', s.pp ? '' : 'zero')+kpiBox(nfmt(s.rej), 'تبليغ رفض', s.rej ? '' : 'zero')+'</div>';
+  } else if (sec==='survey'){
+    h += '<div class="vs-kpi-grid dash-grid">'+kpiBox(nfmt(s.calls), 'مكالمات الاستبيان', s.calls ? '' : 'zero')+kpiBox(nfmt(s.ok), 'استبيان مكتمل', s.ok ? 'good' : 'zero')+
+      kpiBox(rateTxt(s.ok, s.calls), 'نسبة الإكمال', s.calls ? '' : 'zero')+kpiBox(nfmt(s.noAnswer), 'تعذر الوصول', s.noAnswer ? 'bad' : 'zero')+
+      kpiBox(nfmt(s.closed), 'أُغلق – لم يرد', s.closed ? 'bad' : 'zero')+kpiBox(nfmt(s.alerts), 'تنبيهات', s.alerts ? 'bad' : 'zero')+'</div>';
+  } else {
+    h += '<div class="vs-kpi-grid dash-grid">'+kpiBox(nfmt(s.calls), 'مكالمات المتابعة', s.calls ? '' : 'zero')+kpiBox(nfmt(s.ok), 'تم الرد', s.ok ? 'good' : 'zero')+
+      kpiBox(rateTxt(s.ok, s.calls), 'نسبة الرد', s.calls ? '' : 'zero')+kpiBox(nfmt(s.noAnswer), 'لم يرد', s.noAnswer ? 'bad' : 'zero')+
+      kpiBox(nfmt(s.done), 'متابعة مكتملة', s.done ? 'good' : 'zero')+kpiBox(nfmt(s.maint), 'طلب صيانة', s.maint ? 'warn' : 'zero')+kpiBox(nfmt(s.incoming), 'مكالمات واردة', s.incoming ? '' : 'zero')+'</div>';
+    // by result
+    var sts = {}; M.ev.forEach(function(e){ if (e.status) sts[e.status] = (sts[e.status]||0) + 1; });
+    var sk = Object.keys(sts);
+    if (sk.length) h += chartCard('نتيجة المتابعات', R.label, sk.map(function(k){ var p = pct(sts[k], s.ok || 1);
+      return '<div class="vs-act-row"><span class="n">'+esc(fuStatusLabel(k))+'</span><b>'+nfmt(sts[k])+'</b><span class="p">'+p+'%</span><span class="bar"><i style="width:'+p+'%;background:#0d9488"></i></span></div>'; }).join(''));
+  }
 
-  // agents
-  var tot = summarize(CALL_HISTORY.concat(liveCallEvents()).filter(function(e){ return e.d>=R.from && e.d<=R.to; }));
-  h += '<div class="vs-chart-group"><p class="vs-group-label">حسب الموظف</p>'+chartCard('أداء موظفي مركز الاتصال', R.label,
-    '<table class="vs-level-table"><thead><tr><th>الموظف</th><th>المكالمات</th><th>متوسط / يوم</th><th>الرد</th><th>الحجز</th><th>الحضور</th></tr></thead><tbody>'+
-    D.agents.map(function(a){
-      var at = a.attended + a.noShow;
-      return '<tr'+(S.dashAgent===a.agent.id?' style="background:#eef4ff;"':'')+'><td>'+esc(a.agent.name)+'</td><td>'+nfmt(a.calls)+'</td><td>'+(a.days ? Math.round(a.calls/a.days) : 0)+'</td>'+
-        '<td>'+pct(a.answered,a.calls)+'%</td><td>'+nfmt(a.booked)+'<small>'+pct(a.booked,a.calls)+'% من المكالمات</small></td><td>'+pct(a.attended,at)+'%<small>'+nfmt(a.attended)+' من '+nfmt(at)+'</small></td></tr>';
-    }).join('')+'</tbody><tfoot><tr><td>الإجمالي</td><td>'+nfmt(tot.calls)+'</td><td>-</td><td>'+pct(tot.answered,tot.calls)+'%</td><td>'+nfmt(tot.booked)+'<small>'+pct(tot.booked,tot.calls)+'%</small></td><td>'+pct(tot.attended, tot.attended+tot.noShow)+'%</td></tr></tfoot></table>')+'</div>';
+  // ---- per agent: who did what (the rows add up to the numbers above)
+  var okL = DASH_OK_LABEL[sec];
+  var rowsA = M.agents.map(function(a){
+    var ae = M.allEv.filter(function(e){ return e.agentId===a.id; }), ao = M.allOpen.filter(function(x){ return x.agent===a.id; }), as = dashSum(sec, ae);
+    return {a:a, open:ao.length, due: sec==='book' ? ao.filter(function(x){ return x.st==='due'; }).length : ao.filter(function(x){ return x.st==='open'; }).length, s:as};
+  });
+  var un = M.allOpen.filter(function(x){ return !x.agent; }).length, tot = dashSum(sec, M.allEv);
+  var unkEv = M.allEv.filter(function(e){ return !AGENTS.some(function(a){ return a.id===e.agentId; }); }), unk = dashSum(sec, unkEv);
+  h += chartCard('حسب الموظف', R.label+' · المفتوح الآن',
+    '<table class="vs-level-table"><thead><tr><th>الموظف</th><th>مفتوحة الآن</th><th>'+(sec==='book' ? 'مستحق الآن' : 'لم يتم')+'</th><th>المكالمات</th><th>'+okL+'</th><th>النسبة</th><th>لم يرد</th>'+(sec==='book' ? '<th>تأكيد الحضور</th>' : '')+'</tr></thead><tbody>'+
+    rowsA.map(function(x){
+      return '<tr'+(M.ag===x.a.id ? ' class="on"' : '')+'><td>'+esc(x.a.name)+'</td><td>'+x.open+'</td><td>'+x.due+'</td><td>'+nfmt(x.s.calls)+'</td><td><b>'+nfmt(x.s.ok)+'</b></td><td>'+(x.s.calls ? pct(x.s.ok, x.s.calls)+'%' : '—')+'</td><td>'+nfmt(x.s.noAnswer)+'</td>'+
+        (sec==='book' ? '<td>'+nfmt(x.s.cfOk)+' من '+nfmt(x.s.cfCalls)+'</td>' : '')+'</tr>';
+    }).join('')+(un || unkEv.length ? '<tr><td>غير مسندة / غير محدد</td><td>'+un+'</td><td>—</td><td>'+nfmt(unk.calls)+'</td><td>'+nfmt(unk.ok)+'</td><td>'+(unk.calls ? pct(unk.ok, unk.calls)+'%' : '—')+'</td><td>'+nfmt(unk.noAnswer)+'</td>'+(sec==='book' ? '<td>'+nfmt(unk.cfOk)+' من '+nfmt(unk.cfCalls)+'</td>' : '')+'</tr>' : '')+
+    '</tbody><tfoot><tr><td>الإجمالي</td><td>'+M.allOpen.length+'</td><td>'+M.allOpen.filter(function(x){ return x.st==='due' || x.st==='open'; }).length+'</td><td>'+nfmt(tot.calls)+'</td><td>'+nfmt(tot.ok)+'</td><td>'+(tot.calls ? pct(tot.ok, tot.calls)+'%' : '—')+'</td><td>'+nfmt(tot.noAnswer)+'</td>'+
+    (sec==='book' ? '<td>'+nfmt(tot.cfOk)+' من '+nfmt(tot.cfCalls)+'</td>' : '')+'</tr></tfoot></table>');
 
-  // outcomes + by type
-  var outcomes = Object.keys(DASH_OUTCOME_COLORS).map(function(k){ return {k:k, n:s.byOutcome[k]||0}; });
-  var outBody = s.calls ? outcomes.map(function(o){
-    var p = pct(o.n, s.calls);
-    return '<div class="vs-act-row"><span class="n"><i style="width:8px;height:8px;border-radius:50%;display:inline-block;background:'+DASH_OUTCOME_COLORS[o.k]+'"></i>'+outcomeDef(o.k).label+'</span><b>'+nfmt(o.n)+'</b><span class="p">'+p+'%</span>'+
-      '<span class="bar"><i style="width:'+p+'%;background:'+DASH_OUTCOME_COLORS[o.k]+'"></i></span></div>';
-  }).join('') : '<div class="vs-chart-empty">لا توجد بيانات في هذه الفترة</div>';
-  var types = Object.keys(TASK_TYPES);
-  var typeBody = s.calls ? svgBars(types.map(function(k){ return TASK_TYPES[k].short; }), [
-      {name:'المكالمات', color:'#c9d6f5', values:types.map(function(k){ return s.byType[k].calls; })},
-      {name:'تم الحجز', color:'#2f6fed', values:types.map(function(k){ return s.byType[k].booked; })}], {h:220, w:300}) : '<div class="vs-chart-empty">لا توجد بيانات في هذه الفترة</div>';
-  h += '<div class="vs-chart-group"><p class="vs-group-label">نتائج المكالمات</p><div class="vs-chart-row-2">'+
-    chartCard('استجابة المكالمات', R.label, outBody)+chartCard('المكالمات والحجز حسب نوع الزيارة', R.label, typeBody)+'</div></div>';
-
-  // best time to call
-  h += '<div class="vs-chart-group"><p class="vs-group-label">أفضل وقت للاتصال</p>'+chartCard('نسبة الرد حسب الساعة', R.label,
-    D.hours.some(function(x){ return x.calls; }) ? svgBars(D.hours.map(function(x){ return x.label; }), [{name:'نسبة الرد', color:'#0d9488', values:D.hours.map(function(x){ return x.rate; })}],
-      {h:190, max:100, unit:'%', fmt:function(v, i){ return v+'% من '+nfmt(D.hours[i].calls)+' مكالمة'; }}) : '<div class="vs-chart-empty">لا توجد بيانات في هذه الفترة</div>')+'</div>';
-
-  // trend
-  h += '<div class="vs-chart-group"><p class="vs-group-label">الاتجاه عبر الفترة</p>'+chartCard('المكالمات والحجوزات', R.label,
-    s.calls ? svgLine(D.buckets.map(function(b){ return b.label; }), [
-      {name:'المكالمات', color:'#2f6fed', values:D.buckets.map(function(b){ return b.calls; })},
-      {name:'تم الحجز', color:'#15803d', values:D.buckets.map(function(b){ return b.booked; })}]) : '<div class="vs-chart-empty">لا توجد بيانات في هذه الفترة</div>')+'</div>';
-
+  // ---- trend over the period
+  var mainEv = sec==='book' ? M.ev.filter(function(e){ return e.kind==='book'; }) : M.ev;
+  var okOf = function(e){ return sec==='book' ? e.res==='booked' : sec==='committee' ? e.res==='notified' : sec==='survey' ? e.res==='done' : e.res==='answered'; };
+  var bks = dashBuckets(S.dashPeriod, R).map(function(b){ var be = mainEv.filter(b.test); return {label:b.label, calls:be.length, ok:be.filter(okOf).length}; });
+  h += '<div style="margin-top:14px;">'+chartCard('المكالمات و'+okL+' عبر الفترة', R.label, mainEv.length ? svgLine(bks.map(function(b){ return b.label; }), [
+      {name:'المكالمات', color:'#2f6fed', values:bks.map(function(b){ return b.calls; })},
+      {name:okL, color:'#15803d', values:bks.map(function(b){ return b.ok; })}]) : '<div class="vs-chart-empty">لا توجد مكالمات مسجلة في هذه الفترة</div>')+'</div>';
   return h + '</div></div>';
 }
 
 function dashCsv(){
-  var D = dashData(), s = D.sum;
+  var M = dashModel(), sec = M.sec, s = M.sum, okL = DASH_OK_LABEL[sec];
   function q(v){ return '"' + String(v).replace(/"/g,'""') + '"'; }
-  var rows = [[q('إحصائيات مركز الاتصال'), q(D.R.label)], [], [q('المؤشر'), q('القيمة')],
-    [q('إجمالي المكالمات'), s.calls], [q('تم الحجز'), s.booked], [q('نسبة الرد %'), pct(s.answered, s.calls)], [q('نسبة الحجز %'), pct(s.booked, s.calls)],
-    [q('نسبة الحضور %'), pct(s.attended, s.attended+s.noShow)], [q('لم يحضر'), s.noShow], [],
-    [q('الموظف'), q('المكالمات'), q('نسبة الرد %'), q('الحجز'), q('نسبة الحجز %'), q('نسبة الحضور %')]];
-  D.agents.forEach(function(a){ rows.push([q(a.agent.name), a.calls, pct(a.answered,a.calls), a.booked, pct(a.booked,a.calls), pct(a.attended, a.attended+a.noShow)]); });
-  rows.push([]); rows.push([q('استجابة المكالمة'), q('العدد'), q('%')]);
-  Object.keys(DASH_OUTCOME_COLORS).forEach(function(k){ rows.push([q(outcomeDef(k).label), s.byOutcome[k]||0, pct(s.byOutcome[k]||0, s.calls)]); });
-  return '﻿' + rows.map(function(r){ return r.join(','); }).join('\r\n');
+  var name = DASH_SECS.filter(function(x){ return x[0]===sec; })[0][1];
+  var rows = [[q('إحصائيات مركز الاتصال – ' + name), q(M.R.label), q(M.ag ? agentName(M.ag) : 'كل الموظفين')], [], [q('الآن – المكالمات المفتوحة'), M.open.length]];
+  DASH_OPEN_LABELS[sec].forEach(function(l){ rows.push([q(l[1]), M.open.filter(function(x){ return x.st===l[0]; }).length]); });
+  rows.push([]); rows.push([q('خلال الفترة'), q('')]);
+  rows.push([q('المكالمات'), s.calls]); rows.push([q(okL), s.ok]); rows.push([q('النسبة %'), s.calls ? pct(s.ok, s.calls) : 0]); rows.push([q('لم يرد'), s.noAnswer]);
+  rows.push([]); rows.push([q('الموظف'), q('مفتوحة الآن'), q('المكالمات'), q(okL), q('النسبة %'), q('لم يرد')]);
+  M.agents.forEach(function(a){ var as = dashSum(sec, M.allEv.filter(function(e){ return e.agentId===a.id; }));
+    rows.push([q(a.name), M.allOpen.filter(function(x){ return x.agent===a.id; }).length, as.calls, as.ok, as.calls ? pct(as.ok, as.calls) : 0, as.noAnswer]); });
+  return '\ufeff' + rows.map(function(r){ return r.join(','); }).join('\r\n');
 }
 Object.assign(ACT, {
-  toggleDash: function(){ S.dashOpen = !S.dashOpen; S.dashAnim = S.dashOpen; render(); },
+  toggleDash: function(){ S.dashOpen = !S.dashOpen; S.dashAnim = S.dashOpen; if (S.dashOpen) S.dashSec = SUP_SCOPES[S.supTab] ? S.supTab : (S.dashSec || 'book'); render(); },
   closeDash: function(){ S.dashOpen = false; render(); },
   dashSetPeriod: function(k){ S.dashPeriod = k; S.dashStep = 0; render(); },
   dashStepBy: function(n){ S.dashStep = Math.min(0, S.dashStep + parseInt(n,10)); render(); },
   dashAgent: function(v){ S.dashAgent = v; render(); },
+  dashSetSec: function(v){ S.dashSec = v; render(); },
   dashRefresh: function(){ toast('تم تحديث الإحصائيات'); render(); },
   dashExport: function(){
     var blob = new Blob([dashCsv()], {type:'text/csv;charset=utf-8'}), a = document.createElement('a');
@@ -9114,6 +9177,7 @@ Object.assign(ACT, {
     if (!sv || svLeft(k).length){ toast('ما زالت هناك نماذج لم تكتمل'); return render(); }
     sv.status = 'done'; sv.at = now(); sv.by = S.agentId; delete sv.nextAt;
     sv.alert = svAlertText(t, sv).length > 0;
+    (S.svLog = S.svLog || []).push({at:sv.at, agentId:S.agentId, res:'done', key:k, alert:sv.alert});
     var base = sv.forms.base;
     S.audit.unshift({at:now(), who:actorName(), action:'متابعة جودة الخدمة', tid:t.id, label:caseById(k.split('|')[1]).name, detail:(base && base.answers.overall ? 'التقييم العام ' + base.answers.overall + ' · ' : '') + Object.keys(sv.forms).length + ' نموذج' + (sv.alert ? ' · تنبيه' : '')});
     S.surveyOpen = null; S.surveyForm = null; S.surveyDone = k; svPersist(); render();
@@ -9121,6 +9185,7 @@ Object.assign(ACT, {
   svNoAnswer: function(k){
     var sv = S.surveys[k] || {status:'open', tries:0, forms:{}};
     sv.tries = (sv.tries||0) + 1;
+    (S.svLog = S.svLog || []).push({at:now(), agentId:S.agentId, res: sv.tries >= S.settings.surveyTries ? 'closed' : 'noAnswer', key:k});
     if (sv.tries >= S.settings.surveyTries){ sv.status = 'closed'; toast('أُغلقت – تعذر الوصول ' + sv.tries + ' مرات'); }
     else { sv.status = 'open'; sv.nextAt = now() + S.settings.retryMinutes*60000; toast('تعذر الوصول – ستعود إلى قائمتك ' + fmtWhen(sv.nextAt)); }
     S.surveys[k] = sv; S.surveyOpen = null; S.surveyForm = null; svPersist(); render();
@@ -9369,7 +9434,7 @@ function seedFollowUps(){
     var daysAgo = i % 2 ? 20 + Math.floor(r()*60) : 100 + Math.floor(r()*120), at = now() - daysAgo*86400000;
     if (new Date(d.delivered).getTime() > at) return;
     var f = SVF.follow[0], p = svfPublished(f), st = r() < 0.85 ? 'follow_up' : 'field_follow_up';
-    var e = {id:'FU'+i, date:isoFromMsOps(at), callType:'صادر', responding:'reply', status:st, notes:st==='follow_up' ? 'يستخدم الطرف بانتظام' : 'يحتاج إلى زيارة', maint:false, at:at, by:CC_AGENTS[i % CC_AGENTS.length].name, done:true, form:null};
+    var e = {id:'FU'+i, date:isoFromMsOps(at), callType:'صادر', responding:'reply', status:st, notes:st==='follow_up' ? 'يستخدم الطرف بانتظام' : 'يحتاج إلى زيارة', maint:false, at:at, by:CC_AGENTS[i % CC_AGENTS.length].name, agentId:CC_AGENTS[i % CC_AGENTS.length].id, done:true, form:null};
     if (st==='follow_up') e.form = {fid:f.id, v:p.v, name:p.name, qs:svClone(p.qs), answers:{foundation_eval:4 + (i%2), device_eval:3 + (i%3), use_device:i%4 ? 'منتظم' : 'غير منتظم', pain:i%6 ? 'لا' : 'نعم'}, notes:{}};
     S.followUps[d.id] = [e];
   });
