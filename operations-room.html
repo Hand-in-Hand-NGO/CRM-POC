@@ -135,6 +135,10 @@
     .as-types button span{background:#f1f5f9;color:#475569;border-radius:10px;padding:0 8px;font-size:11.5px;}
     .as-types button.on{border-color:var(--edge,#101828);background:var(--tint,#101828);color:var(--edge,#fff);}
     .as-types button:first-child.on{background:#101828;border-color:#101828;color:#fff;} .as-types button.on span{background:#fff;}
+    .sup-type-tabs{margin:0;border:0;flex:1;}
+    .sup-cfg-head{display:flex;align-items:center;gap:12px;flex:1;flex-wrap:wrap;color:#101828;}
+    .sup-cfg-head .top-btn{margin-inline-start:auto;}
+    .top-btn.on{background:#eef2ff;border-color:#c7d2fe;color:#1d4ed8;}
     .sup-nav{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;flex:1;}
     .sn-group{display:flex;flex-direction:column;gap:4px;padding-inline-start:10px;border-inline-start:1px solid var(--border);}
     .sn-t{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:800;color:var(--text-faint);letter-spacing:.2px;}
@@ -2550,9 +2554,9 @@ var S = {
   settingsDraft:null, convoyEdit:null,
   toast:null,
   audit:[], confirmations:{}, auditQ:'', messages:[],
-  routing:null, supTab:'lists', assignF:{cat:'', day:'', gov:'', level:'', age:'', agent:'', q:''}, assignSel:[], assignTo:'',
+  routing:null, supTab:'book', assignF:{cat:'', day:'', gov:'', level:'', age:'', agent:'', q:''}, assignSel:[], assignTo:'',
   agentTab:'calls', nc:null, newCases:[], committee:[],
-  series:{}, emergencies:[], emg:null, emgDay:null, surveys:{}, followUps:{}, followCycle:{}, followAssign:{}, followQuota:{}, fuOpen:null, fuDraft:null, fuView:null, surveyOpen:null, surveyForm:null, svMiss:false, svView:null, surveyDone:null,
+  series:{}, emergencies:[], emg:null, emgDay:null, surveys:{}, followUps:{}, followCycle:{}, followAssign:{}, surveyAssign:{}, followQuota:{}, fuOpen:null, fuDraft:null, fuView:null, surveyOpen:null, surveyForm:null, svMiss:false, svView:null, surveyDone:null,
 };
 function emptyFilters(){ return {gov:'', funding:'', level:'', pref:'', attempts:'', age:'', q:'', code:''}; }
 
@@ -3432,7 +3436,11 @@ var ACT = {
   openTaskCases: function(tid){ ACT.openAddCasesTask(tid); S.casesTab = 'list'; S.detailBulkSelected = []; render(); },
   setCasesTab: function(v){ S.casesTab = v; render(); },
   // supervisor
-  setSupTab: function(v){ S.supTab = v; S.assignSel = []; render(); },
+  setSupTab: function(v){
+    if ((v==='routing' || v==='svforms' || v==='cancels') && !isSupervisor()) v = 'book';
+    if (S.supTab!==v){ S.assignSel = []; S.assignF.cat = ''; S.assignF.ttype = ''; }
+    S.supTab = v; if (S.mainView!=='queue') S.mainView = 'queue'; render();
+  },
   setAssignF: function(v, k){ S.assignF[k] = v; S.assignSel = []; render(); },
   clearAssignF: function(){ S.assignF = {cat:'', day:'', gov:'', level:'', age:'', agent:'', q:''}; S.assignSel = []; render(); },
   toggleAssignSel: function(key){ var i = S.assignSel.indexOf(key); if (i===-1) S.assignSel.push(key); else S.assignSel.splice(i,1); render(); },
@@ -3978,6 +3986,8 @@ function renderCasePage(){
 }
 function renderApp(){
   if (CASE_PAGE) return renderCasePage();
+  var okTabs = ['book','committee','survey','follow'].concat(isSupervisor() ? ['cancels','routing','svforms'] : []);
+  if (okTabs.indexOf(S.supTab)===-1) S.supTab = 'book';
   var h = '<div class="app" dir="rtl" lang="ar">';
   h += renderTopbar();
   h += renderSubbar();
@@ -4021,6 +4031,7 @@ function renderTopbar(){
   if (canAssign()){
     h += '<button class="top-btn"'+A('openAudit')+'>'+ic('history',14)+'سجل التعديلات</button>';
   }
+  if (isSupervisor()) h += '<button class="top-btn'+(S.mainView==='queue' && (S.supTab==='routing' || S.supTab==='svforms') ? ' on' : '')+'"'+A('setSupTab', 'routing')+' title="إعدادات مركز الاتصال">'+ic('gear',14)+'الإعدادات</button>';
   if (isAdmin()){
     h += '<button class="top-btn"'+A('openSettings')+'>'+ic('gear',14)+'الإعدادات</button>';
   }
@@ -4034,20 +4045,24 @@ function renderTopbar(){
   return h;
 }
 
-// supervisor / operations sections, grouped, shown in the top bar of "متابعة مركز الاتصال"
-function supNavGroups(){
-  var sup = isSupervisor(), g = [
-    {t:'المكالمات', ic:'phone', items:[['lists','قوائم الاتصال'],['assign','إسناد المكالمات'],['routing','توزيع أنواع المكالمات']]},
-    {t:'جودة الخدمة', ic:'check', items:[['survey','متابعة جودة الخدمة']].concat(sup ? [['svforms','إدارة الاستبيان الأساسي']] : [])}];
-  if (sup) g.push({t:'المتابعات', ic:'calendar', items:[['follow','المتابعات']]}, {t:'التقارير', ic:'history', items:[['cancels','إلغاء الحجوزات']]});
-  return g;
+// the supervisor's tabs = the call types of the agent page, each with its calls (all agents)
+var SUP_SCOPES = {book:['measurement','delivery','maintEval','confirm'], committee:['committee'], survey:['survey'], follow:['followup']};
+function supTabsList(){
+  var rows = assignRows(), n = function(k){ return rows.filter(function(r){ return SUP_SCOPES[k].indexOf(r.cat)!==-1; }).length; };
+  var l = [['book','الحجز', n('book')], ['committee','تبليغ اللجنة', n('committee')], ['survey','متابعة جودة الخدمة (Survey)', n('survey')], ['follow','المتابعات', n('follow')]];
+  if (isSupervisor()) l.push(['cancels','إلغاء الحجوزات', null, true]);
+  return l;
 }
+function supCfgTabs(){ return [['routing','توزيع أنواع المكالمات'], ['svforms','إدارة الاستبيان الأساسي']]; }
 function supNav(){
-  var cur = S.supTab || 'lists';
-  return '<div class="sup-nav">'+supNavGroups().map(function(g){
-    return '<div class="sn-group"><span class="sn-t">'+ic(g.ic,12)+g.t+'</span><div class="sn-items">'+g.items.map(function(x){
-      return '<button class="'+(cur===x[0]?'on':'')+'"'+A('setSupTab', x[0])+'>'+x[1]+'</button>'; }).join('')+'</div></div>';
-  }).join('')+'</div>';
+  var cur = S.supTab || 'book';
+  if (cur==='routing' || cur==='svforms'){
+    return '<div class="sup-cfg-head">'+ic('gear',15)+'<b>إعدادات مركز الاتصال</b><div class="sup-tabs agent-tabs" style="margin:0;border:0;">'+supCfgTabs().map(function(x){
+      return '<button class="'+(cur===x[0]?'on':'')+'"'+A('setSupTab', x[0])+'>'+x[1]+'</button>'; }).join('')+'</div>'+
+      '<button class="top-btn"'+A('setSupTab', 'book')+'>'+pathIc('M15 6l-6 6 6 6',13,null,2)+' رجوع</button></div>';
+  }
+  return '<div class="sup-tabs agent-tabs sup-type-tabs">'+supTabsList().map(function(x){
+    return (x[3] ? '<span class="tab-div"></span>' : '')+'<button class="'+(cur===x[0]?'on':'')+'"'+A('setSupTab', x[0])+'>'+x[1]+(x[2]!=null ? ' <span class="count">'+x[2]+'</span>' : '')+'</button>'; }).join('')+'</div>';
 }
 function renderSubbar(){
   var h = '<div class="subbar"><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">';
@@ -4438,11 +4453,11 @@ function queueOrder(a, b){ return (b.prio - a.prio) || (a.t.dateOffset - b.t.dat
 function renderQueue(){
   if (isCC()) return renderAgentFocus();
   var tabs = '';   // the supervisor's sections live in the top bar (supNav)
-  if (S.supTab==='assign') return '<div class="sup-wrap">'+tabs+renderAssign()+'</div>';
-  if (S.supTab==='routing') return '<div class="sup-wrap">'+tabs+renderRouting()+'</div>';
-  if (S.supTab==='survey') return '<div class="sup-wrap">'+tabs+renderSurveyReport()+'</div>';
+  if (S.supTab==='committee') return '<div class="sup-wrap">'+renderAssign('committee')+'</div>';
+  if (S.supTab==='survey') return '<div class="sup-wrap">'+renderAssign('survey')+'<div style="margin-top:26px;">'+renderSurveyReport()+'</div></div>';
+  if (S.supTab==='follow') return '<div class="sup-wrap">'+renderAssign('follow')+(isSupervisor() ? '<div style="margin-top:26px;">'+renderFollowSup()+'</div>' : '')+'</div>';
+  if (S.supTab==='routing' && isSupervisor()) return '<div class="sup-wrap">'+tabs+renderRouting()+'</div>';
   if (S.supTab==='cancels' && isSupervisor()) return '<div class="sup-wrap">'+tabs+renderCancelsReport()+'</div>';
-  if (S.supTab==='follow' && isSupervisor()) return '<div class="sup-wrap">'+tabs+renderFollowSup()+'</div>';
   if (S.supTab==='svforms' && isSupervisor()){ if (SVE.id!=='base') svfOpen('base'); return '<div class="sup-wrap">'+tabs+svfEditorHtml()+'</div>'; }
   return '<div class="sup-wrap">'+tabs+renderLists()+'</div>';
 }
@@ -4459,7 +4474,7 @@ function renderLists(){
   var bookedToday = todayLogs.filter(function(l){ return l.outcome==='booked' || l.outcome==='bookedAlt'; }).length;
 
   var h = '<div class="queue-wrap'+(isCC() ? '' : '')+'"><div>';
-  h += '<div class="q-head"><div><div class="q-title">'+(isCC() ? 'قائمتي اليوم – ' + esc(agentName(S.agentId)) : 'قوائم الاتصال')+'</div>'+
+  h += '<div class="q-head"><div><div class="q-title">'+(isCC() ? 'قائمتي اليوم – ' + esc(agentName(S.agentId)) : 'الحجز')+'</div>'+
     '<div class="q-sub">'+dayLabel(todayOffset())+'</div></div>';
   if (!isCC()){
     h += '<div class="filter-field"><label>الموظف</label><select class="filter-select" data-change="setQueueAgent"><option value="">كل الموظفين</option>'+
@@ -4472,15 +4487,18 @@ function renderLists(){
     kpi(todayLogs.length, 'مكالمات اليوم')+
     kpi(bookedToday, 'حجوزات اليوم')+'</div>';
 
-  var confList = confirmItems(agent);
-  if (S.justConfirmed) h += renderConfirmedCard(S.justConfirmed);
+  if (!isCC()) h += '<div style="margin-top:16px;">'+renderAssign('book')+'</div>';
+  var confList = isCC() ? confirmItems(agent) : [];
+  if (S.justConfirmed && isCC()) h += renderConfirmedCard(S.justConfirmed);
   if (confList.length){
     h += '<div class="q-section"><div class="q-section-head">تأكيد الحضور <span class="cnt">'+confList.length+'</span></div>'+
       confList.map(function(x){ return renderConfirmRow(x); }).join('')+'</div>';
   }
-  h += qSection('due', 'اتصل الآن', '', groups.due, 'لا توجد حالات مستحقة');
-  h += qSection('later', 'موعد اتصال مجدول', '', groups.later, 'لا توجد حالات مجدولة');
-  if (groups.htr.length) h += qSection('htr', 'صعب الوصول', '', groups.htr, '');
+  if (isCC()){
+    h += qSection('due', 'اتصل الآن', '', groups.due, 'لا توجد حالات مستحقة');
+    h += qSection('later', 'موعد اتصال مجدول', '', groups.later, 'لا توجد حالات مجدولة');
+    if (groups.htr.length) h += qSection('htr', 'صعب الوصول', '', groups.htr, '');
+  }
   h += '</div>';
 
   // side column
@@ -5361,14 +5379,20 @@ function assignRows(){
     if (k.status==='notified') return;
     rows.push({key:'k|'+k.id, cat:'committee', type:'تبليغ اللجنة', day:k.day, place:k.decision, status: k.status==='noAnswer' ? 'لم يرد' : 'لم يتم', agent:k.assignee, name:k.name, code:'', gov:k.gov, level:k.level||'', age:k.age!=null ? k.age : null});
   });
+  surveyItems('').forEach(function(x){
+    var c = caseById(x.cid); if (!c) return;
+    rows.push({key:'s|'+x.key, cat:'survey', ttype:x.t.type, type:'متابعة جودة الخدمة', day:x.t.dateOffset, place:locLabelFor(x.t), status: x.sv && x.sv.nextAt ? 'لم يرد' : 'لم يتم', agent:x.owner, name:c.name, code:c.code, gov:c.gov, level:c.level, age:c.age});
+  });
   followItems('').forEach(function(x){
     rows.push({key:'f|'+x.id, cat:'followup', type:'المتابعات', day:todayOffset(), place:'استلم ' + x.delivered, status: x.tries ? 'لم يرد' : 'لم يتم', agent:x.owner, name:x.p.name, code:x.p.code||'', gov:x.p.gov, level:x.p.level||'', age:(DELIVERED_MAP[x.id] || caseById(x.id) || {}).age});
   });
   return rows;
 }
+function supScopeCats(){ return SUP_SCOPES[S.supTab] || null; }
 function filteredAssignRows(){
-  var f = S.assignF, q = (f.q||'').trim();
+  var f = S.assignF, q = (f.q||'').trim(), sc = supScopeCats();
   return assignRows().filter(function(r){
+    if (sc && sc.indexOf(r.cat)===-1) return false;
     if (f.cat && r.cat!==f.cat) return false;
     if (f.ttype && r.ttype!==f.ttype) return false;
     if (f.day!=='' && f.day!=null && String(r.day)!==String(f.day)) return false;
@@ -5385,24 +5409,26 @@ function setRowAgent(key, agent){
   var p = key.split('|');
   if (p[0]==='k'){ var k = S.committee.filter(function(x){ return x.id===p[1]; })[0]; if (k) k.assignee = agent; return; }
   if (p[0]==='f'){ S.followAssign[p[1]] = agent; return; }
+  if (p[0]==='s'){ S.surveyAssign[p[1]+'|'+p[2]] = agent; return; }
   var t = findTask(p[1]); if (t) t.assignee[p[2]] = agent;
 }
-function renderAssign(){
-  var f = S.assignF, all = assignRows(), rows = filteredAssignRows(), sel = S.assignSel;
+function renderAssign(scope){
+  var f = S.assignF, sc = SUP_SCOPES[scope] || null, rows = filteredAssignRows(), sel = S.assignSel, book = scope==='book';
+  var all = assignRows().filter(function(r){ return !sc || sc.indexOf(r.cat)!==-1; });
   var days = []; all.forEach(function(r){ if (days.indexOf(r.day)===-1) days.push(r.day); }); days.sort(function(a,b){ return a-b; });
   var govs = []; all.forEach(function(r){ if (govs.indexOf(r.gov)===-1) govs.push(r.gov); });
   var levels = []; all.forEach(function(r){ if (r.level && levels.indexOf(r.level)===-1) levels.push(r.level); });
   var agentOpts = function(cur, none){ return (none ? '<option value="">'+none+'</option>' : '')+AGENTS.map(function(a){ return '<option value="'+a.id+'"'+(cur===a.id?' selected':'')+'>'+esc(agentOptName(a))+'</option>'; }).join(''); };
-  var h = '<div class="q-title" style="margin-bottom:10px;">إسناد المكالمات</div>';
-  // the four visit types (booking + confirmation calls of each); "الكل" also shows committee / follow-up calls
-  h += '<div class="as-types"><button class="'+(!f.ttype?'on':'')+'"'+A('setAssignF', '', 'ttype')+'>الكل <span>'+all.length+'</span></button>'+Object.keys(TASK_TYPES).map(function(k){
+  var h = book ? '' : '<div class="q-title" style="margin-bottom:10px;">'+({committee:'تبليغ اللجنة', survey:'متابعة جودة الخدمة (Survey) – المكالمات', follow:'المتابعات – المكالمات'}[scope]||'المكالمات')+'</div>';
+  // the four visit types (booking + confirmation calls of each)
+  if (book) h += '<div class="as-types"><button class="'+(!f.ttype?'on':'')+'"'+A('setAssignF', '', 'ttype')+'>الكل <span>'+all.length+'</span></button>'+Object.keys(TASK_TYPES).map(function(k){
     var m = TASK_TYPES[k], n = all.filter(function(r){ return r.ttype===k; }).length;
     return '<button class="'+(f.ttype===k?'on':'')+'" style="--edge:'+m.color+';--tint:'+m.tint+';"'+A('setAssignF', k, 'ttype')+'>'+pathIc(m.iconPath,14,m.color)+' '+m.label+' <span>'+n+'</span></button>';
   }).join('')+'</div>';
   h += '<div class="filters-bar">'+
     '<div class="filter-field"><label>بحث</label><input class="filter-search" placeholder="الاسم أو الكود" value="'+esc(f.q)+'" data-k="as-q" data-input="setAssignF" data-a="q"/></div>'+
-    '<div class="filter-field"><label>نوع المكالمة</label><select class="filter-select" data-change="setAssignF" data-a="cat"><option value="">الكل</option>'+
-      CALL_CATS.filter(function(c){ return c.dir==='out'; }).map(function(c){ return '<option value="'+c.k+'"'+(f.cat===c.k?' selected':'')+'>'+c.label+'</option>'; }).join('')+'</select></div>'+
+    (book ? '<div class="filter-field"><label>نوع المكالمة</label><select class="filter-select" data-change="setAssignF" data-a="cat"><option value="">الكل</option>'+
+      CALL_CATS.filter(function(c){ return c.dir==='out' && (!sc || sc.indexOf(c.k)!==-1); }).map(function(c){ return '<option value="'+c.k+'"'+(f.cat===c.k?' selected':'')+'>'+c.label+'</option>'; }).join('')+'</select></div>' : '')+
     '<div class="filter-field"><label>الموعد</label><select class="filter-select" data-change="setAssignF" data-a="day"><option value="">كل الأيام</option>'+
       days.map(function(d){ return '<option value="'+d+'"'+(String(f.day)===String(d)?' selected':'')+'>'+dayLabel(d)+'</option>'; }).join('')+'</select></div>'+
     '<div class="filter-field"><label>المحافظة</label><select class="filter-select" data-change="setAssignF" data-a="gov"><option value="">الكل</option>'+
@@ -5425,6 +5451,7 @@ function renderAssign(){
       (r.agent && !canDo(r.agent, r.cat) ? '<div class="field-hint" style="margin:2px 0 0;color:var(--warning);">هذا النوع ليس ضمن توزيعه</div>' : '')+'</td></tr>';
   });
   h += '</tbody></table>'+(rows.length ? '' : '<div class="table-empty">لا يوجد مكالمات مطابقة</div>')+'</div>';
+  if (!book) return h;
   // whole tasks
   var tOff = todayOffset(), tasks = S.tasks.filter(function(t){ return t.status==='published' && t.dateOffset>=tOff && (!f.ttype || t.type===f.ttype); }).sort(function(a,b){ return a.dateOffset-b.dateOffset; });
   h += '<div class="q-title" style="margin:22px 0 10px;">إسناد مهمة كاملة</div><div class="assign-table"><table class="cases-table"><thead><tr><th>المهمة</th><th>الموعد</th><th>المكان</th><th>مكالمات مفتوحة</th><th>إسناد الحجز</th></tr></thead><tbody>'+
@@ -8777,6 +8804,7 @@ function svfRole(){ return isSupervisor() ? 'supervisor' : isCC() ? 'agent' : 'v
 function svfUser(){ return actorName(); }
 function svfCompanies(){ return FUNDING_OPTIONS.filter(function(x){ return x!=='بدون'; }); }
 function surveyOwner(t, cid){
+  var own = S.surveyAssign && S.surveyAssign[nextCallKey(t.id, cid)]; if (own) return own;
   var list = agentsFor('survey'), pref = t.assignee && t.assignee[cid];
   if (pref && (list.indexOf(pref)!==-1 || pref===SUP_ID)) return pref;
   var k = nextCallKey(t.id, cid), h = 0; for (var i=0;i<k.length;i++) h = (h*31 + k.charCodeAt(i)) % 997;
