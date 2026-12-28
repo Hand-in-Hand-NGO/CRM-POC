@@ -136,6 +136,12 @@
     .as-types button.on{border-color:var(--edge,#101828);background:var(--tint,#101828);color:var(--edge,#fff);}
     .as-types button:first-child.on{background:#101828;border-color:#101828;color:#fff;} .as-types button.on span{background:#fff;}
     .sup-type-tabs{margin:0;border:0;flex:1;}
+    .queue-wrap.one-col{grid-template-columns:minmax(0,1fr);}
+    .dash-agents{margin-bottom:18px;}
+    .dash-agents .side-card{margin:0;}
+    .dash-agents .side-card .ag-card{display:block;margin:0;}
+    .dash-agents .side-card{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;}
+    .dash-agents .side-title{grid-column:1/-1;}
     .sup-tabs.book-sub{display:inline-flex;width:fit-content;gap:4px;margin:4px 0 14px;padding:4px;border:1px solid var(--border);border-radius:12px;background:#f1f5f9;}
     .book-sub button{border:0;border-radius:9px;padding:7px 16px;margin:0;color:#475569;}
     .book-sub button.on{background:#fff;color:#1d4ed8;border:0;box-shadow:0 1px 3px rgba(16,24,40,.12);}
@@ -4546,7 +4552,7 @@ function renderLists(){
   var todayLogs = S.callLog.filter(function(l){ return isSameDate(new Date(l.at), today) && (!agent || l.agentId===agent); });
   var bookedToday = todayLogs.filter(function(l){ return l.outcome==='booked' || l.outcome==='bookedAlt'; }).length;
 
-  var h = '<div class="queue-wrap'+(isCC() ? '' : '')+'"><div>';
+  var h = '<div class="queue-wrap'+(isCC() ? '' : ' one-col')+'"><div>';
   h += '<div class="q-head"><div><div class="q-title">'+(isCC() ? 'قائمتي اليوم – ' + esc(agentName(S.agentId)) : 'الحجز')+'</div>'+
     '<div class="q-sub">'+dayLabel(todayOffset())+'</div></div>';
   h += '</div>';
@@ -4570,13 +4576,17 @@ function renderLists(){
   }
   h += '</div>';
 
-  // side column
-  h += '<div>';
-  if (!isCC()){
+  h += '</div><div></div></div>';
+  return h;
+}
+// the agents' load today (cards) – shown in the dashboard, following its agent filter
+function agentLoadCards(only){
+  var h = '', today = nowDate();
     var loads = agentLoads();
     var maxLoad = Math.max.apply(null, AGENTS.map(function(a){ return loads[a.id] || 0; }).concat([1]));
     h += '<div class="side-card"><div class="side-title">'+ic('users',14)+'توزيع الحالات على الموظفين</div>';
     AGENTS.forEach(function(a){
+      if (only && a.id!==only) return;
       if (a.sup && !loads[a.id] && !S.callLog.some(function(l){ return l.agentId===a.id && isSameDate(new Date(l.at), today); })) return;
       var calls = S.callLog.filter(function(l){ return l.agentId===a.id && isSameDate(new Date(l.at), today); });
       var bk = calls.filter(function(l){ return l.outcome==='booked' || l.outcome==='bookedAlt'; }).length;
@@ -4590,8 +4600,6 @@ function renderLists(){
       '</div>';
     });
     h += '</div>';
-  }
-  h += '</div></div>';
   return h;
 }
 function renderAgentFocus(){
@@ -8637,6 +8645,7 @@ function renderDash(){
       kpiBox(nfmt(due), 'مستحق الاتصال الآن', due ? 'warn' : 'zero')+kpiBox(nfmt(later), 'موعد اتصال مجدول', later ? '' : 'zero')+
       kpiBox(nfmt(logs.length), 'مكالمات اليوم', logs.length ? '' : 'zero')+kpiBox(nfmt(bk), 'حجوزات اليوم', bk ? 'good' : 'zero')+'</div>';
   })();
+  h += '<div class="dash-agents">'+agentLoadCards(S.dashAgent || '')+'</div>';
   // KPIs
   var att = s.attended + s.noShow, attRate = pct(s.attended, att), bookRate = pct(s.booked, s.calls), ansRate = pct(s.answered, s.calls);
   h += '<div class="vs-kpi-grid last" style="grid-template-columns:repeat(3,1fr);">'+
