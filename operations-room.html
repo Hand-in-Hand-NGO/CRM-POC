@@ -136,6 +136,7 @@
     .as-types button.on{border-color:var(--edge,#101828);background:var(--tint,#101828);color:var(--edge,#fff);}
     .as-types button:first-child.on{background:#101828;border-color:#101828;color:#fff;} .as-types button.on span{background:#fff;}
     .sup-type-tabs{margin:0;border:0;flex:1;}
+    .book-sub{margin:4px 0 14px;}
     .sup-cfg-head{display:flex;align-items:center;gap:12px;flex:1;flex-wrap:wrap;color:#101828;}
     .sup-cfg-head .top-btn{margin-inline-start:auto;}
     .top-btn.on{background:#eef2ff;border-color:#c7d2fe;color:#1d4ed8;}
@@ -3227,6 +3228,7 @@ var ACT = {
   setMainView: function(v){
     if (v==='mine' && S.role!=='مشرف مركز الاتصال') v = 'queue';
     S.mainView = isAdmin() ? 'calendar' : v; S.callOpen = null; S.justConfirmed = null;
+    if (v==='queue' && (S.supTab==='routing' || S.supTab==='svforms')) S.supTab = 'book';   // leaving the settings
     if (v==='mine'){ if (S.agentId!==SUP_ID) S._ccAgent = S.agentId; S.agentId = SUP_ID; S.agentTab = 'calls'; }
     render();
   },
@@ -3445,6 +3447,26 @@ var ACT = {
   clearAssignF: function(){ S.assignF = {cat:'', day:'', gov:'', level:'', age:'', agent:'', q:''}; S.assignSel = []; render(); },
   toggleAssignSel: function(key){ var i = S.assignSel.indexOf(key); if (i===-1) S.assignSel.push(key); else S.assignSel.splice(i,1); render(); },
   setAssignTo: function(v){ S.assignTo = v; render(); },
+  setBookSub: function(v){ S.bookSub = v; S.assignSel = []; S.taskSel = []; render(); },
+  assignSelAll: function(){
+    var keys = filteredAssignRows().map(function(r){ return r.key; }), allOn = keys.every(function(k){ return S.assignSel.indexOf(k)!==-1; });
+    S.assignSel = allOn ? S.assignSel.filter(function(k){ return keys.indexOf(k)===-1; }) : S.assignSel.concat(keys.filter(function(k){ return S.assignSel.indexOf(k)===-1; }));
+    render();
+  },
+  toggleTaskSel: function(id){ S.taskSel = S.taskSel || []; var i = S.taskSel.indexOf(id); if (i===-1) S.taskSel.push(id); else S.taskSel.splice(i,1); render(); },
+  taskSelAll: function(){
+    var ids = bookTasks().map(function(t){ return t.id; }), cur = S.taskSel || [], allOn = ids.every(function(id){ return cur.indexOf(id)!==-1; });
+    S.taskSel = allOn ? cur.filter(function(id){ return ids.indexOf(id)===-1; }) : cur.concat(ids.filter(function(id){ return cur.indexOf(id)===-1; }));
+    render();
+  },
+  setTaskAssignTo: function(v){ S.taskAssignTo = v; render(); },
+  assignTasksBulk: function(){
+    if (!isSupervisor() || !S.taskAssignTo) return;
+    var v = S.taskAssignTo==='__all' ? null : S.taskAssignTo, ids = (S.taskSel||[]).length ? S.taskSel.slice() : bookTasks().map(function(t){ return t.id; });
+    ids.forEach(function(id){ var t = findTask(id); if (!t) return; t.owner = v; autoAssign(t, true); audit(v ? 'إسناد الحجز لموظف' : 'إلغاء إسناد الحجز', t, v ? agentName(v) : 'توزيع على جميع الموظفين'); });
+    toast(v ? 'أُسندت ' + ids.length + ' مهمة كاملة لـ ' + agentName(v) : 'وُزعت ' + ids.length + ' مهمة على جميع الموظفين');
+    S.taskSel = []; render();
+  },
   assignRow: function(v, key){
     if (!isSupervisor() || !v) return;
     setRowAgent(key, v); S.audit.unshift({at:now(), who:actorName(), action:'إسناد مكالمة', tid:key.split('|')[1], label:'', detail:agentName(v)}); render();
@@ -4017,7 +4039,7 @@ function mainTabs(){
   var dueCount = agent ? agentTotal(S.agentId) : queueItems('').filter(function(x){ return x.group==='due'; }).length + confirmItems('').length;
   return '<div class="main-tabs top-main-tabs">'+
     '<button class="main-tab'+(S.mainView==='calendar'?' active':'')+'"'+A('setMainView','calendar')+'>'+ic('calendar',14)+'التقويم</button>'+
-    '<button class="main-tab'+(S.mainView==='queue'?' active':'')+'"'+A('setMainView','queue')+'>'+ic('list',14)+(agent ? 'قائمتي اليوم' : 'متابعة مركز الاتصال')+
+    '<button class="main-tab'+(S.mainView==='queue' && !(sup && (S.supTab==='routing' || S.supTab==='svforms')) ?' active':'')+'"'+A('setMainView','queue')+'>'+ic('list',14)+(agent ? 'قائمتي اليوم' : 'متابعة مركز الاتصال')+
     ' <span class="count">'+dueCount+'</span></button>'+
     (sup ? '<button class="main-tab'+(S.mainView==='mine'?' active':'')+'"'+A('setMainView','mine')+'>'+ic('user',14)+'قائمتي اليوم <span class="count">'+agentTotal(SUP_ID)+'</span></button>' : '')+'</div>';
 }
@@ -4058,8 +4080,7 @@ function supNav(){
   var cur = S.supTab || 'book';
   if (cur==='routing' || cur==='svforms'){
     return '<div class="sup-cfg-head">'+ic('gear',15)+'<b>إعدادات مركز الاتصال</b><div class="sup-tabs agent-tabs" style="margin:0;border:0;">'+supCfgTabs().map(function(x){
-      return '<button class="'+(cur===x[0]?'on':'')+'"'+A('setSupTab', x[0])+'>'+x[1]+'</button>'; }).join('')+'</div>'+
-      '<button class="top-btn"'+A('setSupTab', 'book')+'>'+pathIc('M15 6l-6 6 6 6',13,null,2)+' رجوع</button></div>';
+      return '<button class="'+(cur===x[0]?'on':'')+'"'+A('setSupTab', x[0])+'>'+x[1]+'</button>'; }).join('')+'</div></div>';
   }
   return '<div class="sup-tabs agent-tabs sup-type-tabs">'+supTabsList().map(function(x){
     return (x[3] ? '<span class="tab-div"></span>' : '')+'<button class="'+(cur===x[0]?'on':'')+'"'+A('setSupTab', x[0])+'>'+x[1]+(x[2]!=null ? ' <span class="count">'+x[2]+'</span>' : '')+'</button>'; }).join('')+'</div>';
@@ -5421,6 +5442,12 @@ function renderAssign(scope){
   var agentOpts = function(cur, none){ return (none ? '<option value="">'+none+'</option>' : '')+AGENTS.map(function(a){ return '<option value="'+a.id+'"'+(cur===a.id?' selected':'')+'>'+esc(agentOptName(a))+'</option>'; }).join(''); };
   var h = book ? '' : '<div class="q-title" style="margin-bottom:10px;">'+({committee:'تبليغ اللجنة', survey:'متابعة جودة الخدمة (Survey) – المكالمات', follow:'المتابعات – المكالمات'}[scope]||'المكالمات')+'</div>';
   // the four visit types (booking + confirmation calls of each)
+  if (book){
+    var nTasks = bookTasks(true).length;
+    h += '<div class="sup-tabs agent-tabs book-sub">'+[['calls','المكالمات', all.length], ['tasks','إسناد مهمة كاملة', nTasks]].map(function(x){
+      return '<button class="'+((S.bookSub||'calls')===x[0]?'on':'')+'"'+A('setBookSub', x[0])+'>'+x[1]+' <span class="count">'+x[2]+'</span></button>'; }).join('')+'</div>';
+  }
+  if (book && S.bookSub==='tasks') return h + renderTaskAssign();
   if (book) h += '<div class="as-types"><button class="'+(!f.ttype?'on':'')+'"'+A('setAssignF', '', 'ttype')+'>الكل <span>'+all.length+'</span></button>'+Object.keys(TASK_TYPES).map(function(k){
     var m = TASK_TYPES[k], n = all.filter(function(r){ return r.ttype===k; }).length;
     return '<button class="'+(f.ttype===k?'on':'')+'" style="--edge:'+m.color+';--tint:'+m.tint+';"'+A('setAssignF', k, 'ttype')+'>'+pathIc(m.iconPath,14,m.color)+' '+m.label+' <span>'+n+'</span></button>';
@@ -5442,7 +5469,7 @@ function renderAssign(scope){
   h += '<div class="assign-bar"><span><b>'+rows.length+'</b> مكالمة'+(sel.length ? ' · تم تحديد <b>'+sel.length+'</b>' : '')+'</span>'+
     '<span class="assign-to">إسناد '+(sel.length ? 'المحدد' : 'كل الظاهر')+' لـ <select class="filter-select" data-change="setAssignTo"><option value="">اختر الموظف</option>'+agentOpts(S.assignTo)+'</select>'+
     '<button class="btn btn-primary btn-sm"'+A('assignBulk')+(S.assignTo && rows.length ? '' : ' disabled')+'>'+ic('user',13,'#fff')+' إسناد ('+(sel.length || rows.length)+')</button></span></div>';
-  h += '<div class="assign-table"><table class="cases-table"><thead><tr><th style="width:34px;"></th><th>الحالة</th><th>نوع المكالمة</th><th>الموعد</th><th>المكان / القرار</th><th>المحافظة</th><th>الوضع</th><th>الموظف</th></tr></thead><tbody>';
+  h += '<div class="assign-table"><table class="cases-table"><thead><tr><th style="width:34px;">'+(rows.length ? '<input type="checkbox" title="تحديد الكل"'+(rows.every(function(r){ return sel.indexOf(r.key)!==-1; }) ? ' checked' : '')+A('assignSelAll')+'/>' : '')+'</th><th>الحالة</th><th>نوع المكالمة</th><th>الموعد</th><th>المكان / القرار</th><th>المحافظة</th><th>الوضع</th><th>الموظف</th></tr></thead><tbody>';
   rows.forEach(function(r){
     var on = sel.indexOf(r.key)!==-1;
     h += '<tr'+(on?' class="row-on"':'')+'><td><input type="checkbox"'+(on?' checked':'')+A('toggleAssignSel', r.key)+'/></td>'+
@@ -5451,16 +5478,33 @@ function renderAssign(scope){
       (r.agent && !canDo(r.agent, r.cat) ? '<div class="field-hint" style="margin:2px 0 0;color:var(--warning);">هذا النوع ليس ضمن توزيعه</div>' : '')+'</td></tr>';
   });
   h += '</tbody></table>'+(rows.length ? '' : '<div class="table-empty">لا يوجد مكالمات مطابقة</div>')+'</div>';
-  if (!book) return h;
-  // whole tasks
-  var tOff = todayOffset(), tasks = S.tasks.filter(function(t){ return t.status==='published' && t.dateOffset>=tOff && (!f.ttype || t.type===f.ttype); }).sort(function(a,b){ return a.dateOffset-b.dateOffset; });
-  h += '<div class="q-title" style="margin:22px 0 10px;">إسناد مهمة كاملة</div><div class="assign-table"><table class="cases-table"><thead><tr><th>المهمة</th><th>الموعد</th><th>المكان</th><th>مكالمات مفتوحة</th><th>إسناد الحجز</th></tr></thead><tbody>'+
+  return h;
+}
+// published tasks from today on (of the chosen visit type)
+function bookTasks(allTypes){
+  var tOff = todayOffset(), ty = S.assignF.ttype;
+  return S.tasks.filter(function(t){ return t.status==='published' && t.dateOffset>=tOff && (allTypes || !ty || t.type===ty); }).sort(function(a,b){ return a.dateOffset-b.dateOffset; });
+}
+function renderTaskAssign(){
+  var tasks = bookTasks(), sel = S.taskSel = (S.taskSel||[]).filter(function(id){ return tasks.some(function(t){ return t.id===id; }); });
+  var all = bookTasks(true);
+  var h = '<div class="as-types"><button class="'+(!S.assignF.ttype?'on':'')+'"'+A('setAssignF', '', 'ttype')+'>الكل <span>'+all.length+'</span></button>'+Object.keys(TASK_TYPES).map(function(k){
+    var m = TASK_TYPES[k], n = all.filter(function(t){ return t.type===k; }).length;
+    return '<button class="'+(S.assignF.ttype===k?'on':'')+'" style="--edge:'+m.color+';--tint:'+m.tint+';"'+A('setAssignF', k, 'ttype')+'>'+pathIc(m.iconPath,14,m.color)+' '+m.label+' <span>'+n+'</span></button>';
+  }).join('')+'</div>';
+  var opts = function(cur){ return '<option value="__all"'+(cur==='__all'?' selected':'')+'>توزيع على جميع الموظفين</option>'+AGENTS.map(function(a){ return '<option value="'+a.id+'"'+(cur===a.id?' selected':'')+'>'+esc(agentOptName(a))+' – المهمة كلها</option>'; }).join(''); };
+  h += '<div class="assign-bar"><span><b>'+tasks.length+'</b> مهمة'+(sel.length ? ' · تم تحديد <b>'+sel.length+'</b>' : '')+'</span>'+
+    '<span class="assign-to">إسناد '+(sel.length ? 'المحدد' : 'كل الظاهر')+' لـ <select class="filter-select" data-change="setTaskAssignTo"><option value="">اختر</option>'+opts(S.taskAssignTo)+'</select>'+
+    '<button class="btn btn-primary btn-sm"'+A('assignTasksBulk')+(S.taskAssignTo && tasks.length ? '' : ' disabled')+'>'+ic('user',13,'#fff')+' إسناد ('+(sel.length || tasks.length)+')</button></span></div>';
+  h += '<div class="assign-table"><table class="cases-table"><thead><tr><th style="width:34px;">'+(tasks.length ? '<input type="checkbox" title="تحديد الكل"'+(tasks.every(function(t){ return sel.indexOf(t.id)!==-1; }) ? ' checked' : '')+A('taskSelAll')+'/>' : '')+'</th>'+
+    '<th>المهمة</th><th>الموعد</th><th>المكان</th><th>مكالمات مفتوحة</th><th>إسناد الحجز</th></tr></thead><tbody>'+
     tasks.map(function(t){
-      var m = TASK_TYPES[t.type], open = t.candidateIds.filter(function(cid){ return isOpenStatus(caseStatus(t,cid).key); }).length;
-      return '<tr><td><span class="task-chip" style="background:'+m.tint+';color:'+m.color+';">'+m.short+'</span></td><td>'+dayLabel(t.dateOffset)+'</td><td>'+esc(locLabelFor(t))+'</td><td>'+open+'</td>'+
+      var m = TASK_TYPES[t.type], on = sel.indexOf(t.id)!==-1, open = t.candidateIds.filter(function(cid){ return isOpenStatus(caseStatus(t,cid).key); }).length;
+      return '<tr'+(on?' class="row-on"':'')+'><td><input type="checkbox"'+(on?' checked':'')+A('toggleTaskSel', t.id)+'/></td>'+
+        '<td><span class="task-chip" style="background:'+m.tint+';color:'+m.color+';">'+m.short+'</span></td><td>'+dayLabel(t.dateOffset)+'</td><td>'+esc(locLabelFor(t))+'</td><td>'+open+'</td>'+
         '<td><select class="mini-select" data-change="setTaskOwnerFor" data-a="'+t.id+'"><option value="">توزيع على جميع الموظفين</option>'+
         AGENTS.map(function(a){ return '<option value="'+a.id+'"'+(t.owner===a.id?' selected':'')+'>'+esc(agentOptName(a))+' – المهمة كلها</option>'; }).join('')+'</select></td></tr>';
-    }).join('')+'</tbody></table></div>';
+    }).join('')+'</tbody></table>'+(tasks.length ? '' : '<div class="table-empty">لا توجد مهام منشورة</div>')+'</div>';
   return h;
 }
 function renderRouting(){
