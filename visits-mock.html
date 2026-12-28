@@ -3756,7 +3756,9 @@
                         var footPath = 'M98,322 C72,322 60,302 60,276 C60,240 56,212 54,186 C52,160 48,130 50,104 C51,86 54,70 60,58 C62,40 66,22 78,16 C90,10 98,20 98,34 ' +
                             'C100,28 106,24 112,26 C120,28 122,36 122,44 C126,38 132,36 137,40 C142,44 142,50 142,56 C146,52 151,52 154,56 C158,60 158,66 157,72 ' +
                             'C161,70 165,72 166,77 C168,84 164,96 160,110 C156,136 152,166 150,196 C148,230 146,262 144,284 C142,308 124,322 98,322 Z';
-                        var top = svgAt(0, 0, 330, 340,
+                        // the foot is moved right (sx) so Residual Width sits on its left
+                        var sx = 130;
+                        var top = svgAt(0, 0, 330 + sx, 340, '<g transform="translate(' + sx + ',0)">' +
                             '<defs><pattern id="msPfHatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="#d9534f" stroke-width="1.6"/></pattern>' +
                             '<clipPath id="msPfFoot"><path d="' + footPath + '"/></clipPath>' +
                             '<linearGradient id="msPfSk2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e7c9ad"/><stop offset=".4" stop-color="#f8e8da"/><stop offset="1" stop-color="#e2bf9f"/></linearGradient></defs>' +
@@ -3765,9 +3767,9 @@
                             '<path d="' + footPath + '" fill="none" stroke="#8a6f5c" stroke-width="1.4"/>' +
                             '<line x1="44" y1="' + cut + '" x2="172" y2="' + cut + '" stroke="#d9534f" stroke-width="2" stroke-dasharray="6 4"/>' +
                             GUIDE(158, cut, 196, cut) + GUIDE(110, 322, 196, 322) + ARR(190, cut + 3, 190, 319) +            // remaining length: amputation line → heel
-                            ARR(52, 150, 156, 150) + PTR(157, 150, 212, 86));                                              // remaining width
-                        var part3 = SEC('Residual Foot') + '<div class="ms-body">' + DG(330, 340, top +
-                            BOX('Residual Length', 'resLen', 200, Math.round((cut + 322) / 2) - 30) + BOX('Residual Width', 'resWidth', 214, 56)) +
+                            ARR(52, 150, 156, 150) + '</g>' + PTR(sx + 51, 150, 124, 150));                              // remaining width → box on the left
+                        var part3 = SEC('Residual Foot') + '<div class="ms-body">' + DG(330 + sx, 340, top +
+                            BOX('Residual Length', 'resLen', sx + 200, Math.round((cut + 322) / 2) - 30) + BOX('Residual Width', 'resWidth', 0, 120)) +
                             '<div class="ms-right ms-pf-size">' + footB() + '</div></div>';
                         return part1 + part2 + part3;
                     },
