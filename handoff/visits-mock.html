@@ -3449,7 +3449,7 @@
                 return row ? row[1] : '';
             }
             $('#msChart').html(['women', 'men'].map(function (g) {
-                return '<table data-g="' + g + '"><caption>' + { women: 'Women', men: 'Men' }[g] + '</caption><thead><tr><th>EUR</th><th>Circumference (cm)</th></tr></thead><tbody>' +
+                return '<table data-g="' + g + '"><caption>' + { women: 'Women', men: 'Men' }[g] + '</caption><thead><tr><th>EUR</th><th>Length (cm)</th></tr></thead><tbody>' +
                     SHOE_CHART[g].map(function (r) { return '<tr data-eur="' + r[0] + '"><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('') + '</tbody></table>';
             }).join(''));
 
