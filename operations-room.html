@@ -136,7 +136,11 @@
     .as-types button.on{border-color:var(--edge,#101828);background:var(--tint,#101828);color:var(--edge,#fff);}
     .as-types button:first-child.on{background:#101828;border-color:#101828;color:#fff;} .as-types button.on span{background:#fff;}
     .sup-type-tabs{margin:0;border:0;flex:1;}
-    .book-sub{margin:4px 0 14px;}
+    .sup-tabs.book-sub{display:inline-flex;width:fit-content;gap:4px;margin:4px 0 14px;padding:4px;border:1px solid var(--border);border-radius:12px;background:#f1f5f9;}
+    .book-sub button{border:0;border-radius:9px;padding:7px 16px;margin:0;color:#475569;}
+    .book-sub button.on{background:#fff;color:#1d4ed8;border:0;box-shadow:0 1px 3px rgba(16,24,40,.12);}
+    .book-sub button .count{background:#e2e8f0;color:#334155;}
+    .book-sub button.on .count{background:#dbeafe;color:#1d4ed8;}
     .sup-cfg-head{display:flex;align-items:center;gap:12px;flex:1;flex-wrap:wrap;color:#101828;}
     .sup-cfg-head .top-btn{margin-inline-start:auto;}
     .top-btn.on{background:#eef2ff;border-color:#c7d2fe;color:#1d4ed8;}
@@ -4497,18 +4501,14 @@ function renderLists(){
   var h = '<div class="queue-wrap'+(isCC() ? '' : '')+'"><div>';
   h += '<div class="q-head"><div><div class="q-title">'+(isCC() ? 'قائمتي اليوم – ' + esc(agentName(S.agentId)) : 'الحجز')+'</div>'+
     '<div class="q-sub">'+dayLabel(todayOffset())+'</div></div>';
-  if (!isCC()){
-    h += '<div class="filter-field"><label>الموظف</label><select class="filter-select" data-change="setQueueAgent"><option value="">كل الموظفين</option>'+
-      AGENTS.map(function(a){ return '<option value="'+a.id+'"'+(S.queueAgent===a.id?' selected':'')+'>'+esc(a.name)+'</option>'; }).join('')+'</select></div>';
-  }
   h += '</div>';
-  h += '<div class="kpi-row">'+
+  if (isCC()) h += '<div class="kpi-row">'+
     kpi(groups.due.length, 'مستحق الاتصال الآن')+
     kpi(groups.later.length, 'موعد اتصال مجدول')+
     kpi(todayLogs.length, 'مكالمات اليوم')+
     kpi(bookedToday, 'حجوزات اليوم')+'</div>';
 
-  if (!isCC()) h += '<div style="margin-top:16px;">'+renderAssign('book')+'</div>';
+  if (!isCC()) h += '<div style="margin-top:6px;">'+renderAssign('book')+'</div>';
   var confList = isCC() ? confirmItems(agent) : [];
   if (S.justConfirmed && isCC()) h += renderConfirmedCard(S.justConfirmed);
   if (confList.length){
@@ -8572,6 +8572,16 @@ function renderDash(){
     '<button class="vs-step" title="الفترة التالية"'+A('dashStepBy','1')+(S.dashStep>=0?' disabled':'')+'>'+pathIc('M15 6l-6 6 6 6',13,null,2)+'</button></div>'+
     '<select class="vs-picker-btn" style="cursor:pointer;" data-change="dashAgent"><option value="">كل الموظفين</option>'+CC_AGENTS.map(function(a){ return '<option value="'+a.id+'"'+(S.dashAgent===a.id?' selected':'')+'>'+esc(a.name)+'</option>'; }).join('')+'</select></div></div>';
 
+  // today: booking calls (as on «الحجز»)
+  (function(){
+    var ag = S.dashAgent || '', items = queueItems(ag), today = nowDate();
+    var logs = S.callLog.filter(function(l){ return isSameDate(new Date(l.at), today) && (!ag || l.agentId===ag); });
+    var due = items.filter(function(x){ return x.group==='due'; }).length, later = items.filter(function(x){ return x.group==='later'; }).length;
+    var bk = logs.filter(function(l){ return l.outcome==='booked' || l.outcome==='bookedAlt'; }).length;
+    h += '<p class="vs-group-label">اليوم – '+esc(dayLabel(todayOffset()))+'</p><div class="vs-kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:18px;">'+
+      kpiBox(nfmt(due), 'مستحق الاتصال الآن', due ? 'warn' : 'zero')+kpiBox(nfmt(later), 'موعد اتصال مجدول', later ? '' : 'zero')+
+      kpiBox(nfmt(logs.length), 'مكالمات اليوم', logs.length ? '' : 'zero')+kpiBox(nfmt(bk), 'حجوزات اليوم', bk ? 'good' : 'zero')+'</div>';
+  })();
   // KPIs
   var att = s.attended + s.noShow, attRate = pct(s.attended, att), bookRate = pct(s.booked, s.calls), ansRate = pct(s.answered, s.calls);
   h += '<div class="vs-kpi-grid last" style="grid-template-columns:repeat(3,1fr);">'+
