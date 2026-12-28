@@ -1707,7 +1707,7 @@ var OUTCOME_DEFS = [
   {key:'noAnswer', label:'لم يتم الرد', color:'#c81e3a'},
   {key:'unavailable', label:'غير متاح / مغلق', color:'#c81e3a'},
   {key:'notInterested', label:'عدم رغبة الحالة', color:'#5b6472'},
-  {key:'followUp', label:'سيتم التواصل', color:'#0b6db0', types:['measurement']},
+  {key:'followUp', label:'سيتم التواصل', color:'#0b6db0'},
 ];
 var FAILED_OUTCOMES = ['noAnswer','unavailable'];
 var NOT_ANSWERED = FAILED_OUTCOMES.concat(['confirmNoAnswer']);
@@ -1811,7 +1811,19 @@ var CASES = [
   mk('C-1052','عمر خالد فؤاد','الجيزة','تمويل مؤسسة','بتر أسفل الركبة',22,0,'داخل المؤسسة','measurement',45,0,{person:'C-1010'}),
   mk('C-1053','أحمد جمال توفيق','المنيا','تمويل مؤسسة','بتر أسفل الركبة',55,0,'','measurement',28,0,{person:'C-1006'}),
   mk('C-1054','وليد عبد الناصر','قنا','تمويل مؤسسة','بتر أعلى الركبة',38,0,'','maintEval',25,5,{person:'C-1014'}),
+  // تسليم الصيانة after تقييم الصيانة «توفير قطع غيار»: parts = what the evaluation asked for;
+  // ok = provided by the store (صفحة طلبات توفير قطع الغيار). They are booked like any تسليم صيانة, provided or not.
+  mk('C-1071','رحمة حسين علي','المنيا','تمويل مؤسسة','بتر الساعد',29,0,'داخل المؤسسة','maintDelivery',11,0,{parts:[['سكوتش 2.5 سم',1,1]]}),
+  mk('C-1072','نور الدين مصطفى','القاهرة','تمويل مؤسسة','بتر أسفل الركبة',44,0,'داخل المؤسسة','maintDelivery',10,0,{parts:[['بطانة سيليكون (Liner)',1,1],['شراب قطن',2,1]]}),
+  mk('C-1073','ديانا وليد','الدقهلية','ممول خاص','بتر أعلى الركبة',17,0,'','maintDelivery',6,0,{parts:[['سوفت سوكيت TPU',2,1],['بطانة سيليكون (Liner)',1,0]]}),
+  mk('C-1074','عمر خالد عبدالله','الشرقية','تمويل مؤسسة','بتر أسفل الركبة',38,0,'داخل المؤسسة','maintDelivery',5,0,{parts:[['سكوتش 4 سم',2,1],['قدم Single Axis',1,0]]}),
+  mk('C-1075','سارة محمود علي','البحيرة','مشروع اليونيسف','بتر أصابع القدم',8,0,'','maintDelivery',9,0,{parts:[['ركبة Polycentric',1,0],['حزام',1,0]]}),
+  mk('C-1076','عبدالله فتحي','الشرقية','تمويل مؤسسة','بتر أعلى الركبة',52,0,'قافلة','maintDelivery',12,4,{parts:[['قدم Single Axis',1,0]]}),
+  mk('C-1077','شيماء أشرف','الجيزة','تمويل مؤسسة','بتر الساعد',31,1,'داخل المؤسسة','maintDelivery',13,0,{parts:[['أصابع بديلة',1,1],['كف Kwawu',1,0],['سكوتش 2.5 سم',1,0]]}),
+  mk('C-1078','إبراهيم فتحي محمد','الإسكندرية','تمويل ذاتي','بتر أصابع القدم',60,0,'','maintDelivery',4,0,{parts:[['قدم Single Axis',1,0]]}),
+  mk('C-1079','منى رضا كامل','الشرقية','تمويل مؤسسة','بتر الساعد',26,0,'داخل المؤسسة','maintDelivery',7,0,{parts:[['سكوتش 2.5 سم',1,1],['شراب قطن',1,1]]}),
 ];
+CASES.forEach(function(c){ if (c.parts) c.parts = c.parts.map(function(p){ return {name:p[0], qty:p[1], ok:!!p[2]}; }); });
 // postponements recorded in a later stage (the case comes back to that stage's pool) + profile samples
 // for the medical evaluation checks (weight over 120 / under 5 years / under 6 months since surgery)
 (function(){
