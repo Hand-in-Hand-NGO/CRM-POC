@@ -1727,7 +1727,12 @@ var AGENTS = [
   {id:'a1', name:'منة الله سامي'},
   {id:'a2', name:'أحمد رضا'},
   {id:'a3', name:'ريهام عادل'},
+  {id:'sup', name:'المشرف', sup:true},
 ];
+var SUP_ID = 'sup';
+// the call center agents (without the supervisor): default routing, the agent role, the dashboard
+var CC_AGENTS = AGENTS.filter(function(a){ return !a.sup; });
+function agentOptName(a){ return a.sup && S.role==='مشرف مركز الاتصال' ? 'أنا (المشرف)' : a.name; }
 function agentName(id){ for (var i=0;i<AGENTS.length;i++){ if (AGENTS[i].id===id) return AGENTS[i].name; } return 'غير مسندة'; }
 
 // stage = which pipeline step the case is waiting for (used for auto-suggest eligibility)
