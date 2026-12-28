@@ -3830,7 +3830,7 @@
                     },
                     // the rings move along the shin only, from under End of Socket down to the end of the shin (above the ankle)
                     rings: { dir: 'p', path: [[104, 100, 45, 0], [105, 120, 44, 0], [109, 160, 40, 0], [116, 200, 33, 0], [120, 232, 28, 0], [122, 248, 27, 0]],
-                        cols: ['Circumference'], fixed: { label: 'End of Socket', k: 'socketCirc' }, none: true },
+                        cols: ['Circumference'], fixed: { label: 'End of Socket', k: 'socketCirc' } },
                     fake: function (f) { return { kneeFloor: f(44, 52), endSocket: f(18, 26), lld: f(2, 8), socketCirc: f(34, 38), footLength: f(22, 27), resLen: f(12, 18), resWidth: f(7, 9.5), footLen: Math.round(f(36, 44)), rings: FR(f, 3, 31, 3, false) }; }
                 },
                 // تحت الكوع — Kwawu
@@ -3987,7 +3987,7 @@
                     return '<tr data-i="' + i + '"' + (msHl === String(i) ? ' class="ms-hl"' : '') + '><td class="ms-num">' + (i + 1) + '</td>' + cols.map(function (c, j) {
                         var key = j ? 'u' : 'c';
                         return '<td><input type="number" step="0.5" min="0" data-ring="' + i + '" data-col="' + key + '" data-ell="' + i + '" value="' + (r[key] == null ? '' : esc(r[key])) + '"' + (ro ? ' disabled' : '') + '></td>';
-                    }).join('') + '<td class="ms-edit-only">' + (msState.rings.length > 1 || fx ? '<button type="button" class="btn btn-link btn-xs ms-ring-del" data-i="' + i + '" title="حذف"><i class="fa fa-times text-danger"></i></button>' : '') + '</td></tr>';
+                    }).join('') + '<td class="ms-edit-only">' + (msState.rings.length > 1 ? '<button type="button" class="btn btn-link btn-xs ms-ring-del" data-i="' + i + '" title="حذف"><i class="fa fa-times text-danger"></i></button>' : '') + '</td></tr>';
                 }).join('') : (fx ? '' : '<tr><td colspan="' + (cols.length + 2) + '" class="ms-ring-empty">No circumferences yet — press + to add one</td></tr>');
                 $('#msBody .ms-rtbl').html(html + '</tbody>');
             }
@@ -4009,7 +4009,7 @@
                 $('#msDraft').toggle(!!(t && t.draft));
                 $('#msHead').html(headHtml(msState.head));
                 msState.rings = (msState.values.rings || []).map(function (r) { return $.extend({}, r); });
-                if (t && t.rings && !t.rings.none && !msState.rings.length) msState.rings.push({ t: 0.5, c: '', u: '' });
+                if (t && t.rings && !msState.rings.length) msState.rings.push({ t: t.rings.fixed ? 0 : 0.5, c: '', u: '' });   // ring 1 is there by default (right under a fixed ring)
                 msHl = null;
                 $('#msChart').hide().insertBefore('#msFootnote');
                 $('#msBody').html(t ? t.render() + notesB() : '<div class="ms-empty-tpl" dir="rtl"><i class="fa fa-info-circle"></i> لا يوجد نموذج قياس لمستوى البتر «' + esc(msState.head.level || '-') + '»' + (msState.head.level === 'فوق الكوع' ? ' — مقاسات فوق الكوع بتتعمل من بره.' : ' — اختر نوع النموذج من الأعلى.') + '</div>');
