@@ -3799,8 +3799,9 @@
                             '<ellipse cx="128" cy="262" rx="9" ry="7" stroke="#cfae92" stroke-width="1.1"/>' +                                               // ankle bone
                             '<path d="M196,290 C198,298 198,306 196,313 M210,291 C212,298 212,306 210,314" stroke="#cfae92" stroke-width="1"/></g>' +      // toes
                             '<line x1="70" y1="321" x2="240" y2="321" stroke="#333" stroke-width="1.5"/>' +
-                            // End of Socket: fixed ring at the top of the shin (always the first row of the table, can't be moved)
-                            '<ellipse class="ms-ell" data-ell="fx" cx="112" cy="12" rx="38" ry="4.5" fill="none" stroke="#d9534f" stroke-width="1.8"/>' +
+                            // End of Socket: fixed ring on the upper shin (always the first row of the table, can't be moved)
+                            '<ellipse class="ms-ell" data-ell="fx" cx="104" cy="88" rx="46" ry="4.5" fill="none" stroke="#d9534f" stroke-width="1.8"/>' +
+                            '<text x="156" y="91.5" font-size="10" font-weight="bold" fill="#d9534f">End of Socket</text>' +
                             // foot length: under the foot, heel → toes
                             GUIDE(86, 312, 86, 342) + GUIDE(232, 304, 232, 342) + ARR(89, 336, 229, 336) + RINGS_G);
                         var part2 = SEC('Circumferences') + '<div class="ms-body">' + DG(250, 400, shin + BOX('Foot Length', 'footLength', 100, 346)) + '<div class="ms-right">' + RTBL() + '</div></div>';
@@ -3828,7 +3829,7 @@
                         return part1 + part2 + part3;
                     },
                     // the rings move along the shin only, from under End of Socket down to the end of the shin (above the ankle)
-                    rings: { dir: 'p', path: [[107, 34, 42, 0], [104, 80, 45, 0], [105, 120, 44, 0], [109, 160, 40, 0], [116, 200, 33, 0], [120, 232, 28, 0], [122, 248, 27, 0]],
+                    rings: { dir: 'p', path: [[104, 100, 45, 0], [105, 120, 44, 0], [109, 160, 40, 0], [116, 200, 33, 0], [120, 232, 28, 0], [122, 248, 27, 0]],
                         cols: ['Circumference'], fixed: { label: 'End of Socket', k: 'socketCirc' }, none: true },
                     fake: function (f) { return { kneeFloor: f(44, 52), endSocket: f(18, 26), lld: f(2, 8), socketCirc: f(34, 38), footLength: f(22, 27), resLen: f(12, 18), resWidth: f(7, 9.5), footLen: Math.round(f(36, 44)), rings: FR(f, 3, 31, 3, false) }; }
                 },
@@ -4130,6 +4131,7 @@
             $('#measureModal').on('click', '.ms-ring-add', function () {
                 var ts = msState.rings.map(function (r) { return r.t; }).concat([0, 1]).sort(function (a, b) { return a - b; }), best = -1, at = 0.5;
                 for (var i = 1; i < ts.length; i++) if (ts[i] - ts[i - 1] > best) { best = ts[i] - ts[i - 1]; at = (ts[i] + ts[i - 1]) / 2; }
+                if (!msState.rings.length && MS_TEMPLATES[msState.tpl].rings.fixed) at = 0;   // the first one starts right under the fixed ring
                 msState.rings.push({ t: Math.round(at * 1000) / 1000, c: '', u: '' });
                 var ni = sortRings(msState.rings.length - 1);
                 renderRingTable(); drawRings();
