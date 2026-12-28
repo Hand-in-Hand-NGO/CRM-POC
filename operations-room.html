@@ -146,7 +146,7 @@
     .dk-x:hover{background:#eef0f3;}
     .stats-panel.dk .stats-body-scroll{padding:0;}
     .dk-bar{position:sticky;top:0;z-index:3;background:#fff;border-bottom:1px solid #e2e5ea;padding:12px 22px;box-shadow:0 2px 6px rgba(16,24,40,.04);}
-    .dk-secs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px;}
+    .dk-secs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:10px;}
     .dk-secs button{border:1px solid #e2e5ea;background:#f5f6f8;border-radius:10px;padding:8px 12px;font:inherit;cursor:pointer;text-align:right;display:flex;flex-direction:column;gap:2px;color:#62697a;}
     .dk-secs button .nm{font-size:13.5px;font-weight:700;color:#1a1d23;}
     .dk-secs button .ct{font-size:12px;} .dk-secs button .ct b{font-size:14px;color:#1a1d23;font-variant-numeric:tabular-nums;}
@@ -173,15 +173,50 @@
     .dk-group h4 span{font-size:12px;font-weight:500;color:#97a0ad;}
     .dk-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;}
     .dk-grid.c3{grid-template-columns:repeat(3,minmax(0,1fr));}
-    .dk-card{background:#fff;border:1px solid #e2e5ea;border-radius:10px;padding:12px 14px 13px;display:flex;flex-direction:column;gap:6px;min-width:0;border-top:3px solid var(--tone,#97a0ad);--tone:#2f6fed;}
-    .dk-card.green{--tone:#15803d;} .dk-card.orange{--tone:#c2410c;} .dk-card.red{--tone:#d93644;} .dk-card.gray{--tone:#62697a;}
-    .dk-card .t{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-size:13.5px;font-weight:700;color:#1a1d23;line-height:1.6;}
-    .dk-card .v{font-size:32px;font-weight:700;line-height:1.15;color:var(--tone);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-    .dk-card .v small{font-size:13px;font-weight:600;color:#62697a;margin-inline-start:6px;}
-    .dk-card.zero .v{color:#97a0ad;}
-    .dk-card .s{font-size:12px;color:#62697a;line-height:1.6;}
     .dk-i{flex:none;width:18px;height:18px;border-radius:50%;border:1px solid #c9ced6;color:#62697a;font-size:11px;font-style:normal;font-weight:700;display:inline-flex;align-items:center;justify-content:center;cursor:help;background:#fff;}
-    .dk-row2{display:grid;grid-template-columns:minmax(0,3fr) minmax(220px,1fr);gap:12px;align-items:start;}
+    .dk-row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:12px;align-items:stretch;}
+    .dk-row2.one{grid-template-columns:minmax(0,1fr);}
+    .dk-top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;}
+    .dk-sum,.dk-list{background:#fff;border:1px solid #e2e5ea;border-radius:12px;padding:14px 18px;}
+    .dk-sum{border-top:4px solid #2f6fed;}
+    .dk-sum-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:14.5px;font-weight:700;color:#1a1d23;}
+    .dk-sum-h > span:first-child{display:inline-flex;align-items:center;gap:6px;}
+    .dk-sum-p{font-size:12px;font-weight:600;color:#62697a;background:#eef0f3;border-radius:999px;padding:2px 10px;}
+    .dk-sum-big{font-size:36px;font-weight:700;color:#1a1d23;line-height:1.2;margin:6px 0 10px;font-variant-numeric:tabular-nums;}
+    .dk-sum-big small{font-size:14px;font-weight:600;color:#62697a;margin-inline-start:6px;}
+    .dk-seg{display:flex;height:14px;border-radius:7px;background:#eef0f3;overflow:hidden;}
+    .dk-seg i{display:block;height:100%;} .dk-seg i.d{background:#15803d;} .dk-seg i.l{background:#ff6a00;}
+    .dk-sum-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;}
+    .dk-sum-c{border-radius:8px;background:#f5f6f8;padding:8px 12px;}
+    .dk-sum-c .l{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#1a1d23;}
+    .dk-sum-c .sw{width:10px;height:10px;border-radius:3px;display:inline-block;} .dk-sum-c.d .sw{background:#15803d;} .dk-sum-c.l .sw{background:#ff6a00;}
+    .dk-sum-c .n{font-size:22px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;}
+    .dk-sum-c.d .n{color:#15803d;} .dk-sum-c.l .n{color:#c2410c;}
+    .dk-sum-c .n small{font-size:12.5px;font-weight:600;color:#62697a;}
+    .dk-sum-c .n b{margin-inline-start:auto;font-size:15px;}
+    .dk-sum-c .n .dk-muted{font-size:13px;font-weight:600;}
+    .dk-list-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;font-size:14.5px;color:#1a1d23;}
+    .dk-list-h span{font-size:12px;font-weight:600;color:#b4500a;background:#fff1e6;border-radius:999px;padding:2px 10px;}
+    .dk-li{display:grid;grid-template-columns:1fr auto 48px;gap:2px 10px;align-items:center;font-size:13px;margin-bottom:7px;}
+    .dk-li .n{display:flex;align-items:center;gap:7px;color:#1a1d23;} .dk-li .n i{width:8px;height:8px;border-radius:50%;}
+    .dk-li b{font-variant-numeric:tabular-nums;} .dk-li .p{color:#62697a;text-align:left;font-size:12px;font-variant-numeric:tabular-nums;}
+    .dk-li .bar{grid-column:1 / -1;height:5px;background:#eef0f3;border-radius:3px;overflow:hidden;} .dk-li .bar i{display:block;height:100%;}
+    .dk-li-foot{border-top:1px dashed #e2e5ea;margin-top:8px;padding-top:8px;font-size:12.5px;color:#62697a;display:flex;justify-content:space-between;}
+    .dk-li-foot b{color:#1a1d23;} .dk-li-foot b.bad{color:#d93644;}
+    .dk-list.period .dk-list-h span{background:#e8efff;color:#2559c9;}
+    .dk-empty{color:#97a0ad;font-size:12.5px;padding:18px 0;text-align:center;}
+    .dk-row{display:grid;grid-template-columns:130px minmax(0,1fr);gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #eef0f3;}
+    .dk-row:first-child{padding-top:0;}
+    .dk-row-h{font-size:13.5px;font-weight:700;color:#1a1d23;line-height:1.5;} .dk-row-h small{display:block;font-size:11.5px;font-weight:500;color:#97a0ad;}
+    .dk-minis{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;}
+    .dk-mini{background:#f5f6f8;border-radius:8px;padding:7px 10px;cursor:help;border-inline-start:3px solid var(--tone);--tone:#2f6fed;}
+    .dk-mini.green{--tone:#15803d;} .dk-mini.orange{--tone:#c2410c;} .dk-mini.red{--tone:#d93644;} .dk-mini.gray{--tone:#62697a;}
+    .dk-mini .l{font-size:12px;color:#62697a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .dk-mini .v{font-size:19px;font-weight:700;color:var(--tone);font-variant-numeric:tabular-nums;line-height:1.35;}
+    .dk-mini .v small{font-size:11px;font-weight:600;color:#97a0ad;margin-inline-start:3px;}
+    .dk-mini.zero .v{color:#97a0ad;}
+    .dk-mini .s{font-size:11px;color:#62697a;}
+    .dk-block .dk-row2{margin-top:14px;}
     .dk-chart{border-radius:10px;}
     .dk-bar-row{display:grid;grid-template-columns:1fr auto 54px;gap:3px 10px;align-items:center;font-size:13px;margin-bottom:10px;}
     .dk-bar-row .n{color:#1a1d23;} .dk-bar-row b{font-variant-numeric:tabular-nums;} .dk-bar-row b small{font-weight:500;color:#62697a;font-size:11.5px;}
@@ -208,7 +243,7 @@
     .dk-rate{display:flex;flex-direction:column;gap:3px;min-width:56px;} .dk-rate .bar{flex:none;height:5px;}
     .dk-muted{color:#97a0ad;}
     .dk-ltr{display:inline-block;direction:ltr;unicode-bidi:isolate;}
-    @media (max-width:1000px){ .dk-bar{position:static;} .dk-grid,.dk-grid.c3{grid-template-columns:repeat(2,minmax(0,1fr));} .dk-secs{grid-template-columns:repeat(2,minmax(0,1fr));} .dk-row2{grid-template-columns:1fr;} .dk-tools{margin-inline-start:0;} }
+    @media (max-width:1000px){ .dk-bar{position:static;} .dk-top{grid-template-columns:1fr;} .dk-row{grid-template-columns:1fr;gap:6px;} .dk-grid,.dk-grid.c3{grid-template-columns:repeat(2,minmax(0,1fr));} .dk-secs{grid-template-columns:repeat(2,minmax(0,1fr));} .dk-row2{grid-template-columns:1fr;} .dk-tools{margin-inline-start:0;} }
     @media (max-width:560px){ .dk-grid,.dk-grid.c3,.dk-secs{grid-template-columns:1fr;} .dk-body,.dk-bar{padding-left:12px;padding-right:12px;} }
     .vs-level-table tr.on td{background:#eef4ff;font-weight:700;}
     .dash-agents{margin-bottom:18px;}
@@ -8653,15 +8688,19 @@ function kpiBox(num, lbl, cls){ return '<div class="vs-kpi '+(cls||'')+'"><div c
 //  · «الأداء خلال الفترة» = logged actions whose date falls in the period (callLog / commLog / svLog / follow-up logs);
 //                          follows the period + the employee filter
 //  · «مقارنة الموظفين»    = always the whole team (the selected employee is highlighted), totals from the raw sums
+//  · the summary card of each section counts WORK ITEMS (the tab's rows), not attempts:
+//      total = items finished in the period + items still open now; repeated attempts on one item count once,
+//      an unanswered attempt never finishes an item that is still open
 //  · every label, unit, tooltip and export header comes from DASH_KPI
 // =====================================================================
-var DASH_SECS = [['book','الحجز'], ['committee','تبليغ اللجنة'], ['survey','متابعة جودة الخدمة (Survey)'], ['follow','المتابعات']];
-var DASH_SEC_UNIT = {book:'مهمة اتصال مفتوحة', committee:'مهمة تبليغ مفتوحة', survey:'استبيان مفتوح', follow:'مهمة متابعة مفتوحة'};
+var DASH_SECS = [['book','الحجز'], ['committee','تبليغ اللجنة'], ['survey','متابعة جودة الخدمة (Survey)'], ['follow','المتابعات'], ['inbound','المكالمات الواردة']];
+var DASH_SEC_UNIT = {book:'مهمة اتصال مفتوحة', committee:'مهمة تبليغ مفتوحة', survey:'استبيان مفتوح', follow:'مهمة متابعة مفتوحة', inbound:'مكالمة واردة في الفترة'};
 var CONFIRM_RES = ['confirmed','cancelled','confirmNoAnswer'];
 var DASH_SCOPE = {
   now:   'حجم العمل الحالي – لحظي، يتأثر بفلتر الموظف فقط ولا يتأثر بالفترة',
   period:'خلال الفترة – حسب تاريخ تسجيل المكالمة، يتأثر بالفترة وفلتر الموظف',
   visit: 'خلال الفترة – حسب تاريخ الزيارة (حتى اليوم)، يتأثر بالفترة وفلتر الموظف (الموظف الذي حجز الموعد)',
+  work:  'المنفذ: خلال الفترة وفلتر الموظف · المتبقي: لحظي وفلتر الموظف، ويظهر فقط إذا كانت الفترة تشمل اليوم',
   team:  'الفريق كله – لحظي، لا يتأثر بالفترة ولا بفلتر الموظف'
 };
 var DASH_TONES = {blue:'#2f6fed', green:'#15803d', orange:'#c2410c', red:'#d93644', gray:'#62697a'};
@@ -8736,8 +8775,28 @@ var DASH_KPI = (function(){
     fu_na:     ['مكالمات متابعة دون رد', 'دون رد', 'مكالمة', 'red', 'period', 'مكالمات صادرة لم يرد فيها أحد.', 'عدد المكالمات الصادرة بحالة «لم يرد».', 'سجل المتابعات'],
     fu_rate:   ['نسبة الرد على مكالمات المتابعة', 'نسبة الرد', '%', 'green', 'period', 'نسبة المكالمات التي تم الرد عليها.', 'تم الرد ÷ المكالمات × 100.', 'سجل المتابعات'],
     fu_cases:  ['حالات تمت متابعتها', 'حالات تمت متابعتها', 'حالة', 'green', 'period', 'عدد الحالات المختلفة التي اكتملت لها متابعة واحدة على الأقل.', 'عدد الحالات الفريدة التي لها مكالمة تم الرد عليها.', 'سجل المتابعات'],
-    fu_in:     ['مكالمات متابعة واردة', 'واردة', 'مكالمة', 'blue', 'period', 'مكالمات اتصلت فيها الحالة بمركز الاتصال.', 'عدد سجلات المتابعة من نوع «وارد».', 'سجل المتابعات']
+    fu_in:     ['مكالمات متابعة واردة', 'واردة', 'مكالمة', 'blue', 'period', 'مكالمات اتصلت فيها الحالة بمركز الاتصال.', 'عدد سجلات المتابعة من نوع «وارد».', 'سجل المتابعات'],
+    // ---- المكالمات الواردة
+    ib_book:   ['مكالمات حجز واردة', 'حجز', 'مكالمة', 'blue', 'period', 'مكالمات اتصلت فيها الحالة وسُجلت كمكالمة حجز (وارد) في سجل المكالمات.', 'عدد سجلات المكالمات من نوع «وارد» المرتبطة بمهمة حجز.', 'سجل المكالمات (callLog)'],
+    ib_maint:  ['طلبات صيانة واردة', 'طلب صيانة', 'مكالمة', 'orange', 'period', 'طلبات صيانة سُجلت من تاب «مكالمة واردة» ونوع مكالمتها «وارد».', 'عدد سجلات «تسجيل طلب صيانة» من نوع «وارد».', 'سجل المكالمات (callLog)'],
+    ib_emg:    ['حجوزات طوارئ', 'طوارئ', 'مكالمة', 'red', 'period', 'حجوزات الطوارئ المسجلة من تاب «مكالمة واردة» (حتى لو أُلغيت بعد ذلك).', 'عدد حجوزات الطوارئ حسب وقت تسجيلها.', 'سجل حجوزات الطوارئ'],
+    ib_follow: ['مكالمات متابعة واردة', 'متابعة', 'مكالمة', 'blue', 'period', 'مكالمات متابعة اتصلت فيها الحالة بمركز الاتصال.', 'عدد سجلات المتابعة من نوع «وارد».', 'سجل المتابعات']
   };
+  // ---- the summary card of each section: [section, the calls (title), what one item is, when it is finished, where the open ones are]
+  var C = 'الإجمالي = المنفذ خلال الفترة + المتبقي الآن. المحاولات المتكررة لنفس المكالمة تُحسب مرة واحدة، والمحاولة دون رد لا تُعد تنفيذًا ما دامت المكالمة مفتوحة.';
+  [['bk','مكالمات الحجز','مكالمة حجز لحالة مرشحة في مهمة، أو مكالمة تأكيد حضور لموعد محجوز','انتهت بحجز أو بعدم رغبة الحالة، أو انتهت مكالمة التأكيد بالتأكيد أو الاعتذار','مفتوحة الآن في تاب الحجز (مستحقة أو مجدولة أو تأكيد أو تعذر الوصول)', L],
+   ['km','مكالمات التبليغ','تبليغ قرار لجنة لحالة','تم تبليغ الحالة بالقرار','لم تُبلّغ بعد (لم يُتصل بها أو لم ترد)', 'سجل التبليغ (commLog)'],
+   ['sv','مكالمات الاستبيان','استبيان لحالة حضرت زيارة','اكتمل الاستبيان، أو أُغلق بعد استنفاد المحاولات دون رد','مفتوح الآن (لم يُتصل أو ينتظر إعادة الاتصال)', 'سجل الاستبيان (svLog)'],
+   ['fu','مكالمات المتابعة','متابعة حالة في يوم (مرة واحدة لكل حالة في اليوم)','ردت الحالة وسُجلت نتيجة المتابعة','مهام متابعة اليوم التي لم تتم', 'سجل المتابعات'],
+   ['ib','المكالمات الواردة','مكالمة واردة مسجلة (حجز، طلب صيانة، طوارئ، متابعة)','كل مكالمة واردة مسجلة منفذة بطبيعتها','لا توجد حالة انتظار للمكالمات الواردة في النظام، فلا يوجد متبقٍ', 'سجل المكالمات + حجوزات الطوارئ + سجل المتابعات']
+  ].forEach(function(x){
+    var p = x[0], unit = 'مكالمة';
+    d[p+'_wt'] = ['إجمالي ' + x[1], 'إجمالي المكالمات', unit, 'blue', p==='ib' ? 'period' : 'work', 'كل مكالمة هنا = ' + x[2] + '.', p==='ib' ? 'عدد المكالمات الواردة المسجلة في الفترة.' : C, x[5]];
+    d[p+'_wd'] = ['المكالمات المنفذة', 'منفذة', unit, 'green', p==='ib' ? 'period' : 'work', 'منفذة = ' + x[3] + '.', 'عدد المكالمات (وليس المحاولات) التي انتهت خلال الفترة.', x[5]];
+    d[p+'_wl'] = ['المكالمات المتبقية', 'متبقية', unit, 'orange', 'work', 'متبقية = ' + x[4] + '.', p==='ib' ? 'لا ينطبق.' : 'عدد صفوف التاب المفتوحة الآن؛ يظهر فقط إذا كانت الفترة تشمل اليوم.', Q];
+    d[p+'_wr'] = ['نسبة التنفيذ', 'نسبة التنفيذ', '%', 'green', 'work', 'نسبة المكالمات المنفذة من الإجمالي.', 'المنفذة ÷ (المنفذة + المتبقية) × 100.', x[5]];
+    d[p+'_wlr'] = ['نسبة المتبقي', 'نسبة المتبقي', '%', 'orange', 'work', 'نسبة المكالمات المتبقية من الإجمالي.', 'المتبقية ÷ (المنفذة + المتبقية) × 100.', Q];
+  });
   var out = {};
   Object.keys(d).forEach(function(k){ var x = d[k];
     out[k] = {id:k, name:x[0], short:x[1], unit:x[2], tone:x[3], scope:x[4], def:x[5], calc:x[6], src:x[7], filters:DASH_SCOPE[x[4]]}; });
@@ -8745,40 +8804,52 @@ var DASH_KPI = (function(){
 })();
 function dashTip(id){
   var k = DASH_KPI[id]; if (!k) return '';
-  return esc('<b>'+esc(k.name)+'</b><div style="max-width:300px;white-space:normal;line-height:1.7;margin-top:4px;">'+esc(k.def)+
+  return esc('<b>'+esc(k.name)+'</b><div style="max-width:320px;white-space:normal;line-height:1.7;margin-top:4px;">'+esc(k.def)+
     '<br><b>الحساب:</b> '+esc(k.calc)+'<br><b>المصدر:</b> '+esc(k.src)+'<br><b>الفلاتر:</b> '+esc(k.filters)+'</div>');
 }
 function dashRate(num, den){ return den ? pct(num, den) : null; }
+var DASH_P = {book:'bk', committee:'km', survey:'sv', follow:'fu', inbound:'ib'};
 
 // ---- events: every logged action of a section, all time (callers filter by period / employee)
+//      wkey = the work item the action belongs to (same key as the tab's row), okey = the row key to check against the open list
 function dashEv(at, agentId, res, extra){ var dt = new Date(at); return Object.assign({at:at, d:daysBetween(BASE_SUNDAY, dt), h:dt.getHours(), agentId:agentId||'', res:res}, extra||{}); }
 function dashEvents(sec){
   if (sec==='book') return S.callLog.filter(function(l){ return l.taskId && l.outcome!=='maintRequest'; }).map(function(l){
     var t = findTask(l.taskId), kind = CONFIRM_RES.indexOf(l.outcome)!==-1 ? 'confirm' : l.outcome==='bookingCancelled' ? 'cancel' : 'book';
     var res = kind==='confirm' ? (l.outcome==='confirmNoAnswer' ? 'noAnswer' : l.outcome)
       : l.outcome==='bookedAlt' ? 'booked' : l.outcome==='unavailable' ? 'noAnswer' : l.outcome;
-    return dashEv(l.at, l.agentId, res, {kind:kind, raw:l.outcome, type: t ? t.type : null, incoming: l.callType==='وارد', tid: l.bookTid || l.taskId, cid: l.caseId});
+    var wk = (kind==='confirm' ? 'c|' : 'b|') + l.taskId + '|' + l.caseId;
+    return dashEv(l.at, l.agentId, res, {kind:kind, raw:l.outcome, type: t ? t.type : null, incoming: l.callType==='وارد', tid: l.bookTid || l.taskId, cid: l.caseId, wkey:wk, okey:wk});
   });
-  if (sec==='committee') return (S.commLog||[]).map(function(e){ return dashEv(e.at, e.agentId, e.res, {decision:e.decision, key:e.id}); });
+  if (sec==='committee') return (S.commLog||[]).map(function(e){ return dashEv(e.at, e.agentId, e.res, {decision:e.decision, key:e.id, wkey:'k|'+e.id, okey:'k|'+e.id}); });
   if (sec==='survey'){
-    var ev = (S.svLog||[]).map(function(e){ return dashEv(e.at, e.agentId, e.res, {key:e.key, alert:e.alert}); });
+    var ev = (S.svLog||[]).map(function(e){ return dashEv(e.at, e.agentId, e.res, {key:e.key, alert:e.alert, wkey:'s|'+e.key, okey:'s|'+e.key}); });
     // surveys finished before the log existed (demo data)
     Object.keys(S.surveys).forEach(function(k){ var sv = S.surveys[k];
-      if (sv.status==='done' && sv.at && !ev.some(function(e){ return e.key===k && e.res==='done'; })) ev.push(dashEv(sv.at, sv.by, 'done', {key:k, alert:!!sv.alert})); });
+      if (sv.status==='done' && sv.at && !ev.some(function(e){ return e.key===k && e.res==='done'; })) ev.push(dashEv(sv.at, sv.by, 'done', {key:k, alert:!!sv.alert, wkey:'s|'+k, okey:'s|'+k})); });
     return ev;
   }
   if (sec==='follow'){
-    var out = [];
+    var out = [], T = todayOffset();
     Object.keys(S.followUps).forEach(function(id){ followLog(id).forEach(function(e){ if (!e.at) return;
-      var ans = e.callType==='وارد' || e.responding==='reply';
-      out.push(dashEv(e.at, e.agentId, ans ? 'answered' : 'noAnswer', {key:id, status:e.status, incoming:e.callType==='وارد'})); }); });
+      var ans = e.callType==='وارد' || e.responding==='reply', x = dashEv(e.at, e.agentId, ans ? 'answered' : 'noAnswer', {key:id, status:e.status, incoming:e.callType==='وارد'});
+      x.wkey = 'f|' + id + '|' + x.d; x.okey = x.d===T ? 'f|' + id : null;   // one follow-up task per case per day
+      out.push(x); }); });
     return out;
+  }
+  if (sec==='inbound'){
+    // the inbound records the system keeps: inbound calls in the call log (booking / maintenance request), emergency bookings, inbound follow-up calls
+    var ib = [];
+    S.callLog.forEach(function(l){ if (l.callType==='وارد') ib.push(dashEv(l.at, l.agentId, 'done', {ib: l.outcome==='maintRequest' ? 'maint' : 'book', raw:l.outcome, wkey:'L|'+l.id})); });
+    (S.emergencies||[]).forEach(function(e){ if (e.at) ib.push(dashEv(e.at, e.by, 'done', {ib:'emg', wkey:'E|'+e.id})); });
+    Object.keys(S.followUps).forEach(function(id){ followLog(id).forEach(function(e, i){ if (e.at && e.callType==='وارد') ib.push(dashEv(e.at, e.agentId, 'done', {ib:'follow', wkey:'F|'+id+'|'+i})); }); });
+    return ib;
   }
   return [];
 }
 // ---- open calls now: the tab's rows, each in exactly one state (the states add up to the total)
 function dashOpen(sec){
-  var cats = SUP_SCOPES[sec];
+  var cats = SUP_SCOPES[sec]; if (!cats) return [];
   return assignRows().filter(function(r){ return cats.indexOf(r.cat)!==-1; }).map(function(r){
     var st = r.status==='لم يرد' ? 'retry' : 'new';
     if (sec==='book'){
@@ -8786,14 +8857,31 @@ function dashOpen(sec){
       else { var p = r.key.split('|'), t = findTask(p[1]), cid = p[2], cs = t ? caseStatus(t, cid) : null;
         st = cs && cs.key==='hardToReach' ? 'htr' : caseHoldLabel(cid) ? 'held' : t && t.target>0 && taskBookedCount(t) >= bookingGoal(t) ? 'full' : t && nextCallFor(t, cid) ? 'later' : 'due'; }
     }
-    return {r:r, st:st, agent:r.agent||''};
+    return {r:r, key:r.key, st:st, agent:r.agent||''};
   });
+}
+// ---- work items finished in the period: one per item (repeated attempts count once), never an item that is still open
+var DASH_CLOSING = {
+  book: function(e){ return e.kind==='book' ? (e.res==='booked' || e.res==='notInterested') : e.kind==='confirm' && (e.res==='confirmed' || e.res==='cancelled'); },
+  committee: function(e){ return e.res==='notified'; },
+  survey: function(e){ return e.res==='done' || e.res==='closed'; },
+  follow: function(e){ return e.res==='answered'; },
+  inbound: function(){ return true; }
+};
+function dashDone(sec, ev, openKeys){
+  var m = {};
+  ev.slice().sort(function(a,b){ return a.at - b.at; }).forEach(function(e){
+    if (!e.wkey || !DASH_CLOSING[sec](e) || (e.okey && openKeys[e.okey])) return;
+    m[e.wkey] = e;
+  });
+  return Object.keys(m).map(function(k){ return m[k]; });
 }
 var DASH_OPEN_KPI = {
   book:[['bk_open',null],['bk_due','due'],['bk_later','later'],['bk_confirm','confirm'],['bk_htr','htr'],['bk_held','held'],['bk_full','full']],
   committee:[['km_open',null],['km_new','new'],['km_retry','retry']],
   survey:[['sv_open',null],['sv_new','new'],['sv_retry','retry']],
-  follow:[['fu_open',null],['fu_new','new'],['fu_retry','retry']]
+  follow:[['fu_open',null],['fu_new','new'],['fu_retry','retry']],
+  inbound:[]
 };
 var DASH_UN_KPI = {book:'bk_un', committee:'km_un', survey:'sv_un', follow:'fu_un'};
 // ---- appointments whose visit day is in the period (for actual attendance)
@@ -8813,12 +8901,17 @@ function dashAppts(R){
   });
   return out;
 }
-// ---- the numbers of a section from (events, open rows, appointments) – used for cards, team table and export alike
-function dashCalc(sec, ev, open, appts){
+// ---- the numbers of a section – used for the cards, the team table and the export alike
+//      cur = the period reaches today (only then is «المتبقي» – a state of now – part of the period)
+function dashCalc(sec, ev, open, appts, done, cur){
   var c = function(f){ return ev.filter(f).length; }, o = function(st){ return open.filter(function(x){ return x.st===st; }).length; };
-  var v = {};
-  DASH_OPEN_KPI[sec].forEach(function(p){ v[p[0]] = p[1] ? o(p[1]) : open.length; });
-  v[DASH_UN_KPI[sec]] = open.filter(function(x){ return !x.agent; }).length;
+  var v = {}, p = DASH_P[sec];
+  DASH_OPEN_KPI[sec].forEach(function(q){ v[q[0]] = q[1] ? o(q[1]) : open.length; });
+  if (DASH_UN_KPI[sec]) v[DASH_UN_KPI[sec]] = open.filter(function(x){ return !x.agent; }).length;
+  // summary: total = finished in the period + still open now
+  var wd = done.length, wl = cur && sec!=='inbound' ? open.length : null, wt = wd + (wl || 0);
+  v[p+'_wt'] = wt; v[p+'_wd'] = wd; v[p+'_wl'] = wl;
+  v[p+'_wr'] = wl==null ? null : [wd, wt]; v[p+'_wlr'] = wl==null ? null : [wl, wt];
   if (sec==='book'){
     var bk = ev.filter(function(e){ return e.kind==='book'; }), cf = ev.filter(function(e){ return e.kind==='confirm'; });
     v.bk_calls = bk.length; v.bk_na = bk.filter(function(e){ return e.res==='noAnswer'; }).length; v.bk_ans = v.bk_calls - v.bk_na;
@@ -8839,30 +8932,35 @@ function dashCalc(sec, ev, open, appts){
     v.sv_done = c(function(e){ return e.res==='done'; }); v.sv_na = c(function(e){ return e.res==='noAnswer' || e.res==='closed'; });
     v.sv_calls = v.sv_done + v.sv_na; v.sv_rate = [v.sv_done, v.sv_calls];
     v.sv_closed = c(function(e){ return e.res==='closed'; }); v.sv_alert = c(function(e){ return e.res==='done' && e.alert; });
-  } else {
+  } else if (sec==='follow'){
     v.fu_calls = ev.length; v.fu_ans = c(function(e){ return e.res==='answered'; }); v.fu_na = v.fu_calls - v.fu_ans; v.fu_rate = [v.fu_ans, v.fu_calls];
     var ids = {}; ev.forEach(function(e){ if (e.res==='answered') ids[e.key] = 1; }); v.fu_cases = Object.keys(ids).length;
     v.fu_in = c(function(e){ return e.incoming; });
+  } else {
+    ['book','maint','emg','follow'].forEach(function(k){ v['ib_'+k] = c(function(e){ return e.ib===k; }); });
   }
   return v;
 }
-function dashSec(){ var k = S.dashSec || (SUP_SCOPES[S.supTab] ? S.supTab : 'book'); return SUP_SCOPES[k] ? k : 'book'; }
-function dashModel(){
-  var sec = dashSec(), R = dashRange(S.dashPeriod, S.dashStep), ag = S.dashAgent || '';
-  var allEv = dashEvents(sec).filter(function(e){ return e.d >= R.from && e.d <= R.to; }), allOpen = dashOpen(sec);
-  var allAppts = sec==='book' ? dashAppts(R) : null;
-  var mine = function(x){ return x.agentId===ag || x.agent===ag; };
-  var ev = ag ? allEv.filter(mine) : allEv, open = ag ? allOpen.filter(mine) : allOpen, appts = allAppts && ag ? allAppts.filter(mine) : allAppts;
-  var known = function(id){ return AGENTS.some(function(a){ return a.id===id; }); };
-  var agents = AGENTS.filter(function(a){ return !a.sup || allOpen.some(function(x){ return x.agent===a.id; }) || allEv.some(function(e){ return e.agentId===a.id; }); });
-  var team = agents.map(function(a){ var f = function(x){ return x.agentId===a.id || x.agent===a.id; };
-    return {id:a.id, name:a.name, v:dashCalc(sec, allEv.filter(f), allOpen.filter(f), allAppts && allAppts.filter(f))}; });
-  var uEv = allEv.filter(function(e){ return !known(e.agentId); }), uOpen = allOpen.filter(function(x){ return !x.agent; });
-  var uAp = allAppts && allAppts.filter(function(a){ return !known(a.agent); });
-  if (uEv.length || uOpen.length || (uAp && uAp.length)) team.push({id:'', name:'غير مسندة / موظف غير محدد', v:dashCalc(sec, uEv, uOpen, uAp)});
-  return {sec:sec, R:R, ag:ag, ev:ev, open:open, v:dashCalc(sec, ev, open, appts), team:team, total:dashCalc(sec, allEv, allOpen, allAppts)};
+function dashSec(){
+  var ok = function(k){ return DASH_SECS.some(function(x){ return x[0]===k; }); };
+  var k = S.dashSec || (SUP_SCOPES[S.supTab] ? S.supTab : 'book'); return ok(k) ? k : 'book';
 }
-
+function dashModel(){
+  var sec = dashSec(), R = dashRange(S.dashPeriod, S.dashStep), ag = S.dashAgent || '', cur = R.to >= todayOffset();
+  var allEv = dashEvents(sec).filter(function(e){ return e.d >= R.from && e.d <= R.to; }), allOpen = dashOpen(sec);
+  var openKeys = {}; allOpen.forEach(function(x){ openKeys[x.key] = 1; });
+  var allDone = dashDone(sec, allEv, openKeys), allAppts = sec==='book' ? dashAppts(R) : null;
+  var by = function(id){ return function(x){ return x.agentId===id || x.agent===id; }; };
+  var pick = function(f){ return {ev:allEv.filter(f), open:allOpen.filter(f), appts:allAppts && allAppts.filter(f), done:allDone.filter(f)}; };
+  var calc = function(x){ return dashCalc(sec, x.ev, x.open, x.appts, x.done, cur); };
+  var known = function(id){ return AGENTS.some(function(a){ return a.id===id; }); };
+  var agents = AGENTS.filter(function(a){ return !a.sup || allOpen.some(by(a.id)) || allEv.some(by(a.id)); });
+  var team = agents.map(function(a){ return {id:a.id, name:a.name, v:calc(pick(by(a.id)))}; });
+  var unk = pick(function(x){ return 'agentId' in x ? !known(x.agentId) : !known(x.agent); });
+  if (unk.ev.length || unk.open.length || (unk.appts && unk.appts.length)) team.push({id:'', name:'غير مسندة / موظف غير محدد', v:calc(unk)});
+  var mine = ag ? pick(by(ag)) : {ev:allEv, open:allOpen, appts:allAppts, done:allDone};
+  return {sec:sec, R:R, ag:ag, cur:cur, ev:mine.ev, open:mine.open, v:calc(mine), team:team, total:calc({ev:allEv, open:allOpen, appts:allAppts, done:allDone})};
+}
 function dashTargets(ag){
   var tOff = todayOffset(), mineSet = {}, tot = {target:0, booked:0, left:0, mine:0};
   if (ag) S.callLog.slice().sort(function(a,b){ return a.at-b.at; }).forEach(function(l){ if (l.outcome==='booked' || l.outcome==='bookedAlt') mineSet[nextCallKey(l.bookTid || l.taskId, l.caseId)] = l.agentId; });
@@ -8876,38 +8974,66 @@ function dashTargets(ag){
   });
   return {rows:rows, tot:tot};
 }
+
 // ---- view helpers
 function dkVal(id, val){
   var k = DASH_KPI[id];
-  if (k.unit==='%'){ var r = dashRate(val[0], val[1]); return {txt: r==null ? '—' : r + '<small>%</small>', zero: r==null, sub: r==null ? 'لا توجد بيانات للحساب' : nfmt(val[0]) + ' من ' + nfmt(val[1])}; }
+  if (val==null) return {txt:'—', zero:true, na:true};
+  if (k.unit==='%'){ var r = dashRate(val[0], val[1]); return {txt: r==null ? '—' : r + '<small>%</small>', zero: r==null}; }
   return {txt: nfmt(val) + '<small>' + k.unit + '</small>', zero: !val};
 }
-function dkCard(id, val, sub){
-  var k = DASH_KPI[id], x = dkVal(id, val);
-  return '<div class="dk-card '+k.tone+(x.zero ? ' zero' : '')+'"><div class="t"><span>'+esc(k.name)+'</span><i class="dk-i" data-tip="'+dashTip(id)+'">؟</i></div>'+
-    '<div class="v">'+x.txt+'</div><div class="s">'+(sub || x.sub || esc(k.def.split('؛')[0].split('. ')[0]))+'</div></div>';
-}
+function dkI(id){ return '<i class="dk-i" data-tip="'+dashTip(id)+'">؟</i>'; }
 function dkBlock(kind, title, chip, body){
-  return '<section class="dk-block '+kind+'"><header><h3>'+title+'</h3><span class="dk-chip">'+chip+'</span></header>'+body+'</section>';
+  return '<section class="dk-block '+kind+'"><header><h3>'+title+'</h3>'+(chip ? '<span class="dk-chip">'+chip+'</span>' : '')+'</header>'+body+'</section>';
 }
-function dkGroup(title, sub, body){ return '<div class="dk-group"><h4>'+title+(sub ? '<span>'+sub+'</span>' : '')+'</h4>'+body+'</div>'; }
+// the one summary card of a section: total → bar → done | remaining
+function dkSummary(M){
+  var p = DASH_P[M.sec], v = M.v, wt = v[p+'_wt'], wd = v[p+'_wd'], wl = v[p+'_wl'];
+  var dp = wt ? (wl==null ? 100 : pct(wd, wt)) : 0, lp = wt && wl!=null ? Math.round((100 - dp)*10)/10 : 0;
+  var unit = DASH_KPI[p+'_wt'].unit;
+  var side = function(cls, id, n, pc, lbl){
+    return '<div class="dk-sum-c '+cls+'"><div class="l"><i class="sw"></i>'+lbl+' '+dkI(id)+'</div><div class="n">'+
+      (n==null ? '<span class="dk-muted">'+(M.sec==='inbound' ? 'لا ينطبق' : 'يظهر للفترة الحالية فقط')+'</span>' : nfmt(n)+' <small>'+unit+'</small>'+(pc==null ? '' : '<b>'+pc+'%</b>'))+'</div></div>'; };
+  return '<div class="dk-sum"><div class="dk-sum-h"><span>'+esc(DASH_KPI[p+'_wt'].name)+' '+dkI(p+'_wt')+'</span><span class="dk-sum-p"><span class="dk-ltr">'+M.R.label+'</span> · '+esc(M.ag ? agentName(M.ag) : 'كل الموظفين')+'</span></div>'+
+    '<div class="dk-sum-big">'+nfmt(wt)+'<small>'+unit+'</small></div>'+
+    '<div class="dk-seg" data-tip="'+esc('تم التنفيذ: '+nfmt(wd)+(wl==null ? '' : ' ('+dp+'%)<br>المتبقي: '+nfmt(wl)+' ('+lp+'%)'))+'">'+(wt ? '<i class="d" style="width:'+dp+'%"></i><i class="l" style="width:'+lp+'%"></i>' : '')+'</div>'+
+    '<div class="dk-sum-cols">'+side('d', p+'_wd', wd, wt && wl!=null ? dp : null, 'تم التنفيذ')+side('l', p+'_wl', wl, wt && wl!=null ? lp : null, 'المتبقي')+'</div></div>';
+}
+// a compact status list (open rows now / inbound by type)
+function dkList(title, chip, items, den, foot, period){
+  return '<div class="dk-list'+(period ? ' period' : '')+'"><div class="dk-list-h"><b>'+title+'</b>'+(chip ? '<span>'+chip+'</span>' : '')+'</div>'+
+    (den ? items.map(function(it){ var p = pct(it.n, den);
+      return '<div class="dk-li"'+(it.id ? ' data-tip="'+dashTip(it.id)+'"' : '')+'><span class="n"><i style="background:'+it.color+'"></i>'+esc(it.label)+'</span><b>'+nfmt(it.n)+'</b><span class="p">'+p+'%</span><span class="bar"><i style="width:'+p+'%;background:'+it.color+'"></i></span></div>'; }).join('')
+      : '<div class="dk-empty">لا يوجد</div>')+(foot || '')+'</div>';
+}
+function dkMini(id, val, sub){
+  var k = DASH_KPI[id], x = dkVal(id, val);
+  return '<div class="dk-mini '+k.tone+(x.zero ? ' zero' : '')+'" data-tip="'+dashTip(id)+'"><div class="l">'+esc(k.short)+'</div><div class="v">'+x.txt+'</div>'+(sub ? '<div class="s">'+sub+'</div>' : '')+'</div>';
+}
+function dkRow(title, ids, v, subs){ subs = subs || {};
+  return '<div class="dk-row"><div class="dk-row-h">'+title+'</div><div class="dk-minis">'+ids.map(function(id){ return dkMini(id, v[id], subs[id]); }).join('')+'</div></div>';
+}
 function dkBars(title, sub, den, items, unit){
   var body = den ? items.map(function(it){ var p = pct(it.n, den);
     return '<div class="dk-bar-row"><span class="n">'+esc(it.label)+'</span><b>'+nfmt(it.n)+' <small>'+unit+'</small></b><span class="p">'+p+'%</span><span class="bar"><i style="width:'+p+'%;background:'+it.color+'"></i></span></div>'; }).join('')
-    : '<div class="vs-chart-empty" style="height:90px;">لا توجد '+unit+'ات مسجلة في هذه الفترة</div>';
+    : '<div class="vs-chart-empty" style="height:90px;">لا توجد بيانات في هذه الفترة</div>';
   return '<div class="vs-chart-card dk-chart"><div class="vs-chart-card-head"><h4>'+title+'</h4><p class="sub">'+sub+'</p></div>'+body+'</div>';
 }
 var DASH_TEAM_COLS = {
-  book:{now:['bk_open','bk_due','bk_un'], period:['bk_calls','bk_ans','bk_ok','bk_ok_rate','bk_na','cf_calls','cf_ok','at_rate']},
-  committee:{now:['km_open','km_new'], period:['km_calls','km_ok','km_rate','km_na']},
-  survey:{now:['sv_open','sv_new'], period:['sv_calls','sv_done','sv_rate','sv_na','sv_alert']},
-  follow:{now:['fu_open','fu_new'], period:['fu_calls','fu_ans','fu_rate','fu_na','fu_cases']}
+  book:{work:['bk_wt','bk_wd','bk_wl','bk_wr'], period:['bk_calls','bk_ok','bk_ok_rate','bk_na','cf_ok','at_rate']},
+  committee:{work:['km_wt','km_wd','km_wl','km_wr'], period:['km_calls','km_na']},
+  survey:{work:['sv_wt','sv_wd','sv_wl','sv_wr'], period:['sv_calls','sv_na','sv_alert']},
+  follow:{work:['fu_wt','fu_wd','fu_wl','fu_wr'], period:['fu_calls','fu_na','fu_in']},
+  inbound:{work:['ib_wt'], period:['ib_book','ib_maint','ib_emg','ib_follow']}
 };
 function dkCell(id, val){
+  if (val==null) return '<span class="dk-muted">—</span>';
   if (DASH_KPI[id].unit!=='%') return nfmt(val);
   var r = dashRate(val[0], val[1]); if (r==null) return '<span class="dk-muted">—</span>';
   return '<div class="dk-rate"><b>'+r+'%</b><span class="bar"><i style="width:'+Math.min(100, r)+'%"></i></span></div>';
 }
+var DASH_ST_COLORS = {due:'#c2410c', later:'#2f6fed', confirm:'#e0a106', htr:'#d93644', held:'#97a0ad', full:'#97a0ad', 'new':'#c2410c', retry:'#d93644'};
+var DASH_IB = [['book','ib_book','#2f6fed'], ['maint','ib_maint','#ff6a00'], ['emg','ib_emg','#d93644'], ['follow','ib_follow','#0d9488']];
 
 function renderDash(){
   if (isCC()) return '';
@@ -8921,7 +9047,8 @@ function renderDash(){
   h += '<div class="stats-body-scroll" data-scroll="dash">';
   // ---- sticky toolbar: sections + filters
   h += '<div class="dk-bar"><div class="dk-secs">'+DASH_SECS.map(function(x){
-    var n = dashOpen(x[0]).filter(function(o){ return !ag || o.agent===ag; }).length;
+    var n = x[0]==='inbound' ? dashEvents('inbound').filter(function(e){ return e.d >= R.from && e.d <= R.to && (!ag || e.agentId===ag); }).length
+      : dashOpen(x[0]).filter(function(o){ return !ag || o.agent===ag; }).length;
     return '<button class="'+(sec===x[0]?'on':'')+'"'+A('dashSetSec', x[0])+'><span class="nm">'+x[1]+'</span><span class="ct"><b>'+nfmt(n)+'</b> '+DASH_SEC_UNIT[x[0]]+'</span></button>'; }).join('')+'</div>';
   h += '<div class="dk-filters"><div class="vs-period-tabs">'+DASH_PERIODS.map(function(p){
       return '<button class="'+(S.dashPeriod===p[0]?'active':'')+'"'+A('dashSetPeriod', p[0])+'>'+p[1]+'</button>'; }).join('')+'</div>'+
@@ -8933,70 +9060,77 @@ function renderDash(){
     '<button class="vs-btn green"'+A('dashExport')+'>'+ic('list',13,'#fff')+' تصدير إلى Excel</button></span></div></div>';
   h += '<div class="dk-body">';
 
-  // ---- A. current workload
-  var openIds = DASH_OPEN_KPI[sec].filter(function(p){ return !(p[1]==='held' || p[1]==='full') || v[p[0]]; }).map(function(p){ return p[0]; });
-  var wl = openIds.map(function(id, i){ return dkCard(id, v[id], i ? 'من أصل ' + nfmt(v[openIds[0]]) + ' ' + DASH_KPI[openIds[0]].unit : null); }).join('');
-  if (!ag) wl += dkCard(DASH_UN_KPI[sec], v[DASH_UN_KPI[sec]], 'جزء من الإجمالي – لا تُجمع مع غيرها');
-  h += dkBlock('now', 'حجم العمل الحالي', 'لحظي · لا يتأثر بالفترة · '+esc(agN), '<div class="dk-grid">'+wl+'</div>');
+  // ---- top: the summary card + what is open now (or inbound by type)
+  var listHtml;
+  if (sec==='inbound'){
+    listHtml = dkList('حسب نوع المكالمة', '<span class="dk-ltr">'+R.label+'</span>', DASH_IB.map(function(x){ return {id:x[1], label:DASH_KPI[x[1]].short, n:v[x[1]], color:x[2]}; }), v.ib_wt, '', true);
+  } else {
+    var tot0 = DASH_OPEN_KPI[sec][0][0];
+    var items = DASH_OPEN_KPI[sec].slice(1).filter(function(q){ return !(q[1]==='held' || q[1]==='full') || v[q[0]]; })
+      .map(function(q){ return {id:q[0], label:DASH_KPI[q[0]].short, n:v[q[0]], color:DASH_ST_COLORS[q[1]]}; });
+    var un = DASH_UN_KPI[sec];
+    listHtml = dkList('المتبقي الآن حسب الحالة', 'لحظي · '+nfmt(v[tot0])+' '+DASH_KPI[tot0].unit, items, v[tot0],
+      !ag ? '<div class="dk-li-foot" data-tip="'+dashTip(un)+'">منها غير مسندة إلى موظف <b class="'+(v[un] ? 'bad' : '')+'">'+nfmt(v[un])+'</b></div>' : '');
+  }
+  h += '<div class="dk-top">'+dkSummary(M)+listHtml+'</div>';
+
+  // ---- details of the period (compact)
+  var det = '';
+  if (sec==='book'){
+    det += dkRow('محاولات الحجز', ['bk_calls','bk_ans','bk_ans_rate','bk_ok','bk_ok_rate','bk_na','bk_cancel'], v);
+    det += dkRow('تأكيد الحضور', ['cf_calls','cf_ok','cf_no','cf_na'], v);
+    det += dkRow('الحضور الفعلي<small>حسب يوم الزيارة</small>', ['at_appts','at_phone','at_att','at_ns','at_wait','at_rate'], v,
+      {at_phone: v.at_phone ? 'حضر منها ' + nfmt(v.at_phone_att) : '', at_rate: v.at_rate[1] ? nfmt(v.at_att) + ' من ' + nfmt(v.at_rate[1]) : ''});
+  } else if (sec==='committee'){
+    det += dkRow('محاولات التبليغ', ['km_calls','km_ok','km_na','km_rate','km_pp','km_rej'], v);
+  } else if (sec==='survey'){
+    det += dkRow('محاولات الاستبيان', ['sv_calls','sv_done','sv_na','sv_rate','sv_closed','sv_alert'], v);
+  } else if (sec==='follow'){
+    det += dkRow('مكالمات المتابعة', ['fu_calls','fu_ans','fu_na','fu_rate','fu_cases','fu_in'], v);
+  }
+  // outcome breakdown + trend
+  var bars = '';
+  if (sec==='book'){
+    var cnt = {}; M.ev.forEach(function(e){ if (e.kind==='book') cnt[e.raw] = (cnt[e.raw]||0) + 1; });
+    var order = ['booked','bookedAlt','notInterested','followUp','noAnswer','unavailable'];
+    bars = dkBars('نتائج محاولات الحجز', 'من '+nfmt(v.bk_calls)+' محاولة', v.bk_calls,
+      order.concat(Object.keys(cnt).filter(function(k){ return order.indexOf(k)===-1; })).filter(function(k){ return cnt[k]; }).map(function(k){ var d = outcomeDef(k); return {label:d.label, n:cnt[k], color:d.color}; }), 'محاولة');
+  } else if (sec==='follow'){
+    var sts = {}; M.ev.forEach(function(e){ if (e.res==='answered' && e.status) sts[e.status] = (sts[e.status]||0) + 1; });
+    bars = dkBars('نتائج المتابعات', 'من '+nfmt(v.fu_ans)+' مكالمة تم الرد عليها', v.fu_ans, Object.keys(sts).map(function(k){ return {label:fuStatusLabel(k), n:sts[k], color:'#0d9488'}; }), 'مكالمة');
+  }
+  var okOf = {book:function(e){ return e.res==='booked'; }, committee:function(e){ return e.res==='notified'; }, survey:function(e){ return e.res==='done'; }, follow:function(e){ return e.res==='answered'; }}[sec];
+  var trEv = sec==='book' ? M.ev.filter(function(e){ return e.kind==='book'; }) : M.ev;
+  var callsId = {book:'bk_calls', committee:'km_calls', survey:'sv_calls', follow:'fu_calls', inbound:'ib_wt'}[sec], okId = {book:'bk_ok', committee:'km_ok', survey:'sv_done', follow:'fu_ans'}[sec];
+  var bks = dashBuckets(S.dashPeriod, R).map(function(b){ var be = trEv.filter(b.test); return {label:b.label, calls:be.length, ok: okOf ? be.filter(okOf).length : 0}; });
+  var series = [{name:DASH_KPI[callsId].short + ' (' + DASH_KPI[callsId].unit + ')', color:'#2f6fed', values:bks.map(function(b){ return b.calls; })}];
+  if (okId) series.push({name:DASH_KPI[okId].short + ' (' + DASH_KPI[okId].unit + ')', color:'#15803d', values:bks.map(function(b){ return b.ok; })});
+  var per = S.dashPeriod==='today' ? 'ساعة' : S.dashPeriod==='year' ? 'شهر' : S.dashPeriod==='quarter' ? 'أسبوع' : 'يوم';
+  var trend = '<div class="vs-chart-card dk-chart"><div class="vs-chart-card-head"><h4>'+(sec==='inbound' ? 'المكالمات الواردة عبر الفترة' : 'المحاولات والنتائج الناجحة عبر الفترة')+'</h4><p class="sub">العدد لكل '+per+'</p></div>'+
+    (trEv.length ? svgLine(bks.map(function(b){ return b.label; }), series, {w: bars ? 620 : 1100, h: bars ? 250 : 200}) : '<div class="vs-chart-empty" style="height:120px;">لا توجد مكالمات مسجلة في هذه الفترة</div>')+'</div>';
+  det += '<div class="dk-row2'+(bars ? '' : ' one')+'">'+(bars || '')+trend+'</div>';
+  h += dkBlock('period', 'تفاصيل الأداء خلال الفترة', '<span class="dk-ltr">'+R.label+'</span> · '+esc(agN), det);
 
   if (sec==='book'){
     // ---- target achievement (team, upcoming published tasks)
     var TG = dashTargets(ag), rows = TG.rows, tot = TG.tot;
-    var th = function(id){ return '<th><span data-tip="'+dashTip(id)+'">'+esc(DASH_KPI[id].name)+' <i class="dk-i">؟</i></span></th>'; };
+    var th = function(id){ return '<th><span data-tip="'+dashTip(id)+'">'+esc(DASH_KPI[id].short)+'</span></th>'; };
     var trow = function(lbl, x, cls){ var r = dashRate(x.booked, x.target);
       return '<tr'+(cls ? ' class="'+cls+'"' : '')+'><td class="lbl">'+lbl+'</td><td>'+nfmt(x.target)+'</td><td><b>'+nfmt(x.booked)+'</b></td><td>'+nfmt(x.left)+'</td>'+
         '<td class="prog">'+(r==null ? '<span class="dk-muted">—</span>' : '<div class="dk-prog"><span class="bar"><i style="width:'+Math.min(100, r)+'%;'+(r>=100 ? 'background:#15803d' : '')+'"></i></span><b>'+r+'%</b></div>')+'</td>'+
         (ag ? '<td>'+nfmt(x.mine)+'</td>' : '')+'</tr>'; };
-    h += dkBlock('team', 'تحقيق مستهدف الحجوزات حسب نوع الزيارة', 'الفريق كله · المهام المنشورة من اليوم فصاعدًا · لا يتأثر بالفترة',
-      '<div class="dk-table-wrap"><table class="dk-table"><thead><tr><th>نوع الزيارة</th>'+th('tg_target')+th('tg_booked')+th('tg_left')+th('tg_rate')+(ag ? th('tg_mine').replace(esc(DASH_KPI.tg_mine.name), 'منها حجزها ' + esc(agN)) : '')+'</tr></thead><tbody>'+
+    h += dkBlock('team', 'تحقيق مستهدف الحجوزات', 'الفريق كله · المهام المنشورة من اليوم فصاعدًا',
+      '<div class="dk-table-wrap"><table class="dk-table"><thead><tr><th>نوع الزيارة</th>'+th('tg_target')+th('tg_booked')+th('tg_left')+th('tg_rate')+(ag ? '<th><span data-tip="'+dashTip('tg_mine')+'">حجزها '+esc(agN)+'</span></th>' : '')+'</tr></thead><tbody>'+
       rows.map(function(x){ return trow('<span class="dot" style="background:'+DASH_TYPE_COLORS[x.k]+'"></span>'+TASK_TYPES[x.k].label, x); }).join('')+'</tbody><tfoot>'+trow('الإجمالي', tot)+'</tfoot></table></div>');
   }
 
-  // ---- B. performance in the period
-  var chip = '<span class="dk-ltr">'+R.label+'</span> · '+esc(agN), pb = '';
-  if (sec==='book'){
-    pb += dkGroup('أداء مكالمات الحجز', 'حسب تاريخ المكالمة', '<div class="dk-grid c3">'+['bk_calls','bk_ans','bk_ans_rate','bk_ok','bk_ok_rate','bk_na'].map(function(id){ return dkCard(id, v[id]); }).join('')+'</div>');
-    var bk = M.ev.filter(function(e){ return e.kind==='book'; }), cnt = {};
-    bk.forEach(function(e){ cnt[e.raw] = (cnt[e.raw]||0) + 1; });
-    var outs = ['booked','bookedAlt','notInterested','followUp','noAnswer','unavailable'].concat(Object.keys(cnt).filter(function(k){ return ['booked','bookedAlt','notInterested','followUp','noAnswer','unavailable'].indexOf(k)===-1; }));
-    pb += '<div class="dk-row2">'+dkBars('نتائج مكالمات الحجز', 'عدد المكالمات لكل نتيجة · النسبة من إجمالي مكالمات الحجز ('+nfmt(v.bk_calls)+')', v.bk_calls,
-        outs.filter(function(k){ return cnt[k]; }).map(function(k){ var d = outcomeDef(k); return {label:d.label, n:cnt[k], color:d.color}; }), 'مكالمة')+
-      '<div class="dk-side">'+dkCard('bk_cancel', v.bk_cancel)+'</div></div>';
-    pb += dkGroup('أداء مكالمات تأكيد الحضور', 'حسب تاريخ المكالمة · منفصلة عن مكالمات الحجز', '<div class="dk-grid">'+['cf_calls','cf_ok','cf_no','cf_na'].map(function(id){
-      return dkCard(id, v[id], id!=='cf_calls' && v.cf_calls ? pct(v[id], v.cf_calls) + '% من مكالمات التأكيد' : null); }).join('')+'</div>');
-    pb += dkGroup('الحضور الفعلي', 'حسب يوم الزيارة · الموظف الذي حجز الموعد', '<div class="dk-grid c3">'+
-      dkCard('at_appts', v.at_appts)+dkCard('at_phone', v.at_phone, v.at_phone ? 'حضر منها فعليًا ' + nfmt(v.at_phone_att) + ' موعد' : null)+dkCard('at_rate', v.at_rate, v.at_rate[1] ? nfmt(v.at_att) + ' حضر من ' + nfmt(v.at_rate[1]) + ' موعد سُجل حضورها' : null)+
-      dkCard('at_att', v.at_att)+dkCard('at_ns', v.at_ns)+dkCard('at_wait', v.at_wait)+'</div>');
-  } else if (sec==='committee'){
-    pb += dkGroup('محاولات التبليغ', 'حسب تاريخ المحاولة', '<div class="dk-grid">'+['km_calls','km_ok','km_na','km_rate'].map(function(id){ return dkCard(id, v[id]); }).join('')+'</div>');
-    pb += dkGroup('القرارات التي تم تبليغها', '', '<div class="dk-grid">'+dkCard('km_pp', v.km_pp)+dkCard('km_rej', v.km_rej)+'</div>');
-  } else if (sec==='survey'){
-    pb += dkGroup('محاولات الاستبيان ونتائجها', 'حسب تاريخ المحاولة', '<div class="dk-grid">'+['sv_calls','sv_done','sv_na','sv_rate'].map(function(id){ return dkCard(id, v[id]); }).join('')+'</div>');
-    pb += dkGroup('الإغلاق والتنبيهات', '', '<div class="dk-grid">'+dkCard('sv_closed', v.sv_closed)+dkCard('sv_alert', v.sv_alert, v.sv_done ? pct(v.sv_alert, v.sv_done) + '% من الاستبيانات المكتملة' : null)+'</div>');
-  } else {
-    pb += dkGroup('مكالمات المتابعة', 'حسب تاريخ المكالمة', '<div class="dk-grid">'+['fu_calls','fu_ans','fu_na','fu_rate'].map(function(id){ return dkCard(id, v[id]); }).join('')+'</div>');
-    pb += dkGroup('نتائج المتابعة', '', '<div class="dk-grid">'+dkCard('fu_cases', v.fu_cases)+dkCard('fu_in', v.fu_in)+'</div>');
-    var sts = {}; M.ev.forEach(function(e){ if (e.res==='answered' && e.status) sts[e.status] = (sts[e.status]||0) + 1; });
-    pb += dkBars('نتائج مكالمات المتابعة التي تم الرد عليها', 'عدد المكالمات لكل نتيجة · النسبة من المكالمات التي تم الرد عليها ('+nfmt(v.fu_ans)+')', v.fu_ans,
-      Object.keys(sts).map(function(k){ return {label:fuStatusLabel(k), n:sts[k], color:'#0d9488'}; }), 'مكالمة');
-  }
-  // trend
-  var okOf = {book:function(e){ return e.res==='booked'; }, committee:function(e){ return e.res==='notified'; }, survey:function(e){ return e.res==='done'; }, follow:function(e){ return e.res==='answered'; }}[sec];
-  var trEv = sec==='book' ? M.ev.filter(function(e){ return e.kind==='book'; }) : M.ev;
-  var callsId = {book:'bk_calls', committee:'km_calls', survey:'sv_calls', follow:'fu_calls'}[sec], okId = {book:'bk_ok', committee:'km_ok', survey:'sv_done', follow:'fu_ans'}[sec];
-  var bks = dashBuckets(S.dashPeriod, R).map(function(b){ var be = trEv.filter(b.test); return {label:b.label, calls:be.length, ok:be.filter(okOf).length}; });
-  pb += '<div class="vs-chart-card dk-chart"><div class="vs-chart-card-head"><h4>'+esc(DASH_KPI[callsId].name)+' و'+esc(DASH_KPI[okId].name)+' عبر الفترة</h4><p class="sub">العدد لكل '+(S.dashPeriod==='today' ? 'ساعة' : S.dashPeriod==='year' || S.dashPeriod==='quarter' ? (S.dashPeriod==='year' ? 'شهر' : 'أسبوع') : 'يوم')+' · <span dir="ltr">'+R.label+'</span></p></div>'+
-    (trEv.length ? svgLine(bks.map(function(b){ return b.label; }), [{name:DASH_KPI[callsId].short + ' (' + DASH_KPI[callsId].unit + ')', color:'#2f6fed', values:bks.map(function(b){ return b.calls; })},
-      {name:DASH_KPI[okId].short + ' (' + DASH_KPI[okId].unit + ')', color:'#15803d', values:bks.map(function(b){ return b.ok; })}], {w:1100, h:230}) : '<div class="vs-chart-empty">لا توجد مكالمات مسجلة في هذه الفترة</div>')+'</div>';
-  h += dkBlock('period', 'الأداء خلال الفترة المحددة', chip, pb);
-
-  // ---- C. team comparison (always the whole team)
-  var cols = DASH_TEAM_COLS[sec], all = cols.now.concat(cols.period);
-  var hd = function(id){ return '<th><span data-tip="'+dashTip(id)+'">'+esc(DASH_KPI[id].short)+'</span></th>'; };
-  var tr = function(name, vals, cls){ return '<tr'+(cls ? ' class="'+cls+'"' : '')+'><td class="lbl">'+esc(name)+'</td>'+all.map(function(id, i){ return '<td'+(i===cols.now.length ? ' class="sep"' : '')+'>'+dkCell(id, vals[id])+'</td>'; }).join('')+'</tr>'; };
-  h += dkBlock('team', 'مقارنة الموظفين – مين عمل إيه', 'الفريق كله · لا يتأثر بفلتر الموظف'+(ag ? ' (الموظف المختار مميز)' : ''),
-    '<div class="dk-table-wrap"><table class="dk-table team"><thead><tr><th rowspan="2">الموظف</th><th colspan="'+cols.now.length+'" class="grp now">حجم العمل الحالي</th><th colspan="'+cols.period.length+'" class="grp period sep">خلال الفترة <span class="dk-ltr">'+R.label+'</span></th></tr>'+
-    '<tr>'+all.map(function(id, i){ return hd(id).replace('<th>', i===cols.now.length ? '<th class="sep">' : '<th>'); }).join('')+'</tr></thead><tbody>'+
+  // ---- team comparison (always the whole team)
+  var cols = DASH_TEAM_COLS[sec], all = cols.work.concat(cols.period);
+  var hd = function(id, i){ return '<th'+(i===cols.work.length ? ' class="sep"' : '')+'><span data-tip="'+dashTip(id)+'">'+esc(DASH_KPI[id].short)+'</span></th>'; };
+  var tr = function(name, vals, cls){ return '<tr'+(cls ? ' class="'+cls+'"' : '')+'><td class="lbl">'+esc(name)+'</td>'+all.map(function(id, i){ return '<td'+(i===cols.work.length ? ' class="sep"' : '')+'>'+dkCell(id, vals[id])+'</td>'; }).join('')+'</tr>'; };
+  h += dkBlock('team', 'مقارنة الموظفين – مين عمل إيه', 'الفريق كله · لا يتأثر بفلتر الموظف',
+    '<div class="dk-table-wrap"><table class="dk-table team"><thead><tr><th rowspan="2">الموظف</th><th colspan="'+cols.work.length+'" class="grp now">'+(sec==='inbound' ? 'المكالمات' : 'المكالمات: المنفذ والمتبقي')+'</th><th colspan="'+cols.period.length+'" class="grp period sep">'+(sec==='inbound' ? 'حسب النوع' : 'المحاولات خلال الفترة')+'</th></tr>'+
+    '<tr>'+all.map(hd).join('')+'</tr></thead><tbody>'+
     M.team.map(function(x){ return tr(x.name, x.v, (ag && x.id===ag ? 'on' : '') + (!x.id ? ' unk' : '')); }).join('')+'</tbody><tfoot>'+tr('إجمالي الفريق', M.total)+'</tfoot></table></div>');
   return h + '</div></div></div>';
 }
@@ -9005,22 +9139,23 @@ function renderDash(){
 function dashCsv(){
   var M = dashModel(), sec = M.sec, v = M.v;
   function q(x){ return '"' + String(x==null ? '' : x).replace(/"/g,'""') + '"'; }
-  function val(id, x){ return DASH_KPI[id].unit==='%' ? (x[1] ? pct(x[0], x[1]) : '—') : x; }
+  function val(id, x){ if (x==null) return 'لا ينطبق'; return DASH_KPI[id].unit==='%' ? (x[1] ? pct(x[0], x[1]) : '—') : x; }
   var name = DASH_SECS.filter(function(x){ return x[0]===sec; })[0][1];
   var rows = [[q('إحصائيات مركز الاتصال – ' + name)], [q('الفترة'), q(M.R.label)], [q('الموظف'), q(M.ag ? agentName(M.ag) : 'كل الموظفين')], []];
   rows.push([q('المؤشر'), q('القيمة'), q('الوحدة'), q('البسط'), q('المقام'), q('النطاق والفلاتر'), q('التعريف'), q('طريقة الحساب'), q('المصدر')]);
-  Object.keys(DASH_KPI).forEach(function(id){
-    if (!(id in v)) return; var k = DASH_KPI[id], x = v[id];
-    rows.push([q(k.name), q(val(id, x)), q(k.unit), q(k.unit==='%' ? x[0] : ''), q(k.unit==='%' ? x[1] : ''), q(k.filters), q(k.def), q(k.calc), q(k.src)]);
+  var p = DASH_P[sec], ids = [p+'_wt', p+'_wd', p+'_wl', p+'_wr', p+'_wlr'].concat(Object.keys(DASH_KPI).filter(function(id){ return !/_w(t|d|l|r|lr)$/.test(id); }));
+  ids.forEach(function(id){
+    if (!(id in v)) return; var k = DASH_KPI[id], x = v[id], isP = k.unit==='%' && x;
+    rows.push([q(k.name), q(val(id, x)), q(k.unit), q(isP ? x[0] : ''), q(isP ? x[1] : ''), q(k.filters), q(k.def), q(k.calc), q(k.src)]);
   });
   if (sec==='book'){
     var TG = dashTargets(M.ag);
     rows.push([]); rows.push([q('تحقيق مستهدف الحجوزات – الفريق كله – المهام المنشورة من اليوم فصاعدًا')]);
     rows.push([q('نوع الزيارة'), q(DASH_KPI.tg_target.name), q(DASH_KPI.tg_booked.name), q(DASH_KPI.tg_left.name), q(DASH_KPI.tg_rate.name + ' %')].concat(M.ag ? [q('منها حجزها ' + agentName(M.ag))] : []));
-    TG.rows.map(function(x){ return [TASK_TYPES[x.k].label, x]; }).concat([['الإجمالي', TG.tot]]).forEach(function(p){ var x = p[1];
-      rows.push([q(p[0]), x.target, x.booked, x.left, q(x.target ? pct(x.booked, x.target) : '—')].concat(M.ag ? [x.mine] : [])); });
+    TG.rows.map(function(x){ return [TASK_TYPES[x.k].label, x]; }).concat([['الإجمالي', TG.tot]]).forEach(function(r){ var x = r[1];
+      rows.push([q(r[0]), x.target, x.booked, x.left, q(x.target ? pct(x.booked, x.target) : '—')].concat(M.ag ? [x.mine] : [])); });
   }
-  var cols = DASH_TEAM_COLS[sec], all = cols.now.concat(cols.period);
+  var cols = DASH_TEAM_COLS[sec], all = cols.work.concat(cols.period);
   rows.push([]); rows.push([q('مقارنة الموظفين – الفريق كله – ' + M.R.label)]);
   rows.push([q('الموظف')].concat(all.map(function(id){ return q(DASH_KPI[id].name + (DASH_KPI[id].unit==='%' ? ' %' : '')); })));
   M.team.concat([{name:'إجمالي الفريق', v:M.total}]).forEach(function(x){ rows.push([q(x.name)].concat(all.map(function(id){ return q(val(id, x.v[id])); }))); });
