@@ -3652,15 +3652,16 @@
                     '<line x1="' + X(-20) + '" y1="' + (floor + 2) + '" x2="' + X(590) + '" y2="' + (floor + 2) + '" stroke="#333" stroke-width="2"/>' +
                     GUIDE(lx - 6, knee, X(120), knee) + ARR(lx, knee + 3, lx, floor - 2) + PTR(lx - 2, legMid, 150, legMid) +          // unaffected leg length
                     GUIDE(X(330), knee, dx + 6, knee) + GUIDE(X(390), end, dx + 6, end) + ARR(dx, knee + 3, dx, end - 3) +            // stump length
-                    PTR(dx + 2, stMid, bx - 4, stMid);
-                var html = BOX('Unaffected Leg Length', 'leg', 0, legMid - 30) + BOX('Stump Length', 'stump', bx, stMid - 30);
+                    PTR(dx + 2, full ? 318 : stMid, bx - 4, full ? 340 : stMid);
+                // full sheet: Stump Length takes the lower box and the 2nd circumference the one at the stump's middle
+                var html = BOX('Unaffected Leg Length', 'leg', 0, legMid - 30) + BOX('Stump Length', 'stump', bx, full ? 310 : stMid - 30);
                 if (full) {
                     svg += ARR(dx, end + 3, dx, floor - 2, true) + PTR(dx + 2, minMid, bx - 4, minMid) +                              // stump → floor (min)
                         ELL('tt1', X(392), Y(690), 60 * k, 4.5) + ELL('tt2', X(390), Y(790), 58 * k, 4.5) + ARR(X(322), Y(558), X(474), Y(558)) +                                                            // ML: right above the knee bone
                         
-                        PTR(X(476), Y(558), bx - 4, 150) + PTR(X(453), Y(690), bx - 4, 216) + PTR(X(449), Y(790), bx - 4, 340);
+                        PTR(X(476), Y(558), bx - 4, 150) + PTR(X(453), Y(690), bx - 4, 216) + PTR(X(449), Y(790), bx - 4, stMid);
                     html += BOX('Medial Lateral (ML)', 'ml', bx, 120) + BOX('', 'circ1', bx, 200, { ell: 'tt1', w: 96 }) +
-                        BOX('', 'circ2', bx, 324, { ell: 'tt2', w: 96 }) + BOX('Stump → Floor (Min)', 'floor', bx, minMid - 30, { calc: true });
+                        BOX('', 'circ2', bx, stMid - 16, { ell: 'tt2', w: 96 }) + BOX('Stump → Floor (Min)', 'floor', bx, minMid - 30, { calc: true });
                 }
                 return DG(560, 490, svgAt(0, 0, 560, 490, svg) + html);
             }
