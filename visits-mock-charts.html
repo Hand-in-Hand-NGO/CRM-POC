@@ -3713,11 +3713,12 @@
                     svg += ARR(dx, end + 3, dx, floor - 2, true) + PTR(dx + 2, minMid, bx - 4, minMid) +                              // stump → floor (min)
                         ELL('tt1', X(392), Y(690), 60 * k, 4.5) + ELL('tt2', X(390), Y(790), 58 * k, 4.5) + ARR(X(322), Y(558), X(474), Y(558)) +                                                            // ML: right above the knee bone
                         
-                        PTR(X(476), Y(558), bx - 4, 150) + PTR(X(453), Y(690), bx - 4, 216) + PTR(X(449), Y(790), bx - 4, stMid);
-                    html += BOX('Medial Lateral (ML)', 'ml', bx, 120) + BOX('', 'circ1', bx, 200, { ell: 'tt1', w: 96 }) +
-                        BOX('', 'circ2', bx, stMid - 16, { ell: 'tt2', w: 96 }) + BOX('Stump → Floor (Min)', 'floor', bx, minMid - 30, { calc: true });
+                        PTR(X(476), Y(558), bx - 4, 150) + PTR(X(453), Y(690), bx - 4, 252) + PTR(X(449), Y(790), bx + 180, 266);   // the two circumference boxes side by side
+                    html += BOX('Medial Lateral (ML)', 'ml', bx, 120) + BOX('', 'circ1', bx, 236, { ell: 'tt1', w: 96 }) +
+                        BOX('', 'circ2', bx + 140, 236, { ell: 'tt2', w: 96 }) + BOX('Stump → Floor (Min)', 'floor', bx, minMid - 30, { calc: true });
                 }
-                return DG(560, 490, svgAt(0, 0, 560, 490, svg) + html);
+                var W = full ? 700 : 560;
+                return DG(W, 490, svgAt(0, 0, W, 490, svg) + html);
             }
             var MS_TEMPLATES = {
                 // فوق الركبة
