@@ -314,12 +314,12 @@
     .ib-done{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
     .ib-pill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 10px;font-size:11.5px;font-weight:700;white-space:nowrap;background:#f1f5f9;color:#475569;}
     .ib-pill.blue{background:#eaf1ff;color:#2563eb;} .ib-pill.green{background:#e9f7ee;color:#15803d;}
-    .ib-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0 4px;}
-    .ib-card{display:flex;align-items:center;gap:10px;text-align:right;background:#fff;border:1.5px solid #e2e5ea;border-radius:12px;padding:12px;cursor:pointer;font:inherit;transition:.15s;}
+    .ib-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:14px 0 4px;}
+    .ib-card{display:flex;align-items:center;gap:10px;text-align:right;background:#fff;border:1.5px solid #e2e5ea;border-radius:12px;padding:10px;min-width:0;cursor:pointer;font:inherit;transition:.15s;}
     .ib-card:hover{border-color:var(--c);background:var(--t);} .ib-card.on{border-color:var(--c);background:var(--t);box-shadow:0 0 0 3px color-mix(in srgb, var(--c) 15%, transparent);}
     .ib-card.off{opacity:.5;cursor:not-allowed;background:#f7f8fa;} .ib-card.off:hover{border-color:#e2e5ea;}
     .ib-ic{width:40px;height:40px;border-radius:10px;background:var(--t);display:flex;align-items:center;justify-content:center;flex:none;}
-    .ib-ct{display:flex;flex-direction:column;gap:2px;min-width:0;} .ib-ct b{font-size:14.5px;color:#1a1d23;} .ib-ct small{font-size:11.5px;color:#62697a;}
+    .ib-ct{display:flex;flex-direction:column;gap:2px;min-width:0;} .ib-ct b{font-size:14.5px;color:#1a1d23;} .ib-ct small{font-size:11.5px;color:#62697a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
     .ib-panel{margin-top:14px;border:1px solid #e2e5ea;border-top:3px solid var(--c);border-radius:10px;padding:12px 14px;}
     .ib-panel-h{display:flex;align-items:center;gap:6px;font-weight:800;font-size:15px;margin-bottom:10px;} .ib-panel-h .icon-btn{margin-right:auto;}
     .ib-tbl{margin-bottom:12px;} .ib-pick{cursor:pointer;} .ib-pick.on td{background:#fff5f6;}
@@ -340,7 +340,16 @@
     .br-tbl td{vertical-align:top;} .br-acts{white-space:nowrap;} .br-acts .ghost-btn{margin:0 0 4px 4px;font-size:12px;padding:3px 8px;}
     .br-form-row td{background:#f7f9fc;} .br-form{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
     .ib-hist td{vertical-align:top;font-size:12.5px;}
-    .ib-purpose{margin-top:12px;} .ib-purpose-f{font-size:11.5px;color:#97a0ad;margin-top:8px;}
+    .ib-purpose{margin-top:12px;}
+    .ib-pick.rs.on td{background:#f8f5ff;} .ib-radio.rs.on{border-color:#7c3aed;}
+    .rs-sub{display:flex;align-items:center;justify-content:space-between;font-weight:800;font-size:13px;color:#62697a;margin:4px 0 8px;}
+    .rs-tbl td{vertical-align:middle;} .rs-free{display:inline-block;min-width:28px;text-align:center;font-weight:800;color:#15803d;background:#e9f7ee;border-radius:6px;padding:2px 6px;} .rs-free.low{color:#b45309;background:#fdf1e0;}
+    .rs-none{display:flex;align-items:center;gap:8px;font-weight:800;color:#b45309;background:#fdf6df;border:1px solid #f3dfa5;border-radius:10px;padding:10px 12px;margin-bottom:10px;}
+    .rs-cmp{display:grid;grid-template-columns:1fr 36px 1fr;align-items:stretch;gap:8px;margin-bottom:14px;} .rs-arrow{display:flex;align-items:center;justify-content:center;}
+    .rs-side{border-radius:10px;padding:10px 12px;border:1.5px solid;} .rs-side.old{background:#f7f8fa;border-color:#d7dbe0;} .rs-side.old .rs-v{color:#62697a;text-decoration:line-through;text-decoration-color:#c0c5cd;}
+    .rs-side.new{background:#f8f5ff;border-color:#7c3aed;} .rs-side-h{font-weight:800;font-size:13px;margin-bottom:6px;} .rs-side.new .rs-side-h{color:#7c3aed;}
+    .rs-k{font-size:11.5px;color:#97a0ad;margin-top:4px;} .rs-v{font-size:13.5px;font-weight:700;color:#1a1d23;}
+    .btn.rs-go{background:#7c3aed;border-color:#7c3aed;} .ib-purpose-f{font-size:11.5px;color:#97a0ad;margin-top:8px;}
     .cr-badge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:800;border-radius:999px;padding:2px 10px;white-space:nowrap;} .cr-badge i{width:7px;height:7px;border-radius:50%;}
     .cr-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:8px;padding:7px 10px;border-radius:8px;background:#fffaf2;border:1px solid #fde3c4;font-size:12.5px;color:#5b6472;}
     .cr-line b{color:#1a1d23;} .ghost-btn.cr-req{color:#c81e3a;border-color:#f6c9d0;}
@@ -2582,6 +2591,7 @@ function outcomeDef(key){
   if (key === 'maintRequest') return {key:'maintRequest', label:'تسجيل طلب صيانة', color:'#2f6fed'};
   if (key === 'confirmed') return {key:'confirmed', label:'أكد الحضور', color:'#15803d'};
   if (key === 'cancelled') return {key:'cancelled', label:'اعتذر عن الموعد', color:'#9f1239'};
+  if (key === 'rescheduled') return {key:'rescheduled', label:'تم تغيير موعد الحجز', color:'#7c3aed'};
   if (key === 'bookingCancelled') return {key:'bookingCancelled', label:'إلغاء الحجز من الموظف', color:'#9f1239'};
   if (key === 'confirmNoAnswer') return {key:'confirmNoAnswer', label:'لم يرد على مكالمة التأكيد', color:'#c81e3a'};
   if (key === 'standby') return {key:'standby', label:'وافق – قائمة احتياطي', color:'#7c3aed'};
@@ -2765,7 +2775,7 @@ var S = {
   overlay:null, createDraft:null, govSearch:'', govDropdownOpen:false,
   detailTaskId:null, detailCaseSearch:'', detailMineOnly:true, detailBulkSelected:[],
   editingTarget:false, editingTargetValue:'',
-  addCasesMode:null, addCasesTab:'manual', addCasesSort:'waitDesc', addCasesSelected:[], addCasesPrio:[], poolOpen:null, poolSearch:'', poolSort:'', inbound:{q:'', pick:null, form:{}, call:null, act:null, cx:{}, bk:{}, iq:{}}, inCalls:[], bookReqs:[], inquiries:[], dashOpen:false, dashPeriod:'month', dashStep:0, dashAgent:'', addCasesFilters:emptyFilters(),
+  addCasesMode:null, addCasesTab:'manual', addCasesSort:'waitDesc', addCasesSelected:[], addCasesPrio:[], poolOpen:null, poolSearch:'', poolSort:'', inbound:{q:'', pick:null, form:{}, call:null, act:null, cx:{}, bk:{}, iq:{}, rs:{}}, inCalls:[], bookReqs:[], inquiries:[], dashOpen:false, dashPeriod:'month', dashStep:0, dashAgent:'', addCasesFilters:emptyFilters(),
   confirm:null,
   callOpen:null, callDraft:{}, logOpen:{}, bookTimes:{},
   queueAgent:'', capacityDay:null, capDraft:null,
@@ -2860,7 +2870,7 @@ function caseStatus(t, cid){
     var cf = S.confirmations[nextCallKey(t.id, cid)];
     return {key:'booked', label: cf && cf.status==='confirmed' ? 'محجوز – أكد الحضور' : 'تم الحجز بنجاح'};
   }
-  if (at && at !== t.id && activeBooking(t.type, cid)) return {key:'lockedElsewhere', label:'تم حجز الحالة في موعد آخر'};   // a no-show booking does not lock the case
+  if (at && at !== t.id && activeBooking(t.type, cid)) return {key:'lockedElsewhere', label: t.callStatus[cid]==='rescheduled' ? 'تم تغيير موعد الحجز' : 'تم حجز الحالة في موعد آخر'};   // a no-show booking does not lock the case
   var cs = t.callStatus[cid];
   if (cs === 'cancelled') return {key:'cancelled', label:'اعتذر عن الموعد'};
   if (cs === 'opsCancelled') return {key:'cancelled', label:'أُلغي الحجز بطلب العمليات'};
@@ -5022,6 +5032,7 @@ function renderOverlays(){
     case 'holds': return renderHolds();
     case 'fundNotes': return renderFundNotes();
     case 'bookReqs': return renderBookReqs();
+    case 'resched': return renderRsDialog();
   }
   return '';
 }
@@ -8902,6 +8913,9 @@ var DASH_KPI = (function(){
     ib_cancel: ['حجوزات أُلغيت بطلب الحالة', 'إلغاء الحجوزات', 'إجراء', 'red', 'period', 'حجوزات ألغاها الموظف أثناء مكالمة واردة بطلب الحالة.', 'عدد إجراءات «إلغاء حجز» المرتبطة بالمكالمات الواردة في الفترة.', 'سجل المكالمات الواردة'],
     ib_book:   ['طلبات حجز المواعيد', 'طلبات حجز المواعيد', 'إجراء', 'blue', 'period', 'حجز مباشر في موعد متاح، أو طلب حجز أُرسل للعمليات.', 'عدد إجراءات «طلب حجز موعد» المرتبطة بالمكالمات الواردة في الفترة.', 'سجل المكالمات الواردة'],
     ib_inq:    ['الاستفسارات', 'الاستفسارات', 'إجراء', 'blue', 'period', 'استفسارات سُجلت أثناء مكالمة واردة (ومنها مكالمات المتابعة الواردة القديمة).', 'عدد إجراءات «استفسار» المرتبطة بالمكالمات الواردة في الفترة.', 'سجل المكالمات الواردة'],
+    ib_rs:     ['طلبات تغيير مواعيد الحجوزات', 'تغيير مواعيد الحجوزات', 'إجراء', 'blue', 'period', 'كل إجراء «تغيير موعد الحجز» في مكالمة واردة: تم التغيير، أو طلب للعمليات، أو الإبقاء على الموعد.', 'عدد إجراءات «تغيير موعد الحجز» المرتبطة بالمكالمات الواردة في الفترة.', 'سجل المكالمات الواردة'],
+    ib_rs_ok:  ['مواعيد تم تغييرها بنجاح', 'تم التغيير', 'حجز', 'green', 'period', 'حجوزات نُقلت إلى موعد جديد أثناء المكالمة (لا تُحسب حجزًا جديدًا ولا إلغاءً).', 'عدد عمليات «تم تغيير موعد الحجز» من المكالمات الواردة في الفترة.', 'سجل تغيير المواعيد'],
+    ib_rs_req: ['طلبات تغيير موعد بانتظار العمليات', 'بانتظار العمليات', 'طلب', 'orange', 'period', 'لم يوجد موعد بديل فأُرسل طلب للعمليات وما زال مفتوحًا (الحجز الحالي باقٍ).', 'عدد طلبات تغيير الموعد من مكالمات الفترة التي لم تُحسم بعد.', 'طلبات الحجز الواردة'],
     ib_acts:   ['إجمالي الإجراءات', 'الإجراءات', 'إجراء', 'blue', 'period', 'كل ما نتج عن المكالمات الواردة؛ المكالمة الواحدة قد تحمل أكثر من إجراء.', 'مجموع الإجراءات المرتبطة بالمكالمات الواردة في الفترة (≥ عدد المكالمات).', 'سجل المكالمات الواردة']
   };
   // ---- the summary card of each section: [section, the calls (title), what one item is, when it is finished, where the open ones are]
@@ -8943,7 +8957,7 @@ var DASH_P = {book:'bk', committee:'km', survey:'sv', follow:'fu', inbound:'ib',
 //      wkey = the work item the action belongs to (same key as the tab's row), okey = the row key to check against the open list
 function dashEv(at, agentId, res, extra){ var dt = new Date(at); return Object.assign({at:at, d:daysBetween(BASE_SUNDAY, dt), h:dt.getHours(), agentId:agentId||'', res:res}, extra||{}); }
 function dashEvents(sec){
-  if (sec==='book') return S.callLog.filter(function(l){ return l.taskId && l.outcome!=='maintRequest'; }).map(function(l){
+  if (sec==='book') return S.callLog.filter(function(l){ return l.taskId && l.outcome!=='maintRequest' && l.outcome!=='rescheduled'; }).map(function(l){   // a moved booking (rescheduled) is not a new booking call
     var t = findTask(l.taskId), kind = CONFIRM_RES.indexOf(l.outcome)!==-1 ? 'confirm' : l.outcome==='bookingCancelled' ? 'cancel' : 'book';
     var res = kind==='confirm' ? (l.outcome==='confirmNoAnswer' ? 'noAnswer' : l.outcome)
       : l.outcome==='bookedAlt' ? 'booked' : l.outcome==='unavailable' ? 'noAnswer' : l.outcome;
@@ -8974,7 +8988,10 @@ function dashEvents(sec){
   }
   if (sec==='inbound'){
     // one record per inbound call (a call with several actions is still one call); legacy records without a call reference count as closed calls
-    return ibAllCalls().map(function(x){ return dashEv(x.at, x.agentId, x.st, {wkey:'I|'+x.id, open:x.st==='follow', acts:x.actions.map(function(a){ return a.kind; })}); });
+    return ibAllCalls().map(function(x){
+      var rs = x.actions.filter(function(a){ return a.kind==='resched'; }), rq = function(a){ return a.ref && a.ref.indexOf('BR-')===0 && brList().filter(function(b){ return b.id===a.ref; })[0]; };
+      return dashEv(x.at, x.agentId, x.st, {wkey:'I|'+x.id, open:x.st==='follow', acts:x.actions.map(function(a){ return a.kind; }),
+        rsOk: rs.filter(function(a){ return a.ref && a.ref.indexOf('RS-')===0; }).length, rsReq: rs.filter(function(a){ var r = rq(a); return r && BR_FINAL.indexOf(brState(r))===-1; }).length}); });
   }
   return [];
 }
@@ -9096,7 +9113,8 @@ function dashCalc(sec, ev, open, appts, done, cur){
     v.ib_wt = ev.length; v.ib_wl = c(function(e){ return e.open; }); v.ib_wd = v.ib_wt - v.ib_wl;
     v.ib_wr = [v.ib_wd, v.ib_wt]; v.ib_wlr = [v.ib_wl, v.ib_wt];
     v.ib_acts = 0;
-    [['maint','ib_maint'],['cancel','ib_cancel'],['book','ib_book'],['inquiry','ib_inq']].forEach(function(q){
+    v.ib_rs_ok = ev.reduce(function(s, e){ return s + (e.rsOk||0); }, 0); v.ib_rs_req = ev.reduce(function(s, e){ return s + (e.rsReq||0); }, 0);
+    [['maint','ib_maint'],['cancel','ib_cancel'],['book','ib_book'],['inquiry','ib_inq'],['resched','ib_rs']].forEach(function(q){
       v[q[1]] = ev.reduce(function(s, e){ return s + (e.acts||[]).filter(function(k){ return k===q[0]; }).length; }, 0); v.ib_acts += v[q[1]]; });
   }
   return v;
@@ -9217,7 +9235,7 @@ var DASH_TEAM_COLS = {
   committee:[['المكالمات', ['km_wt','km_wd','km_wl'], 'now'], ['المحاولات خلال الفترة', ['km_calls','km_na'], 'period']],
   survey:[['المكالمات', ['sv_wt','sv_wd','sv_wl'], 'now'], ['المحاولات خلال الفترة', ['sv_calls','sv_na','sv_alert'], 'period']],
   follow:[['المكالمات', ['fu_wt','fu_wd','fu_wl'], 'now'], ['المحاولات خلال الفترة', ['fu_calls','fu_na','fu_in'], 'period']],
-  inbound:[['المكالمات الواردة', ['ib_wt','ib_wd','ib_wl'], 'now'], ['الإجراءات حسب الغرض', ['ib_maint','ib_cancel','ib_book','ib_inq'], 'period']],
+  inbound:[['المكالمات الواردة', ['ib_wt','ib_wd','ib_wl'], 'now'], ['الإجراءات حسب الغرض', ['ib_maint','ib_cancel','ib_book','ib_inq','ib_rs'], 'period'], ['تغيير المواعيد', ['ib_rs_ok','ib_rs_req'], 'period']],
   cancels:[['طلبات الإلغاء', ['cx_wt','cx_wd','cx_wl'], 'now'], ['المحاولات خلال الفترة', ['cx_calls','cx_na'], 'period']]
 };
 // outside today's view: no total / remaining / rate (only what was done)
@@ -9228,7 +9246,7 @@ function dashTeamCols(sec, cur){
 // the % under each number in the team table: of which column (or of the team total)
 var DASH_TEAM_PCT = {bkb_wd:'bkb_wt', bkb_wl:'bkb_wt', cfw_wd:'cfw_wt', cfw_wl:'cfw_wt', bk_ok:'bk_calls', bk_na:'bk_calls', at_att:['at_att','at_ns'],
   km_wd:'km_wt', km_wl:'km_wt', km_na:'km_calls', sv_wd:'sv_wt', sv_wl:'sv_wt', sv_na:'sv_calls', sv_alert:'sv_wd',
-  fu_wd:'fu_wt', fu_wl:'fu_wt', fu_na:'fu_calls', fu_in:'fu_calls', ib_wd:'ib_wt', ib_wl:'ib_wt', ib_maint:'ib_acts', ib_cancel:'ib_acts', ib_book:'ib_acts', ib_inq:'ib_acts', cx_wd:'cx_wt', cx_wl:'cx_wt', cx_na:'cx_calls'};
+  fu_wd:'fu_wt', fu_wl:'fu_wt', fu_na:'fu_calls', fu_in:'fu_calls', ib_wd:'ib_wt', ib_wl:'ib_wt', ib_maint:'ib_acts', ib_cancel:'ib_acts', ib_book:'ib_acts', ib_inq:'ib_acts', ib_rs:'ib_acts', ib_rs_ok:'ib_rs', ib_rs_req:'ib_rs', cx_wd:'cx_wt', cx_wl:'cx_wt', cx_na:'cx_calls'};
 function dkTeamCell(id, vals, total, shown){
   var val = vals[id];
   if (val==null || typeof val!=='number') return dkCell(id, val);
@@ -9245,7 +9263,7 @@ function dkCell(id, val){
   return '<div class="dk-rate"><b>'+r+'%</b><span class="bar"><i style="width:'+Math.min(100, r)+'%"></i></span></div>';
 }
 var DASH_ST_COLORS = {due:'#c2410c', later:'#2f6fed', confirm:'#e0a106', htr:'#d93644', held:'#97a0ad', full:'#97a0ad', 'new':'#c2410c', retry:'#d93644'};
-var DASH_IB = [['maint','ib_maint','#ff6a00'], ['cancel','ib_cancel','#c81e3a'], ['book','ib_book','#2f6fed'], ['inquiry','ib_inq','#0d9488']];
+var DASH_IB = [['maint','ib_maint','#ff6a00'], ['cancel','ib_cancel','#c81e3a'], ['book','ib_book','#2f6fed'], ['inquiry','ib_inq','#0d9488'], ['resched','ib_rs','#7c3aed']];
 
 // actual attendance: bookings, attended, did not attend
 function dkAttendCard(v){
@@ -9311,6 +9329,8 @@ function renderDash(){
     det += dkRow('محاولات الاستبيان', ['sv_calls','sv_done','sv_na','sv_rate','sv_closed','sv_alert'], v);
   } else if (sec==='follow'){
     det += dkRow('مكالمات المتابعة', ['fu_calls','fu_ans','fu_na','fu_rate','fu_cases','fu_in'], v);
+  } else if (sec==='inbound'){
+    det += dkRow('تغيير مواعيد الحجوزات', ['ib_rs','ib_rs_ok','ib_rs_req'], v);
   } else if (sec==='cancels'){
     det += dkRow('محاولات مكالمات الإلغاء', ['cx_calls','cx_ok','cx_na'], v);
   }
@@ -9469,7 +9489,7 @@ function maintenanceClosed(id){
   return !!(att && att.status==='attended');
 }
 function openMaintenance(id){ var c = CASE_MAP[id]; return !!(c && (c.stage==='maintEval' || c.stage==='maintDelivery') && !maintenanceClosed(id)); }
-function ibFresh(q){ return {q:q||'', pick:null, form:emptyInboundForm(), call:null, act:null, cx:{}, bk:{}, iq:{}}; }
+function ibFresh(q){ return {q:q||'', pick:null, form:emptyInboundForm(), call:null, act:null, cx:{}, bk:{}, iq:{}, rs:{}}; }
 function emptyInboundForm(){ return {date:isoDate(todayOffset()), callType:'وارد', place:'', notes:'', responsible:'', reason:'', showHist:false}; }
 
 function profRow(k, v, ph){ return '<div class="pf-k">'+k+':</div><div class="pf-v">'+esc(v==null || v==='' ? '-' : v)+(ph ? phCopy(v) : '')+'</div>'; }
@@ -10437,6 +10457,7 @@ var BR_ST = {
   inTask:{label:'تم الإدراج في مهمة', color:'#0d9488', tint:'#e6f6f4'}, waitBook:{label:'بانتظار الحجز', color:'#b45309', tint:'#fdf1e0'},
   booked:{label:'تم الحجز', color:'#15803d', tint:'#e9f7ee'}, deferred:{label:'مؤجل', color:'#64748b', tint:'#f1f5f9'}, rejected:{label:'مرفوض', color:'#c81e3a', tint:'#fdecee'}
 };
+var BR_FINAL = ['booked','rejected','moved','closed'];   // a request in one of these states is resolved
 function ibList(){ return S.inCalls || (S.inCalls = []); }
 function brList(){ return S.bookReqs || (S.bookReqs = []); }
 function iqList(){ return S.inquiries || (S.inquiries = []); }
@@ -10500,6 +10521,13 @@ function ibCancelBooking(t, cid, reason, note, callId){
 // ---- طلبات الحجز الواردة (to operations when no suitable appointment exists)
 function brState(r){
   if (r.status==='rejected') return 'rejected';
+  if (r.kind==='resched'){
+    if (r.status==='moved') return 'moved';
+    var cb = activeBooking(r.type, r.cid);
+    if (!cb || cb.attended){ if (r.status!=='closed'){ r.status = 'closed'; r.history.push({at:now(), who:'النظام', what:'أُغلق الطلب – لم يعد هناك حجز قائم'}); } return 'closed'; }
+    if (cb.tid!==r.fromTid){ r.status = 'moved'; r.tid = cb.tid; r.history.push({at:now(), who:'النظام', what:'تم تغيير موعد الحجز'}); return 'moved'; }
+    return r.status;
+  }
   var ab = r.status!=='booked' && activeBooking(r.type, r.cid);   // a no-show booking left in the map is not a booking
   if (ab){ var bt = findTask(ab.tid); r.status = 'booked'; r.bookedAt = now(); r.tid = ab.tid; r.history.push({at:now(), who:'النظام', what:'تم الحجز في ' + (bt ? TASK_TYPES[bt.type].short + ' ' + dayLabel(bt.dateOffset) : 'موعد')}); }
   if (r.status==='booked') return 'booked';
@@ -10510,7 +10538,7 @@ function brState(r){
     return t.status==='published' ? 'waitBook' : 'inTask'; }
   return r.status;
 }
-function brActive(cid, type){ return brList().filter(function(r){ return r.cid===cid && r.type===type && ['booked','rejected'].indexOf(brState(r))===-1; })[0] || null; }
+function brActive(cid, type){ return brList().filter(function(r){ return r.cid===cid && r.type===type && BR_FINAL.indexOf(brState(r))===-1; })[0] || null; }
 function brOpenCount(){ return brList().filter(function(r){ var s = brState(r); return s==='new' || s==='review'; }).length; }
 
 // ---- استفسارات
@@ -10521,7 +10549,7 @@ function iqMine(me){ return iqList().filter(function(r){ return iqOpen(r) && (r.
 function ibCallState(rec){
   return rec.actions.some(function(a){
     if (a.kind==='inquiry'){ var q = iqList().filter(function(x){ return x.id===a.ref; })[0]; return q && iqOpen(q); }
-    if (a.kind==='book' && a.ref && a.ref.indexOf('BR-')===0){ var b = brList().filter(function(x){ return x.id===a.ref; })[0]; return b && ['booked','rejected'].indexOf(brState(b))===-1; }
+    if ((a.kind==='book' || a.kind==='resched') && a.ref && a.ref.indexOf('BR-')===0){ var b = brList().filter(function(x){ return x.id===a.ref; })[0]; return b && BR_FINAL.indexOf(brState(b))===-1; }
     return false;
   }) ? 'follow' : 'closed';
 }
@@ -10540,7 +10568,9 @@ function ibAllCalls(){
 function ibResult(x){
   return x.actions.map(function(a){
     if (a.kind==='inquiry' && a.ref){ var q = iqList().filter(function(r){ return r.id===a.ref; })[0]; return q ? (iqOpen(q) ? IQ_OUT[q.outcome] : 'أُغلق الاستفسار') : a.label; }
-    if (a.kind==='book' && a.ref && a.ref.indexOf('BR-')===0){ var b = brList().filter(function(r){ return r.id===a.ref; })[0]; return b ? 'طلب حجز للعمليات: ' + BR_ST[brState(b)].label : a.label; }
+    if ((a.kind==='book' || a.kind==='resched') && a.ref && a.ref.indexOf('BR-')===0){ var b = brList().filter(function(r){ return r.id===a.ref; })[0]; return b ? (b.kind==='resched' ? 'طلب تغيير موعد: ' : 'طلب حجز للعمليات: ') + BR_ST[brState(b)].label : a.label; }
+    if (a.kind==='resched'){ if (a.ref && a.ref.indexOf('BR-')===0){ var rq = brList().filter(function(r){ return r.id===a.ref; })[0]; return rq ? 'طلب تغيير موعد: ' + BR_ST[brState(rq)].label : a.label; }
+      return a.ref ? 'تم تغيير موعد الحجز' : 'أُبقي على الموعد الحالي'; }
     return a.kind==='cancel' ? 'تم إلغاء الحجز' : a.kind==='book' ? 'تم الحجز' : a.label==='حجز طوارئ' ? 'تم حجز طوارئ' : 'تم تسجيل طلب الصيانة';
   }).join(' · ');
 }
@@ -10583,6 +10613,7 @@ function ibCardsState(p){
   st.cancel = bk.length ? {ok:true, hint:bk.length + ' حجز قائم'} : {ok:false, hint:'لا يوجد حجز قائم'};
   st.book = c && TASK_TYPES[c.stage] ? {ok:true, hint:TASK_TYPES[c.stage].label} : {ok:false, hint:'لا يوجد طلب تشغيلي قائم للحالة'};
   st.inquiry = {ok:true, hint:'تسجيل استفسار والرد عليه'};
+  st.resched = bk.length ? {ok:true, hint:'نقل الحجز إلى موعد آخر'} : {ok:false, hint:'لا يوجد حجز قائم'};
   return st;
 }
 function renderIbCase(){
@@ -10603,6 +10634,7 @@ function renderIbCase(){
   else if (ib.act==='cancel' && st.cancel.ok) h += renderIbCancel(p);
   else if (ib.act==='book' && st.book.ok) h += renderIbBook(p);
   else if (ib.act==='inquiry') h += renderIbInquiry(p);
+  else if (ib.act==='resched' && st.resched.ok) h += renderIbResched(p);
   return h + '</div>';
 }
 function ibPanel(kind, body){ var m = IB_KINDS[kind];
@@ -10690,6 +10722,7 @@ function renderIbInquiry(p){
 // =====================================================================
 function brTasksFor(r){
   var c = caseById(r.cid), tOff = todayOffset(); if (!c) return [];
+  if (r.kind==='resched'){ var ab = activeBooking(r.type, r.cid), from = ab && findTask(ab.tid); return from ? rsTargets(from, r.cid).sort(function(a,b){ return a.dateOffset - b.dateOffset; }) : []; }
   return S.tasks.filter(function(t){ return t.type===r.type && t.dateOffset>=tOff && t.status!=='cancelled' && priorityOf(t, c).eligible && t.candidateIds.indexOf(c.id)===-1; })
     .sort(function(a,b){ return a.dateOffset - b.dateOffset; });
 }
@@ -10706,16 +10739,17 @@ function renderBookReqs(){
   if (!list.length) return h + '<div class="table-empty">لا توجد طلبات حجز مطابقة</div></div></div>';
   h += '<table class="cases-table br-tbl"><thead><tr><th>الحالة</th><th>كود الطلب</th><th>نوع الزيارة</th><th>المرحلة الحالية</th><th>تاريخ الطلب</th><th>أيام الانتظار</th><th>مقدم الطلب</th><th>ملاحظات الحالة</th><th>حالة الطلب</th><th>الإجراء</th></tr></thead><tbody>';
   list.forEach(function(r){
-    var c = caseById(r.cid), st = brState(r), wait = Math.max(0, tOff - daysBetween(BASE_SUNDAY, new Date(r.at))), active = ['booked','rejected'].indexOf(st)===-1, t = r.tid && findTask(r.tid);
+    var c = caseById(r.cid), st = brState(r), wait = Math.max(0, tOff - daysBetween(BASE_SUNDAY, new Date(r.at))), active = BR_FINAL.indexOf(st)===-1, t = r.tid && findTask(r.tid);
     var o = S.brOpen && S.brOpen.id===r.id ? S.brOpen : null;
-    h += '<tr><td style="font-weight:700;">'+caseLink(r.cid, c ? c.name : r.cid)+'<div class="inb-muted">'+esc(c ? c.gov : '')+' · <span dir="ltr">'+(c ? fmtPhone(c.phone) : '')+'</span></div></td><td dir="ltr" style="text-align:right;">'+esc(c ? c.code : '')+'</td><td>'+ibTypeChip(r.type)+'</td>'+
+    h += '<tr><td style="font-weight:700;">'+caseLink(r.cid, c ? c.name : r.cid)+'<div class="inb-muted">'+esc(c ? c.gov : '')+' · <span dir="ltr">'+(c ? fmtPhone(c.phone) : '')+'</span></div></td><td dir="ltr" style="text-align:right;">'+esc(c ? c.code : '')+'</td><td>'+ibTypeChip(r.type)+(r.kind==='resched' ? '<div><span class="ib-pill" style="background:#f3edff;color:#7c3aed;margin-top:4px;">تغيير موعد</span></div>'+
+        (findTask(r.fromTid) ? '<div class="inb-muted">الحالي: '+dayLabel(findTask(r.fromTid).dateOffset)+'</div>' : '') : '')+'</td>'+
       '<td>'+(c && TASK_TYPES[c.stage] ? TASK_TYPES[c.stage].short : '—')+'</td><td>'+fmtWhen(r.at)+'</td><td><b>'+wait+'</b> يوم</td><td>'+esc(agentName(r.by))+'<div class="inb-muted" dir="ltr">'+esc(r.inCall||'')+'</div></td>'+
       '<td style="max-width:220px;">'+esc(r.reason)+(r.note ? '<div class="field-hint" style="margin:0;">'+esc(r.note)+'</div>' : '')+'</td>'+
       '<td>'+ibBadge(BR_ST[st])+(t ? '<div class="inb-muted">'+TASK_TYPES[t.type].short+' '+dayLabel(t.dateOffset)+(t.status==='published' ? '' : ' (مسودة)')+'</div>' : '')+
         (st==='deferred' ? '<div class="field-hint" style="margin:2px 0 0;">'+esc(r.deferReason||'')+'</div>' : st==='rejected' ? '<div class="field-hint" style="margin:2px 0 0;">'+esc(r.rejectReason||'')+'</div>' : '')+'</td><td class="br-acts">';
     if (active && isAdmin()){
       if (st==='new') h += '<button class="ghost-btn"'+A('brAct', r.id, 'review')+'>بدء المراجعة</button>';
-      if (st==='new' || st==='review' || st==='deferred') h += '<button class="ghost-btn"'+A('brOpen', r.id, 'task')+'>إدراج في مهمة</button>';
+      if (st==='new' || st==='review' || st==='deferred') h += '<button class="ghost-btn"'+A('brOpen', r.id, 'task')+'>'+(r.kind==='resched' ? 'نقل إلى موعد' : 'إدراج في مهمة')+'</button>';
       if (st==='deferred') h += '<button class="ghost-btn"'+A('brAct', r.id, 'reopen')+'>إعادة فتح</button>';
       else if (st==='new' || st==='review') h += '<button class="ghost-btn"'+A('brOpen', r.id, 'defer')+'>تأجيل</button>';
       h += '<button class="ghost-btn cr-req"'+A('brOpen', r.id, 'reject')+'>رفض / إغلاق</button>';
@@ -10725,7 +10759,7 @@ function renderBookReqs(){
       h += '<tr class="br-form-row"><td colspan="10">';
       if (o.mode==='task'){
         var ts = brTasksFor(r);
-        h += ts.length ? '<div class="br-form"><b>إدراج الحالة في مهمة '+TASK_TYPES[r.type].short+':</b><select class="text-input" data-change="brSetF" data-a="tid"><option value="">اختر المهمة</option>'+ts.map(function(t){
+        h += ts.length ? '<div class="br-form"><b>'+(r.kind==='resched' ? 'نقل الحجز إلى موعد ' : 'إدراج الحالة في مهمة ')+TASK_TYPES[r.type].short+':</b><select class="text-input" data-change="brSetF" data-a="tid"><option value="">اختر المهمة</option>'+ts.map(function(t){
             return '<option value="'+t.id+'"'+(o.tid===t.id?' selected':'')+'>'+dayLabel(t.dateOffset)+' – '+esc(locLabelFor(t))+' · '+(t.status==='published' ? 'منشورة' : 'مسودة')+' · محجوز '+taskBookedCount(t)+' من '+bookingGoal(t)+'</option>'; }).join('')+'</select>'+
             '<button class="btn btn-primary btn-sm"'+A('brToTask')+(o.tid ? '' : ' disabled')+'>إدراج</button><button class="btn btn-secondary btn-sm"'+A('brOpen', '', '')+'>رجوع</button></div>'+
             '<div class="field-hint">عند الإدراج في مهمة منشورة تدخل الحالة مكالمات الحجز ويسندها مشرف مركز الاتصال. يمكنك أيضًا إضافتها عند إنشاء مهمة جديدة من الحصالة (تظهر بعلامة «طلب حجز وارد»).</div>'
@@ -10782,8 +10816,9 @@ Object.assign(ACT, {
   ibText: function(v, path){ var p = path.split('.'); S.inbound[p[0]][p[1]] = v;
     // only the submit buttons change while typing (keeps the focus); selects re-render
     if (p[0]==='iq' && (p[1]==='owner' || p[1]==='cat' || p[1]==='followDate')) return render();
-    var btn = document.querySelector('[data-ib="'+({cx:'cx-go', bk:'br-go', iq:'iq-go'})[p[0]]+'"]'); if (!btn) return;
     var x = S.inbound[p[0]];
+    if (p[0]==='rs'){ var ok = !!(x.reason==='أخرى' ? (x.other||'').trim() : x.reason); ['rs-go','rs-req'].forEach(function(k){ var e = document.querySelector('[data-ib="'+k+'"]'); if (e) e.disabled = !ok; }); return; }
+    var btn = document.querySelector('[data-ib="'+({cx:'cx-go', bk:'br-go', iq:'iq-go'})[p[0]]+'"]'); if (!btn) return;
     if (p[0]==='cx') btn.disabled = !(x.key && (x.reason==='أخرى' ? (x.other||'').trim() : x.reason));
     else if (p[0]==='bk') btn.disabled = !(x.reason==='أخرى' ? (x.other||'').trim() : x.reason);
     else { var needs = x.outcome && x.outcome!=='answered'; btn.disabled = !(x.cat && (x.details||'').trim() && (x.reply||'').trim() && x.outcome && (!needs || (x.owner && x.followDate))); }
@@ -10877,10 +10912,165 @@ Object.assign(ACT, {
   brToTask: function(){
     var o = S.brOpen, r = o && brList().filter(function(x){ return x.id===o.id; })[0], t = o && findTask(o.tid); if (!r || !t) return;
     if (!brTasksFor(r).some(function(x){ return x.id===t.id; })){ toast('المهمة لم تعد مناسبة للحالة'); return render(); }
+    if (r.kind==='resched'){
+      var res = rsMove(r.fromTid, t.id, r.cid, r.reason, r.note, {label:'طلب العمليات ' + r.id, reqId:r.id});
+      if (res.err){ toast(res.err); return render(); }
+      r.status = 'moved'; r.tid = t.id; r.history.push({at:now(), who:actorName(), what:'نقل الحجز إلى ' + TASK_TYPES[t.type].short + ' ' + dayLabel(t.dateOffset) + ' – ' + locLabelFor(t)});
+      S.brOpen = null; toast('تم تغيير موعد الحجز إلى ' + dayLabel(t.dateOffset)); return render();
+    }
     t.candidateIds.push(r.cid); t.priority = t.priority || {}; t.priority[r.cid] = true;
     r.status = 'review'; r.tid = t.id; r.history.push({at:now(), who:actorName(), what:'إدراج في مهمة ' + TASK_TYPES[t.type].short + ' ' + dayLabel(t.dateOffset) + (t.status==='published' ? ' (منشورة – تدخل مكالمات الحجز)' : ' (مسودة)')});
     audit('إدراج حالة من طلب حجز وارد', t, (caseById(r.cid)||{}).name + ' · ' + r.id);
     S.brOpen = null; toast('أُدرجت الحالة في المهمة' + (t.status==='published' ? ' – بانتظار إسناد مكالمة الحجز' : '')); render();
+  }
+});
+
+
+// =====================================================================
+// تغيير موعد الحجز (inbound) – the booking moves to another published task of the same visit type in one step:
+// validate the new slot first, then move; the case never goes back to the pool, and a failure leaves the old booking as it was
+// =====================================================================
+IB_KINDS.resched = {label:'تغيير موعد الحجز', color:'#7c3aed', tint:'#f3edff', path:'M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 15h8M13 12l3 3-3 3'};
+var IB_RS_REASONS = ['ظروف صحية','ظروف عمل / دراسة','ظروف سفر','الموعد غير مناسب','مكان أقرب للحالة','أخرى'];
+BR_ST.moved = {label:'تم تغيير الموعد', color:'#15803d', tint:'#e9f7ee'};
+BR_ST.closed = {label:'أُغلق – أُلغي الحجز', color:'#64748b', tint:'#f1f5f9'};
+function rsList(){ return S.reschedules || (S.reschedules = []); }
+function rsSlot(t, cid){ var tm = S.bookTimes[nextCallKey(t.id, cid)] || (t.loc==='convoy' ? t.meetingTime : ''); return dayLabel(t.dateOffset) + (tm ? ' · ' + tm : ''); }
+// why a task cannot take the moved booking ('' = it can)
+function rsWhy(from, to, cid){
+  var c = caseById(cid); if (!c || !from || !to) return 'بيانات غير مكتملة';
+  if (to.type!==from.type) return 'نوع زيارة مختلف';
+  if (to.id===from.id) return 'نفس الموعد الحالي';
+  if (to.status!=='published') return 'المهمة غير منشورة';
+  if (to.dateOffset < todayOffset()) return 'تاريخ الموعد مضى';
+  if (taskBookedCount(to) >= bookingGoal(to)) return 'المهمة مكتملة العدد';
+  // the case's eligibility, judged as if it were not booked in its current task
+  var map = S.bookings[from.type], keep = map[cid]; delete map[cid];
+  var pr = priorityOf(to, c); map[cid] = keep;
+  if (!pr.eligible) return pr.why;
+  var clash = Object.keys(TASK_TYPES).some(function(k){ var tid = k!==from.type && (S.bookings[k]||{})[cid], t = tid && findTask(tid); return t && t.dateOffset===to.dateOffset && !S.attendance[nextCallKey(t.id, cid)]; });
+  if (clash) return 'للحالة حجز آخر في نفس اليوم';
+  return '';
+}
+function rsTargets(from, cid){ return S.tasks.filter(function(t){ return t.type===from.type && !rsWhy(from, t, cid); }); }
+function rsCanBook(type){ return canDo(S.agentId, catOfType(type)) || canDo(S.agentId, 'inbound'); }
+// the move itself (also used by operations for a rescheduling request)
+function rsMove(fromTid, toTid, cid, reason, note, src){
+  var from = findTask(fromTid), to = findTask(toTid), c = caseById(cid);
+  // 1) validate everything before touching the booking
+  if (!from || !to || !c) return {err:'تعذر العثور على المهمة أو الحالة'};
+  var key0 = nextCallKey(from.id, cid), key1 = nextCallKey(to.id, cid);
+  if ((S.bookings[from.type]||{})[cid]!==from.id || S.attendance[key0]) return {err:'الحجز الحالي لم يعد قائمًا – لم يتم أي تغيير'};
+  if (crActive(from.id, cid)) return {err:'على هذا الحجز طلب إلغاء من العمليات – لم يتم أي تغيير'};
+  var why = rsWhy(from, to, cid); if (why) return {err:'الموعد الجديد غير متاح: ' + why + ' – بقي الحجز الحالي كما هو'};
+  // 2) move in one step (no moment where the case is free / back in the pool)
+  var oldTime = S.bookTimes[key0] || (from.loc==='convoy' ? from.meetingTime : ''), newTime = to.loc==='convoy' ? (to.meetingTime || '') : '';
+  var rec = {id:ibSeq('rs', 'RS-'), cid:cid, type:from.type, code:c.code, at:now(), by: isCC() ? S.agentId : actorName(), src:src.label, inCall:src.inCall || null, reqId:src.reqId || null, reason:reason, note:note,
+    from:{tid:from.id, day:from.dateOffset, place:locLabelFor(from), time:oldTime}, to:{tid:to.id, day:to.dateOffset, place:locLabelFor(to), time:newTime}};
+  S.bookings[from.type][cid] = to.id;
+  if (to.candidateIds.indexOf(cid)===-1) to.candidateIds.push(cid);
+  if (to.standby){ var si = to.standby.indexOf(cid); if (si!==-1) to.standby.splice(si, 1); }
+  to.assignee[cid] = to.assignee[cid] || from.assignee[cid] || (isCC() ? S.agentId : '');
+  delete to.callStatus[cid]; from.callStatus[cid] = 'rescheduled';
+  delete S.bookTimes[key0]; if (newTime) S.bookTimes[key1] = newTime;
+  // the old appointment's confirmation call / schedule go; the new one starts fresh (confirmation window + reminder run as for any booking)
+  delete S.confirmations[key0]; delete S.confirmations[key1];
+  if (S.nextCallAt){ delete S.nextCallAt[key0]; delete S.nextCallAt[key1]; }
+  if (S.settings.msgOn) sendMsg('booking', to, cid).auto = true;
+  rsList().push(rec);
+  S.callLog.push({id:'L'+Date.now(), taskId:to.id, caseId:cid, agentId: isCC() ? S.agentId : (from.assignee[cid] || ''), at:now(), outcome:'rescheduled', callType: src.inCall ? 'وارد' : 'صادر', inCall:src.inCall || undefined,
+    fromTid:from.id, note:'من ' + rsSlot(from, cid).replace(/ · .*/, '') + ' – ' + locLabelFor(from) + ' إلى ' + dayLabel(to.dateOffset) + ' – ' + locLabelFor(to) + ' (' + from.id + ' ← ' + to.id + ') · ' + reason + ' · المصدر: ' + src.label});
+  audit('تم تغيير موعد الحجز', from, c.name + ' · إلى ' + TASK_TYPES[to.type].short + ' ' + dayLabel(to.dateOffset) + ' · ' + reason + ' · ' + src.label);
+  audit('تم تغيير موعد الحجز', to, c.name + ' · من ' + dayLabel(from.dateOffset) + ' – ' + locLabelFor(from) + ' · ' + reason);
+  return {rec:rec};
+}
+
+function renderIbResched(p){
+  var x = S.inbound.rs, list = ibBookings(p.id), c = p.c;
+  if (list.length===1 && !x.key) x.key = list[0].key;
+  var h = '<table class="cases-table ib-tbl"><thead><tr><th style="width:34px;"></th><th>اسم الحالة</th><th>كود الطلب</th><th>نوع الزيارة</th><th>الموعد الحالي</th><th>مكان الزيارة</th><th>المهمة المرتبطة</th><th>حالة الحجز</th></tr></thead><tbody>'+
+    list.map(function(b){ var t = b.t, on = x.key===b.key;
+      return '<tr class="ib-pick rs'+(on ? ' on' : '')+'"'+A('rsPickBooking', b.key)+'><td><span class="ib-radio rs'+(on ? ' on' : '')+'"></span></td><td>'+esc(p.name)+'</td><td dir="ltr" style="text-align:right;">'+esc(c ? c.code : p.code)+'</td><td>'+ibTypeChip(b.type)+'</td>'+
+        '<td><b>'+rsSlot(t, p.id)+'</b></td><td>'+esc(locLabelFor(t))+'</td><td>'+TASK_TYPES[t.type].short+' – '+dayLabel(t.dateOffset)+' <span class="case-code" dir="ltr">'+t.id+'</span></td><td>'+statusTag(caseStatus(t, p.id))+'</td></tr>'; }).join('')+'</tbody></table>';
+  var b = list.filter(function(y){ return y.key===x.key; })[0];
+  if (!b) return ibPanel('resched', h);
+  var from = b.t;
+  if (crActive(from.id, p.id)) return ibPanel('resched', h + '<div class="rule-hint warn">على هذا الحجز طلب إلغاء من فريق العمليات – لا يمكن تغيير موعده.</div>');
+  var br = brActive(p.id, b.type);
+  var ts = rsTargets(from, p.id).sort(function(a, z){ return x.sort==='far' ? z.dateOffset - a.dateOffset : a.dateOffset - z.dateOffset; });
+  h += '<div class="rs-sub"><span>المواعيد البديلة – '+TASK_TYPES[b.type].label+' ('+ts.length+')</span>'+(ts.length > 1 ? '<button class="ghost-btn"'+A('ibSet', 'rs.sort', x.sort==='far' ? 'near' : 'far')+'>'+ic('list',12)+' الترتيب: '+(x.sort==='far' ? 'الأبعد أولًا' : 'الأقرب أولًا')+'</button>' : '')+'</div>';
+  if (!ts.length){
+    h += '<div class="rs-none">'+ic('calendar',16,'#b45309')+' لا توجد مواعيد بديلة متاحة حاليًا</div>';
+    if (br) return ibPanel('resched', h + '<div class="rule-hint">يوجد طلب مفتوح للعمليات: <b dir="ltr">'+br.id+'</b> · '+ibBadge(BR_ST[brState(br)])+' – الحجز الحالي باقٍ.</div>');
+    var reason = x.reason==='أخرى' ? (x.other||'').trim() : x.reason;
+    h += '<div class="field"><label class="field-label">سبب تغيير الموعد'+ibReqStar()+'</label><div class="reason-pills">'+IB_RS_REASONS.map(function(r){ return '<button class="'+(x.reason===r?'on':'')+'"'+A('ibSet', 'rs.reason', r)+'>'+r+'</button>'; }).join('')+'</div>'+
+      (x.reason==='أخرى' ? '<input class="text-input" style="margin-top:8px;width:100%;" placeholder="اكتب السبب" value="'+esc(x.other||'')+'" data-k="ibrs-o" data-input="ibText" data-a="rs.other"/>' : '')+'</div>'+
+      '<div class="field"><label class="field-label">ملاحظات الحالة</label><textarea class="note-input" rows="2" placeholder="مثال: تفضّل موعدًا بعد أسبوعين" data-k="ibrs-n" data-input="ibText" data-a="rs.note">'+esc(x.note||'')+'</textarea></div>'+
+      '<div class="ib-foot"><button class="btn btn-secondary"'+A('rsKeep')+'>الإبقاء على الموعد الحالي</button><button class="btn btn-primary" data-ib="rs-req"'+A('rsRequest')+(reason ? '' : ' disabled')+'>'+ic('send',13,'#fff')+' إرسال طلب تغيير موعد للعمليات</button></div>';
+    return ibPanel('resched', h);
+  }
+  var can = rsCanBook(b.type);
+  h += '<table class="cases-table rs-tbl"><thead><tr><th>الموعد البديل</th><th>نوع الزيارة</th><th>مكان الزيارة</th><th>المستهدف</th><th>المحجوز</th><th>المتاح</th><th></th></tr></thead><tbody>'+ts.map(function(t){
+    var goal = bookingGoal(t), n = taskBookedCount(t), free = goal - n;
+    return '<tr><td><b>'+dayLabel(t.dateOffset)+'</b>'+(t.loc==='convoy' && t.meetingTime ? ' · '+esc(t.meetingTime) : '')+'</td><td>'+ibTypeChip(t.type)+'</td><td>'+esc(locLabelFor(t))+'</td><td>'+goal+'</td><td>'+n+'</td>'+
+      '<td><span class="rs-free'+(free <= 2 ? ' low' : '')+'">'+free+'</span></td><td>'+(can ? '<button class="btn btn-primary btn-sm"'+A('rsChoose', t.id)+'>اختيار الموعد</button>' : '<span class="field-hint" style="margin:0;">ليس ضمن صلاحياتك</span>')+'</td></tr>'; }).join('')+'</tbody></table>';
+  return ibPanel('resched', h);
+}
+// the confirmation dialog: current vs new appointment, reason (mandatory), notes
+function renderRsDialog(){
+  var x = S.inbound && S.inbound.rs, p = x && ibPerson(S.inbound.pick), b = p && ibBookings(p.id).filter(function(y){ return y.key===x.key; })[0], to = x && findTask(x.to);
+  if (!b || !to) return '';
+  var from = b.t, reason = x.reason==='أخرى' ? (x.other||'').trim() : x.reason;
+  var side = function(cls, title, t, tm){ return '<div class="rs-side '+cls+'"><div class="rs-side-h">'+title+'</div><div class="rs-k">الموعد</div><div class="rs-v">'+dayLabel(t.dateOffset)+(tm ? ' · '+esc(tm) : '')+'</div><div class="rs-k">مكان الزيارة</div><div class="rs-v">'+esc(locLabelFor(t))+'</div><div class="rs-k">المهمة</div><div class="rs-v">'+TASK_TYPES[t.type].short+' <span class="case-code" dir="ltr">'+t.id+'</span></div></div>'; };
+  return '<div class="scrim scrim-top"'+A('rsCancel')+'></div><div class="modal modal-sm" style="width:620px;"><div class="modal-head"><div><div class="drawer-title" style="color:#7c3aed;">'+pathIc(IB_KINDS.resched.path,16,'#7c3aed',2)+' تغيير موعد الحجز</div>'+
+    '<div class="drawer-sub">'+esc(p.name)+' · <span dir="ltr">'+esc(p.code)+'</span> · '+TASK_TYPES[b.type].label+'</div></div><button class="icon-btn"'+A('rsCancel')+'>'+ic('x',15,null,2)+'</button></div><div class="modal-body">'+
+    '<div class="rs-cmp">'+side('old', 'الموعد الحالي', from, S.bookTimes[b.key] || (from.loc==='convoy' ? from.meetingTime : ''))+'<div class="rs-arrow">'+pathIc('M19 12H5M11 18l-6-6 6-6',20,'#7c3aed',2.2)+'</div>'+side('new', 'الموعد الجديد', to, to.loc==='convoy' ? to.meetingTime : '')+'</div>'+
+    '<div class="field"><label class="field-label">سبب تغيير الموعد'+ibReqStar()+'</label><div class="reason-pills">'+IB_RS_REASONS.map(function(r){ return '<button class="'+(x.reason===r?'on':'')+'"'+A('ibSet', 'rs.reason', r)+'>'+r+'</button>'; }).join('')+'</div>'+
+      (x.reason==='أخرى' ? '<input class="text-input" style="margin-top:8px;width:100%;" placeholder="اكتب السبب" value="'+esc(x.other||'')+'" data-k="rsd-o" data-input="ibText" data-a="rs.other"/>' : '')+'</div>'+
+    '<div class="field"><label class="field-label">ملاحظات إضافية</label><textarea class="note-input" rows="2" data-k="rsd-n" data-input="ibText" data-a="rs.note">'+esc(x.note||'')+'</textarea></div></div>'+
+    '<div class="modal-foot"><button class="btn btn-primary rs-go" data-ib="rs-go"'+A('rsConfirm')+(reason ? '' : ' disabled')+'>'+ic('check',13,'#fff',2.4)+' تأكيد تغيير الموعد</button><button class="btn btn-secondary"'+A('rsCancel')+'>رجوع</button></div></div>';
+}
+
+Object.assign(ACT, {
+  rsPickBooking: function(key){ S.inbound.rs = {key:key, sort:S.inbound.rs.sort}; render(); },
+  rsChoose: function(tid){
+    var x = S.inbound.rs, p = ibPerson(S.inbound.pick), b = p && ibBookings(p.id).filter(function(y){ return y.key===x.key; })[0], to = findTask(tid);
+    if (!b || !to) return;
+    var why = rsWhy(b.t, to, p.id); if (why){ toast('لا يمكن اختيار هذا الموعد: ' + why); return render(); }
+    x.to = tid; S.overlay = 'resched'; render();
+  },
+  rsCancel: function(){ if (S.inbound.rs) S.inbound.rs.to = null; S.overlay = null; render(); },
+  rsConfirm: function(){
+    var x = S.inbound.rs, p = ibPerson(S.inbound.pick), b = p && ibBookings(p.id).filter(function(y){ return y.key===x.key; })[0];
+    var reason = x.reason==='أخرى' ? (x.other||'').trim() : x.reason; if (!reason){ toast('اختر سبب تغيير الموعد'); return render(); }
+    if (!b){ toast('الحجز الحالي لم يعد قائمًا – لم يتم أي تغيير'); S.overlay = null; return render(); }
+    if (!rsCanBook(b.type)){ toast('ليس ضمن صلاحياتك حجز هذا النوع'); return render(); }
+    var call = ibEnsureCall(p.id);
+    var res = rsMove(b.t.id, x.to, p.id, reason, (x.note||'').trim(), {label:'مكالمة واردة', inCall:call.id});
+    if (res.err){ toast(res.err); S.overlay = null; x.to = null; return render(); }
+    var r = res.rec;
+    ibLink(p.id, 'resched', r.id, 'تم تغيير موعد الحجز – ' + TASK_TYPES[r.type].short, 'من ' + dayLabel(r.from.day) + ' – ' + r.from.place + ' إلى ' + dayLabel(r.to.day) + ' – ' + r.to.place + ' · ' + reason + (r.note ? ' – ' + r.note : ''));
+    S.inbound.rs = {}; S.inbound.act = null; S.overlay = null;
+    toast('تم تغيير موعد الحجز إلى ' + dayLabel(r.to.day) + ' – ' + r.to.place); render();
+  },
+  rsKeep: function(){
+    var x = S.inbound.rs, p = ibPerson(S.inbound.pick), b = p && ibBookings(p.id).filter(function(y){ return y.key===x.key; })[0]; if (!b) return;
+    ibLink(p.id, 'resched', null, 'تغيير موعد – أُبقي على الموعد الحالي', 'لا توجد مواعيد بديلة · ' + TASK_TYPES[b.type].short + ' ' + dayLabel(b.t.dateOffset));
+    S.inbound.rs = {}; S.inbound.act = null; toast('بقي الموعد الحالي كما هو'); render();
+  },
+  rsRequest: function(){
+    var x = S.inbound.rs, p = ibPerson(S.inbound.pick), b = p && ibBookings(p.id).filter(function(y){ return y.key===x.key; })[0];
+    var reason = x.reason==='أخرى' ? (x.other||'').trim() : x.reason; if (!b || !reason) return;
+    if (brActive(p.id, b.type)){ toast('يوجد طلب مفتوح لهذا الحجز بالفعل'); return render(); }
+    if (rsTargets(b.t, p.id).length){ toast('ظهرت مواعيد بديلة متاحة – اختر منها'); return render(); }
+    var call = ibEnsureCall(p.id);
+    var r = {id:ibSeq('br', 'BR-'), kind:'resched', cid:p.id, type:b.type, fromTid:b.t.id, at:now(), reason:reason, note:(x.note||'').trim(), by:S.agentId, inCall:call.id, status:'new', tid:null, history:[]};
+    r.history.push({at:now(), who:agentName(S.agentId), what:'طلب تغيير موعد من مكالمة واردة ' + call.id + ' – الموعد الحالي ' + dayLabel(b.t.dateOffset) + ' · ' + reason});
+    brList().push(r);
+    ibLink(p.id, 'resched', r.id, 'طلب تغيير موعد للعمليات – ' + TASK_TYPES[b.type].short, 'الموعد الحالي ' + dayLabel(b.t.dateOffset) + ' باقٍ · ' + reason + (r.note ? ' – ' + r.note : ''));
+    S.audit.unshift({at:now(), who:actorName(), action:'طلب تغيير موعد للعمليات', tid:b.t.id, label:p.name, detail:TASK_TYPES[b.type].label + ' · ' + reason});
+    S.inbound.rs = {}; S.inbound.act = null;
+    toast('أُرسل طلب تغيير الموعد ' + r.id + ' – الموعد الحالي باقٍ'); render();
   }
 });
 
@@ -10919,7 +11109,7 @@ var PF_HOOKS = {
     S.messages.forEach(function(m){ if (m.caseId===id) out.push({at:m.at, kind:'msg', title:MSG_KIND[m.kind] + ' – ' + CHANNELS[m.channel], sub:m.text.split('\n')[0], by:m.by ? agentName(m.by) : ''}); });
     ibList().forEach(function(x){ if (x.cid!==id || !x.actions.length) return;
       out.push({at:x.at, kind:'call', title:'مكالمة واردة ' + x.id + ' – ' + x.actions.map(function(a){ return a.label; }).join('، '), sub:ibResult(x) + ' · ' + IB_CALL_ST[ibCallState(x)].label, by:agentName(x.agentId)}); });
-    brList().forEach(function(r){ if (r.cid!==id) return; out.push({at:r.at, kind:'call', title:'طلب حجز وارد ' + r.id + ' – ' + TASK_TYPES[r.type].label, sub:r.reason + ' · ' + BR_ST[brState(r)].label + (r.history.length > 1 ? ' · ' + r.history[r.history.length-1].what : ''), by:agentName(r.by)}); });
+    brList().forEach(function(r){ if (r.cid!==id) return; out.push({at:r.at, kind:'call', title:(r.kind==='resched' ? 'طلب تغيير موعد ' : 'طلب حجز وارد ') + r.id + ' – ' + TASK_TYPES[r.type].label, sub:r.reason + ' · ' + BR_ST[brState(r)].label + (r.history.length > 1 ? ' · ' + r.history[r.history.length-1].what : ''), by:agentName(r.by)}); });
     iqList().forEach(function(r){ if (r.cid!==id) return; out.push({at:r.at, kind:'call', title:'استفسار ' + r.id + ' – ' + r.cat, sub:r.details + ' ← ' + r.reply + ' · ' + (r.status==='open' ? IQ_OUT[r.outcome] : 'مغلق' + (r.closeNote ? ' – ' + r.closeNote : '')), by:agentName(r.by)}); });
     crList().forEach(function(r){ if (r.cid!==id) return; var tt = TASK_TYPES[r.type].label + ' ' + dayLabel(r.day);
       out.push({at:r.reqAt, kind:'call', title:'طلب إلغاء الحجز – ' + tt, sub:r.reason + (r.note ? ' · ' + r.note : ''), by:r.reqBy});
