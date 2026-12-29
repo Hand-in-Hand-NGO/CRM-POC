@@ -9138,7 +9138,7 @@ function renderDash(){
   var cols = dashTeamCols(sec, M.cur), all = cols.work.concat(cols.period);
   var hd = function(id, i){ return '<th'+(i===cols.work.length ? ' class="sep"' : '')+'><span data-tip="'+dashTip(id)+'">'+esc(DASH_KPI[id].short)+'</span></th>'; };
   var tr = function(name, vals, cls){ return '<tr'+(cls ? ' class="'+cls+'"' : '')+'><td class="lbl">'+esc(name)+'</td>'+all.map(function(id, i){ return '<td'+(i===cols.work.length ? ' class="sep"' : '')+'>'+dkCell(id, vals[id])+'</td>'; }).join('')+'</tr>'; };
-  h += dkBlock('team', 'مقارنة الموظفين – مين عمل إيه', 'الفريق كله · لا يتأثر بفلتر الموظف',
+  h += dkBlock('team', 'مقارنة الموظفين', 'الفريق كله · لا يتأثر بفلتر الموظف',
     '<div class="dk-table-wrap"><table class="dk-table team"><thead><tr><th rowspan="2">الموظف</th><th colspan="'+cols.work.length+'" class="grp now">'+(sec==='inbound' ? 'المكالمات' : M.cur ? 'المكالمات: المنفذ والمتبقي' : 'المكالمات')+'</th><th colspan="'+cols.period.length+'" class="grp period sep">'+(sec==='inbound' ? 'حسب النوع' : 'المحاولات خلال الفترة')+'</th></tr>'+
     '<tr>'+all.map(hd).join('')+'</tr></thead><tbody>'+
     M.team.map(function(x){ return tr(x.name, x.v, (ag && x.id===ag ? 'on' : '') + (!x.id ? ' unk' : '')); }).join('')+'</tbody><tfoot>'+tr('إجمالي الفريق', M.total)+'</tfoot></table></div>');
