@@ -508,6 +508,12 @@ label { font-weight: bold; }
 
     /* ---------- hold ---------- */
     .p-unf { background: #f1f3f6; color: #666; }
+    .p-sv-fu { background: #f3e8ff; color: #7e22ce; }
+    .fu-flt { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: 14px; font-size: 12px; }
+    .fu-flt label { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-weight: 600; }
+    .fu-flt .form-control { height: 30px; padding: 2px 6px; width: auto; }
+    .fu-ans-row td { background: #f8fafc; text-align: right; }
+    .fu-ans-row td > div { max-width: 900px; } .fu-ans-row .sva-q { justify-content: flex-start; gap: 18px; } .fu-ans-row .sva-q > span:first-child { min-width: 260px; }
     .hold-opts { display: flex; gap: 8px; margin-bottom: 10px; }
     .hold-opts button { flex: 1; border: 1px solid #d2d6de; background: #fff; border-radius: 10px; padding: 9px 10px; font: inherit; font-size: 12.5px; cursor: pointer; text-align: right; }
     .hold-opts button b { display: block; font-size: 13px; }
@@ -1915,7 +1921,7 @@ var BASE_COMPANIES = FUNDING_OPTIONS.filter(function(x){ return x!=='بدون'; 
 function readStore(k, def){ try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch(e){ return def; } }
 function writeStore(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e){ return false; } }
 
-function emptyFilters(){ return {q:'', level:'', gov:'', age:'', company:'', stage:'', state:'', list:''}; }
+function emptyFilters(){ return {q:'', level:'', gov:'', age:'', company:'', stage:'', state:'', list:'', fuFrom:'', fuTo:'', fuSt:''}; }
 var F = {
   store: null, company: '', newCompany: '', bookFrom: '', bookTo: '', rcOpen: false, rcMonth: {},
   filters: emptyFilters(), sort: 'waitDesc', sel: [], modal: null, toast: null, view: 'cases',
@@ -2193,14 +2199,14 @@ function renderKpis(){
 
 function renderFilters(){
   var f = F.filters, base = baseFiltered(true);
-  var stages = [['','الكل','t-all'],['measurement',STORES.measurement,'t-new'],['newDelivery',STORES.newDelivery,'t-new'],['surveys','استبيانات الحالات الممولة','t-sv']];
+  var stages = [['','الكل','t-all'],['measurement',STORES.measurement,'t-new'],['newDelivery',STORES.newDelivery,'t-new'],['surveys','استبيانات الحالات الممولة','t-sv'],['fufollow','نتائج متابعات التمويل','t-sv']];
   var govs = GOVERNORATES.filter(function(g){ return CASES.concat(waitingPostponed()).some(function(c){ return (inStores(c) || c.stage==='postponed') && c.gov===g; }); });
   var postN = baseFiltered(false, false, waitingPostponed()).length;
   var states = [['','الكل'],['funded','ممولة'],['unfunded','غير ممولة'],['held','موقوفة']];
   var levels = LEVEL_OPTIONS.concat(POSTPONED_LEVELS.filter(function(l){ return LEVEL_OPTIONS.indexOf(l)===-1; })).filter(function(l){ return CASES.concat(waitingPostponed()).some(function(c){ return (inStores(c) || c.stage==='postponed') && c.level===l; }); });
   return '<div class="card" style="margin-bottom:14px;"><div class="card-body">'+
     '<div class="store-tabs">'+stages.map(function(s){
-      return '<button class="'+s[2]+(f.stage===s[0]?' on':'')+'"'+A('setStage', s[0])+'><i class="fa fa-'+(s[0]==='surveys' ? 'star-half-o' : s[0]?'cube':'th-large')+'"></i>'+s[1]+'<span class="n">'+(s[0]==='surveys' ? fundedSurveys().length : s[0]==='postponed' ? postN : base.filter(function(c){ return !s[0] || c.stage===s[0]; }).length)+'</span></button>';
+      return '<button class="'+s[2]+(f.stage===s[0]?' on':'')+'"'+A('setStage', s[0])+'><i class="fa fa-'+(s[0]==='surveys' ? 'star-half-o' : s[0]==='fufollow' ? 'phone' : s[0]?'cube':'th-large')+'"></i>'+s[1]+'<span class="n">'+(s[0]==='surveys' ? fundedSurveys().length : s[0]==='fufollow' ? fuResults().length : s[0]==='postponed' ? postN : base.filter(function(c){ return !s[0] || c.stage===s[0]; }).length)+'</span></button>';
     }).join('')+'</div>'+
     (f.stage==='measurement' ? (function(){
       var all = baseFiltered(false, false, CASES.filter(inStores).concat(waitingPostponed()).filter(function(c){ return c.stage==='measurement' || c.stage==='postponed'; }), true);   // counts don't depend on the open tab
@@ -2243,8 +2249,45 @@ function renderSurveys(){
   if (!list.length) h += '<div class="empty"><i class="fa fa-star-o"></i>لا توجد استبيانات للحالات الممولة بعد</div>';
   return h + '</div></div>';
 }
+// ---- نتائج متابعات التمويل: the funding questionnaires answered in the post-delivery follow-up calls (operations room)
+var FU_RES_KEY = 'hih_fund_follow_results_v1';
+var FU_RES_ST = {done:['تمت المتابعة','p-funded'], closed:['أُغلقت دون استبيان','p-held'], open:['مستحقة – لم تتم','p-unf']};
+function fuResults(){
+  var l = []; try { l = JSON.parse(localStorage.getItem(FU_RES_KEY) || '[]') || []; } catch(e){}
+  var mine = companies();   // only the funders this page manages
+  return l.filter(function(r){ return mine.indexOf(r.company)!==-1; });
+}
+function fuResFiltered(){
+  var f = F.filters, q = f.q.trim();
+  return fuResults().filter(function(r){
+    var day = r.at ? isoFromMs(r.at) : r.due;
+    return (!q || r.name.indexOf(q)!==-1 || (r.code||'').toUpperCase().indexOf(q.toUpperCase())!==-1) && (!f.company || r.company===f.company) && (!f.level || r.level===f.level) && (!f.gov || r.gov===f.gov) &&
+      (!f.fuSt || r.status===f.fuSt) && (!f.fuFrom || day >= f.fuFrom) && (!f.fuTo || day <= f.fuTo);
+  }).sort(function(a,b){ return (b.at || 0) - (a.at || 0) || (a.due < b.due ? 1 : -1); });
+}
+function renderFuResults(){
+  var f = F.filters, list = fuResFiltered();
+  var h = '<div class="card"><div class="list-head"><span class="count"><b>'+list.length+'</b> متابعة تمويل</span>'+
+    '<span class="fu-flt"><label>من <input type="date" class="form-control" value="'+esc(f.fuFrom)+'" data-change="setFilter" data-a="fuFrom"/></label><label>إلى <input type="date" class="form-control" value="'+esc(f.fuTo)+'" data-change="setFilter" data-a="fuTo"/></label>'+
+    '<select class="form-control" data-change="setFilter" data-a="fuSt"><option value="">كل حالات المتابعة</option>'+Object.keys(FU_RES_ST).map(function(k){ return '<option value="'+k+'"'+(f.fuSt===k?' selected':'')+'>'+FU_RES_ST[k][0]+'</option>'; }).join('')+'</select></span>'+
+    '<span class="sp"></span><button class="btn btn-success btn-sm btn-r"'+A('exportFuCsv')+(list.length ? '' : ' disabled')+'><i class="fa fa-file-excel-o"></i> تصدير إلى Excel</button></div>';
+  h += '<div class="table-scroll"><table class="ftable"><thead><tr><th>الحالة</th><th>جهة التمويل</th><th>تاريخ استلام الطرف</th><th>تاريخ استحقاق المتابعة</th><th>تاريخ تنفيذ المتابعة</th><th>حالة المتابعة</th><th>الموظف</th><th>الاستبيان</th><th></th></tr></thead><tbody>';
+  list.forEach(function(r){
+    var st = FU_RES_ST[r.status] || FU_RES_ST.open, on = F.fuOpen===r.key;
+    h += '<tr><td><div class="who"><b>'+esc(r.name)+'</b><div class="sub">'+(r.code ? '<span class="code">'+esc(r.code)+'</span>' : '')+'<span>'+esc(r.gov)+'</span><span>'+esc(r.level)+'</span></div></div></td>'+
+      '<td><span class="pill p-funded">'+esc(r.company)+'</span>'+(r.n > 1 ? '<span class="pill-sub">المتابعة '+r.n+'</span>' : '')+'</td><td>'+esc(r.delivered)+'</td><td>'+esc(r.due)+'</td><td>'+(r.at ? isoFromMs(r.at) : '—')+'</td>'+
+      '<td><span class="pill '+st[1]+'">'+st[0]+'</span>'+(r.calls ? '<span class="pill-sub">'+r.calls+' مكالمة</span>' : '')+'</td><td>'+esc(r.by || '—')+'</td>'+
+      '<td>'+(r.forms.length ? r.forms.map(function(x){ return esc(x.name)+' <span class="svx-ver">إصدار '+x.v+'</span>'; }).join('<br>') : '<span class="muted">—</span>')+'</td>'+
+      '<td>'+(r.forms.length ? '<button class="btn btn-default btn-sm btn-r"'+A('fuShow', r.key)+'><i class="fa fa-eye"></i> '+(on ? 'إخفاء' : 'عرض الإجابات')+'</button>' : '')+'</td></tr>'+
+      (on ? '<tr class="fu-ans-row"><td colspan="9">'+r.forms.map(function(x){ return '<div class="svx-fhead"><b>'+esc(x.name)+'</b><span class="svx-ver">إصدار '+x.v+'</span><span class="muted">مرجع المكالمة '+esc(x.callRef||'')+'</span></div>'+svAnswersHtml(x, 'newDelivery'); }).join('')+'</td></tr>' : '');
+  });
+  h += '</tbody></table>';
+  if (!list.length) h += '<div class="empty"><i class="fa fa-phone"></i>لا توجد متابعات تمويل بعد</div>';
+  return h + '</div></div>';
+}
 function renderTable(){
   if (F.filters.stage==='surveys') return renderSurveys();
+  if (F.filters.stage==='fufollow') return renderFuResults();
   var list = filtered(), sel = F.sel;
   var allOn = list.length && list.every(function(c){ return sel.indexOf(c.id)!==-1; });
   var h = 
@@ -2310,11 +2353,12 @@ function renderForms(){
   var h = '<div class="card forms-card"><div class="list-head"><span class="count"><i class="fa fa-list-alt"></i> استبيانات شركات التمويل <b>'+forms.length+'</b></span><span class="sp"></span>'+
     '<button class="btn btn-primary btn-sm btn-r"'+A('svfNew')+'><i class="fa fa-plus"></i> نموذج جديد</button></div>';
   if (!forms.length) return h + '<div class="empty"><i class="fa fa-list-alt"></i>لا توجد نماذج بعد</div></div>';
-  h += '<div class="table-scroll"><table class="ftable"><thead><tr><th>النموذج</th><th>شركة التمويل</th><th>الحالة</th><th>الأسئلة</th><th>الحالات الممولة</th><th>عدد الإجابات</th><th>آخر تعديل</th><th></th></tr></thead><tbody>';
+  h += '<div class="table-scroll"><table class="ftable"><thead><tr><th>النموذج</th><th>شركة التمويل</th><th>يُستخدم في</th><th>الحالة</th><th>الأسئلة</th><th>الحالات الممولة</th><th>عدد الإجابات</th><th>آخر تعديل</th><th></th></tr></thead><tbody>';
   forms.forEach(function(f){
     var p = svfPublished(f), co = p ? p.company : f.company, n = co ? CASES.concat(waitingPostponed()).filter(function(c){ return funderOf(c)===co; }).length : 0;
-    var answered = Object.keys(F.surveys||{}).filter(function(k){ var r = F.surveys[k]; return r.forms && r.forms[f.id] && r.forms[f.id].status==='done'; }).length;
-    h += '<tr><td><b>'+esc(f.name || 'نموذج بدون اسم')+'</b></td><td>'+(co ? '<span class="pill p-funded">'+esc(co)+'</span>' : '<span class="muted">—</span>')+'</td>'+
+    var pur = svfPurpose(p || f), answered = pur==='follow' ? fuResults().filter(function(r){ return r.forms.some(function(x){ return x.fid===f.id; }); }).length :
+      Object.keys(F.surveys||{}).filter(function(k){ var r = F.surveys[k]; return r.forms && r.forms[f.id] && r.forms[f.id].status==='done'; }).length;
+    h += '<tr><td><b>'+esc(f.name || 'نموذج بدون اسم')+'</b></td><td>'+(co ? '<span class="pill p-funded">'+esc(co)+'</span>' : '<span class="muted">—</span>')+'</td><td>'+(pur==='follow' ? '<span class="pill p-sv-fu">'+SVF_PURPOSES.follow+'</span>' : SVF_PURPOSES.survey)+'</td>'+
       '<td>'+(p ? '<span class="svx-badge pub">منشور · إصدار '+p.v+'</span>' : '<span class="svx-badge draft">مسودة</span>')+(p && svfDirty(f) ? '<span class="svx-badge draft">تعديلات غير منشورة</span>' : '')+'</td>'+
       '<td>'+(p ? p.qs.length : (f.draft||[]).length)+'</td><td>'+n+'</td><td>'+answered+'</td>'+
       '<td>'+(f.savedAt ? isoFromMs(f.savedAt) : p ? isoFromMs(p.at) : '—')+'</td>'+
@@ -2460,7 +2504,7 @@ var ACT = {
     loadStores(); if (companies().indexOf(n)===-1){ F.store.companies.push(n); saveStore(); }
     F.company = n; F.newCompany = ''; F.modal = null; toast('تمت إضافة ' + n); render();
   },
-  setStage: function(v){ if ((v==='postponed') !== (F.filters.stage==='postponed') || v==='surveys') F.sel = []; F.filters.stage = v; F.filters.list = ''; render(); },
+  setStage: function(v){ if ((v==='postponed') !== (F.filters.stage==='postponed') || v==='surveys' || v==='fufollow') F.sel = []; F.filters.stage = v; F.filters.list = ''; render(); },
   setList: function(v){ F.filters.list = v || ''; render(); },
   setState: function(v){ F.filters.state = v; render(); },
   setFilter: function(v, key){ F.filters[key] = v; render(); },
@@ -2581,6 +2625,22 @@ var ACT = {
   },
   closeModal: function(){ F.modal = null; render(); },
   closeModalBg: function(v, a, b, e){ if (e && e.target.classList.contains('show-modal')){ F.modal = null; render(); } },
+  fuShow: function(k){ F.fuOpen = F.fuOpen===k ? null : k; render(); },
+  exportFuCsv: function(){
+    function q(v){ return '"' + String(v==null ? '' : v).replace(/"/g,'""') + '"'; }
+    var list = fuResFiltered(), cols = [], seen = {};
+    // one column per question of each questionnaire version used (answers stay with the version they were given on)
+    list.forEach(function(r){ r.forms.forEach(function(x){ x.qs.forEach(function(qq){ var k = x.fid + '|' + x.v + '|' + qq.id; if (!seen[k]){ seen[k] = 1; cols.push({k:k, label:x.name + ' (إصدار ' + x.v + ') – ' + qq.text}); } }); }); });
+    var rows = [['الاسم','كود الطلب','المحافظة','مستوى البتر','جهة التمويل','رقم المتابعة','تاريخ استلام الطرف','تاريخ استحقاق المتابعة','تاريخ تنفيذ المتابعة','حالة المتابعة','عدد المكالمات','الموظف','الاستبيان'].concat(cols.map(function(c){ return c.label; })).map(q)];
+    list.forEach(function(r){
+      var ans = {}; r.forms.forEach(function(x){ Object.keys(x.answers||{}).forEach(function(id){ var v = x.answers[id]; ans[x.fid + '|' + x.v + '|' + id] = Array.isArray(v) ? v.join('، ') : v; }); });
+      rows.push([r.name, r.code, r.gov, r.level, r.company, r.n, r.delivered, r.due, r.at ? isoFromMs(r.at) : '', (FU_RES_ST[r.status] || FU_RES_ST.open)[0], r.calls, r.by, r.forms.map(function(x){ return x.name + ' إصدار ' + x.v; }).join(' + ')]
+        .concat(cols.map(function(c){ return ans[c.k]; })).map(q));
+    });
+    var blob = new Blob(['\ufeff' + rows.map(function(r){ return r.join(','); }).join('\r\n')], {type:'text/csv;charset=utf-8'});
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'متابعات-التمويل-' + isoFromMs(Date.now()) + '.csv';
+    document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 0);
+  },
   exportCsv: function(){
     function q(v){ return '"' + String(v).replace(/"/g,'""') + '"'; }
     var rows = [['الكود','الاسم','الهاتف','المحافظة','السن','مستوى البتر','الحصالة','مدة الانتظار','الممول','الإيقاف','ملاحظات'].map(q)];
@@ -4855,7 +4915,9 @@ function saveSurveyForms(){ try { localStorage.setItem(SVF_KEY, JSON.stringify(S
 function svfById(id){ if (!SVF) loadSurveyForms(); return id==='base' ? SVF.base : SVF.forms.concat(SVF.follow||[]).filter(function(f){ return f.id===id; })[0] || null; }
 function svfIsFollow(id){ var f = id!=='base' && svfById(id); return !!(f && f.kind==='follow'); }
 function svfPublished(f){ return f && f.versions && f.versions.length ? f.versions[f.versions.length-1] : null; }
-function svfDirty(f){ var p = svfPublished(f); return !p || JSON.stringify(p.qs)!==JSON.stringify(f.draft) || p.name!==f.name || (p.company||'')!==(f.company||'') || JSON.stringify(p.statuses||[])!==JSON.stringify(f.statuses||[]); }
+var SVF_PURPOSES = {survey:'متابعة جودة الخدمة (Survey)', follow:'متابعات ما بعد الاستلام'};
+function svfPurpose(x){ return x && x.purpose==='follow' ? 'follow' : 'survey'; }
+function svfDirty(f){ var p = svfPublished(f); return !p || JSON.stringify(p.qs)!==JSON.stringify(f.draft) || p.name!==f.name || (p.company||'')!==(f.company||'') || (f.kind!=='follow' && f.id!=='base' && svfPurpose(p)!==svfPurpose(f)) || JSON.stringify(p.statuses||[])!==JSON.stringify(f.statuses||[]); }
 // the funder comes from the funding page's actual allocation of this case id
 var _svAlloc = {raw:null, map:{}};
 function svFunderOf(cid){
@@ -4868,7 +4930,7 @@ function svFormsFor(cid){
   if (!SVF) loadSurveyForms();
   var out = [], co = svFunderOf(cid);
   if (svfPublished(SVF.base)) out.push(SVF.base);
-  if (co) SVF.forms.forEach(function(f){ var p = svfPublished(f); if (p && p.company===co) out.push(f); });
+  if (co) SVF.forms.forEach(function(f){ var p = svfPublished(f); if (p && p.company===co && svfPurpose(p)==='survey') out.push(f); });   // follow-up forms are for المتابعات
   return out;
 }
 function svEmpty(v){ return v==null || v==='' || (Array.isArray(v) && !v.length); }
@@ -4906,16 +4968,16 @@ function svAnsText(q, v){
 }
 // a form to fill (o = {act, txt, note, miss}) – used by the agent and by the editor's preview
 function svFormHtml(r, type, o){
-  var a = r.answers || {}, notes = r.notes || {}, h = '', cur = null, n = 0, miss = o.miss ? svMissing(r, type).map(function(q){ return q.id; }) : [];
-  function closeSec(){ if (cur===null) return; if (cur) h += '<input class="svx-in sv-note" placeholder="ملاحظات" value="'+svEsc(notes[cur])+'" data-k="svn-'+svEsc(cur)+'" data-input="'+o.note+'" data-a="'+svEsc(cur)+'"/>'; h += '</div>'; }
+  var a = r.answers || {}, notes = r.notes || {}, h = '', cur = null, n = 0, miss = o.miss ? svMissing(r, type).map(function(q){ return q.id; }) : [], P = o.pre || '';
+  function closeSec(){ if (cur===null) return; if (cur) h += '<input class="svx-in sv-note" placeholder="ملاحظات" value="'+svEsc(notes[cur])+'" data-k="svn-'+svEsc(P+cur)+'" data-input="'+o.note+'" data-a="'+svEsc(P+cur)+'"/>'; h += '</div>'; }
   svVisibleQs(r.qs, a, type).forEach(function(q){
     var sec = q.sec || '', v = a[q.id];
     if (sec!==cur){ closeSec(); cur = sec; h += '<div class="sv-sec">'+(sec ? '<div class="sv-sec-t">'+svEsc(sec)+'</div>' : ''); }
     h += '<div class="sv-q'+(miss.indexOf(q.id)!==-1 ? ' svx-miss' : '')+'"><div class="sv-q-t">'+(++n)+'. '+svEsc(q.text)+(q.required ? ' <span class="svx-req">*</span>' : '')+'</div>';
-    if (q.type==='rating') h += '<div class="sv-rates">'+SV_RATES.map(function(x){ return '<button class="r'+x[0]+(v===x[0]?' on':'')+'"'+A(o.act, q.id, x[0])+'><b>'+x[0]+'</b>'+x[1]+'</button>'; }).join('')+'</div>';
-    else if (q.type==='short') h += '<input class="svx-in" value="'+svEsc(v)+'" data-k="svx-'+q.id+'" data-input="'+o.txt+'" data-a="'+q.id+'"/>';
-    else if (q.type==='long') h += '<textarea class="svx-in" rows="2" data-k="svx-'+q.id+'" data-input="'+o.txt+'" data-a="'+q.id+'">'+svEsc(v)+'</textarea>';
-    else h += '<div class="sv-choices'+(q.type==='multi' ? ' multi' : '')+'">'+svqOpts(q).map(function(x){ return '<button class="'+(svHas(v, x)?'on':'')+'"'+A(o.act, q.id, x)+'>'+(q.type==='multi' ? '<i class="svx-box"></i>' : '')+svEsc(x)+'</button>'; }).join('')+'</div>';
+    if (q.type==='rating') h += '<div class="sv-rates">'+SV_RATES.map(function(x){ return '<button class="r'+x[0]+(v===x[0]?' on':'')+'"'+A(o.act, P+q.id, x[0])+'><b>'+x[0]+'</b>'+x[1]+'</button>'; }).join('')+'</div>';
+    else if (q.type==='short') h += '<input class="svx-in" value="'+svEsc(v)+'" data-k="svx-'+P+q.id+'" data-input="'+o.txt+'" data-a="'+P+q.id+'"/>';
+    else if (q.type==='long') h += '<textarea class="svx-in" rows="2" data-k="svx-'+P+q.id+'" data-input="'+o.txt+'" data-a="'+P+q.id+'">'+svEsc(v)+'</textarea>';
+    else h += '<div class="sv-choices'+(q.type==='multi' ? ' multi' : '')+'">'+svqOpts(q).map(function(x){ return '<button class="'+(svHas(v, x)?'on':'')+'"'+A(o.act, P+q.id, x)+'>'+(q.type==='multi' ? '<i class="svx-box"></i>' : '')+svEsc(x)+'</button>'; }).join('')+'</div>';
     h += '</div>';
   });
   closeSec();
@@ -4944,9 +5006,9 @@ var SVE = {id:null, work:null, name:'', company:'', statuses:[], sel:null, previ
 function svfCan(id){ return id==='base' || svfIsFollow(id) ? svfRole()==='supervisor' : svfRole()==='funding'; }
 function svfOpen(id){
   var f = svfById(id); if (!f) return;
-  SVE = {id:id, work:svClone(f.draft||[]), name:f.name||'', company:f.company||'', statuses:(f.statuses||[]).slice(), sel:null, preview:null};
+  SVE = {id:id, work:svClone(f.draft||[]), name:f.name||'', company:f.company||'', purpose:svfPurpose(f), statuses:(f.statuses||[]).slice(), sel:null, preview:null};
 }
-function svfWorkDirty(){ var f = svfById(SVE.id); return !!f && (JSON.stringify(f.draft||[])!==JSON.stringify(SVE.work) || (f.name||'')!==SVE.name || (f.company||'')!==SVE.company || JSON.stringify(f.statuses||[])!==JSON.stringify(SVE.statuses||[])); }
+function svfWorkDirty(){ var f = svfById(SVE.id); return !!f && (JSON.stringify(f.draft||[])!==JSON.stringify(SVE.work) || (f.name||'')!==SVE.name || (f.company||'')!==SVE.company || (f.kind!=='follow' && f.id!=='base' && svfPurpose(f)!==SVE.purpose) || JSON.stringify(f.statuses||[])!==JSON.stringify(SVE.statuses||[])); }
 function svfQ(id){ return SVE.work.filter(function(q){ return q.id===id; })[0]; }
 function svfNewId(){ return 'q' + Date.now().toString(36) + Math.floor(Math.random()*1e4).toString(36); }
 function svfEditorHtml(){
@@ -4963,8 +5025,9 @@ function svfEditorHtml(){
   if (isFollow) h += '<div class="svf-meta"><label>اسم النموذج<input class="svx-in" value="'+svEsc(SVE.name)+'" data-k="svf-name" data-input="svfName"'+(can?'':' disabled')+'/></label>'+
     '<div class="svf-sts"><span>يظهر مع حالة الطلب</span><div>'+FOLLOW_STATUSES.filter(function(x){ return x.forms; }).map(function(x){ var on = SVE.statuses.indexOf(x.k)!==-1; return '<button class="svf-tog'+(on?' on':'')+'"'+(can ? A('svfStatus', x.k) : '')+'><i></i>'+x.label+'</button>'; }).join('')+'</div></div></div>';
   else if (!isBase) h += '<div class="svf-meta"><label>اسم النموذج<input class="svx-in" value="'+svEsc(SVE.name)+'" data-k="svf-name" data-input="svfName"'+(can?'':' disabled')+'/></label>'+
-    '<label>شركة التمويل<select class="svx-in" data-change="svfCompany"'+(can?'':' disabled')+'><option value="">— اختر الشركة —</option>'+svfCompanies().map(function(c){ return '<option'+(SVE.company===c?' selected':'')+'>'+svEsc(c)+'</option>'; }).join('')+'</select></label></div>';
-  if (p) h += '<div class="svf-vers">'+f.versions.slice().reverse().map(function(v){ return '<span>إصدار '+v.v+' · '+svEsc(v.by)+' · '+new Date(v.at).toLocaleDateString('ar-EG')+' · '+v.qs.length+' سؤال'+(v.company && !isBase ? ' · '+svEsc(v.company) : '')+(v.statuses ? ' · '+v.statuses.map(function(k){ var x = followStatus(k); return x ? x.label : k; }).join('، ') : '')+'</span>'; }).join('')+'</div>';
+    '<label>شركة التمويل<select class="svx-in" data-change="svfCompany"'+(can?'':' disabled')+'><option value="">— اختر الشركة —</option>'+svfCompanies().map(function(c){ return '<option'+(SVE.company===c?' selected':'')+'>'+svEsc(c)+'</option>'; }).join('')+'</select></label>'+
+    '<label>يُستخدم في<select class="svx-in" data-change="svfPurposeSet"'+(can?'':' disabled')+'>'+Object.keys(SVF_PURPOSES).map(function(k){ return '<option value="'+k+'"'+(SVE.purpose===k?' selected':'')+'>'+SVF_PURPOSES[k]+'</option>'; }).join('')+'</select></label></div>';
+  if (p) h += '<div class="svf-vers">'+f.versions.slice().reverse().map(function(v){ return '<span>إصدار '+v.v+' · '+svEsc(v.by)+' · '+new Date(v.at).toLocaleDateString('ar-EG')+' · '+v.qs.length+' سؤال'+(v.company && !isBase ? ' · '+svEsc(v.company) : '')+(v.purpose==='follow' ? ' · متابعات ما بعد الاستلام' : '')+(v.statuses ? ' · '+v.statuses.map(function(k){ var x = followStatus(k); return x ? x.label : k; }).join('، ') : '')+'</span>'; }).join('')+'</div>';
   if (SVE.preview){
     var pv = SVE.preview;
     h += '<div class="svf-pv"><div class="svf-pv-bar"><span>زيارة:</span>'+[['newDelivery','تسليم'],['measurement','قياس']].map(function(x){ return '<button class="svf-btn sm'+(pv.type===x[0]?' on':'')+'"'+A('svfPvType', x[0])+'>'+x[1]+'</button>'; }).join('')+
@@ -5047,6 +5110,7 @@ var SVF_ACTIONS = {
   svfMove: function(id, d){ if (!svfGuard()) return; var i = SVE.work.indexOf(svfQ(id)), j = i + parseInt(d,10); if (i===-1 || j<0 || j>=SVE.work.length) return; var t = SVE.work[i]; SVE.work[i] = SVE.work[j]; SVE.work[j] = t; render(); },
   svfName: function(v){ if (svfGuard()) SVE.name = v; },
   svfCompany: function(v){ if (!svfGuard()) return; SVE.company = v; render(); },
+  svfPurposeSet: function(v){ if (!svfGuard()) return; SVE.purpose = v==='follow' ? 'follow' : 'survey'; render(); },
   svfStatus: function(k){ if (!svfGuard()) return; var i = SVE.statuses.indexOf(k); if (i===-1) SVE.statuses.push(k); else SVE.statuses.splice(i, 1); render(); },
   svfPreview: function(){ SVE.preview = SVE.preview ? null : {answers:{}, notes:{}, type:'newDelivery', miss:false}; render(); },
   svfPvType: function(t){ if (SVE.preview){ SVE.preview.type = t; render(); } },
@@ -5060,6 +5124,7 @@ var SVF_ACTIONS = {
     loadSurveyForms(); var f = svfById(SVE.id); if (!f) return false;
     f.draft = svClone(SVE.work); f.name = SVE.id==='base' ? f.name : SVE.name.trim(); f.company = SVE.id==='base' || f.kind==='follow' ? '' : SVE.company;
     if (f.kind==='follow') f.statuses = SVE.statuses.slice();
+    else if (f.id!=='base') f.purpose = SVE.purpose==='follow' ? 'follow' : 'survey';
     f.savedAt = Date.now(); f.savedBy = svfUser(); SVE.name = f.name;
     saveSurveyForms(); if (silent!==true){ toast('تم حفظ المسودة'); render(); }
     return true;
@@ -5077,6 +5142,7 @@ var SVF_ACTIONS = {
     f.versions = f.versions || [];
     var ver = {v:f.versions.length + 1, at:Date.now(), by:svfUser(), name:f.name, company:f.company||'', qs:svClone(f.draft)};
     if (f.kind==='follow') ver.statuses = (f.statuses||[]).slice();
+    else if (f.id!=='base') ver.purpose = svfPurpose(f);
     f.versions.push(ver);
     saveSurveyForms(); SVE.preview = null; SVE.sel = null;
     toast('نُشر الإصدار ' + f.versions.length + ' – يُطبَّق على الاستبيانات الجديدة'); render();
@@ -5122,7 +5188,7 @@ document.addEventListener('keydown', function(e){
   if (e.key!=='Escape') return;
   if (PROFILES.open){ ACT.closeProfile(); } else if (F.modal){ F.modal = null; render(); } else if (F.sel.length){ F.sel = []; render(); }
 });
-window.addEventListener('storage', function(e){ if (e.key===FUND_KEY || e.key===SURVEY_KEY){ loadStores(); render(); } });
+window.addEventListener('storage', function(e){ if (e.key===FUND_KEY || e.key===SURVEY_KEY || e.key===FU_RES_KEY){ loadStores(); render(); } });
 
 loadStores();
 loadProfiles(); applyProfiles();
