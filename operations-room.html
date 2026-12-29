@@ -4014,7 +4014,6 @@ function renderTopbar(){
     '<div><div class="page-title">غرفة العمليات</div></div></div>';
   h += '<div class="topbar-right">';
   if (isAdmin()) h += '<a class="top-btn" href="funding.html" style="text-decoration:none;"'+A('openFunding')+'>'+ic('send',14)+'صفحة التمويل</a>';
-  if (isAdmin()){ var un = unreadFundNotes(); h += '<button class="top-btn notif-btn"'+A('openFundNotes')+' title="ملاحظات وإشعارات صفحة التمويل">'+ic('bell',14)+'إشعارات التمويل'+(un ? '<span class="notif-n">'+un+'</span>' : '')+'</button>'; }
   if (canAssign()){
     h += '<button class="top-btn"'+A('openAudit')+'>'+ic('history',14)+'سجل التعديلات</button>';
   }
