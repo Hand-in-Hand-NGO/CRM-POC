@@ -9379,11 +9379,11 @@ function renderDash(){
   var trend = '<div class="vs-chart-card dk-chart"><div class="vs-chart-card-head"><h4>'+(sec==='inbound' ? 'المكالمات الواردة عبر الفترة' : 'المحاولات والنتائج الناجحة عبر الفترة')+'</h4><p class="sub">العدد لكل '+per+'</p></div>'+
     (trEv.length ? svgLine(bks.map(function(b){ return b.label; }), series, {w: bars ? 620 : 1100, h: bars ? 250 : 200}) : '<div class="vs-chart-empty" style="height:120px;">لا توجد مكالمات مُسجَّلة في هذه الفترة</div>')+'</div>';
   // booking: the results and the trend were removed (the cards above already break the calls down)
-  // committee, survey: the trend chart was removed (on request) – the attempt cards above are enough
-  if (sec!=='book' && sec!=='committee' && sec!=='survey') det += '<div class="dk-row2'+(bars ? '' : ' one')+'">'+(bars || '')+trend+'</div>';
+  // committee, survey, inbound: the trend chart was removed (on request) – the attempt cards above are enough
+  if (sec!=='book' && sec!=='committee' && sec!=='survey' && sec!=='inbound') det += '<div class="dk-row2'+(bars ? '' : ' one')+'">'+(bars || '')+trend+'</div>';
   // booking: the attendance card stands alone (no «تفاصيل الأداء» frame)
   if (sec==='book') h += '<div class="dk-alone">'+det+'</div>';
-  else h += dkBlock('period', 'تفاصيل الأداء خلال الفترة', '<span class="dk-ltr">'+R.label+'</span> · '+esc(agN), det);
+  else if (det) h += dkBlock('period', 'تفاصيل الأداء خلال الفترة', '<span class="dk-ltr">'+R.label+'</span> · '+esc(agN), det);
 
   if (sec==='book'){
     // ---- target achievement (team, upcoming published tasks)
