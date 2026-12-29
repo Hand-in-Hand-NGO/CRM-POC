@@ -187,6 +187,12 @@
     .dk-brk b{font-variant-numeric:tabular-nums;} .dk-brk em{font-style:normal;color:#62697a;font-size:11.5px;text-align:left;}
     .dk-brk .bar{grid-column:1 / -1;height:5px;background:#e6e8ec;border-radius:3px;overflow:hidden;display:block;}
     .dk-brk .bar i{display:block;height:100%;border-radius:3px;}
+    .dk-sum-c.h .sw{background:#2f6fed;} .dk-sum-c.h .n{color:#2f6fed;}
+    .dk-hbar{position:relative;display:block;height:6px;background:#e6e8ec;border-radius:3px;grid-column:1 / -1;}
+    .dk-hbar i{display:block;height:100%;border-radius:3px;} .dk-hbar.big{height:12px;border-radius:6px;margin-top:4px;} .dk-hbar.big i{border-radius:6px;}
+    .dk-hbar s{position:absolute;top:-3px;bottom:-3px;width:3px;margin-inline-start:-1px;background:#2f6fed;border-radius:2px;}
+    .dk-att .r{grid-template-columns:1fr auto auto;} .dk-att .nm em,.dk-att b em{font-style:normal;color:#62697a;font-size:11.5px;font-weight:500;}
+    .dk-att .hs{font-size:11.5px;color:#62697a;} .dk-att .hs b{color:#2f6fed;}
     .dk-sum-c.bare{margin-top:10px;} .dk-sum-c.bare .dk-brk{margin-top:0;padding-top:0;border-top:0;}
     .dk-sum-c .dk-sum-f{margin-top:10px;flex-direction:column;flex-wrap:nowrap;gap:5px;}
     .dk-sum-c .dk-sum-f > span{display:flex;justify-content:space-between;gap:8px;} .dk-sum-c .dk-sum-f b{white-space:nowrap;}
@@ -8760,6 +8766,8 @@ var DASH_KPI = (function(){
     // ---- الحجز: الحضور الفعلي
     at_appts:  ['مواعيد زيارة حلّ موعدها في الفترة', 'مواعيد', 'موعد', 'blue', 'visit', 'مواعيد محجوزة (قائمة أو سُجل لها حضور) يوم زيارتها داخل الفترة وحتى اليوم.', 'عدد المواعيد الفريدة (حالة × مهمة)؛ التاريخ هو يوم الزيارة وليس يوم المكالمة.', 'الحجوزات + تسجيل الحضور في الاستقبال'],
     at_phone:  ['مواعيد أكَّدت الحالة حضورها هاتفيًا', 'أكَّد هاتفيًا', 'موعد', 'blue', 'visit', 'التأكيد الهاتفي لا يعني الحضور الفعلي.', 'عدد المواعيد التي آخر نتيجة لمكالمة تأكيدها «أكَّد الحضور».', 'مكالمات تأكيد الحضور'],
+    at_exp:    ['الحضور المتوقع حسب النسب التاريخية', 'المتوقع', 'حالة', 'blue', 'visit', 'عدد الحالات المتوقع حضورها لو تحققت النسب التاريخية للحضور لكل نوع زيارة (نفس النسب المستخدمة في إعدادات إنشاء المهام).', 'مجموع (عدد المواعيد × نسبة الحضور التاريخية) لكل نوع زيارة، من آخر '+RATE_DAYS+' يومًا.', 'النسب التاريخية'],
+    at_hist:   ['نسبة الحضور التاريخية', 'النسبة التاريخية', '%', 'blue', 'visit', 'نسبة الحضور التاريخية مرجّحة بعدد مواعيد كل نوع زيارة في الفترة.', 'المتوقع ÷ عدد المواعيد.', 'النسب التاريخية'],
     at_att:    ['مواعيد حضرت فيها الحالة فعليًا', 'حضر فعليًا', 'موعد', 'green', 'visit', 'سجل الاستقبال حضور الحالة في يوم الزيارة.', 'عدد المواعيد بحالة حضور «حضر».', 'تسجيل الحضور في الاستقبال'],
     at_ns:     ['مواعيد لم تحضر فيها الحالة', 'لم يحضر', 'موعد', 'red', 'visit', 'سجل الاستقبال أن الحالة لم تحضر.', 'عدد المواعيد بحالة حضور «لم يحضر».', 'تسجيل الحضور في الاستقبال'],
     at_wait:   ['مواعيد لم يُسجل حضورها بعد', 'بدون تسجيل', 'موعد', 'orange', 'visit', 'مواعيد مر يومها أو يومها اليوم ولم يسجل الاستقبال حضورًا أو غيابًا.', 'المواعيد − (حضر + لم يحضر).', 'تسجيل الحضور في الاستقبال'],
@@ -8926,7 +8934,7 @@ function dashAppts(R){
       var key = nextCallKey(t.id, cid), a = S.attendance[key], booked = (S.bookings[t.type]||{})[cid]===t.id;
       if (!a && !booked) return;
       var cf = S.confirmations[key];
-      out.push({key:key, agent: byAgent[key] || t.assignee[cid] || '', att: a ? a.status : null, phone: !!(cf && cf.status==='confirmed')});
+      out.push({key:key, type:t.type, agent: byAgent[key] || t.assignee[cid] || '', att: a ? a.status : null, phone: !!(cf && cf.status==='confirmed')});
     });
   });
   return out;
@@ -8963,6 +8971,13 @@ function dashCalc(sec, ev, open, appts, done, cur){
       v.at_appts = appts.length; v.at_att = appts.filter(function(a){ return a.att==='attended'; }).length; v.at_ns = appts.filter(function(a){ return a.att==='noShow'; }).length;
       v.at_wait = v.at_appts - v.at_att - v.at_ns; v.at_rate = [v.at_att, v.at_att + v.at_ns];
       v.atw_wd = v.at_att + v.at_ns;
+      // compared with the historical attendance rate per visit type (the same rates the task settings use)
+      v.at_types = Object.keys(TASK_TYPES).map(function(k){
+        var A = appts.filter(function(a){ return a.type===k; }), r = rateFor(k).att || 0;
+        return {type:k, n:A.length, att:A.filter(function(a){ return a.att==='attended'; }).length, ns:A.filter(function(a){ return a.att==='noShow'; }).length, hist:r, exp:A.length * r};
+      }).filter(function(x){ return x.n; });
+      var expSum = v.at_types.reduce(function(a, x){ return a + x.exp; }, 0);
+      v.at_exp = Math.round(expSum); v.at_hist = v.at_appts ? Math.round(expSum / v.at_appts * 1000) / 10 : null;
       v.at_phone = appts.filter(function(a){ return a.phone; }).length; v.at_phone_att = appts.filter(function(a){ return a.phone && a.att==='attended'; }).length;
     }
   } else if (sec==='committee'){
@@ -9126,6 +9141,23 @@ function dkCell(id, val){
 var DASH_ST_COLORS = {due:'#c2410c', later:'#2f6fed', confirm:'#e0a106', htr:'#d93644', held:'#97a0ad', full:'#97a0ad', 'new':'#c2410c', retry:'#d93644'};
 var DASH_IB = [['book','ib_book','#2f6fed'], ['maint','ib_maint','#ff6a00'], ['emg','ib_emg','#d93644'], ['follow','ib_follow','#0d9488']];
 
+// actual attendance against the historical attendance rates
+function dkAttendCard(v){
+  var n = v.at_appts, act = n ? pct(v.at_att, n) : 0, hist = v.at_hist, diff = hist==null ? null : Math.round((act - hist)*10)/10;
+  var bar = function(p, h, color){ return '<span class="dk-hbar"><i style="width:'+Math.min(100, p)+'%;background:'+color+'"></i>'+(h==null ? '' : '<s style="inset-inline-start:'+Math.min(100, h)+'%" title="النسبة التاريخية '+h+'%"></s>')+'</span>'; };
+  var box = function(cls, lbl, id, num, unit, pc){ return '<div class="dk-sum-c '+cls+'"><div class="l"><i class="sw"></i>'+lbl+' '+dkI(id)+'</div><div class="n">'+nfmt(num)+' <small>'+unit+'</small><b>'+(pc==null ? '—' : pc+'%')+'</b></div></div>'; };
+  var rows = (v.at_types || []).map(function(x){ var ap = pct(x.att, x.n), hp = Math.round(x.hist*1000)/10;
+    return '<div class="r"><span class="nm"><i style="background:'+TASK_TYPES[x.type].color+'"></i>'+esc(TASK_TYPES[x.type].short)+' <em>· '+nfmt(x.n)+' موعد</em></span>'+
+      '<b>'+nfmt(x.att)+' <em class="dk-ltr">'+ap+'%</em></b><span class="hs">التاريخي <b class="dk-ltr">'+hp+'%</b> · المتوقع <b>'+nfmt(Math.round(x.exp))+'</b></span>'+bar(ap, hp, '#15803d')+'</div>'; }).join('');
+  return '<div class="dk-sum"><div class="dk-sum-h"><span>الحضور الفعلي مقارنة بالنسب التاريخية '+dkI('at_appts')+'</span>'+
+      (v.at_wait ? '<span class="dk-chip" data-tip="'+dashTip('at_wait')+'">'+nfmt(v.at_wait)+' موعد بدون تسجيل حضور – المقارنة تكتمل بعد التسجيل</span>' : '')+
+      (diff==null || !n || v.at_wait ? '' : '<span class="dk-chip" style="'+(diff>=0 ? 'background:#e8f6ec;color:#15803d' : 'background:#fdecee;color:#c81e3a')+'">'+(diff>=0 ? 'أعلى' : 'أقل')+' من التاريخي بـ <span class="dk-ltr">'+Math.abs(diff)+'</span> نقطة</span>')+'</div>'+
+    '<div class="dk-sum-big">'+nfmt(n)+'<small>موعد زيارة</small></div>'+
+    bar(act, hist, '#15803d').replace('dk-hbar', 'dk-hbar big')+
+    '<div class="dk-sum-cols">'+box('d', 'حضر فعليًا', 'at_att', v.at_att, 'حالة', n ? act : null)+box('h', 'المتوقع حسب النسب التاريخية', 'at_exp', v.at_exp, 'حالة', hist)+'</div>'+
+    (rows ? '<div class="dk-brk dk-att">'+rows+'</div>' : '')+
+    '<div class="dk-sum-f"><span data-tip="'+dashTip('at_ns')+'">لم يحضر <b>'+nfmt(v.at_ns)+'</b></span><span data-tip="'+dashTip('at_wait')+'">بدون تسجيل حضور <b>'+nfmt(v.at_wait)+'</b></span><span data-tip="'+dashTip('at_phone')+'">أكَّد هاتفيًا <b>'+nfmt(v.at_phone)+'</b></span></div></div>';
+}
 // booking: booking calls and confirmation calls are two different jobs → two cards; actual attendance a third
 function dashBookCards(v, ag){
   var st = function(lbl, x, id){ return '<span data-tip="'+dashTip(id)+'">'+lbl+' <b>'+x+'</b></span>'; };
@@ -9136,8 +9168,7 @@ function dashBookCards(v, ag){
         foot: (v.bkb_wl!=null ? un(v.bkb_un) : '')+st('المحاولات', nfmt(v.bk_calls), 'bk_calls')+st('تم الرد', nfmt(v.bk_ans)+' · '+rt(v.bk_ans_rate), 'bk_ans_rate')+st('حجوزات ناجحة', nfmt(v.bk_ok)+' · '+rt(v.bk_ok_rate), 'bk_ok_rate')+st('دون رد', nfmt(v.bk_na), 'bk_na')+st('إلغاء حجز', nfmt(v.bk_cancel), 'bk_cancel')}),
     confirm: dkSplit({tId:'cfw_wt', dId:'cfw_wd', lId:'cfw_wl', wt:v.cfw_wt, wd:v.cfw_wd, wl:v.cfw_wl, unit:'مكالمة', dLbl:'تم التنفيذ', lLbl:'المُتبقّي', dBreak: v.cfw_dbrk,
         foot: (v.cfw_wl!=null ? un(v.cfw_un) : '')+st('المحاولات', nfmt(v.cf_calls), 'cf_calls')+st('أكَّد الحضور', nfmt(v.cf_ok), 'cf_ok')+st('اعتذر', nfmt(v.cf_no), 'cf_no')+st('دون رد', nfmt(v.cf_na), 'cf_na')}),
-    attend: dkSplit({tId:'at_appts', dId:'atw_wd', lId:'at_wait', wt:v.at_appts, wd:v.atw_wd, wl:v.at_wait, unit:'موعد', dLbl:'سُجل حضورها', footOut:true, lLbl:'بدون تسجيل', name:'الحضور الفعلي – مواعيد الزيارة',
-        foot: st('حضر فعليًا', nfmt(v.at_att), 'at_att')+st('لم يحضر', nfmt(v.at_ns), 'at_ns')+st('نسبة الحضور', rt(v.at_rate), 'at_rate')+st('أكَّد هاتفيًا', nfmt(v.at_phone)+(v.at_phone ? ' (حضر '+nfmt(v.at_phone_att)+')' : ''), 'at_phone')})
+    attend: dkAttendCard(v)
   };
 }
 function renderDash(){
@@ -9201,7 +9232,8 @@ function renderDash(){
   var per = S.dashPeriod==='today' ? 'ساعة' : S.dashPeriod==='year' ? 'شهر' : S.dashPeriod==='quarter' ? 'أسبوع' : 'يوم';
   var trend = '<div class="vs-chart-card dk-chart"><div class="vs-chart-card-head"><h4>'+(sec==='inbound' ? 'المكالمات الواردة عبر الفترة' : 'المحاولات والنتائج الناجحة عبر الفترة')+'</h4><p class="sub">العدد لكل '+per+'</p></div>'+
     (trEv.length ? svgLine(bks.map(function(b){ return b.label; }), series, {w: bars ? 620 : 1100, h: bars ? 250 : 200}) : '<div class="vs-chart-empty" style="height:120px;">لا توجد مكالمات مُسجَّلة في هذه الفترة</div>')+'</div>';
-  det += '<div class="dk-row2'+(bars ? '' : ' one')+'">'+(bars || '')+trend+'</div>';
+  // booking: the results and the trend were removed (the cards above already break the calls down)
+  if (sec!=='book') det += '<div class="dk-row2'+(bars ? '' : ' one')+'">'+(bars || '')+trend+'</div>';
   h += dkBlock('period', 'تفاصيل الأداء خلال الفترة', '<span class="dk-ltr">'+R.label+'</span> · '+esc(agN), det);
 
   if (sec==='book'){
