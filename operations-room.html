@@ -9049,7 +9049,7 @@ function dkSplit(o){
       return '<div class="r"'+(x.id ? ' data-tip="'+dashTip(x.id)+'"' : '')+'><span class="nm"><i style="background:'+x.color+'"></i>'+esc(x.label)+'</span><b>'+nfmt(x.n)+'</b><em class="dk-ltr">'+pc+'%</em>'+
         '<span class="bar"><i style="width:'+Math.min(100, pc)+'%;background:'+(color || x.color)+'"></i></span></div>'; }).join('')+'</div>' : ''; };
   if (wl==null && !o.na)
-    return '<div class="dk-sum done'+(o.cls ? ' '+o.cls : '')+'">'+head(o.doneName || DASH_KPI[o.dId].name, o.dId)+'<div class="dk-sum-big">'+nfmt(wd)+'<small>'+o.unit+'</small></div>'+(wd ? '<div class="dk-sum-c d bare">'+brk(o.dBreak, wd, '#15803d')+'</div>' : '')+foot+'</div>';
+    return '<div class="dk-sum done'+(o.cls ? ' '+o.cls : '')+'">'+head(o.doneName || (o.name || DASH_KPI[o.tId].name).replace(/^إجمالي /, ''), o.dId)+'<div class="dk-sum-big">'+nfmt(wd)+'<small>'+o.unit+'</small></div>'+(wd ? '<div class="dk-sum-c d bare">'+brk(o.dBreak, wd, '#15803d')+'</div>' : '')+foot+'</div>';
   var side = function(cls, id, n, pc, lbl, list, extra){
     return '<div class="dk-sum-c '+cls+'"><div class="l"><i class="sw"></i>'+lbl+' '+dkI(id)+'</div><div class="n">'+
       (n==null ? '<span class="dk-muted">'+(o.na || 'يظهر في عرض اليوم')+'</span>' : nfmt(n)+' <small>'+o.unit+'</small>'+(pc==null ? '' : '<b>'+pc+'%</b>'))+'</div>'+(n ? brk(list, n, cls==='d' ? '#15803d' : '#ff6a00') : '')+(extra || '')+'</div>'; };
