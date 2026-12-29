@@ -179,6 +179,7 @@
     .dk-top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;}
     .dk-sum,.dk-list{background:#fff;border:1px solid #e2e5ea;border-radius:12px;padding:14px 18px;}
     .dk-sum{border-top:4px solid #2f6fed;}
+    .dk-sum.done{border-top-color:#15803d;} .dk-sum.done .dk-sum-big{color:#15803d;}
     .dk-sum-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:14.5px;font-weight:700;color:#1a1d23;}
     .dk-sum-h > span:first-child{display:inline-flex;align-items:center;gap:6px;}
     .dk-sum-p{font-size:12px;font-weight:600;color:#62697a;background:#eef0f3;border-radius:999px;padding:2px 10px;}
@@ -8688,6 +8689,7 @@ function kpiBox(num, lbl, cls){ return '<div class="vs-kpi '+(cls||'')+'"><div c
 //  · «الأداء خلال الفترة» = logged actions whose date falls in the period (callLog / commLog / svLog / follow-up logs);
 //                          follows the period + the employee filter
 //  · «مقارنة الموظفين»    = always the whole team (the selected employee is highlighted), totals from the raw sums
+//  · in any other period only «المنفذة» is shown (remaining now can't be set against a month / quarter / year)
 //  · the summary card of each section counts WORK ITEMS (the tab's rows), not attempts:
 //      total = items finished in the period + items still open now; repeated attempts on one item count once,
 //      an unanswered attempt never finishes an item that is still open
@@ -8700,7 +8702,7 @@ var DASH_SCOPE = {
   now:   'حجم العمل الحالي – لحظي، يتأثر بفلتر الموظف فقط ولا يتأثر بالفترة',
   period:'خلال الفترة – حسب تاريخ تسجيل المكالمة، يتأثر بالفترة وفلتر الموظف',
   visit: 'خلال الفترة – حسب تاريخ الزيارة (حتى اليوم)، يتأثر بالفترة وفلتر الموظف (الموظف الذي حجز الموعد)',
-  work:  'المنفذ: خلال الفترة وفلتر الموظف · المتبقي: لحظي وفلتر الموظف، ويظهر فقط إذا كانت الفترة تشمل اليوم',
+  work:  'المنفذ: خلال الفترة وفلتر الموظف · المتبقي: لحظي وفلتر الموظف، ويظهر في عرض «اليوم» فقط',
   team:  'الفريق كله – لحظي، لا يتأثر بالفترة ولا بفلتر الموظف'
 };
 var DASH_TONES = {blue:'#2f6fed', green:'#15803d', orange:'#c2410c', red:'#d93644', gray:'#62697a'};
@@ -8793,7 +8795,7 @@ var DASH_KPI = (function(){
     var p = x[0], unit = 'مكالمة';
     d[p+'_wt'] = ['إجمالي ' + x[1], 'إجمالي المكالمات', unit, 'blue', p==='ib' ? 'period' : 'work', 'كل مكالمة هنا = ' + x[2] + '.', p==='ib' ? 'عدد المكالمات الواردة المسجلة في الفترة.' : C, x[5]];
     d[p+'_wd'] = ['المكالمات المنفذة', 'منفذة', unit, 'green', p==='ib' ? 'period' : 'work', 'منفذة = ' + x[3] + '.', 'عدد المكالمات (وليس المحاولات) التي انتهت خلال الفترة.', x[5]];
-    d[p+'_wl'] = ['المكالمات المتبقية', 'متبقية', unit, 'orange', 'work', 'متبقية = ' + x[4] + '.', p==='ib' ? 'لا ينطبق.' : 'عدد صفوف التاب المفتوحة الآن؛ يظهر فقط إذا كانت الفترة تشمل اليوم.', Q];
+    d[p+'_wl'] = ['المكالمات المتبقية', 'متبقية', unit, 'orange', 'work', 'متبقية = ' + x[4] + '.', p==='ib' ? 'لا ينطبق.' : 'عدد صفوف التاب المفتوحة الآن؛ يظهر في عرض «اليوم» فقط.', Q];
     d[p+'_wr'] = ['نسبة التنفيذ', 'نسبة التنفيذ', '%', 'green', 'work', 'نسبة المكالمات المنفذة من الإجمالي.', 'المنفذة ÷ (المنفذة + المتبقية) × 100.', x[5]];
     d[p+'_wlr'] = ['نسبة المتبقي', 'نسبة المتبقي', '%', 'orange', 'work', 'نسبة المكالمات المتبقية من الإجمالي.', 'المتبقية ÷ (المنفذة + المتبقية) × 100.', Q];
   });
@@ -8902,7 +8904,7 @@ function dashAppts(R){
   return out;
 }
 // ---- the numbers of a section – used for the cards, the team table and the export alike
-//      cur = the period reaches today (only then is «المتبقي» – a state of now – part of the period)
+//      cur = the «اليوم» view of today: only there do «المتبقي» (a state of now) and the total make sense
 function dashCalc(sec, ev, open, appts, done, cur){
   var c = function(f){ return ev.filter(f).length; }, o = function(st){ return open.filter(function(x){ return x.st===st; }).length; };
   var v = {}, p = DASH_P[sec];
@@ -8946,7 +8948,7 @@ function dashSec(){
   var k = S.dashSec || (SUP_SCOPES[S.supTab] ? S.supTab : 'book'); return ok(k) ? k : 'book';
 }
 function dashModel(){
-  var sec = dashSec(), R = dashRange(S.dashPeriod, S.dashStep), ag = S.dashAgent || '', cur = R.to >= todayOffset();
+  var sec = dashSec(), R = dashRange(S.dashPeriod, S.dashStep), ag = S.dashAgent || '', cur = S.dashPeriod==='today' && !S.dashStep;
   var allEv = dashEvents(sec).filter(function(e){ return e.d >= R.from && e.d <= R.to; }), allOpen = dashOpen(sec);
   var openKeys = {}; allOpen.forEach(function(x){ openKeys[x.key] = 1; });
   var allDone = dashDone(sec, allEv, openKeys), allAppts = sec==='book' ? dashAppts(R) : null;
@@ -8959,7 +8961,7 @@ function dashModel(){
   var unk = pick(function(x){ return 'agentId' in x ? !known(x.agentId) : !known(x.agent); });
   if (unk.ev.length || unk.open.length || (unk.appts && unk.appts.length)) team.push({id:'', name:'غير مسندة / موظف غير محدد', v:calc(unk)});
   var mine = ag ? pick(by(ag)) : {ev:allEv, open:allOpen, appts:allAppts, done:allDone};
-  return {sec:sec, R:R, ag:ag, cur:cur, ev:mine.ev, open:mine.open, v:calc(mine), team:team, total:calc({ev:allEv, open:allOpen, appts:allAppts, done:allDone})};
+  return {sec:sec, R:R, ag:ag, cur:cur || sec==='inbound', ev:mine.ev, open:mine.open, v:calc(mine), team:team, total:calc({ev:allEv, open:allOpen, appts:allAppts, done:allDone})};
 }
 function dashTargets(ag){
   var tOff = todayOffset(), mineSet = {}, tot = {target:0, booked:0, left:0, mine:0};
@@ -8990,7 +8992,11 @@ function dkBlock(kind, title, chip, body){
 function dkSummary(M){
   var p = DASH_P[M.sec], v = M.v, wt = v[p+'_wt'], wd = v[p+'_wd'], wl = v[p+'_wl'];
   var dp = wt ? (wl==null ? 100 : pct(wd, wt)) : 0, lp = wt && wl!=null ? Math.round((100 - dp)*10)/10 : 0;
-  var unit = DASH_KPI[p+'_wt'].unit;
+  var unit = DASH_KPI[p+'_wt'].unit, chip = '<span class="dk-sum-p"><span class="dk-ltr">'+M.R.label+'</span> · '+esc(M.ag ? agentName(M.ag) : 'كل الموظفين')+'</span>';
+  // outside today's view only what was done in the period is meaningful
+  if (wl==null && M.sec!=='inbound')
+    return '<div class="dk-sum done"><div class="dk-sum-h"><span>'+esc(DASH_KPI[p+'_wd'].name)+' '+dkI(p+'_wd')+'</span>'+chip+'</div>'+
+      '<div class="dk-sum-big">'+nfmt(wd)+'<small>'+unit+'</small></div></div>';
   var side = function(cls, id, n, pc, lbl){
     return '<div class="dk-sum-c '+cls+'"><div class="l"><i class="sw"></i>'+lbl+' '+dkI(id)+'</div><div class="n">'+
       (n==null ? '<span class="dk-muted">'+(M.sec==='inbound' ? 'لا ينطبق' : 'يظهر للفترة الحالية فقط')+'</span>' : nfmt(n)+' <small>'+unit+'</small>'+(pc==null ? '' : '<b>'+pc+'%</b>'))+'</div></div>'; };
@@ -9026,6 +9032,10 @@ var DASH_TEAM_COLS = {
   follow:{work:['fu_wt','fu_wd','fu_wl','fu_wr'], period:['fu_calls','fu_na','fu_in']},
   inbound:{work:['ib_wt'], period:['ib_book','ib_maint','ib_emg','ib_follow']}
 };
+function dashTeamCols(sec, cur){
+  var c = DASH_TEAM_COLS[sec];
+  return cur ? c : {work:[DASH_P[sec]+'_wd'], period:c.period};
+}
 function dkCell(id, val){
   if (val==null) return '<span class="dk-muted">—</span>';
   if (DASH_KPI[id].unit!=='%') return nfmt(val);
@@ -9125,11 +9135,11 @@ function renderDash(){
   }
 
   // ---- team comparison (always the whole team)
-  var cols = DASH_TEAM_COLS[sec], all = cols.work.concat(cols.period);
+  var cols = dashTeamCols(sec, M.cur), all = cols.work.concat(cols.period);
   var hd = function(id, i){ return '<th'+(i===cols.work.length ? ' class="sep"' : '')+'><span data-tip="'+dashTip(id)+'">'+esc(DASH_KPI[id].short)+'</span></th>'; };
   var tr = function(name, vals, cls){ return '<tr'+(cls ? ' class="'+cls+'"' : '')+'><td class="lbl">'+esc(name)+'</td>'+all.map(function(id, i){ return '<td'+(i===cols.work.length ? ' class="sep"' : '')+'>'+dkCell(id, vals[id])+'</td>'; }).join('')+'</tr>'; };
   h += dkBlock('team', 'مقارنة الموظفين – مين عمل إيه', 'الفريق كله · لا يتأثر بفلتر الموظف',
-    '<div class="dk-table-wrap"><table class="dk-table team"><thead><tr><th rowspan="2">الموظف</th><th colspan="'+cols.work.length+'" class="grp now">'+(sec==='inbound' ? 'المكالمات' : 'المكالمات: المنفذ والمتبقي')+'</th><th colspan="'+cols.period.length+'" class="grp period sep">'+(sec==='inbound' ? 'حسب النوع' : 'المحاولات خلال الفترة')+'</th></tr>'+
+    '<div class="dk-table-wrap"><table class="dk-table team"><thead><tr><th rowspan="2">الموظف</th><th colspan="'+cols.work.length+'" class="grp now">'+(sec==='inbound' ? 'المكالمات' : M.cur ? 'المكالمات: المنفذ والمتبقي' : 'المكالمات')+'</th><th colspan="'+cols.period.length+'" class="grp period sep">'+(sec==='inbound' ? 'حسب النوع' : 'المحاولات خلال الفترة')+'</th></tr>'+
     '<tr>'+all.map(hd).join('')+'</tr></thead><tbody>'+
     M.team.map(function(x){ return tr(x.name, x.v, (ag && x.id===ag ? 'on' : '') + (!x.id ? ' unk' : '')); }).join('')+'</tbody><tfoot>'+tr('إجمالي الفريق', M.total)+'</tfoot></table></div>');
   return h + '</div></div></div>';
@@ -9155,7 +9165,7 @@ function dashCsv(){
     TG.rows.map(function(x){ return [TASK_TYPES[x.k].label, x]; }).concat([['الإجمالي', TG.tot]]).forEach(function(r){ var x = r[1];
       rows.push([q(r[0]), x.target, x.booked, x.left, q(x.target ? pct(x.booked, x.target) : '—')].concat(M.ag ? [x.mine] : [])); });
   }
-  var cols = DASH_TEAM_COLS[sec], all = cols.work.concat(cols.period);
+  var cols = dashTeamCols(sec, M.cur), all = cols.work.concat(cols.period);
   rows.push([]); rows.push([q('مقارنة الموظفين – الفريق كله – ' + M.R.label)]);
   rows.push([q('الموظف')].concat(all.map(function(id){ return q(DASH_KPI[id].name + (DASH_KPI[id].unit==='%' ? ' %' : '')); })));
   M.team.concat([{name:'إجمالي الفريق', v:M.total}]).forEach(function(x){ rows.push([q(x.name)].concat(all.map(function(id){ return q(val(id, x.v[id])); }))); });
