@@ -9346,7 +9346,7 @@ function dkFuCard(M){
   var cos = Object.keys(v.fu_cos || {}).sort();
   return '<div class="dk-fu"><div class="dk-fu-line">'+[['fu_calls', v.fu_calls], ['fu_cyc', v.fu_cyc], ['fu_qs', v.fu_qs], ['fu_ok', v.fu_ok]].map(function(x){ return '<span data-tip="'+dashTip(x[0])+'">'+DASH_KPI[x[0]].short+' <b>'+nfmt(x[1])+'</b></span>'; }).join('')+'</div>'+
     '<div class="dk-fu-grid"><div><div class="dk-fu-t">حسب نوع المتابعة <span class="dk-muted">(دورة = متابعة مجدولة)</span></div><table class="dk-fu-tb">'+head+'<tbody>'+
-      rows([{label:'<span class="fu-bdg std">المتابعات الدورية</span>', t:v.fu_types.std}, {label:'<span class="fu-bdg fund">متابعات جهات التمويل</span>', t:v.fu_types.fund}])+'</tbody></table></div>'+
+      rows([{label:'<span class="fu-bdg std">'+FU_TYPES.std+'</span>', t:v.fu_types.std}, {label:'<span class="fu-bdg fund">'+FU_TYPES.fund+'</span>', t:v.fu_types.fund}])+'</tbody></table></div>'+
     '<div><div class="dk-fu-t">متابعات التمويل حسب الجهة</div>'+(cos.length ? '<table class="dk-fu-tb">'+head.replace('<th></th>', '<th>جهة التمويل</th>')+'<tbody>'+rows(cos.map(function(c){ return {label:esc(c), t:v.fu_cos[c]}; }))+'</tbody></table>' : '<div class="dk-empty">لا توجد متابعات تمويل في الفترة</div>')+'</div></div></div>';
 }
 // a compact status list (open rows now / inbound by type)
@@ -9504,7 +9504,7 @@ function dashCsv(){
     var fuRow = function(label, t){ rows.push([q(label), t.due, t.d, t.c, q(t.l==null ? 'لا ينطبق' : t.l), q(t.due ? pct(t.d, t.due) : '—')]); };
     rows.push([]); rows.push([q('دورات المتابعة حسب النوع – ' + M.R.label)]);
     rows.push([q('النوع'), q('المستحق'), q('المنفذ'), q('أُغلق لعدم الرد'), q('المتبقي'), q('نسبة التنفيذ %')]);
-    fuRow('المتابعات الدورية', v.fu_types.std); fuRow('متابعات جهات التمويل', v.fu_types.fund);
+    fuRow(FU_TYPES.std, v.fu_types.std); fuRow(FU_TYPES.fund, v.fu_types.fund);
     rows.push([]); rows.push([q('متابعات التمويل حسب الجهة')]);
     rows.push([q('جهة التمويل'), q('المستحق'), q('المنفذ'), q('أُغلق لعدم الرد'), q('المتبقي'), q('نسبة التنفيذ %')]);
     Object.keys(v.fu_cos).sort().forEach(function(c){ fuRow(c, v.fu_cos[c]); });
@@ -10028,7 +10028,7 @@ Object.assign(ACT, {
 var FU_RULES_KEY = 'hih_fund_follow_rules_v1', FU_RES_KEY = 'hih_fund_follow_results_v1';
 var FU_UNITS = {d:['يوم','يومين','أيام'], w:['أسبوع','أسبوعين','أسابيع'], m:['شهر','شهرين','شهور']};
 var FU_MODES = {fund:'استبيان جهة التمويل فقط', both:'الاستبيان الأساسي للمتابعة + استبيان جهة التمويل'};
-var FU_TYPES = {std:'متابعة دورية', fund:'متابعة تمويل'};
+var FU_TYPES = {std:'استبيان أساسي', fund:'استبيان تمويل'};
 function fuSpan(n, u){ var w = FU_UNITS[u] || FU_UNITS.d; n = +n; return n===1 ? w[0] : n===2 ? w[1] : n + ' ' + (n <= 10 ? w[2] : w[0]); }
 function fuRules(){
   if (!S.fuRules){ var r = null; try { r = JSON.parse(localStorage.getItem(FU_RULES_KEY) || 'null'); } catch(e){} S.fuRules = Array.isArray(r) ? r : []; }
@@ -10176,7 +10176,9 @@ function followFormsFor(status){
 function fuStatusLabel(k){ var x = followStatus(k); return x ? x.label : '—'; }
 // badges: one per due cycle (funding ones name the funder)
 function fuBadges(cycles){
-  return (cycles||[]).map(function(c){ return c.type==='fund' ? '<span class="fu-bdg fund">متابعة تمويل · '+esc(c.company)+'</span>' : '<span class="fu-bdg std">متابعة دورية'+(c.n ? ' '+c.n : '')+'</span>'; }).join('');
+  var seen = {};   // one badge per type: استبيان أساسي / استبيان تمويل
+  return (cycles||[]).filter(function(c){ var t = c.type==='fund' ? 'fund' : 'std'; if (seen[t]) return false; seen[t] = 1; return true; })
+    .map(function(c){ var t = c.type==='fund' ? 'fund' : 'std'; return '<span class="fu-bdg '+t+'">'+FU_TYPES[t]+'</span>'; }).join('');
 }
 function renderFollowTab(){
   var list = followItems(S.agentId), q = followQuotaOf(S.agentId), done = followDoneToday(S.agentId);
