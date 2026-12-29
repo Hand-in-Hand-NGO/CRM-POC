@@ -182,6 +182,7 @@
     .dk-top.one{grid-template-columns:minmax(0,1fr);}
     .dk-brk{margin-top:10px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:12.5px;}
     .dk-brk .t{font-weight:700;color:#c2410c;}
+    .dk-brk.d .t{color:#15803d;} .dk-brk.d .c{background:#f0faf3;border-color:#cdebd6;}
     .dk-brk .c{display:inline-flex;align-items:center;gap:5px;background:#fff7f0;border:1px solid #fde3cf;border-radius:999px;padding:3px 10px;cursor:help;color:#1a1d23;}
     .dk-brk i{width:8px;height:8px;border-radius:50%;} .dk-brk b{font-variant-numeric:tabular-nums;}
     .dk-brk em{font-style:normal;color:#62697a;font-size:11.5px;}
@@ -8792,11 +8793,11 @@ var DASH_KPI = (function(){
     fu_in:     ['مكالمات متابعة واردة', 'واردة', 'مكالمة', 'blue', 'period', 'مكالمات اتصلت فيها الحالة بمركز الاتصال.', 'عدد سجلات المتابعة من نوع «وارد».', 'سجل المتابعات'],
     // ---- الحجز: مكالمات الحجز / التأكيد كمهام (منفذ + متبقٍ)
     bkb_wt:    ['إجمالي مكالمات الحجز', 'مكالمات الحجز', 'مكالمة', 'blue', 'work', 'كل مكالمة هنا = مكالمة حجز لحالة مرشحة في مهمة (بدون تأكيد الحضور).', 'المنفذة خلال الفترة + المتبقية الآن؛ المحاولات المتكررة لنفس الحالة تُحسب مرة واحدة.', 'سجل المكالمات (callLog)'],
-    bkb_wd:    ['مكالمات حجز منفذة', 'منفذة', 'مكالمة', 'green', 'work', 'منفذة = انتهت بحجز أو بعدم رغبة الحالة.', 'عدد المكالمات (وليس المحاولات) التي انتهت خلال الفترة.', 'سجل المكالمات (callLog)'],
-    bkb_wl:    ['مكالمات حجز متبقية', 'متبقية', 'مكالمة', 'orange', 'work', 'مفتوحة الآن: مستحقة أو مجدولة أو تعذر الوصول أو موقوفة.', 'عدد صفوف الحجز المفتوحة الآن (بدون التأكيد)؛ يظهر في عرض «اليوم» فقط.', 'قوائم الإسناد في تابات المشرف (assignRows)'],
+    bkb_wd:    ['مكالمات حجز منفذة', 'منفذة', 'مكالمة', 'green', 'work', 'منفذة = اتصل بها الموظف خلال الفترة أيًا كانت النتيجة (حجز، عدم رغبة، لم يرد، تعذر الوصول...).', 'عدد المكالمات (وليس المحاولات) التي اتعمل لها اتصال في الفترة، وتُصنف بآخر نتيجة.', 'سجل المكالمات (callLog)'],
+    bkb_wl:    ['مكالمات حجز متبقية', 'متبقية', 'مكالمة', 'orange', 'work', 'مفتوحة الآن ولم يُتصل بها خلال الفترة: مستحقة أو مجدولة أو تعذر الوصول أو موقوفة.', 'عدد صفوف الحجز المفتوحة الآن (بدون التأكيد)؛ يظهر في عرض «اليوم» فقط.', 'قوائم الإسناد في تابات المشرف (assignRows)'],
     cfw_wt:    ['إجمالي مكالمات تأكيد الحضور', 'مكالمات التأكيد', 'مكالمة', 'blue', 'work', 'كل مكالمة هنا = مكالمة تأكيد حضور لموعد محجوز.', 'المنفذة خلال الفترة + المتبقية الآن؛ المحاولات المتكررة لنفس الموعد تُحسب مرة واحدة.', 'سجل المكالمات (callLog)'],
-    cfw_wd:    ['مكالمات تأكيد منفذة', 'منفذة', 'مكالمة', 'green', 'work', 'منفذة = الحالة أكدت الحضور أو اعتذرت.', 'عدد المواعيد التي انتهت مكالمة تأكيدها خلال الفترة.', 'سجل المكالمات (callLog)'],
-    cfw_wl:    ['مكالمات تأكيد متبقية', 'متبقية', 'مكالمة', 'orange', 'work', 'مواعيد تنتظر مكالمة التأكيد الآن (لم يُتصل أو لم ترد).', 'عدد صفوف «تأكيد الحجز» المفتوحة الآن؛ يظهر في عرض «اليوم» فقط.', 'قوائم الإسناد في تابات المشرف (assignRows)'],
+    cfw_wd:    ['مكالمات تأكيد منفذة', 'منفذة', 'مكالمة', 'green', 'work', 'منفذة = اتصل بها الموظف خلال الفترة أيًا كانت النتيجة (أكد، اعتذر، لم يرد).', 'عدد المواعيد التي اتعمل لها اتصال تأكيد في الفترة، وتُصنف بآخر نتيجة.', 'سجل المكالمات (callLog)'],
+    cfw_wl:    ['مكالمات تأكيد متبقية', 'متبقية', 'مكالمة', 'orange', 'work', 'مواعيد تنتظر مكالمة التأكيد ولم يُتصل بها خلال الفترة.', 'عدد صفوف «تأكيد الحجز» المفتوحة الآن؛ يظهر في عرض «اليوم» فقط.', 'قوائم الإسناد في تابات المشرف (assignRows)'],
     atw_wd:    ['مواعيد سُجل حضورها', 'سُجل حضورها', 'موعد', 'green', 'visit', 'مواعيد سجل الاستقبال فيها «حضر» أو «لم يحضر».', 'حضر + لم يحضر.', 'تسجيل الحضور في الاستقبال'],
     // ---- المكالمات الواردة
     ib_book:   ['مكالمات حجز واردة', 'حجز', 'مكالمة', 'blue', 'period', 'مكالمات اتصلت فيها الحالة وسُجلت كمكالمة حجز (وارد) في سجل المكالمات.', 'عدد سجلات المكالمات من نوع «وارد» المرتبطة بمهمة حجز.', 'سجل المكالمات (callLog)'],
@@ -8806,7 +8807,7 @@ var DASH_KPI = (function(){
   };
   // ---- the summary card of each section: [section, the calls (title), what one item is, when it is finished, where the open ones are]
   var C = 'الإجمالي = المنفذ خلال الفترة + المتبقي الآن. المحاولات المتكررة لنفس المكالمة تُحسب مرة واحدة، والمحاولة دون رد لا تُعد تنفيذًا ما دامت المكالمة مفتوحة.';
-  [['bk','مكالمات الحجز وتأكيد الحضور','مكالمة حجز لحالة مرشحة في مهمة، أو مكالمة تأكيد حضور لموعد محجوز','انتهت بحجز أو بعدم رغبة الحالة، أو انتهت مكالمة التأكيد بالتأكيد أو الاعتذار','مفتوحة الآن في تاب الحجز (مستحقة أو مجدولة أو تأكيد أو تعذر الوصول)', L],
+  [['bk','مكالمات الحجز وتأكيد الحضور','مكالمة حجز لحالة مرشحة في مهمة، أو مكالمة تأكيد حضور لموعد محجوز','اتصل بها الموظف خلال الفترة أيًا كانت النتيجة، وتُصنف بآخر نتيجة','مفتوحة في تاب الحجز ولم يُتصل بها خلال الفترة', L],
    ['km','مكالمات التبليغ','تبليغ قرار لجنة لحالة','تم تبليغ الحالة بالقرار','لم تُبلّغ بعد (لم يُتصل بها أو لم ترد)', 'سجل التبليغ (commLog)'],
    ['sv','مكالمات الاستبيان','استبيان لحالة حضرت زيارة','اكتمل الاستبيان، أو أُغلق بعد استنفاد المحاولات دون رد','مفتوح الآن (لم يُتصل أو ينتظر إعادة الاتصال)', 'سجل الاستبيان (svLog)'],
    ['fu','مكالمات المتابعة','متابعة حالة في يوم (مرة واحدة لكل حالة في اليوم)','ردت الحالة وسُجلت نتيجة المتابعة','مهام متابعة اليوم التي لم تتم', 'سجل المتابعات'],
@@ -8884,7 +8885,7 @@ function dashOpen(sec){
 }
 // ---- work items finished in the period: one per item (repeated attempts count once), never an item that is still open
 var DASH_CLOSING = {
-  book: function(e){ return e.kind==='book' ? (e.res==='booked' || e.res==='notInterested') : e.kind==='confirm' && (e.res==='confirmed' || e.res==='cancelled'); },
+  book: function(e){ return e.kind==='book' || e.kind==='confirm'; },   // made in the period, whatever the result
   committee: function(e){ return e.res==='notified'; },
   survey: function(e){ return e.res==='done' || e.res==='closed'; },
   follow: function(e){ return e.res==='answered'; },
@@ -8893,10 +8894,11 @@ var DASH_CLOSING = {
 function dashDone(sec, ev, openKeys){
   var m = {};
   ev.slice().sort(function(a,b){ return a.at - b.at; }).forEach(function(e){
-    if (!e.wkey || !DASH_CLOSING[sec](e) || (e.okey && openKeys[e.okey])) return;
+    if (!e.wkey || !DASH_CLOSING[sec](e) || (sec!=='book' && e.okey && openKeys[e.okey])) return;
     m[e.wkey] = e;
   });
-  return Object.keys(m).map(function(k){ return m[k]; });
+  // booking keeps the call's state now (to tell «تعذر الوصول»)
+  return Object.keys(m).map(function(k){ var e = m[k]; if (sec==='book') e.st = openKeys[k] || null; return e; });
 }
 var DASH_OPEN_KPI = {
   book:[['bk_open',null],['bk_due','due'],['bk_later','later'],['bk_confirm','confirm'],['bk_htr','htr'],['bk_held','held'],['bk_full','full']],
@@ -8942,6 +8944,8 @@ function dashCalc(sec, ev, open, appts, done, cur){
     v.cf_calls = cf.length; v.cf_ok = cf.filter(function(e){ return e.res==='confirmed'; }).length;
     v.cf_no = cf.filter(function(e){ return e.res==='cancelled'; }).length; v.cf_na = cf.filter(function(e){ return e.res==='noAnswer'; }).length;
     // booking calls and confirmation calls as separate work items (they add up to the section's summary)
+    v.bk_dbrk = dashDoneBreak(done); v.bkb_dbrk = dashDoneBreak(done.filter(function(e){ return e.kind==='book'; }));
+    v.cfw_dbrk = dashDoneBreak(done.filter(function(e){ return e.kind==='confirm'; }));
     var dC = done.filter(function(e){ return e.kind==='confirm'; }).length, oC = open.filter(function(x){ return x.st==='confirm'; }).length;
     v.bkb_wd = done.length - dC; v.bkb_wl = wl==null ? null : open.length - oC; v.bkb_wt = v.bkb_wd + (v.bkb_wl || 0);
     v.cfw_wd = dC; v.cfw_wl = wl==null ? null : oC; v.cfw_wt = v.cfw_wd + (v.cfw_wl || 0);
@@ -8968,6 +8972,15 @@ function dashCalc(sec, ev, open, appts, done, cur){
   }
   return v;
 }
+function dashDoneBreak(done){
+  var m = {}, order = ['booked','bookedAlt','notInterested','followUp','noAnswer','unavailable','htr','confirmed','cancelled','confirmNoAnswer'];
+  done.forEach(function(e){
+    var k = e.st==='htr' && NOT_ANSWERED.indexOf(e.raw)!==-1 ? 'htr' : e.raw;
+    var d = k==='htr' ? {label:'تعذر الوصول', color:'#d93644'} : outcomeDef(k);
+    (m[k] = m[k] || {label:d.label, color:d.color, n:0, k:k}).n++;
+  });
+  return Object.keys(m).map(function(k){ return m[k]; }).sort(function(a,b){ var i = order.indexOf(a.k), j = order.indexOf(b.k); return (i<0?99:i) - (j<0?99:j); });
+}
 function dashSec(){
   var ok = function(k){ return DASH_SECS.some(function(x){ return x[0]===k; }); };
   var k = S.dashSec || (SUP_SCOPES[S.supTab] ? S.supTab : 'book'); return ok(k) ? k : 'book';
@@ -8975,8 +8988,10 @@ function dashSec(){
 function dashModel(){
   var sec = dashSec(), R = dashRange(S.dashPeriod, S.dashStep), ag = S.dashAgent || '', cur = S.dashPeriod==='today' && !S.dashStep;
   var allEv = dashEvents(sec).filter(function(e){ return e.d >= R.from && e.d <= R.to; }), allOpen = dashOpen(sec);
-  var openKeys = {}; allOpen.forEach(function(x){ openKeys[x.key] = 1; });
+  var openKeys = {}; allOpen.forEach(function(x){ openKeys[x.key] = x.st; });
   var allDone = dashDone(sec, allEv, openKeys), allAppts = sec==='book' ? dashAppts(R) : null;
+  // booking: «المتبقي» = open calls nobody made in the period (a call made today is done, whatever its result)
+  if (sec==='book'){ var dk = {}; allDone.forEach(function(e){ dk[e.wkey] = 1; }); allOpen = allOpen.filter(function(x){ return !dk[x.key]; }); }
   var by = function(id){ return function(x){ return x.agentId===id || x.agent===id; }; };
   var pick = function(f){ return {ev:allEv.filter(f), open:allOpen.filter(f), appts:allAppts && allAppts.filter(f), done:allDone.filter(f)}; };
   var calc = function(x){ return dashCalc(sec, x.ev, x.open, x.appts, x.done, cur); };
@@ -9020,19 +9035,19 @@ function dkSplit(o){
   var dp = wt ? (wl==null ? 100 : pct(wd, wt)) : 0, lp = wt && wl!=null ? Math.round((100 - dp)*10)/10 : 0;
   var head = function(name, id){ return '<div class="dk-sum-h"><span>'+esc(name)+' '+dkI(id)+'</span>'+(o.chip || '')+'</div>'; };
   var foot = o.foot ? '<div class="dk-sum-f">'+o.foot+'</div>' : '';
-  if (wl==null && !o.na)
-    return '<div class="dk-sum done'+(o.cls ? ' '+o.cls : '')+'">'+head(o.doneName || DASH_KPI[o.dId].name, o.dId)+'<div class="dk-sum-big">'+nfmt(wd)+'<small>'+o.unit+'</small></div>'+foot+'</div>';
-  var brk = function(list, den){
+  var brk = function(list, den, title, cls){
     list = (list || []).filter(function(x){ return x.n || !x.opt; });
-    return list.length && den ? '<div class="dk-brk"><span class="t">المتبقي:</span>'+list.map(function(x){
+    return list.length && den ? '<div class="dk-brk'+(cls ? ' '+cls : '')+'"><span class="t">'+(title || 'المتبقي:')+'</span>'+list.map(function(x){
       return '<span class="c"'+(x.id ? ' data-tip="'+dashTip(x.id)+'"' : '')+'><i style="background:'+x.color+'"></i>'+esc(x.label)+' <b>'+nfmt(x.n)+'</b><em class="dk-ltr">'+pct(x.n, den)+'%</em></span>'; }).join('')+'</div>' : ''; };
+  if (wl==null && !o.na)
+    return '<div class="dk-sum done'+(o.cls ? ' '+o.cls : '')+'">'+head(o.doneName || DASH_KPI[o.dId].name, o.dId)+'<div class="dk-sum-big">'+nfmt(wd)+'<small>'+o.unit+'</small></div>'+(wd ? brk(o.dBreak, wd, 'تم التنفيذ:', 'd') : '')+foot+'</div>';
   var side = function(cls, id, n, pc, lbl, list){
     return '<div class="dk-sum-c '+cls+'"><div class="l"><i class="sw"></i>'+lbl+' '+dkI(id)+'</div><div class="n">'+
       (n==null ? '<span class="dk-muted">'+(o.na || 'يظهر في عرض اليوم')+'</span>' : nfmt(n)+' <small>'+o.unit+'</small>'+(pc==null ? '' : '<b>'+pc+'%</b>'))+'</div></div>'; };
   return '<div class="dk-sum'+(o.cls ? ' '+o.cls : '')+'">'+head(o.name || DASH_KPI[o.tId].name, o.tId)+
     '<div class="dk-sum-big">'+nfmt(wt)+'<small>'+o.unit+'</small></div>'+
     '<div class="dk-seg" data-tip="'+esc(o.dLbl+': '+nfmt(wd)+(wl==null ? '' : ' ('+dp+'%)<br>'+o.lLbl+': '+nfmt(wl)+' ('+lp+'%)'))+'">'+(wt ? '<i class="d" style="width:'+dp+'%"></i><i class="l" style="width:'+lp+'%"></i>' : '')+'</div>'+
-    '<div class="dk-sum-cols">'+side('d', o.dId, wd, wt && wl!=null ? dp : null, o.dLbl)+side('l', o.lId, wl, wt && wl!=null ? lp : null, o.lLbl)+'</div>'+(wl ? brk(o.lBreak, wl) : '')+foot+'</div>';
+    '<div class="dk-sum-cols">'+side('d', o.dId, wd, wt && wl!=null ? dp : null, o.dLbl)+side('l', o.lId, wl, wt && wl!=null ? lp : null, o.lLbl)+'</div>'+(wd ? brk(o.dBreak, wd, 'تم التنفيذ:', 'd') : '')+(wl ? brk(o.lBreak, wl) : '')+foot+'</div>';
 }
 // the one summary card of a section
 function dashOpenBreak(sec, v, skip){
@@ -9041,7 +9056,7 @@ function dashOpenBreak(sec, v, skip){
 }
 function dkSummary(M){
   var p = DASH_P[M.sec], v = M.v, un = DASH_UN_KPI[M.sec];
-  return dkSplit({lBreak: M.sec==='inbound' ? null : dashOpenBreak(M.sec, v),
+  return dkSplit({lBreak: M.sec==='inbound' ? null : dashOpenBreak(M.sec, v), dBreak: v[p+'_dbrk'],
     foot: un && !M.ag && v[p+'_wl']!=null ? '<span data-tip="'+dashTip(un)+'">منها غير مسندة إلى موظف <b'+(v[un] ? ' style="color:#d93644"' : '')+'>'+nfmt(v[un])+'</b></span>' : '',tId:p+'_wt', dId:p+'_wd', lId:p+'_wl', wt:v[p+'_wt'], wd:v[p+'_wd'], wl:v[p+'_wl'], unit:DASH_KPI[p+'_wt'].unit, dLbl:'تم التنفيذ', lLbl:'المتبقي',
     na: M.sec==='inbound' ? 'لا ينطبق' : '', chip:'<span class="dk-sum-p"><span class="dk-ltr">'+M.R.label+'</span> · '+esc(M.ag ? agentName(M.ag) : 'كل الموظفين')+'</span>'});
 }
@@ -9120,9 +9135,9 @@ function renderDash(){
     var st = function(lbl, x, id){ return '<span data-tip="'+dashTip(id)+'">'+lbl+' <b>'+x+'</b></span>'; };
     var rt = function(a){ return a[1] ? '<span class="dk-ltr">' + pct(a[0], a[1]) + '%</span>' : '—'; };
     det += '<div class="dk-cards3">'+
-      dkSplit({tId:'bkb_wt', dId:'bkb_wd', lId:'bkb_wl', wt:v.bkb_wt, wd:v.bkb_wd, wl:v.bkb_wl, unit:'مكالمة', dLbl:'تم التنفيذ', lLbl:'المتبقي', lBreak: dashOpenBreak('book', v, ['confirm']),
+      dkSplit({tId:'bkb_wt', dId:'bkb_wd', lId:'bkb_wl', wt:v.bkb_wt, wd:v.bkb_wd, wl:v.bkb_wl, unit:'مكالمة', dLbl:'تم التنفيذ', lLbl:'المتبقي', lBreak: dashOpenBreak('book', v, ['confirm']), dBreak: v.bkb_dbrk,
         foot: st('المحاولات', nfmt(v.bk_calls), 'bk_calls')+st('تم الرد', nfmt(v.bk_ans)+' · '+rt(v.bk_ans_rate), 'bk_ans_rate')+st('حجوزات ناجحة', nfmt(v.bk_ok)+' · '+rt(v.bk_ok_rate), 'bk_ok_rate')+st('دون رد', nfmt(v.bk_na), 'bk_na')+st('إلغاء حجز', nfmt(v.bk_cancel), 'bk_cancel')})+
-      dkSplit({tId:'cfw_wt', dId:'cfw_wd', lId:'cfw_wl', wt:v.cfw_wt, wd:v.cfw_wd, wl:v.cfw_wl, unit:'مكالمة', dLbl:'تم التنفيذ', lLbl:'المتبقي',
+      dkSplit({tId:'cfw_wt', dId:'cfw_wd', lId:'cfw_wl', wt:v.cfw_wt, wd:v.cfw_wd, wl:v.cfw_wl, unit:'مكالمة', dLbl:'تم التنفيذ', lLbl:'المتبقي', dBreak: v.cfw_dbrk,
         foot: st('المحاولات', nfmt(v.cf_calls), 'cf_calls')+st('أكد الحضور', nfmt(v.cf_ok), 'cf_ok')+st('اعتذر', nfmt(v.cf_no), 'cf_no')+st('دون رد', nfmt(v.cf_na), 'cf_na')})+
       dkSplit({tId:'at_appts', dId:'atw_wd', lId:'at_wait', wt:v.at_appts, wd:v.atw_wd, wl:v.at_wait, unit:'موعد', dLbl:'سُجل حضورها', lLbl:'بدون تسجيل', name:'الحضور الفعلي – مواعيد الزيارة',
         foot: st('حضر فعليًا', nfmt(v.at_att), 'at_att')+st('لم يحضر', nfmt(v.at_ns), 'at_ns')+st('نسبة الحضور', rt(v.at_rate), 'at_rate')+st('أكد هاتفيًا', nfmt(v.at_phone)+(v.at_phone ? ' (حضر '+nfmt(v.at_phone_att)+')' : ''), 'at_phone')})+
