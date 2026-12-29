@@ -5645,7 +5645,7 @@ function renderAssign(scope){
   // the four visit types (booking + confirmation calls of each)
   if (book){
     var nTasks = bookTasks(true).length;
-    h += '<div class="sup-tabs agent-tabs book-sub">'+[['calls','المكالمات', all.length], ['tasks','إسناد مهمة كاملة', nTasks]].map(function(x){
+    h += '<div class="sup-tabs agent-tabs book-sub">'+[['calls','المكالمات', all.length], ['tasks','المهمات', nTasks]].map(function(x){
       return '<button class="'+((S.bookSub||'calls')===x[0]?'on':'')+'"'+A('setBookSub', x[0])+'>'+x[1]+' <span class="count">'+x[2]+'</span></button>'; }).join('')+'</div>';
   }
   if (book && S.bookSub==='tasks') return h + renderTaskAssign();
