@@ -8966,6 +8966,7 @@ function dashCalc(sec, ev, open, appts, done, cur){
     var cfDone = done.filter(function(e){ return e.kind==='confirm'; });
     v.cfw_dbrk = [['confirmed','سيحضر','#15803d','cf_ok'], ['cancelled','اعتذر','#9f1239','cf_no'], ['confirmNoAnswer','تعذَّر الاتصال','#d93644','cf_na']].map(function(q){
       return {label:q[1], color:q[2], id:q[3], n:cfDone.filter(function(e){ return e.raw===q[0] || (q[0]==='confirmNoAnswer' && e.raw==='noAnswer'); }).length}; });
+    v.cfw_dbrk.always = true;   // shown even before the first confirmation call
     var dC = done.filter(function(e){ return e.kind==='confirm'; }).length, oC = open.filter(function(x){ return x.st==='confirm'; }).length;
     v.bkb_wd = done.length - dC; v.bkb_wl = wl==null ? null : open.length - oC; v.bkb_wt = v.bkb_wd + (v.bkb_wl || 0);
     v.bkb_un = open.filter(function(x){ return x.st!=='confirm' && !x.agent; }).length; v.cfw_un = open.filter(function(x){ return x.st==='confirm' && !x.agent; }).length;
@@ -9065,15 +9066,15 @@ function dkSplit(o){
   var foot = o.foot && o.footOut ? '<div class="dk-sum-f">'+o.foot+'</div>' : '';
   // breakdown rows (label · count · % · bar) inside the done / remaining box
   var brk = function(list, den, color){
-    list = (list || []).filter(function(x){ return x.n || !x.opt; });
-    return list.length && den ? '<div class="dk-brk">'+list.map(function(x){ var pc = pct(x.n, den);
+    var always = list && list.always; list = (list || []).filter(function(x){ return x.n || !x.opt; }); list.always = always;
+    return list.length && (den || list.always) ? '<div class="dk-brk">'+list.map(function(x){ var pc = pct(x.n, den);
       return '<div class="r"'+(x.id ? ' data-tip="'+dashTip(x.id)+'"' : '')+'><span class="nm"><i style="background:'+x.color+'"></i>'+esc(x.label)+'</span><b>'+nfmt(x.n)+'</b><em class="dk-ltr">'+pc+'%</em>'+
         '<span class="bar"><i style="width:'+Math.min(100, pc)+'%;background:'+(color || x.color)+'"></i></span></div>'; }).join('')+'</div>' : ''; };
   if (wl==null && !o.na)
-    return '<div class="dk-sum done'+(o.cls ? ' '+o.cls : '')+'">'+head(o.doneName || (o.name || DASH_KPI[o.tId].name).replace(/^إجمالي /, ''), o.dId)+'<div class="dk-sum-big">'+nfmt(wd)+'<small>'+o.unit+'</small></div>'+(wd ? '<div class="dk-sum-c d bare">'+brk(o.dBreak, wd, '#15803d')+'</div>' : '')+foot+'</div>';
+    return '<div class="dk-sum done'+(o.cls ? ' '+o.cls : '')+'">'+head(o.doneName || (o.name || DASH_KPI[o.tId].name).replace(/^إجمالي /, ''), o.dId)+'<div class="dk-sum-big">'+nfmt(wd)+'<small>'+o.unit+'</small></div>'+(wd || (o.dBreak && o.dBreak.always) ? '<div class="dk-sum-c d bare">'+brk(o.dBreak, wd, '#15803d')+'</div>' : '')+foot+'</div>';
   var side = function(cls, id, n, pc, lbl, list, extra){
     return '<div class="dk-sum-c '+cls+'"><div class="l"><i class="sw"></i>'+lbl+' '+dkI(id)+'</div><div class="n">'+
-      (n==null ? '<span class="dk-muted">'+(o.na || 'يظهر في عرض اليوم')+'</span>' : nfmt(n)+' <small>'+o.unit+'</small>'+(pc==null ? '' : '<b>'+pc+'%</b>'))+'</div>'+(n ? brk(list, n, cls==='d' ? '#15803d' : '#ff6a00') : '')+(extra || '')+'</div>'; };
+      (n==null ? '<span class="dk-muted">'+(o.na || 'يظهر في عرض اليوم')+'</span>' : nfmt(n)+' <small>'+o.unit+'</small>'+(pc==null ? '' : '<b>'+pc+'%</b>'))+'</div>'+(n || (list && list.always) ? brk(list, n, cls==='d' ? '#15803d' : '#ff6a00') : '')+(extra || '')+'</div>'; };
   return '<div class="dk-sum'+(o.cls ? ' '+o.cls : '')+'">'+head(o.name || DASH_KPI[o.tId].name, o.tId)+
     '<div class="dk-sum-big">'+nfmt(wt)+'<small>'+o.unit+'</small></div>'+
     '<div class="dk-seg" data-tip="'+esc(o.dLbl+': '+nfmt(wd)+(wl==null ? '' : ' ('+dp+'%)<br>'+o.lLbl+': '+nfmt(wl)+' ('+lp+'%)'))+'">'+(wt ? '<i class="d" style="width:'+dp+'%"></i><i class="l" style="width:'+lp+'%"></i>' : '')+'</div>'+
