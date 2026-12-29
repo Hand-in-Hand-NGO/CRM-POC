@@ -8951,7 +8951,10 @@ function dashCalc(sec, ev, open, appts, done, cur){
     v.cf_no = cf.filter(function(e){ return e.res==='cancelled'; }).length; v.cf_na = cf.filter(function(e){ return e.res==='noAnswer'; }).length;
     // booking calls and confirmation calls as separate work items (they add up to the section's summary)
     v.bk_dbrk = dashDoneBreak(done); v.bkb_dbrk = dashDoneBreak(done.filter(function(e){ return e.kind==='book'; }));
-    v.cfw_dbrk = dashDoneBreak(done.filter(function(e){ return e.kind==='confirm'; }));
+    // confirmation: always the three buttons the agent presses, by the same names
+    var cfDone = done.filter(function(e){ return e.kind==='confirm'; });
+    v.cfw_dbrk = [['confirmed','سيحضر','#15803d','cf_ok'], ['cancelled','اعتذر','#9f1239','cf_no'], ['confirmNoAnswer','تعذَّر الاتصال','#d93644','cf_na']].map(function(q){
+      return {label:q[1], color:q[2], id:q[3], n:cfDone.filter(function(e){ return e.raw===q[0] || (q[0]==='confirmNoAnswer' && e.raw==='noAnswer'); }).length}; });
     var dC = done.filter(function(e){ return e.kind==='confirm'; }).length, oC = open.filter(function(x){ return x.st==='confirm'; }).length;
     v.bkb_wd = done.length - dC; v.bkb_wl = wl==null ? null : open.length - oC; v.bkb_wt = v.bkb_wd + (v.bkb_wl || 0);
     v.bkb_un = open.filter(function(x){ return x.st!=='confirm' && !x.agent; }).length; v.cfw_un = open.filter(function(x){ return x.st==='confirm' && !x.agent; }).length;
