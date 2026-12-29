@@ -9104,6 +9104,9 @@ function dashCalc(sec, ev, open, appts, done, cur){
       v.at_phone = appts.filter(function(a){ return a.phone; }).length; v.at_phone_att = appts.filter(function(a){ return a.phone && a.att==='attended'; }).length;
     }
   } else if (sec==='committee'){
+    var kd = function(w){ return done.filter(function(e){ return (e.decision||'').indexOf(w)===0; }).length; };
+    v.km_dbrk = [{label:'مقبول', n:kd('مقبول'), color:'#15803d'}, {label:'مؤجل', n:kd('مؤجل'), color:'#e0a106', id:'km_pp'}, {label:'مرفوض', n:kd('مرفوض'), color:'#d93644', id:'km_rej'}];
+    v.km_dbrk.push({label:'أخرى', n:done.length - v.km_dbrk.reduce(function(a, x){ return a + x.n; }, 0), color:'#97a0ad', opt:true}); v.km_dbrk.always = true;
     v.km_calls = ev.length; v.km_ok = c(function(e){ return e.res==='notified'; }); v.km_na = v.km_calls - v.km_ok; v.km_rate = [v.km_ok, v.km_calls];
     v.km_pp = c(function(e){ return e.res==='notified' && (e.decision||'').indexOf('مؤجل')===0; });
     v.km_rej = c(function(e){ return e.res==='notified' && (e.decision||'').indexOf('مرفوض')===0; });
@@ -9111,12 +9114,18 @@ function dashCalc(sec, ev, open, appts, done, cur){
     v.sv_done = c(function(e){ return e.res==='done'; }); v.sv_na = c(function(e){ return e.res==='noAnswer' || e.res==='closed'; });
     v.sv_calls = v.sv_done + v.sv_na; v.sv_rate = [v.sv_done, v.sv_calls];
     v.sv_closed = c(function(e){ return e.res==='closed'; }); v.sv_alert = c(function(e){ return e.res==='done' && e.alert; });
+    v.sv_dbrk = [{label:'استبيان مُكتمِل', n:done.filter(function(e){ return e.res==='done'; }).length, color:'#15803d', id:'sv_done'},
+      {label:'أُغلق لعدم الرد', n:done.filter(function(e){ return e.res==='closed'; }).length, color:'#97a0ad', id:'sv_closed'}]; v.sv_dbrk.always = true;
   } else if (sec==='follow'){
     v.fu_calls = ev.length; v.fu_ans = c(function(e){ return e.res==='answered'; }); v.fu_na = v.fu_calls - v.fu_ans; v.fu_rate = [v.fu_ans, v.fu_calls];
     var ids = {}; ev.forEach(function(e){ if (e.res==='answered') ids[e.key] = 1; }); v.fu_cases = Object.keys(ids).length;
     v.fu_in = c(function(e){ return e.incoming; });
+    var fc = ['#15803d','#2f6fed','#9f1239','#62697a','#0d9488','#c2410c'];
+    v.fu_dbrk = FOLLOW_STATUSES.map(function(x, i){ return {label:x.label, n:done.filter(function(e){ return e.status===x.k; }).length, color:fc[i % fc.length]}; }); v.fu_dbrk.always = true;
+    var fuOther = done.length - v.fu_dbrk.reduce(function(a, x){ return a + x.n; }, 0); if (fuOther) v.fu_dbrk.push({label:'بدون حالة', n:fuOther, color:'#97a0ad'});
   } else if (sec==='cancels'){
     v.cx_calls = ev.length; v.cx_ok = c(function(e){ return e.res==='done'; }); v.cx_na = v.cx_calls - v.cx_ok;
+    v.cx_dbrk = Object.keys(TASK_TYPES).map(function(k){ return {label:TASK_TYPES[k].label, n:done.filter(function(e){ return e.type===k; }).length, color:TASK_TYPES[k].color}; }); v.cx_dbrk.always = true;
   } else {
     // calls: closed / still in follow-up (any period); actions: what the calls generated, by purpose
     v.ib_wt = ev.length; v.ib_wl = c(function(e){ return e.open; }); v.ib_wd = v.ib_wt - v.ib_wl;
@@ -9219,7 +9228,7 @@ function dkSummary(M){
   var p = DASH_P[M.sec], v = M.v, un = DASH_UN_KPI[M.sec];
   var ibs = M.sec==='inbound';
   return dkSplit({lBreak: ibs ? null : dashOpenBreak(M.sec, v), dBreak: v[p+'_dbrk'],
-    foot: un && !M.ag && v[p+'_wl']!=null ? '<span data-tip="'+dashTip(un)+'">منها غير مُسنَدة إلى موظف <b'+(v[un] ? ' style="color:#d93644"' : '')+'>'+nfmt(v[un])+'</b></span>' : '',tId:p+'_wt', dId:p+'_wd', lId:p+'_wl', wt:v[p+'_wt'], wd:v[p+'_wd'], wl:v[p+'_wl'], unit:DASH_KPI[p+'_wt'].unit, dLbl:'تم التنفيذ', lLbl:'المُتبقّي',
+    foot: (un && !M.ag && v[p+'_wl']!=null ? '<span data-tip="'+dashTip(un)+'">منها غير مُسنَدة إلى موظف <b'+(v[un] ? ' style="color:#d93644"' : '')+'>'+nfmt(v[un])+'</b></span>' : ''),tId:p+'_wt', dId:p+'_wd', lId:p+'_wl', wt:v[p+'_wt'], wd:v[p+'_wd'], wl:v[p+'_wl'], unit:DASH_KPI[p+'_wt'].unit, dLbl:'تم التنفيذ', lLbl:'المُتبقّي',
     na:'', chip:'<span class="dk-sum-p"><span class="dk-ltr">'+M.R.label+'</span> · '+esc(M.ag ? agentName(M.ag) : 'كل الموظفين')+'</span>'});
 }
 // inbound: the actions the calls produced, by purpose (one row per action type: total · share · done · remaining · done rate)
@@ -9242,19 +9251,6 @@ function dkList(title, chip, items, den, foot, period){
     (den ? items.map(function(it){ var p = pct(it.n, den);
       return '<div class="dk-li"'+(it.id ? ' data-tip="'+dashTip(it.id)+'"' : '')+'><span class="n"><i style="background:'+it.color+'"></i>'+esc(it.label)+'</span><b>'+nfmt(it.n)+'</b><span class="p">'+p+'%</span><span class="bar"><i style="width:'+p+'%;background:'+it.color+'"></i></span></div>'; }).join('')
       : '<div class="dk-empty">لا يوجد</div>')+(foot || '')+'</div>';
-}
-function dkMini(id, val, sub){
-  var k = DASH_KPI[id], x = dkVal(id, val);
-  return '<div class="dk-mini '+k.tone+(x.zero ? ' zero' : '')+'" data-tip="'+dashTip(id)+'"><div class="l">'+esc(k.short)+'</div><div class="v">'+x.txt+'</div>'+(sub ? '<div class="s">'+sub+'</div>' : '')+'</div>';
-}
-function dkRow(title, ids, v, subs){ subs = subs || {};
-  return '<div class="dk-row"><div class="dk-row-h">'+title+'</div><div class="dk-minis">'+ids.map(function(id){ return dkMini(id, v[id], subs[id]); }).join('')+'</div></div>';
-}
-function dkBars(title, sub, den, items, unit){
-  var body = den ? items.map(function(it){ var p = pct(it.n, den);
-    return '<div class="dk-bar-row"><span class="n">'+esc(it.label)+'</span><b>'+nfmt(it.n)+' <small>'+unit+'</small></b><span class="p">'+p+'%</span><span class="bar"><i style="width:'+p+'%;background:'+it.color+'"></i></span></div>'; }).join('')
-    : '<div class="vs-chart-empty" style="height:90px;">لا توجد بيانات في هذه الفترة</div>';
-  return '<div class="vs-chart-card dk-chart"><div class="vs-chart-card-head"><h4>'+title+'</h4><p class="sub">'+sub+'</p></div>'+body+'</div>';
 }
 var DASH_TEAM_COLS = {
   book:[['مكالمات الحجز', ['bkb_wt','bkb_wd','bkb_wl'], 'now'], ['تأكيد الحضور', ['cfw_wt','cfw_wd','cfw_wl'], 'now']],
@@ -9348,39 +9344,7 @@ function renderDash(){
   var det = '';
   if (sec==='book'){
     det += '<div class="dk-one">'+dashBookCards(v, ag).attend+'</div>';
-  } else if (sec==='committee'){
-    det += dkRow('محاولات التبليغ', ['km_calls','km_ok','km_na','km_rate','km_pp','km_rej'], v);
-  } else if (sec==='survey'){
-    det += dkRow('محاولات الاستبيان', ['sv_calls','sv_done','sv_na','sv_rate','sv_closed','sv_alert'], v);
-  } else if (sec==='follow'){
-    det += dkRow('مكالمات المتابعة', ['fu_calls','fu_ans','fu_na','fu_rate','fu_cases','fu_in'], v);
-  } else if (sec==='inbound'){
-  } else if (sec==='cancels'){
-    det += dkRow('محاولات مكالمات الإلغاء', ['cx_calls','cx_ok','cx_na'], v);
   }
-  // outcome breakdown + trend
-  var bars = '';
-  if (sec==='book'){
-    var cnt = {}; M.ev.forEach(function(e){ if (e.kind==='book') cnt[e.raw] = (cnt[e.raw]||0) + 1; });
-    var order = ['booked','bookedAlt','notInterested','followUp','noAnswer','unavailable'];
-    bars = dkBars('نتائج محاولات الحجز', 'من '+nfmt(v.bk_calls)+' محاولة', v.bk_calls,
-      order.concat(Object.keys(cnt).filter(function(k){ return order.indexOf(k)===-1; })).filter(function(k){ return cnt[k]; }).map(function(k){ var d = outcomeDef(k); return {label:d.label, n:cnt[k], color:d.color}; }), 'محاولة');
-  } else if (sec==='follow'){
-    var sts = {}; M.ev.forEach(function(e){ if (e.res==='answered' && e.status) sts[e.status] = (sts[e.status]||0) + 1; });
-    bars = dkBars('نتائج المتابعات', 'من '+nfmt(v.fu_ans)+' مكالمة تم الرد عليها', v.fu_ans, Object.keys(sts).map(function(k){ return {label:fuStatusLabel(k), n:sts[k], color:'#0d9488'}; }), 'مكالمة');
-  }
-  var okOf = {book:function(e){ return e.res==='booked'; }, committee:function(e){ return e.res==='notified'; }, survey:function(e){ return e.res==='done'; }, follow:function(e){ return e.res==='answered'; }, cancels:function(e){ return e.res==='done'; }, inbound:function(e){ return !e.open; }}[sec];
-  var trEv = sec==='book' ? M.ev.filter(function(e){ return e.kind==='book'; }) : M.ev;
-  var callsId = {book:'bk_calls', committee:'km_calls', survey:'sv_calls', follow:'fu_calls', inbound:'ib_wt', cancels:'cx_calls'}[sec], okId = {book:'bk_ok', committee:'km_ok', survey:'sv_done', follow:'fu_ans', cancels:'cx_ok', inbound:'ib_wd'}[sec];
-  var bks = dashBuckets(S.dashPeriod, R).map(function(b){ var be = trEv.filter(b.test); return {label:b.label, calls:be.length, ok: okOf ? be.filter(okOf).length : 0}; });
-  var series = [{name:DASH_KPI[callsId].short + ' (' + DASH_KPI[callsId].unit + ')', color:'#2f6fed', values:bks.map(function(b){ return b.calls; })}];
-  if (okId) series.push({name:DASH_KPI[okId].short + ' (' + DASH_KPI[okId].unit + ')', color:'#15803d', values:bks.map(function(b){ return b.ok; })});
-  var per = S.dashPeriod==='today' ? 'ساعة' : S.dashPeriod==='year' ? 'شهر' : S.dashPeriod==='quarter' ? 'أسبوع' : 'يوم';
-  var trend = '<div class="vs-chart-card dk-chart"><div class="vs-chart-card-head"><h4>'+(sec==='inbound' ? 'المكالمات الواردة عبر الفترة' : 'المحاولات والنتائج الناجحة عبر الفترة')+'</h4><p class="sub">العدد لكل '+per+'</p></div>'+
-    (trEv.length ? svgLine(bks.map(function(b){ return b.label; }), series, {w: bars ? 620 : 1100, h: bars ? 250 : 200}) : '<div class="vs-chart-empty" style="height:120px;">لا توجد مكالمات مُسجَّلة في هذه الفترة</div>')+'</div>';
-  // booking: the results and the trend were removed (the cards above already break the calls down)
-  // committee, survey, inbound, cancels: the trend chart was removed (on request) – the attempt cards above are enough
-  if (sec!=='book' && sec!=='committee' && sec!=='survey' && sec!=='inbound' && sec!=='cancels') det += '<div class="dk-row2'+(bars ? '' : ' one')+'">'+(bars || '')+trend+'</div>';
   // booking: the attendance card stands alone (no «تفاصيل الأداء» frame)
   if (sec==='book') h += '<div class="dk-alone">'+det+'</div>';
   else if (det) h += dkBlock('period', 'تفاصيل الأداء خلال الفترة', '<span class="dk-ltr">'+R.label+'</span> · '+esc(agN), det);
