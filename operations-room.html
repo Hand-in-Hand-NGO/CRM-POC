@@ -193,6 +193,9 @@
     .dk-hbar s{position:absolute;top:-3px;bottom:-3px;width:3px;margin-inline-start:-1px;background:#2f6fed;border-radius:2px;}
     .dk-att .r{grid-template-columns:1fr auto auto;} .dk-att .nm em,.dk-att b em{font-style:normal;color:#62697a;font-size:11.5px;font-weight:500;}
     .dk-att .hs{font-size:11.5px;color:#62697a;} .dk-att .hs b{color:#2f6fed;}
+    .dk-goal{display:flex;flex-direction:column;gap:5px;} .dk-goal .t{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px;color:#62697a;}
+    .dk-goal .t b{color:#1a1d23;font-variant-numeric:tabular-nums;} .dk-goal .t em{font-style:normal;font-size:12px;} .dk-goal .t > b{font-size:14px;color:#2f6fed;}
+    .dk-goal .bar{display:block;height:10px;background:#eef0f3;border-radius:5px;overflow:hidden;} .dk-goal .bar i{display:block;height:100%;background:#2f6fed;border-radius:5px;}
     .dk-sum-c.bare{margin-top:10px;} .dk-sum-c.bare .dk-brk{margin-top:0;padding-top:0;border-top:0;}
     .dk-sum-c .dk-sum-f{margin-top:10px;flex-direction:column;flex-wrap:nowrap;gap:5px;}
     .dk-sum-c .dk-sum-f > span{display:flex;justify-content:space-between;gap:8px;} .dk-sum-c .dk-sum-f b{white-space:nowrap;}
@@ -9241,11 +9244,13 @@ function renderDash(){
     var TG = dashTargets(ag), rows = TG.rows, tot = TG.tot;
     var th = function(id){ return '<th><span data-tip="'+dashTip(id)+'">'+esc(DASH_KPI[id].short)+'</span></th>'; };
     var trow = function(lbl, x, cls){ var r = dashRate(x.booked, x.target);
-      return '<tr'+(cls ? ' class="'+cls+'"' : '')+'><td class="lbl">'+lbl+'</td><td><b>'+nfmt(x.booked)+'</b></td><td>'+nfmt(x.left)+'</td>'+
-        '<td class="prog">'+(r==null ? '<span class="dk-muted">—</span>' : '<div class="dk-prog"><span class="bar"><i style="width:'+Math.min(100, r)+'%;'+(r>=100 ? 'background:#15803d' : '')+'"></i></span><b>'+r+'%</b></div>')+'</td>'+
+      // one bar: booked of the target, with both numbers and the %
+      return '<tr'+(cls ? ' class="'+cls+'"' : '')+'><td class="lbl">'+lbl+'</td>'+
+        '<td class="prog">'+(r==null ? '<span class="dk-muted">لا يوجد مُستهدَف</span>' : '<div class="dk-goal"><div class="t"><span>تم حجز <b>'+nfmt(x.booked)+'</b> من <b>'+nfmt(x.target)+'</b>'+(x.left ? ' <em>· مُتبقّي '+nfmt(x.left)+'</em>' : '')+'</span><b class="dk-ltr">'+r+'%</b></div>'+
+          '<span class="bar"><i style="width:'+Math.min(100, r)+'%;'+(r>=100 ? 'background:#15803d' : '')+'"></i></span></div>')+'</td>'+
         (ag ? '<td>'+nfmt(x.mine)+'</td>' : '')+'</tr>'; };
     h += dkBlock('team', 'تحقيق مُستهدَف الحجوزات', 'الفريق كله · المهام المنشورة من اليوم فصاعدًا',
-      '<div class="dk-table-wrap"><table class="dk-table"><thead><tr><th>نوع الزيارة</th>'+th('tg_booked')+th('tg_left')+th('tg_rate')+(ag ? '<th><span data-tip="'+dashTip('tg_mine')+'">حجزها '+esc(agN)+'</span></th>' : '')+'</tr></thead><tbody>'+
+      '<div class="dk-table-wrap"><table class="dk-table"><thead><tr><th style="width:24%;">نوع الزيارة</th>'+th('tg_rate')+(ag ? '<th><span data-tip="'+dashTip('tg_mine')+'">حجزها '+esc(agN)+'</span></th>' : '')+'</tr></thead><tbody>'+
       rows.map(function(x){ return trow('<span class="dot" style="background:'+DASH_TYPE_COLORS[x.k]+'"></span>'+TASK_TYPES[x.k].label, x); }).join('')+'</tbody><tfoot>'+trow('الإجمالي', tot)+'</tfoot></table></div>');
   }
 
