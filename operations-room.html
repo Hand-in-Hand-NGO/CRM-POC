@@ -181,12 +181,16 @@
     .dk-sum{border-top:4px solid #2f6fed;}
     .dk-top.one{grid-template-columns:minmax(0,1fr);} .dk-top.two{grid-template-columns:repeat(2,minmax(0,1fr));}
     .dk-one{display:grid;grid-template-columns:minmax(0,1fr);}
-    .dk-brk{margin-top:10px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:12.5px;}
-    .dk-brk .t{font-weight:700;color:#c2410c;}
-    .dk-brk.d .t{color:#15803d;} .dk-brk.d .c{background:#f0faf3;border-color:#cdebd6;}
-    .dk-brk .c{display:inline-flex;align-items:center;gap:5px;background:#fff7f0;border:1px solid #fde3cf;border-radius:999px;padding:3px 10px;cursor:help;color:#1a1d23;}
-    .dk-brk i{width:8px;height:8px;border-radius:50%;} .dk-brk b{font-variant-numeric:tabular-nums;}
-    .dk-brk em{font-style:normal;color:#62697a;font-size:11.5px;}
+    .dk-brk{margin-top:10px;padding-top:8px;border-top:1px solid #e2e5ea;display:flex;flex-direction:column;gap:8px;}
+    .dk-brk .r{display:grid;grid-template-columns:1fr auto 46px;column-gap:8px;row-gap:3px;align-items:center;font-size:12.5px;cursor:help;}
+    .dk-brk .nm{display:flex;align-items:center;gap:6px;color:#1a1d23;} .dk-brk .nm i{width:8px;height:8px;border-radius:50%;flex:none;}
+    .dk-brk b{font-variant-numeric:tabular-nums;} .dk-brk em{font-style:normal;color:#62697a;font-size:11.5px;text-align:left;}
+    .dk-brk .bar{grid-column:1 / -1;height:5px;background:#e6e8ec;border-radius:3px;overflow:hidden;display:block;}
+    .dk-brk .bar i{display:block;height:100%;border-radius:3px;}
+    .dk-sum-c.bare{margin-top:10px;} .dk-sum-c.bare .dk-brk{margin-top:0;padding-top:0;border-top:0;}
+    .dk-sum-c .dk-sum-f{margin-top:10px;flex-direction:column;flex-wrap:nowrap;gap:5px;}
+    .dk-sum-c .dk-sum-f > span{display:flex;justify-content:space-between;gap:8px;} .dk-sum-c .dk-sum-f b{white-space:nowrap;}
+    .dk-sum-cols{align-items:start;}
     .dk-cards3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}
     .dk-cards3 .dk-sum{border-top-width:3px;padding:12px 14px;}
     .dk-cards3 .dk-sum-big{font-size:30px;margin:4px 0 8px;}
@@ -9038,19 +9042,21 @@ function dkSplit(o){
   var dp = wt ? (wl==null ? 100 : pct(wd, wt)) : 0, lp = wt && wl!=null ? Math.round((100 - dp)*10)/10 : 0;
   var head = function(name, id){ return '<div class="dk-sum-h"><span>'+esc(name)+' '+dkI(id)+'</span>'+(o.chip || '')+'</div>'; };
   var foot = o.foot ? '<div class="dk-sum-f">'+o.foot+'</div>' : '';
-  var brk = function(list, den, title, cls){
+  // breakdown rows (label · count · % · bar) inside the done / remaining box
+  var brk = function(list, den, color){
     list = (list || []).filter(function(x){ return x.n || !x.opt; });
-    return list.length && den ? '<div class="dk-brk'+(cls ? ' '+cls : '')+'"><span class="t">'+(title || 'المتبقي:')+'</span>'+list.map(function(x){
-      return '<span class="c"'+(x.id ? ' data-tip="'+dashTip(x.id)+'"' : '')+'><i style="background:'+x.color+'"></i>'+esc(x.label)+' <b>'+nfmt(x.n)+'</b><em class="dk-ltr">'+pct(x.n, den)+'%</em></span>'; }).join('')+'</div>' : ''; };
+    return list.length && den ? '<div class="dk-brk">'+list.map(function(x){ var pc = pct(x.n, den);
+      return '<div class="r"'+(x.id ? ' data-tip="'+dashTip(x.id)+'"' : '')+'><span class="nm"><i style="background:'+x.color+'"></i>'+esc(x.label)+'</span><b>'+nfmt(x.n)+'</b><em class="dk-ltr">'+pc+'%</em>'+
+        '<span class="bar"><i style="width:'+Math.min(100, pc)+'%;background:'+(color || x.color)+'"></i></span></div>'; }).join('')+'</div>' : ''; };
   if (wl==null && !o.na)
-    return '<div class="dk-sum done'+(o.cls ? ' '+o.cls : '')+'">'+head(o.doneName || DASH_KPI[o.dId].name, o.dId)+'<div class="dk-sum-big">'+nfmt(wd)+'<small>'+o.unit+'</small></div>'+(wd ? brk(o.dBreak, wd, 'تم التنفيذ:', 'd') : '')+foot+'</div>';
-  var side = function(cls, id, n, pc, lbl, list){
+    return '<div class="dk-sum done'+(o.cls ? ' '+o.cls : '')+'">'+head(o.doneName || DASH_KPI[o.dId].name, o.dId)+'<div class="dk-sum-big">'+nfmt(wd)+'<small>'+o.unit+'</small></div>'+(wd ? '<div class="dk-sum-c d bare">'+brk(o.dBreak, wd, '#15803d')+'</div>' : '')+foot+'</div>';
+  var side = function(cls, id, n, pc, lbl, list, extra){
     return '<div class="dk-sum-c '+cls+'"><div class="l"><i class="sw"></i>'+lbl+' '+dkI(id)+'</div><div class="n">'+
-      (n==null ? '<span class="dk-muted">'+(o.na || 'يظهر في عرض اليوم')+'</span>' : nfmt(n)+' <small>'+o.unit+'</small>'+(pc==null ? '' : '<b>'+pc+'%</b>'))+'</div></div>'; };
+      (n==null ? '<span class="dk-muted">'+(o.na || 'يظهر في عرض اليوم')+'</span>' : nfmt(n)+' <small>'+o.unit+'</small>'+(pc==null ? '' : '<b>'+pc+'%</b>'))+'</div>'+(n ? brk(list, n, cls==='d' ? '#15803d' : '#ff6a00') : '')+(extra || '')+'</div>'; };
   return '<div class="dk-sum'+(o.cls ? ' '+o.cls : '')+'">'+head(o.name || DASH_KPI[o.tId].name, o.tId)+
     '<div class="dk-sum-big">'+nfmt(wt)+'<small>'+o.unit+'</small></div>'+
     '<div class="dk-seg" data-tip="'+esc(o.dLbl+': '+nfmt(wd)+(wl==null ? '' : ' ('+dp+'%)<br>'+o.lLbl+': '+nfmt(wl)+' ('+lp+'%)'))+'">'+(wt ? '<i class="d" style="width:'+dp+'%"></i><i class="l" style="width:'+lp+'%"></i>' : '')+'</div>'+
-    '<div class="dk-sum-cols">'+side('d', o.dId, wd, wt && wl!=null ? dp : null, o.dLbl)+side('l', o.lId, wl, wt && wl!=null ? lp : null, o.lLbl)+'</div>'+(wd ? brk(o.dBreak, wd, 'تم التنفيذ:', 'd') : '')+(wl ? brk(o.lBreak, wl) : '')+foot+'</div>';
+    '<div class="dk-sum-cols">'+side('d', o.dId, wd, wt && wl!=null ? dp : null, o.dLbl, o.dBreak)+side('l', o.lId, wl, wt && wl!=null ? lp : null, o.lLbl, o.lBreak, wl!=null && !o.footOut ? foot : '')+'</div>'+(wl!=null && !o.footOut ? '' : foot)+'</div>';
 }
 // the one summary card of a section
 function dashOpenBreak(sec, v, skip){
@@ -9127,7 +9133,7 @@ function dashBookCards(v, ag){
         foot: (v.bkb_wl!=null ? un(v.bkb_un) : '')+st('المحاولات', nfmt(v.bk_calls), 'bk_calls')+st('تم الرد', nfmt(v.bk_ans)+' · '+rt(v.bk_ans_rate), 'bk_ans_rate')+st('حجوزات ناجحة', nfmt(v.bk_ok)+' · '+rt(v.bk_ok_rate), 'bk_ok_rate')+st('دون رد', nfmt(v.bk_na), 'bk_na')+st('إلغاء حجز', nfmt(v.bk_cancel), 'bk_cancel')}),
     confirm: dkSplit({tId:'cfw_wt', dId:'cfw_wd', lId:'cfw_wl', wt:v.cfw_wt, wd:v.cfw_wd, wl:v.cfw_wl, unit:'مكالمة', dLbl:'تم التنفيذ', lLbl:'المتبقي', dBreak: v.cfw_dbrk,
         foot: (v.cfw_wl!=null ? un(v.cfw_un) : '')+st('المحاولات', nfmt(v.cf_calls), 'cf_calls')+st('أكد الحضور', nfmt(v.cf_ok), 'cf_ok')+st('اعتذر', nfmt(v.cf_no), 'cf_no')+st('دون رد', nfmt(v.cf_na), 'cf_na')}),
-    attend: dkSplit({tId:'at_appts', dId:'atw_wd', lId:'at_wait', wt:v.at_appts, wd:v.atw_wd, wl:v.at_wait, unit:'موعد', dLbl:'سُجل حضورها', lLbl:'بدون تسجيل', name:'الحضور الفعلي – مواعيد الزيارة',
+    attend: dkSplit({tId:'at_appts', dId:'atw_wd', lId:'at_wait', wt:v.at_appts, wd:v.atw_wd, wl:v.at_wait, unit:'موعد', dLbl:'سُجل حضورها', footOut:true, lLbl:'بدون تسجيل', name:'الحضور الفعلي – مواعيد الزيارة',
         foot: st('حضر فعليًا', nfmt(v.at_att), 'at_att')+st('لم يحضر', nfmt(v.at_ns), 'at_ns')+st('نسبة الحضور', rt(v.at_rate), 'at_rate')+st('أكد هاتفيًا', nfmt(v.at_phone)+(v.at_phone ? ' (حضر '+nfmt(v.at_phone_att)+')' : ''), 'at_phone')})
   };
 }
