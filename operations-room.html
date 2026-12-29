@@ -9231,19 +9231,15 @@ function dkSummary(M){
     foot: (un && !M.ag && v[p+'_wl']!=null ? '<span data-tip="'+dashTip(un)+'">منها غير مُسنَدة إلى موظف <b'+(v[un] ? ' style="color:#d93644"' : '')+'>'+nfmt(v[un])+'</b></span>' : ''),tId:p+'_wt', dId:p+'_wd', lId:p+'_wl', wt:v[p+'_wt'], wd:v[p+'_wd'], wl:v[p+'_wl'], unit:DASH_KPI[p+'_wt'].unit, dLbl:'تم التنفيذ', lLbl:'المُتبقّي',
     na:'', chip:'<span class="dk-sum-p"><span class="dk-ltr">'+M.R.label+'</span> · '+esc(M.ag ? agentName(M.ag) : 'كل الموظفين')+'</span>'});
 }
-// inbound: the actions the calls produced, by purpose (one row per action type: total · share · done · remaining · done rate)
-function dkIbBreak(v){
-  var den = v.ib_acts;
-  var h = '<div class="dk-ibb"><div class="dk-list-h"><b>الإجراءات حسب غرض المكالمة</b><span><b>'+nfmt(den)+'</b> إجراء من <b>'+nfmt(v.ib_wt)+'</b> مكالمة · مُتبقٍّ <b>'+nfmt(v.ib_acts_o)+'</b></span></div>';
-  if (!den) return h + '<div class="dk-empty">لا توجد إجراءات في هذه الفترة</div></div>';
-  h += '<div class="dk-ibb-row hd"><span>الإجراء</span><span>الإجمالي</span><span>من الإجراءات</span><span>تم التنفيذ</span><span>المُتبقّي</span><span>نسبة التنفيذ</span><span></span></div>';
-  DASH_IB.forEach(function(q){
-    var m = IB_KINDS[q[0]], n = v[q[1]], d = v[q[1]+'_d'], o = v[q[1]+'_o'], dp = n ? pct(d, n) : 0, op = n ? Math.round((100 - dp)*10)/10 : 0;
-    h += '<div class="dk-ibb-row'+(n ? '' : ' zero')+'" data-tip="'+dashTip(q[1])+'"><span class="nm"><i style="background:'+m.color+'"></i>'+m.label+'</span><b>'+nfmt(n)+'</b><em class="dk-ltr">'+pct(n, den)+'%</em>'+
-      '<span class="g">'+nfmt(d)+'</span><span class="o">'+nfmt(o)+'</span><em class="dk-ltr">'+(n ? dp+'%' : '—')+'</em>'+
-      '<span class="seg">'+(n ? '<i class="d" style="width:'+dp+'%"></i><i class="l" style="width:'+op+'%"></i>' : '')+'</span></div>';
-  });
-  return h + '</div>';
+// inbound: the number of calls, split by what the calls were about (the five inbound actions; one call may carry several)
+function dkIbCard(M){
+  var v = M.v, den = v.ib_acts;
+  var rows = DASH_IB.map(function(q){ var m = IB_KINDS[q[0]], n = v[q[1]], pc = den ? pct(n, den) : 0;
+    return '<div class="r" data-tip="'+dashTip(q[1])+'"><span class="nm"><i style="background:'+m.color+'"></i>'+m.label+'</span><b>'+nfmt(n)+'</b><em class="dk-ltr">'+pc+'%</em>'+
+      '<span class="bar"><i style="width:'+Math.min(100, pc)+'%;background:'+m.color+'"></i></span></div>'; }).join('');
+  return '<div class="dk-sum ib-card1"><div class="dk-sum-h"><span>'+esc(DASH_KPI.ib_wt.name)+' '+dkI('ib_wt')+'</span><span class="dk-sum-p"><span class="dk-ltr">'+M.R.label+'</span> · '+esc(M.ag ? agentName(M.ag) : 'كل الموظفين')+'</span></div>'+
+    '<div class="dk-sum-big">'+nfmt(v.ib_wt)+'<small>مكالمة</small></div>'+
+    '<div class="dk-sum-c bare"><div class="l">'+nfmt(den)+' إجراء حسب غرض المكالمة '+dkI('ib_acts')+'</div><div class="dk-brk">'+rows+'</div></div></div>';
 }
 // a compact status list (open rows now / inbound by type)
 function dkList(title, chip, items, den, foot, period){
@@ -9257,7 +9253,7 @@ var DASH_TEAM_COLS = {
   committee:[['المكالمات', ['km_wt','km_wd','km_wl'], 'now'], ['المحاولات خلال الفترة', ['km_calls','km_na'], 'period']],
   survey:[['المكالمات', ['sv_wt','sv_wd','sv_wl'], 'now'], ['المحاولات خلال الفترة', ['sv_calls','sv_na','sv_alert'], 'period']],
   follow:[['المكالمات', ['fu_wt','fu_wd','fu_wl'], 'now'], ['المحاولات خلال الفترة', ['fu_calls','fu_na','fu_in'], 'period']],
-  inbound:[['المكالمات الواردة', ['ib_wt','ib_wd','ib_wl'], 'now'], ['الإجراءات حسب الغرض', ['ib_maint','ib_cancel','ib_book','ib_inq','ib_rs'], 'period'], ['تغيير المواعيد', ['ib_rs_ok','ib_rs_req'], 'period']],
+  inbound:[['المكالمات الواردة', ['ib_wt'], 'now'], ['الإجراءات حسب الغرض', ['ib_maint','ib_book','ib_rs','ib_cancel','ib_inq'], 'period']],
   cancels:[['طلبات الإلغاء', ['cx_wt','cx_wd','cx_wl'], 'now'], ['المحاولات خلال الفترة', ['cx_calls','cx_na'], 'period']]
 };
 // outside today's view: no total / remaining / rate (only what was done)
@@ -9336,9 +9332,7 @@ function renderDash(){
 
   // ---- top: the summary card + what is open now (or inbound by type)
   if (sec==='book'){ var BC = dashBookCards(v, ag); h += '<div class="dk-top two">'+BC.book+BC.confirm+'</div>'; }
-  else h += '<div class="dk-top one">'+dkSummary(M)+'</div>';
-  // inbound: what the calls generated, by purpose (actions ≠ calls: one call may carry several actions)
-  if (sec==='inbound') h += '<div class="dk-one ib-purpose">'+dkIbBreak(v)+'</div>';
+  else h += '<div class="dk-top one">'+(sec==='inbound' ? dkIbCard(M) : dkSummary(M))+'</div>';
 
   // ---- details of the period (compact)
   var det = '';
@@ -9386,6 +9380,7 @@ function dashCsv(){
   var rows = [[q('إحصائيات مركز الاتصال – ' + name)], [q('الفترة'), q(M.R.label)], [q('الموظف'), q(M.ag ? agentName(M.ag) : 'كل الموظفين')], []];
   rows.push([q('المؤشر'), q('القيمة'), q('الوحدة'), q('البسط'), q('المقام'), q('النطاق والفلاتر'), q('التعريف'), q('طريقة الحساب'), q('المصدر')]);
   var p = DASH_P[sec], ids = (sec==='book' ? ['bkb_wt','bkb_wd','bkb_wl','cfw_wt','cfw_wd','cfw_wl'] : [p+'_wt', p+'_wd', p+'_wl', p+'_wr', p+'_wlr']).concat(Object.keys(DASH_KPI).filter(function(id){ return !/_w(t|d|l|r|lr)$/.test(id) && !(sec==='book' && /^bk_w/.test(id)); }));
+  if (sec==='inbound') ids = ['ib_wt', 'ib_acts'];   // the action rows follow below
   ids.forEach(function(id){
     if (!(id in v)) return; var k = DASH_KPI[id], x = v[id], isP = k.unit==='%' && x;
     rows.push([q(k.name), q(val(id, x)), q(k.unit), q(isP ? x[0] : ''), q(isP ? x[1] : ''), q(k.filters), q(k.def), q(k.calc), q(k.src)]);
@@ -9399,10 +9394,9 @@ function dashCsv(){
   }
   if (sec==='inbound'){
     rows.push([]); rows.push([q('الإجراءات حسب غرض المكالمة – ' + v.ib_acts + ' إجراء من ' + v.ib_wt + ' مكالمة واردة')]);
-    rows.push([q('الإجراء'), q('الإجمالي'), q('النسبة من إجمالي الإجراءات %'), q('تم التنفيذ'), q('المُتبقّي'), q('نسبة التنفيذ %')]);
-    DASH_IB.forEach(function(x){ var n = v[x[1]];
-      rows.push([q(IB_KINDS[x[0]].label), n, q(v.ib_acts ? pct(n, v.ib_acts) : '—'), v[x[1]+'_d'], v[x[1]+'_o'], q(n ? pct(v[x[1]+'_d'], n) : '—')]); });
-    rows.push([q('الإجمالي'), v.ib_acts, q(v.ib_acts ? 100 : '—'), v.ib_acts - v.ib_acts_o, v.ib_acts_o, q(v.ib_acts ? pct(v.ib_acts - v.ib_acts_o, v.ib_acts) : '—')]);
+    rows.push([q('الإجراء'), q('العدد'), q('النسبة من إجمالي الإجراءات %')]);
+    DASH_IB.forEach(function(x){ var n = v[x[1]]; rows.push([q(IB_KINDS[x[0]].label), n, q(v.ib_acts ? pct(n, v.ib_acts) : '—')]); });
+    rows.push([q('الإجمالي'), v.ib_acts, q(v.ib_acts ? 100 : '—')]);
   }
   var all = []; dashTeamCols(sec, M.cur).forEach(function(g){ all = all.concat(g[1]); });
   rows.push([]); rows.push([q('مقارنة الموظفين – الفريق كله – ' + M.R.label)]);
