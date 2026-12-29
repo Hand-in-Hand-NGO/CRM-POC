@@ -4298,7 +4298,7 @@ function renderTopbar(){
     '<div><div class="page-title">غرفة العمليات</div></div>'+mainTabs()+'</div>';
   h += '<div class="topbar-right">';
   if (isAdmin()) h += '<a class="top-btn" href="funding.html" style="text-decoration:none;"'+A('openFunding')+'>'+ic('send',14)+'صفحة التمويل</a>';
-  if (isAdmin()){ var nbr = brOpenCount(); h += '<button class="top-btn notif-btn"'+A('openBookReqs')+' title="طلبات حجز من مركز الاتصال لا يوجد لها موعد">'+pathIc(IB_KINDS.book.path,14,null,1.9)+'طلبات الحجز الواردة'+(nbr ? '<span class="notif-n">'+nbr+'</span>' : '')+'</button>'; }
+  
   if (canAssign()){
     h += '<button class="top-btn"'+A('openAudit')+'>'+ic('history',14)+'سجل التعديلات</button>';
   }
@@ -8960,7 +8960,7 @@ var DASH_KPI = (function(){
     // ---- المكالمات الواردة
     ib_maint:  ['طلبات صيانة من مكالمات واردة', 'طلب صيانة', 'إجراء', 'orange', 'period', 'طلبات الصيانة وحجوزات الطوارئ المُسجَّلة أثناء مكالمة واردة.', 'عدد إجراءات «طلب صيانة» المرتبطة بالمكالمات الواردة في الفترة.', 'سجل المكالمات الواردة'],
     ib_cancel: ['حجوزات أُلغيت بطلب الحالة', 'إلغاء حجز', 'إجراء', 'red', 'period', 'حجوزات ألغاها الموظف أثناء مكالمة واردة بطلب الحالة.', 'عدد إجراءات «إلغاء حجز» المرتبطة بالمكالمات الواردة في الفترة.', 'سجل المكالمات الواردة'],
-    ib_book:   ['طلبات حجز المواعيد', 'طلب حجز موعد', 'إجراء', 'blue', 'period', 'حجز مباشر في موعد متاح، أو طلب حجز أُرسل للعمليات.', 'عدد إجراءات «طلب حجز موعد» المرتبطة بالمكالمات الواردة في الفترة.', 'سجل المكالمات الواردة'],
+    ib_book:   ['طلبات حجز المواعيد', 'طلب حجز موعد', 'إجراء', 'blue', 'period', 'حجز مباشر في موعد متاح من المهمات المنشورة.', 'عدد إجراءات «طلب حجز موعد» المرتبطة بالمكالمات الواردة في الفترة.', 'سجل المكالمات الواردة'],
     ib_inq:    ['الاستفسارات', 'استفسار', 'إجراء', 'blue', 'period', 'استفسارات سُجلت أثناء مكالمة واردة (ومنها مكالمات المتابعة الواردة القديمة).', 'عدد إجراءات «استفسار» المرتبطة بالمكالمات الواردة في الفترة.', 'سجل المكالمات الواردة'],
     ib_rs:     ['طلبات تغيير مواعيد الحجوزات', 'تغيير موعد الحجز', 'إجراء', 'blue', 'period', 'كل إجراء «تغيير موعد الحجز» في مكالمة واردة: تم التغيير، أو طلب للعمليات، أو الإبقاء على الموعد.', 'عدد إجراءات «تغيير موعد الحجز» المرتبطة بالمكالمات الواردة في الفترة.', 'سجل المكالمات الواردة'],
     ib_rs_ok:  ['مواعيد تم تغييرها بنجاح', 'تم التغيير', 'حجز', 'green', 'period', 'حجوزات نُقلت إلى موعد جديد أثناء المكالمة (لا تُحسب حجزًا جديدًا ولا إلغاءً).', 'عدد عمليات «تم تغيير موعد الحجز» من المكالمات الواردة في الفترة.', 'سجل تغيير المواعيد'],
@@ -10645,7 +10645,7 @@ function renderInbound(){
 var IB_ORDER = ['maint','book','resched','cancel','inquiry'];   // the cards, right to left
 var IB_DESC = {
   maint:'تسجيل طلب صيانة للحالة التي سبق لها استلام طرف صناعي.',
-  book:'حجز موعد متاح للحالة أو إرسال طلب حجز إلى إدارة العمليات.',
+  book:'حجز الحالة في موعد متاح من المهمات المنشورة.',
   resched:'نقل الحجز الحالي إلى موعد بديل متاح من نفس نوع الزيارة.',
   cancel:'إلغاء الحجز الحالي وإعادة الحالة إلى الحصالة الخاصة بها.',
   inquiry:'تسجيل استفسار الحالة والرد عليه أو إحالته للمتابعة.'
@@ -10726,8 +10726,6 @@ function renderIbBook(p){
     return ibPanel('book', h + '<div class="rule-hint">الحالة محجوزة بالفعل في '+m.short+' '+(bt ? dayLabel(bt.dateOffset)+' – '+esc(locLabelFor(bt)) : '')+'. لتغيير الموعد ألغِ الحجز أولًا من «إلغاء حجز».</div>'); }
   var pr = priorityOf({id:'__ib', type:type, loc:'org', gov:null, dateOffset:todayOffset()}, c);
   if (!pr.eligible) return ibPanel('book', h + '<div class="rule-hint warn">لا يمكن حجز موعد للحالة الآن: '+esc(pr.why)+'.</div>');
-  var br = brActive(c.id, type);
-  if (br) h += '<div class="rule-hint">يوجد طلب حجز للعمليات لهذا الطلب: <b dir="ltr">'+br.id+'</b> · '+ibBadge(BR_ST[brState(br)])+' · '+fmtWhen(br.at)+'</div>';
   var slots = ibSlots(c), canBook = canDo(me, catOfType(type)) || canDo(me, 'inbound');
   if (slots.length){
     h += '<div class="ib-sub">المواعيد المتاحة ('+slots.length+')</div><div class="ib-slots">'+slots.map(function(t){
@@ -10737,17 +10735,8 @@ function renderIbBook(p){
         (canBook ? '<button class="btn btn-primary btn-sm"'+A('ibBook', t.id)+'>'+ic('check',12,'#fff',2.4)+' احجز</button>' : '<span class="field-hint" style="margin:0;">ليس ضمن صلاحيات الحجز</span>')+'</div>'; }).join('')+'</div>';
     return ibPanel('book', h);
   }
-  // no suitable appointment → a booking request to operations
-  h += '<div class="rule-hint warn">لا يوجد موعد متاح – أرسل طلب حجز للعمليات.</div>';
-  if (br) return ibPanel('book', h);
-  var row = function(l, v){ return '<div><span>'+l+'</span><b>'+v+'</b></div>'; };
-  var reason = x.reason==='أخرى' ? (x.other||'').trim() : x.reason;
-  h += '<div class="cr-info" style="grid-template-columns:repeat(4,1fr);">'+row('اسم الحالة', esc(c.name))+row('كود الحالة', '<span dir="ltr">'+esc(c.id)+'</span>')+row('كود الطلب', '<span dir="ltr">'+esc(c.code)+'</span>')+
-    row('رقم الهاتف', '<span dir="ltr">'+fmtPhone(c.phone)+'</span>')+row('نوع الزيارة المطلوبة', m.label)+row('المرحلة الحالية', m.label)+row('تاريخ طلب الحجز', dayLabel(todayOffset()))+row('الموظف مستلم المكالمة', esc(agentName(me)))+'</div>'+
-    '<div class="field"><label class="field-label">سبب الطلب'+ibReqStar()+'</label><div class="reason-pills">'+IB_BR_REASONS.map(function(r){ return '<button class="'+(x.reason===r?'on':'')+'"'+A('ibSet', 'bk.reason', r)+'>'+r+'</button>'; }).join('')+'</div>'+
-    (x.reason==='أخرى' ? '<input class="text-input" style="margin-top:8px;width:100%;" placeholder="اكتب السبب" value="'+esc(x.other||'')+'" data-k="ibbk-o" data-input="ibText" data-a="bk.other"/>' : '')+'</div>'+
-    '<div class="field"><label class="field-label">ملاحظات الحالة</label><textarea class="note-input" rows="2" placeholder="مثال: تفضل موعدًا صباحيًا / داخل المؤسسة" data-k="ibbk-n" data-input="ibText" data-a="bk.note">'+esc(x.note||'')+'</textarea></div>'+
-    '<div class="ib-foot"><span></span><button class="btn btn-primary" data-ib="br-go"'+A('ibBookReq')+(reason ? '' : ' disabled')+'>'+ic('send',13,'#fff')+' إرسال طلب حجز للعمليات</button></div>';
+  // no suitable appointment: nothing is sent anywhere – the agent tells the case to wait for a new task
+  h += '<div class="rs-none">'+ic('calendar',16,'#b45309')+' لا توجد مواعيد متاحة حاليًا لهذا النوع من الزيارات</div>';
   return ibPanel('book', h);
 }
 // ---- استفسار
@@ -11051,17 +11040,11 @@ function renderIbResched(p){
   if (!b) return ibPanel('resched', h);
   var from = b.t;
   if (crActive(from.id, p.id)) return ibPanel('resched', h + '<div class="rule-hint warn">على هذا الحجز طلب إلغاء من فريق العمليات – لا يمكن تغيير موعده.</div>');
-  var br = brActive(p.id, b.type);
   var ts = rsTargets(from, p.id).sort(function(a, z){ return x.sort==='far' ? z.dateOffset - a.dateOffset : a.dateOffset - z.dateOffset; });
   h += '<div class="rs-sub"><span>المواعيد البديلة – '+TASK_TYPES[b.type].label+' ('+ts.length+')</span>'+(ts.length > 1 ? '<button class="ghost-btn"'+A('ibSet', 'rs.sort', x.sort==='far' ? 'near' : 'far')+'>'+ic('list',12)+' الترتيب: '+(x.sort==='far' ? 'الأبعد أولًا' : 'الأقرب أولًا')+'</button>' : '')+'</div>';
   if (!ts.length){
     h += '<div class="rs-none">'+ic('calendar',16,'#b45309')+' لا توجد مواعيد بديلة متاحة حاليًا</div>';
-    if (br) return ibPanel('resched', h + '<div class="rule-hint">يوجد طلب مفتوح للعمليات: <b dir="ltr">'+br.id+'</b> · '+ibBadge(BR_ST[brState(br)])+' – الحجز الحالي باقٍ.</div>');
-    var reason = x.reason==='أخرى' ? (x.other||'').trim() : x.reason;
-    h += '<div class="field"><label class="field-label">سبب تغيير الموعد'+ibReqStar()+'</label><div class="reason-pills">'+IB_RS_REASONS.map(function(r){ return '<button class="'+(x.reason===r?'on':'')+'"'+A('ibSet', 'rs.reason', r)+'>'+r+'</button>'; }).join('')+'</div>'+
-      (x.reason==='أخرى' ? '<input class="text-input" style="margin-top:8px;width:100%;" placeholder="اكتب السبب" value="'+esc(x.other||'')+'" data-k="ibrs-o" data-input="ibText" data-a="rs.other"/>' : '')+'</div>'+
-      '<div class="field"><label class="field-label">ملاحظات الحالة</label><textarea class="note-input" rows="2" placeholder="مثال: تفضّل موعدًا بعد أسبوعين" data-k="ibrs-n" data-input="ibText" data-a="rs.note">'+esc(x.note||'')+'</textarea></div>'+
-      '<div class="ib-foot"><button class="btn btn-secondary"'+A('rsKeep')+'>الإبقاء على الموعد الحالي</button><button class="btn btn-primary" data-ib="rs-req"'+A('rsRequest')+(reason ? '' : ' disabled')+'>'+ic('send',13,'#fff')+' إرسال طلب تغيير موعد للعمليات</button></div>';
+    h += '<div class="ib-foot"><span></span><button class="btn btn-secondary"'+A('rsKeep')+'>الإبقاء على الموعد الحالي</button></div>';
     return ibPanel('resched', h);
   }
   var can = rsCanBook(b.type);
