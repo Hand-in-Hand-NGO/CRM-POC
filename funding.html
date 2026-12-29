@@ -509,6 +509,8 @@ label { font-weight: bold; }
     /* ---------- hold ---------- */
     .p-unf { background: #f1f3f6; color: #666; }
     .p-sv-fu { background: #f3e8ff; color: #7e22ce; }
+    .p-ok { background: #e7f7ec; color: #15803d; }
+    .ops-cell { min-width: 240px; max-width: 280px; } .ops-cell .pill-sub { white-space: normal; line-height: 1.6; }
     .fu-flt { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: 14px; font-size: 12px; }
     .fu-flt label { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-weight: 600; }
     .fu-flt .form-control { height: 30px; padding: 2px 6px; width: auto; }
@@ -1932,6 +1934,9 @@ function loadStores(){
   F.store.holds = F.store.holds || {}; F.store.log = F.store.log || []; F.store.notes = F.store.notes || {};
   F.store.released = F.store.released || {}; F.store.opsNotes = F.store.opsNotes || [];
   F.surveys = readSurveys();
+  F.ops = readStore(OPS_KEY, null) || {};
+  // a case that moved on in the operations room (e.g. measured → مخزن الأطراف الجديد) shows where it is now
+  CASES.forEach(function(c){ var o = F.ops[c.id]; if (c.baseStage===undefined) c.baseStage = c.stage; c.stage = o && o.stage && STORES[o.stage] ? o.stage : c.baseStage; });
   releasePostponed(F.store.released);                 // sent to booking -> now in the medical evaluation pool
   waitingPostponed().forEach(function(c){ CASE_MAP[c.id] = c; });   // profile / notes find them too
 }
@@ -2085,7 +2090,20 @@ function withPeriod(id, a, toMeas){
   return a;
 }
 function allocOf(c){ return F.store.alloc[c.id] || null; }
-function funderOf(c){ var a = allocOf(c); return a ? a.company : (c.funding!=='بدون' ? c.funding : ''); }
+// the same rule as the operations room (svFunderOf): this page's allocation, else the request's funder unless cancelled here
+function funderOf(c){ var a = allocOf(c); if (a) return a.company; if ((F.store.cancelled || {})[c.id]) return ''; return c.funding!=='بدون' ? c.funding : ''; }
+// ---- the operations room's side of each case (published by غرفة العمليات): booking, attendance, calls, the open call and who has it
+var OPS_KEY = 'hih_funding_ops_v1';
+function opsOf(c){ return (F.ops || {})[c.id] || null; }
+var OPS_ST = {booked:['محجوز','p-funded'], attended:['حضر','p-ok'], noShow:['لم يحضر','p-held'], scheduled:['في مهمة','p-unf'], 'new':['لم يُحجز بعد','p-unf']};
+function opsCell(c){
+  var o = opsOf(c); if (!o) return '<span class="muted">لم يُحجز بعد</span>';
+  var st = OPS_ST[o.status] || OPS_ST['new'], h = '<span class="pill '+st[1]+'">'+st[0]+(o.day && o.status!=='new' ? ' '+esc(o.day) : '')+'</span>';
+  if (o.draft) h += '<span class="pill-sub">مسودة لم تُنشر</span>';
+  if (o.open) h += '<span class="pill-sub"><i class="fa fa-phone"></i> '+esc(o.open.type)+' – '+esc(o.open.status)+(o.open.agent ? ' · '+esc(o.open.agent) : ' · غير مُسنَدة')+'</span>';
+  if (o.last) h += '<span class="pill-sub">آخر مكالمة: '+esc(o.last.label)+' · '+isoFromMs(o.last.at)+(o.last.by ? ' · '+esc(o.last.by) : '')+(o.calls > 1 ? ' ('+o.calls+' مكالمة)' : '')+'</span>';
+  return h;
+}
 // notes the CSR writes on one case or on a group of cases at once (newest last)
 function notesOf(c){ return F.store.notes[c.id] || []; }
 function holdOf(c){
@@ -2299,7 +2317,7 @@ function renderTable(){
   }
   h += '<div class="table-scroll"><table class="ftable"><thead><tr>'+
     '<th class="cb"><input type="checkbox" title="تحديد الكل"'+(allOn?' checked':'')+(list.length?'':' disabled')+A('toggleAll')+'/></th>'+
-    '<th>الحالة</th><th>المحافظة</th>'+th('السن','ageAsc','ageDesc')+'<th>مستوى البتر</th><th>الحصالة</th>'+th('مدة الانتظار','waitAsc','waitDesc')+'<th>التمويل</th><th>الإيقاف</th><th>الملاحظات</th><th>البحث الاجتماعي</th><th></th>'+
+    '<th>الحالة</th><th>المحافظة</th>'+th('السن','ageAsc','ageDesc')+'<th>مستوى البتر</th><th>الحصالة</th>'+th('مدة الانتظار','waitAsc','waitDesc')+'<th>التمويل</th><th>العمليات ومركز الاتصال</th><th>الإيقاف</th><th>الملاحظات</th><th>البحث الاجتماعي</th><th></th>'+
     '</tr></thead><tbody>';
   list.forEach(function(c){
     var on = sel.indexOf(c.id)!==-1, others = otherLimbs(c), a = allocOf(c), fu = funderOf(c), hd = holdOf(c);
@@ -2314,6 +2332,7 @@ function renderTable(){
         (a && a.bookFrom ? '<span class="per-sub"><i class="fa fa-calendar"></i> يُحجز من '+esc(a.bookFrom)+' إلى '+esc(a.bookTo)+'</span>' : '')+
         (a ? '<span class="cell-act">'+(c.stage==='measurement' ? '<button class="icon-btn" title="فترة الحجز (اختياري)"'+A('openPeriod', c.id)+'><i class="fa fa-calendar"></i></button>' : '')+
           '<button class="icon-btn danger" title="إلغاء التمويل"'+A('unfund', c.id)+'><i class="fa fa-undo"></i></button></span>' : '')+'</td>'+
+      '<td class="ops-cell">'+opsCell(c)+'</td>'+
       '<td>'+(hd ? '<span class="pill p-held"><i class="fa fa-pause"></i>'+(hd.until ? 'حتى '+isoFromMs(hd.until) : 'موقوفة')+'</span>'+(hd.note ? '<span class="pill-sub note-cell">'+esc(hd.note)+'</span>' : '') : '<span class="muted">—</span>')+'</td>'+
       '<td>'+(notesOf(c).length ? '<button class="note-chip"'+A('showNotes', c.id)+' title="كل الملاحظات"><span>'+esc(notesOf(c)[notesOf(c).length-1].text)+'</span>'+
         (notesOf(c).length > 1 ? '<b>'+notesOf(c).length+'</b>' : '')+'</button>' : '<span class="muted">—</span>')+
@@ -2643,8 +2662,8 @@ var ACT = {
   },
   exportCsv: function(){
     function q(v){ return '"' + String(v).replace(/"/g,'""') + '"'; }
-    var rows = [['الكود','الاسم','الهاتف','المحافظة','السن','مستوى البتر','الحصالة','مدة الانتظار','الممول','الإيقاف','ملاحظات'].map(q)];
-    filtered().forEach(function(c){ var hd = holdOf(c); rows.push([hasCode(c) ? c.code : '', c.name, c.phone, c.gov, c.age, c.level, STORES[c.stage], c.waitingDays, funderOf(c)||'غير ممولة', hd ? (hd.until ? 'حتى ' + isoFromMs(hd.until) : 'موقوفة') : '', hd ? hd.note||'' : ''].map(q)); });
+    var rows = [['الكود','الاسم','الهاتف','المحافظة','السن','مستوى البتر','الحصالة','مدة الانتظار','الممول','العمليات ومركز الاتصال','آخر مكالمة','الإيقاف','ملاحظات'].map(q)];
+    filtered().forEach(function(c){ var hd = holdOf(c); rows.push([hasCode(c) ? c.code : '', c.name, c.phone, c.gov, c.age, c.level, STORES[c.stage], c.waitingDays, funderOf(c)||'غير ممولة', (function(){ var o = opsOf(c); if (!o) return 'لم يُحجز بعد'; var st = OPS_ST[o.status] || OPS_ST['new']; return st[0] + (o.day && o.status!=='new' ? ' ' + o.day : '') + (o.open ? ' – ' + o.open.type + ' ' + o.open.status + (o.open.agent ? ' (' + o.open.agent + ')' : '') : ''); })(), (function(){ var o = opsOf(c); return o && o.last ? o.last.label + ' ' + isoFromMs(o.last.at) + (o.last.by ? ' – ' + o.last.by : '') : ''; })(), hd ? (hd.until ? 'حتى ' + isoFromMs(hd.until) : 'موقوفة') : '', hd ? hd.note||'' : ''].map(q)); });
     var blob = new Blob(['﻿' + rows.map(function(r){ return r.join(','); }).join('\r\n')], {type:'text/csv;charset=utf-8'});
     var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'التمويل-' + isoFromMs(Date.now()) + '.csv';
     document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 0);
@@ -4919,11 +4938,18 @@ var SVF_PURPOSES = {survey:'متابعة جودة الخدمة (Survey)', follow
 function svfPurpose(x){ return x && x.purpose==='follow' ? 'follow' : 'survey'; }
 function svfDirty(f){ var p = svfPublished(f); return !p || JSON.stringify(p.qs)!==JSON.stringify(f.draft) || p.name!==f.name || (p.company||'')!==(f.company||'') || (f.kind!=='follow' && f.id!=='base' && svfPurpose(p)!==svfPurpose(f)) || JSON.stringify(p.statuses||[])!==JSON.stringify(f.statuses||[]); }
 // the funder comes from the funding page's actual allocation of this case id
-var _svAlloc = {raw:null, map:{}};
+//   = the funding page's allocation, else the funder that came with the request (unless the funding page cancelled it), else '' (غير ممولة).
+//   The same rule on both pages: lists, filters, surveys, follow-ups, the dashboard and the funding page's own table.
+var _svAlloc = {raw:null, map:{}, cancelled:{}};
 function svFunderOf(cid){
   var raw = null; try { raw = localStorage.getItem('hih_funding_v1'); } catch(e){}
-  if (raw!==_svAlloc.raw){ _svAlloc.raw = raw; try { _svAlloc.map = (JSON.parse(raw || '{}') || {}).alloc || {}; } catch(e){ _svAlloc.map = {}; } }
-  var a = _svAlloc.map[cid]; return a && a.company ? a.company : '';
+  if (raw!==_svAlloc.raw){ _svAlloc.raw = raw; try { var st = JSON.parse(raw || '{}') || {}; _svAlloc.map = st.alloc || {}; _svAlloc.cancelled = st.cancelled || {}; } catch(e){ _svAlloc.map = {}; _svAlloc.cancelled = {}; } }
+  var a = _svAlloc.map[cid]; if (a && a.company) return a.company;
+  if (_svAlloc.cancelled[cid]) return '';
+  var c = typeof CASE_MAP!=='undefined' ? CASE_MAP[cid] : null, base = '';
+  if (c) base = c.baseFunding!==undefined ? c.baseFunding : c.funding;
+  else if (typeof DELIVERED_MAP!=='undefined' && DELIVERED_MAP[cid]) base = DELIVERED_MAP[cid].funding;
+  return base && base!=='بدون' ? base : '';
 }
 // published forms a case needs: the base form + the published forms of the company funding it
 function svFormsFor(cid){
@@ -5188,7 +5214,7 @@ document.addEventListener('keydown', function(e){
   if (e.key!=='Escape') return;
   if (PROFILES.open){ ACT.closeProfile(); } else if (F.modal){ F.modal = null; render(); } else if (F.sel.length){ F.sel = []; render(); }
 });
-window.addEventListener('storage', function(e){ if (e.key===FUND_KEY || e.key===SURVEY_KEY || e.key===FU_RES_KEY){ loadStores(); render(); } });
+window.addEventListener('storage', function(e){ if (e.key===FUND_KEY || e.key===SURVEY_KEY || e.key===FU_RES_KEY || e.key===OPS_KEY){ loadStores(); render(); } });
 
 loadStores();
 loadProfiles(); applyProfiles();
