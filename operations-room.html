@@ -187,6 +187,7 @@
     .dk-brk b{font-variant-numeric:tabular-nums;} .dk-brk em{font-style:normal;color:#62697a;font-size:11.5px;text-align:left;}
     .dk-brk .bar{grid-column:1 / -1;height:5px;background:#e6e8ec;border-radius:3px;overflow:hidden;display:block;}
     .dk-brk .bar i{display:block;height:100%;border-radius:3px;}
+    .dk-alone{margin-top:14px;}
     .dk-sum-c.x .sw{background:#d93644;} .dk-sum-c.x .n{color:#c81e3a;}
     .dk-sum-c.h .sw{background:#2f6fed;} .dk-sum-c.h .n{color:#2f6fed;}
     .dk-hbar{position:relative;display:block;height:6px;background:#e6e8ec;border-radius:3px;grid-column:1 / -1;}
@@ -9231,7 +9232,9 @@ function renderDash(){
     (trEv.length ? svgLine(bks.map(function(b){ return b.label; }), series, {w: bars ? 620 : 1100, h: bars ? 250 : 200}) : '<div class="vs-chart-empty" style="height:120px;">لا توجد مكالمات مُسجَّلة في هذه الفترة</div>')+'</div>';
   // booking: the results and the trend were removed (the cards above already break the calls down)
   if (sec!=='book') det += '<div class="dk-row2'+(bars ? '' : ' one')+'">'+(bars || '')+trend+'</div>';
-  h += dkBlock('period', 'تفاصيل الأداء خلال الفترة', '<span class="dk-ltr">'+R.label+'</span> · '+esc(agN), det);
+  // booking: the attendance card stands alone (no «تفاصيل الأداء» frame)
+  if (sec==='book') h += '<div class="dk-alone">'+det+'</div>';
+  else h += dkBlock('period', 'تفاصيل الأداء خلال الفترة', '<span class="dk-ltr">'+R.label+'</span> · '+esc(agN), det);
 
   if (sec==='book'){
     // ---- target achievement (team, upcoming published tasks)
