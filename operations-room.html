@@ -146,8 +146,8 @@
     .dk-x:hover{background:#eef0f3;}
     .stats-panel.dk .stats-body-scroll{padding:0;}
     .dk-bar{position:sticky;top:0;z-index:3;background:#fff;border-bottom:1px solid #e2e5ea;padding:12px 22px;box-shadow:0 2px 6px rgba(16,24,40,.04);}
-    .dk-secs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-bottom:10px;}
-    .dk-secs button{border:1px solid #e2e5ea;background:#f5f6f8;border-radius:10px;padding:8px 12px;font:inherit;cursor:pointer;text-align:right;display:flex;flex-direction:column;gap:2px;color:#62697a;}
+    .dk-secs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:10px;}
+    .dk-secs button{border:1px solid #e2e5ea;background:#f5f6f8;border-radius:10px;padding:8px 10px;font:inherit;cursor:pointer;text-align:right;display:flex;flex-direction:column;gap:2px;color:#62697a;}
     .dk-secs button .nm{font-size:13.5px;font-weight:700;color:#1a1d23;}
     .dk-secs button .ct{font-size:12px;} .dk-secs button .ct b{font-size:14px;color:#1a1d23;font-variant-numeric:tabular-nums;}
     .dk-secs button:hover{border-color:#b9c6dd;}
@@ -3792,7 +3792,7 @@ var ACT = {
         pf.addedBy = agentName(S.agentId); pf.addedAt = pfStamp(); pf.code = ''; pf.committee = '-'; pf.researcher = ''; pf.changes = []; pf.attachments = []; saveProfiles(); }
       msg = 'تمت إضافة ' + c.name + ' وانتقلت إلى حصالة التقييم الطبي والقياسات للحجز';
     } else msg = res.ok ? 'تمت إضافة ' + nc.name + ' وتحويلها إلى قسم الأبحاث' : 'تم تسجيل ' + nc.name + ' – ' + result;
-    S.newCases.push({name:nc.name.trim(), phone:nc.phone, result:result, next:next, by:S.agentId, at:now()});
+    S.newCases.push({name:nc.name.trim(), phone:nc.phone, result:result, next:next, callType:nc.callType || '', reasons:res.ok ? [] : res.list.map(function(x){ return x.k; }), by:S.agentId, at:now()});
     S.audit.unshift({at:now(), who:actorName(), action:'إضافة حالة جديدة', tid:null, label:nc.name, detail:result + ' · ' + next});
     S.nc = emptyNewCase(); toast(msg); render();
   },
@@ -8895,8 +8895,8 @@ function kpiBox(num, lbl, cls){ return '<div class="vs-kpi '+(cls||'')+'"><div c
 //      an unanswered attempt never finishes an item that is still open
 //  · every label, unit, tooltip and export header comes from DASH_KPI
 // =====================================================================
-var DASH_SECS = [['book','الحجز'], ['committee','تبليغ اللجنة'], ['survey','متابعة جودة الخدمة (Survey)'], ['follow','المتابعات'], ['inbound','المكالمات الواردة'], ['cancels','إلغاء الحجوزات']];
-var DASH_SEC_UNIT = {book:'مهمة اتصال مفتوحة', committee:'مهمة تبليغ مفتوحة', survey:'استبيان مفتوح', follow:'مهمة متابعة مفتوحة', inbound:'مكالمة واردة في الفترة', cancels:'طلب إلغاء مفتوح'};
+var DASH_SECS = [['book','الحجز'], ['committee','تبليغ اللجنة'], ['survey','متابعة جودة الخدمة (Survey)'], ['follow','المتابعات'], ['inbound','المكالمات الواردة'], ['newcase','إضافة حالات جديدة'], ['cancels','إلغاء الحجوزات']];
+var DASH_SEC_UNIT = {book:'مهمة اتصال مفتوحة', committee:'مهمة تبليغ مفتوحة', survey:'استبيان مفتوح', follow:'مهمة متابعة مفتوحة', inbound:'مكالمة واردة في الفترة', newcase:'مكالمة في الفترة', cancels:'طلب إلغاء مفتوح'};
 var CONFIRM_RES = ['confirmed','cancelled','confirmNoAnswer'];
 var DASH_SCOPE = {
   now:   'حجم العمل الحالي – لحظي، يتأثر بفلتر الموظف فقط ولا يتأثر بالفترة',
@@ -9007,6 +9007,15 @@ var DASH_KPI = (function(){
     ib_rs:     ['طلبات تغيير مواعيد الحجوزات', 'تغيير موعد الحجز', 'إجراء', 'blue', 'period', 'كل إجراء «تغيير موعد الحجز» في مكالمة واردة: تم التغيير، أو طلب للعمليات، أو الإبقاء على الموعد.', 'عدد إجراءات «تغيير موعد الحجز» المرتبطة بالمكالمات الواردة في الفترة.', 'سجل المكالمات الواردة'],
     ib_rs_ok:  ['مواعيد تم تغييرها بنجاح', 'تم التغيير', 'حجز', 'green', 'period', 'حجوزات نُقلت إلى موعد جديد أثناء المكالمة (لا تُحسب حجزًا جديدًا ولا إلغاءً).', 'عدد عمليات «تم تغيير موعد الحجز» من المكالمات الواردة في الفترة.', 'سجل تغيير المواعيد'],
     ib_rs_req: ['طلبات تغيير موعد بانتظار العمليات', 'بانتظار العمليات', 'طلب', 'orange', 'period', 'لم يوجد موعد بديل فأُرسل طلب للعمليات وما زال مفتوحًا (الحجز الحالي باقٍ).', 'عدد طلبات تغيير الموعد من مكالمات الفترة التي لم تُحسم بعد.', 'طلبات الحجز الواردة'],
+    // ---- إضافة حالات جديدة (one registered case = one call)
+    nc_wt:     ['مكالمات إضافة الحالات الجديدة', 'المكالمات', 'مكالمة', 'blue', 'period', 'كل حالة جديدة سجّلها الموظف من «إضافة حالة جديدة» = مكالمة واحدة.', 'عدد الحالات الجديدة المُسجَّلة في الفترة.', 'سجل إضافة الحالات الجديدة'],
+    nc_meas:   ['حالات حُوّلت لحجز المقاس مباشرة', 'حجز مقاس مباشر', 'حالة', 'green', 'period', 'مقبولة الشروط والخطوة التالية «حجز مقاس مباشر»: تدخل حصالة التقييم الطبي والقياسات.', 'عدد الحالات الجديدة بخطوة «حجز مقاس مباشر» في الفترة.', 'سجل إضافة الحالات الجديدة'],
+    nc_res:    ['حالات حُوّلت لقسم الأبحاث', 'قسم الأبحاث', 'حالة', 'blue', 'period', 'مقبولة الشروط والخطوة التالية «قسم الأبحاث».', 'عدد الحالات الجديدة بخطوة «قسم الأبحاث» في الفترة.', 'سجل إضافة الحالات الجديدة'],
+    nc_pp:     ['حالات مؤجلة (غير مستوفية الشروط)', 'مؤجلة', 'حالة', 'orange', 'period', 'لم تستوفِ الشروط: مستوى بتر غير متاح، أقل من 6 شهور من آخر جراحة، العمر، أو الوزن.', 'عدد الحالات الجديدة بنتيجة «مؤجل» في الفترة.', 'سجل إضافة الحالات الجديدة'],
+    nc_ok:     ['حالات مقبولة الشروط', 'مقبولة', 'حالة', 'green', 'period', 'حالات استوفت الشروط (حجز مقاس مباشر + قسم الأبحاث).', 'حجز مقاس مباشر + قسم الأبحاث.', 'سجل إضافة الحالات الجديدة'],
+    nc_rate:   ['نسبة القبول', 'نسبة القبول', '%', 'green', 'period', 'نسبة الحالات المقبولة الشروط من كل الحالات المُسجَّلة.', 'المقبولة ÷ المكالمات × 100.', 'سجل إضافة الحالات الجديدة'],
+    nc_in:     ['مكالمات واردة لإضافة حالات', 'وارد', 'مكالمة', 'blue', 'period', 'الحالات المُسجَّلة من مكالمة واردة.', 'عدد الحالات بنوع مكالمة «وارد».', 'سجل إضافة الحالات الجديدة'],
+    nc_out:    ['مكالمات صادرة لإضافة حالات', 'صادر', 'مكالمة', 'blue', 'period', 'الحالات المُسجَّلة من مكالمة صادرة.', 'عدد الحالات بنوع مكالمة «صادر».', 'سجل إضافة الحالات الجديدة'],
     ib_acts:   ['إجمالي الإجراءات', 'الإجراءات', 'إجراء', 'blue', 'period', 'كل ما نتج عن المكالمات الواردة؛ المكالمة الواحدة قد تحمل أكثر من إجراء.', 'مجموع الإجراءات المرتبطة بالمكالمات الواردة في الفترة (≥ عدد المكالمات).', 'سجل المكالمات الواردة']
   };
   // ---- the summary card of each section: [section, the calls (title), what one item is, when it is finished, where the open ones are]
@@ -9042,7 +9051,7 @@ function dashTip(id){
     '<br><b>الحساب:</b> '+esc(k.calc)+'<br><b>المصدر:</b> '+esc(k.src)+'<br><b>الفلاتر:</b> '+esc(k.filters)+'</div>');
 }
 function dashRate(num, den){ return den ? pct(num, den) : null; }
-var DASH_P = {book:'bk', committee:'km', survey:'sv', follow:'fu', inbound:'ib', cancels:'cx'};
+var DASH_P = {book:'bk', committee:'km', survey:'sv', follow:'fu', inbound:'ib', newcase:'nc', cancels:'cx'};
 
 // ---- events: every logged action of a section, all time (callers filter by period / employee)
 //      wkey = the work item the action belongs to (same key as the tab's row), okey = the row key to check against the open list
@@ -9080,6 +9089,9 @@ function dashEvents(sec){
     crList().forEach(function(r){ r.attempts.forEach(function(a){ cx.push(dashEv(a.at, a.agentId, a.res, {key:r.id, type:r.type, wkey:'x|'+r.id, okey:'x|'+r.id})); }); });
     return cx;
   }
+  if (sec==='newcase') return (S.newCases||[]).map(function(x, i){
+    var res = x.next==='حجز مقاس مباشر' ? 'meas' : x.next==='قسم الأبحاث' ? 'res' : 'pp';
+    return dashEv(x.at, x.by, res, {wkey:'N|'+i, callType:x.callType || '', reasons:x.reasons || []}); });
   if (sec==='inbound'){
     // one record per inbound call (a call with several actions is still one call); legacy records without a call reference count as closed calls
     return ibAllCalls().map(function(x){
@@ -9109,6 +9121,7 @@ var DASH_CLOSING = {
   survey: function(e){ return e.res==='done' || e.res==='closed'; },
   follow: function(e){ return e.res==='answered' || e.res==='closed'; },
   inbound: function(e){ return !e.open; },
+  newcase: function(){ return true; },
   cancels: function(e){ return e.res==='done'; }
 };
 function dashDone(sec, ev, openKeys){
@@ -9126,6 +9139,7 @@ var DASH_OPEN_KPI = {
   survey:[['sv_open',null],['sv_new','new'],['sv_retry','retry']],
   follow:[['fu_open',null],['fu_new','new'],['fu_retry','retry']],
   inbound:[],
+  newcase:[],
   cancels:[['cx_open',null],['cx_new','new'],['cx_retry','retry']]
 };
 var DASH_UN_KPI = {book:'bk_un', committee:'km_un', survey:'sv_un', follow:'fu_un', cancels:'cx_un'};
@@ -9220,6 +9234,11 @@ function dashCalc(sec, ev, open, appts, done, cur){
     v.fu_qs = ev.reduce(function(a, e){ return a + (e.nforms || 0); }, 0);
     v.fu_types = {std:tally(function(o){ return o.type==='std'; }), fund:tally(function(o){ return o.type==='fund'; })};
     v.fu_cos = {}; Object.keys(cy).forEach(function(k){ var co = cy[k].company; if (co && !v.fu_cos[co]) v.fu_cos[co] = tally(function(o){ return o.type==='fund' && o.company===co; }); });
+  } else if (sec==='newcase'){
+    v.nc_wt = ev.length; v.nc_meas = c(function(e){ return e.res==='meas'; }); v.nc_res = c(function(e){ return e.res==='res'; }); v.nc_pp = c(function(e){ return e.res==='pp'; });
+    v.nc_ok = v.nc_meas + v.nc_res; v.nc_rate = [v.nc_ok, v.nc_wt];
+    v.nc_in = c(function(e){ return e.callType==='وارد'; }); v.nc_out = c(function(e){ return e.callType==='صادر'; });
+    v.nc_why = DASH_NC_WHY.map(function(q){ return {k:q[0], label:q[1], n:c(function(e){ return e.res==='pp' && e.reasons.indexOf(q[0])!==-1; })}; });
   } else if (sec==='cancels'){
     v.cx_calls = ev.length; v.cx_ok = c(function(e){ return e.res==='done'; }); v.cx_na = v.cx_calls - v.cx_ok;
     v.cx_dbrk = Object.keys(TASK_TYPES).map(function(k){ return {label:TASK_TYPES[k].label, n:done.filter(function(e){ return e.type===k; }).length, color:TASK_TYPES[k].color}; }); v.cx_dbrk.always = true;
@@ -9266,7 +9285,7 @@ function dashModel(){
   var unk = pick(function(x){ return 'agentId' in x ? !known(x.agentId) : !known(x.agent); });
   if (unk.ev.length || unk.open.length || (unk.appts && unk.appts.length)) team.push({id:'', name:'غير مُسنَدة / موظف غير محدد', v:calc(unk)});
   var mine = ag ? pick(by(ag)) : {ev:allEv, open:allOpen, appts:allAppts, done:allDone};
-  return {sec:sec, R:R, ag:ag, cur:cur || sec==='inbound', ev:mine.ev, open:mine.open, v:calc(mine), team:team, total:calc({ev:allEv, open:allOpen, appts:allAppts, done:allDone})};
+  return {sec:sec, R:R, ag:ag, cur:cur || sec==='inbound' || sec==='newcase', ev:mine.ev, open:mine.open, v:calc(mine), team:team, total:calc({ev:allEv, open:allOpen, appts:allAppts, done:allDone})};
 }
 function dashTargets(ag){
   var tOff = todayOffset(), mineSet = {}, tot = {target:0, booked:0, left:0, mine:0};
@@ -9338,6 +9357,21 @@ function dkIbCard(M){
     '<div class="dk-sum-big">'+nfmt(v.ib_wt)+'<small>مكالمة</small></div>'+
     '<div class="dk-sum-c bare"><div class="l">'+nfmt(den)+' إجراء حسب غرض المكالمة '+dkI('ib_acts')+'</div><div class="dk-brk">'+rows+'</div></div></div>';
 }
+// new cases: the calls, split by where each case went
+var DASH_NC = [['meas','nc_meas','#15803d'], ['res','nc_res','#2f6fed'], ['pp','nc_pp','#c2410c']];
+var DASH_NC_WHY = [['stage','مستوى بتر غير متاح حاليًا'], ['6m','أقل من 6 شهور من آخر جراحة'], ['age','العمر أقل من 5 سنوات'], ['weight','الوزن أكثر من 120 كجم']];
+function dkNcCard(M){
+  var v = M.v, den = v.nc_wt;
+  var row = function(lbl, n, color, tip, d){ var pc = d ? pct(n, d) : 0;
+    return '<div class="r"'+(tip ? ' data-tip="'+dashTip(tip)+'"' : '')+'><span class="nm"><i style="background:'+color+'"></i>'+lbl+'</span><b>'+nfmt(n)+'</b><em class="dk-ltr">'+pc+'%</em>'+
+      '<span class="bar"><i style="width:'+Math.min(100, pc)+'%;background:'+color+'"></i></span></div>'; };
+  var r = dashRate(v.nc_ok, v.nc_wt);
+  return '<div class="dk-sum ib-card1"><div class="dk-sum-h"><span>'+esc(DASH_KPI.nc_wt.name)+' '+dkI('nc_wt')+'</span><span class="dk-sum-p"><span class="dk-ltr">'+M.R.label+'</span> · '+esc(M.ag ? agentName(M.ag) : 'كل الموظفين')+'</span></div>'+
+    '<div class="dk-sum-big">'+nfmt(den)+'<small>مكالمة</small></div>'+
+    '<div class="dk-sum-c bare"><div class="l">نتيجة المكالمات</div><div class="dk-brk">'+DASH_NC.map(function(q){ return row(DASH_KPI[q[1]].short, v[q[1]], q[2], q[1], den); }).join('')+'</div></div>'+
+    (v.nc_pp ? '<div class="dk-sum-c bare"><div class="l">أسباب التأجيل <span class="dk-muted">(الحالة الواحدة قد يكون لها أكثر من سبب)</span></div><div class="dk-brk">'+v.nc_why.map(function(x){ return row(x.label, x.n, '#c2410c', null, v.nc_pp); }).join('')+'</div></div>' : '')+
+    '<div class="dk-sum-f"><span data-tip="'+dashTip('nc_rate')+'">نسبة القبول <b class="dk-ltr">'+(r==null ? '—' : r+'%')+'</b></span><span data-tip="'+dashTip('nc_in')+'">وارد <b>'+nfmt(v.nc_in)+'</b></span><span data-tip="'+dashTip('nc_out')+'">صادر <b>'+nfmt(v.nc_out)+'</b></span></div></div>';
+}
 // follow-ups: standard vs funding cycles, by funder, and calls ≠ cycles ≠ questionnaires
 function dkFuCard(M){
   var v = M.v, rows = function(list){ return list.map(function(x){ var t = x.t, pc = t.due ? pct(t.d, t.due) : 0;
@@ -9362,6 +9396,7 @@ var DASH_TEAM_COLS = {
   survey:[['المكالمات', ['sv_wt','sv_wd','sv_wl'], 'now'], ['المحاولات خلال الفترة', ['sv_calls','sv_na','sv_alert'], 'period']],
   follow:[['المكالمات', ['fu_wt','fu_wd','fu_wl'], 'now'], ['المحاولات خلال الفترة', ['fu_calls','fu_na','fu_in'], 'period']],
   inbound:[['المكالمات الواردة', ['ib_wt'], 'now'], ['الإجراءات حسب الغرض', ['ib_maint','ib_book','ib_rs','ib_cancel','ib_inq'], 'period']],
+  newcase:[['المكالمات', ['nc_wt','nc_in','nc_out'], 'now'], ['نتيجة المكالمات', ['nc_meas','nc_res','nc_pp','nc_rate'], 'period']],
   cancels:[['طلبات الإلغاء', ['cx_wt','cx_wd','cx_wl'], 'now'], ['المحاولات خلال الفترة', ['cx_calls','cx_na'], 'period']]
 };
 // outside today's view: no total / remaining / rate (only what was done)
@@ -9372,7 +9407,7 @@ function dashTeamCols(sec, cur){
 // the % under each number in the team table: of which column (or of the team total)
 var DASH_TEAM_PCT = {bkb_wd:'bkb_wt', bkb_wl:'bkb_wt', cfw_wd:'cfw_wt', cfw_wl:'cfw_wt', bk_ok:'bk_calls', bk_na:'bk_calls', at_att:['at_att','at_ns'],
   km_wd:'km_wt', km_wl:'km_wt', km_na:'km_calls', sv_wd:'sv_wt', sv_wl:'sv_wt', sv_na:'sv_calls', sv_alert:'sv_wd',
-  fu_wd:'fu_wt', fu_wl:'fu_wt', fu_na:'fu_calls', fu_in:'fu_calls', ib_wd:'ib_wt', ib_wl:'ib_wt', ib_maint:'ib_acts', ib_cancel:'ib_acts', ib_book:'ib_acts', ib_inq:'ib_acts', ib_rs:'ib_acts', ib_rs_ok:'ib_rs', ib_rs_req:'ib_rs', cx_wd:'cx_wt', cx_wl:'cx_wt', cx_na:'cx_calls'};
+  fu_wd:'fu_wt', fu_wl:'fu_wt', fu_na:'fu_calls', fu_in:'fu_calls', ib_wd:'ib_wt', ib_wl:'ib_wt', ib_maint:'ib_acts', ib_cancel:'ib_acts', ib_book:'ib_acts', ib_inq:'ib_acts', ib_rs:'ib_acts', ib_rs_ok:'ib_rs', ib_rs_req:'ib_rs', cx_wd:'cx_wt', cx_wl:'cx_wt', cx_na:'cx_calls', nc_in:'nc_wt', nc_out:'nc_wt', nc_meas:'nc_wt', nc_res:'nc_wt', nc_pp:'nc_wt'};
 function dkTeamCell(id, vals, total, shown){
   var val = vals[id];
   if (val==null || typeof val!=='number') return dkCell(id, val);
@@ -9425,7 +9460,7 @@ function renderDash(){
   h += '<div class="stats-body-scroll" data-scroll="dash">';
   // ---- sticky toolbar: sections + filters
   h += '<div class="dk-bar"><div class="dk-secs">'+DASH_SECS.map(function(x){
-    var n = x[0]==='inbound' ? dashEvents('inbound').filter(function(e){ return e.d >= R.from && e.d <= R.to && (!ag || e.agentId===ag); }).length
+    var n = x[0]==='inbound' || x[0]==='newcase' ? dashEvents(x[0]).filter(function(e){ return e.d >= R.from && e.d <= R.to && (!ag || e.agentId===ag); }).length
       : dashOpen(x[0]).filter(function(o){ return !ag || o.agent===ag; }).length;
     return '<button class="'+(sec===x[0]?'on':'')+'"'+A('dashSetSec', x[0])+'><span class="nm">'+x[1]+'</span><span class="ct"><b>'+nfmt(n)+'</b> '+DASH_SEC_UNIT[x[0]]+'</span></button>'; }).join('')+'</div>';
   h += '<div class="dk-filters"><div class="vs-period-tabs">'+DASH_PERIODS.map(function(p){
@@ -9440,7 +9475,7 @@ function renderDash(){
 
   // ---- top: the summary card + what is open now (or inbound by type)
   if (sec==='book'){ var BC = dashBookCards(v, ag); h += '<div class="dk-top two">'+BC.book+BC.confirm+'</div>'; }
-  else h += '<div class="dk-top one">'+(sec==='inbound' ? dkIbCard(M) : dkSummary(M))+'</div>'+(sec==='follow' ? dkFuCard(M) : '');
+  else h += '<div class="dk-top one">'+(sec==='inbound' ? dkIbCard(M) : sec==='newcase' ? dkNcCard(M) : dkSummary(M))+'</div>'+(sec==='follow' ? dkFuCard(M) : '');
 
   // ---- details of the period (compact)
   var det = '';
@@ -9489,6 +9524,7 @@ function dashCsv(){
   rows.push([q('المؤشر'), q('القيمة'), q('الوحدة'), q('البسط'), q('المقام'), q('النطاق والفلاتر'), q('التعريف'), q('طريقة الحساب'), q('المصدر')]);
   var p = DASH_P[sec], ids = (sec==='book' ? ['bkb_wt','bkb_wd','bkb_wl','cfw_wt','cfw_wd','cfw_wl'] : [p+'_wt', p+'_wd', p+'_wl', p+'_wr', p+'_wlr']).concat(Object.keys(DASH_KPI).filter(function(id){ return !/_w(t|d|l|r|lr)$/.test(id) && !(sec==='book' && /^bk_w/.test(id)); }));
   if (sec==='inbound') ids = ['ib_wt', 'ib_acts'];   // the action rows follow below
+  if (sec==='newcase') ids = ['nc_wt','nc_in','nc_out','nc_meas','nc_res','nc_pp','nc_ok','nc_rate'];
   ids.forEach(function(id){
     if (!(id in v)) return; var k = DASH_KPI[id], x = v[id], isP = k.unit==='%' && x;
     rows.push([q(k.name), q(val(id, x)), q(k.unit), q(isP ? x[0] : ''), q(isP ? x[1] : ''), q(k.filters), q(k.def), q(k.calc), q(k.src)]);
@@ -9508,6 +9544,11 @@ function dashCsv(){
     rows.push([]); rows.push([q('متابعات التمويل حسب الجهة')]);
     rows.push([q('جهة التمويل'), q('المستحق'), q('المنفذ'), q('أُغلق لعدم الرد'), q('المتبقي'), q('نسبة التنفيذ %')]);
     Object.keys(v.fu_cos).sort().forEach(function(c){ fuRow(c, v.fu_cos[c]); });
+  }
+  if (sec==='newcase' && v.nc_pp){
+    rows.push([]); rows.push([q('أسباب التأجيل – ' + v.nc_pp + ' حالة مؤجلة')]);
+    rows.push([q('السبب'), q('العدد'), q('النسبة من المؤجلة %')]);
+    v.nc_why.forEach(function(x){ rows.push([q(x.label), x.n, q(pct(x.n, v.nc_pp))]); });
   }
   if (sec==='inbound'){
     rows.push([]); rows.push([q('الإجراءات حسب غرض المكالمة – ' + v.ib_acts + ' إجراء من ' + v.ib_wt + ' مكالمة واردة')]);
