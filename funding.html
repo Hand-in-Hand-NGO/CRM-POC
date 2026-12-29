@@ -2293,7 +2293,7 @@ function renderFuResults(){
   list.forEach(function(r){
     var st = FU_RES_ST[r.status] || FU_RES_ST.open, on = F.fuOpen===r.key;
     h += '<tr><td><div class="who"><b>'+esc(r.name)+'</b><div class="sub">'+(r.code ? '<span class="code">'+esc(r.code)+'</span>' : '')+'<span>'+esc(r.gov)+'</span><span>'+esc(r.level)+'</span></div></div></td>'+
-      '<td><span class="pill p-funded">'+esc(r.company)+'</span>'+(r.n > 1 ? '<span class="pill-sub">المتابعة '+r.n+'</span>' : '')+'</td><td>'+esc(r.delivered)+'</td><td>'+esc(r.due)+'</td><td>'+(r.at ? isoFromMs(r.at) : '—')+'</td>'+
+      '<td><span class="pill p-funded">'+esc(r.company)+'</span></td><td>'+esc(r.delivered)+'</td><td>'+esc(r.due)+'</td><td>'+(r.at ? isoFromMs(r.at) : '—')+'</td>'+
       '<td><span class="pill '+st[1]+'">'+st[0]+'</span>'+(r.calls ? '<span class="pill-sub">'+r.calls+' مكالمة</span>' : '')+'</td><td>'+esc(r.by || '—')+'</td>'+
       '<td>'+(r.forms.length ? r.forms.map(function(x){ return esc(x.name)+' <span class="svx-ver">إصدار '+x.v+'</span>'; }).join('<br>') : '<span class="muted">—</span>')+'</td>'+
       '<td>'+(r.forms.length ? '<button class="btn btn-default btn-sm btn-r"'+A('fuShow', r.key)+'><i class="fa fa-eye"></i> '+(on ? 'إخفاء' : 'عرض الإجابات')+'</button>' : '')+'</td></tr>'+
@@ -2650,10 +2650,10 @@ var ACT = {
     var list = fuResFiltered(), cols = [], seen = {};
     // one column per question of each questionnaire version used (answers stay with the version they were given on)
     list.forEach(function(r){ r.forms.forEach(function(x){ x.qs.forEach(function(qq){ var k = x.fid + '|' + x.v + '|' + qq.id; if (!seen[k]){ seen[k] = 1; cols.push({k:k, label:x.name + ' (إصدار ' + x.v + ') – ' + qq.text}); } }); }); });
-    var rows = [['الاسم','كود الطلب','المحافظة','مستوى البتر','جهة التمويل','رقم المتابعة','تاريخ استلام الطرف','تاريخ استحقاق المتابعة','تاريخ تنفيذ المتابعة','حالة المتابعة','عدد المكالمات','الموظف','الاستبيان'].concat(cols.map(function(c){ return c.label; })).map(q)];
+    var rows = [['الاسم','كود الطلب','المحافظة','مستوى البتر','جهة التمويل','تاريخ استلام الطرف','تاريخ استحقاق المتابعة','تاريخ تنفيذ المتابعة','حالة المتابعة','عدد المكالمات','الموظف','الاستبيان'].concat(cols.map(function(c){ return c.label; })).map(q)];
     list.forEach(function(r){
       var ans = {}; r.forms.forEach(function(x){ Object.keys(x.answers||{}).forEach(function(id){ var v = x.answers[id]; ans[x.fid + '|' + x.v + '|' + id] = Array.isArray(v) ? v.join('، ') : v; }); });
-      rows.push([r.name, r.code, r.gov, r.level, r.company, r.n, r.delivered, r.due, r.at ? isoFromMs(r.at) : '', (FU_RES_ST[r.status] || FU_RES_ST.open)[0], r.calls, r.by, r.forms.map(function(x){ return x.name + ' إصدار ' + x.v; }).join(' + ')]
+      rows.push([r.name, r.code, r.gov, r.level, r.company, r.delivered, r.due, r.at ? isoFromMs(r.at) : '', (FU_RES_ST[r.status] || FU_RES_ST.open)[0], r.calls, r.by, r.forms.map(function(x){ return x.name + ' إصدار ' + x.v; }).join(' + ')]
         .concat(cols.map(function(c){ return ans[c.k]; })).map(q));
     });
     var blob = new Blob(['\ufeff' + rows.map(function(r){ return r.join(','); }).join('\r\n')], {type:'text/csv;charset=utf-8'});
