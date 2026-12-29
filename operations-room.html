@@ -305,7 +305,42 @@
     .cancel-bk:hover{text-decoration:underline;}
     .cbk-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#f2fbf5;border:1px solid #bfe5cc;color:#15803d;border-radius:10px;padding:6px 12px;margin-bottom:10px;font-size:12.5px;font-weight:700;}
     .cbk-bar .cancel-bk{margin:0 auto 0 0;}
-    .cbk-kind{font-size:11px;font-weight:800;border-radius:10px;padding:1px 8px;} .cbk-kind.agent{background:#fde8ec;color:#c81e3a;} .cbk-kind.apology{background:#f1f5f9;color:#475569;} .cbk-kind.ops{background:#fdf1e0;color:#b45309;}
+    .cbk-kind{font-size:11px;font-weight:800;border-radius:10px;padding:1px 8px;} .cbk-kind.agent{background:#fde8ec;color:#c81e3a;} .cbk-kind.apology{background:#f1f5f9;color:#475569;} .cbk-kind.ops{background:#fdf1e0;color:#b45309;} .cbk-kind.case{background:#e6f6f4;color:#0d9488;}
+    /* ---- المكالمات الواردة */
+    .ib-case{background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow-sm);}
+    .ib-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid #eef0f3;}
+    .ib-name{font-size:17px;font-weight:800;display:flex;align-items:center;gap:6px;} .ib-meta{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px;font-size:12.5px;color:#62697a;} .ib-meta b{color:#1a1d23;}
+    .ib-callref{display:flex;align-items:center;gap:10px;} .ib-ref{display:inline-flex;align-items:center;gap:5px;background:#e9f7ee;color:#15803d;border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:700;}
+    .ib-done{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+    .ib-pill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 10px;font-size:11.5px;font-weight:700;white-space:nowrap;background:#f1f5f9;color:#475569;}
+    .ib-pill.blue{background:#eaf1ff;color:#2563eb;} .ib-pill.green{background:#e9f7ee;color:#15803d;}
+    .ib-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0 4px;}
+    .ib-card{display:flex;align-items:center;gap:10px;text-align:right;background:#fff;border:1.5px solid #e2e5ea;border-radius:12px;padding:12px;cursor:pointer;font:inherit;transition:.15s;}
+    .ib-card:hover{border-color:var(--c);background:var(--t);} .ib-card.on{border-color:var(--c);background:var(--t);box-shadow:0 0 0 3px color-mix(in srgb, var(--c) 15%, transparent);}
+    .ib-card.off{opacity:.5;cursor:not-allowed;background:#f7f8fa;} .ib-card.off:hover{border-color:#e2e5ea;}
+    .ib-ic{width:40px;height:40px;border-radius:10px;background:var(--t);display:flex;align-items:center;justify-content:center;flex:none;}
+    .ib-ct{display:flex;flex-direction:column;gap:2px;min-width:0;} .ib-ct b{font-size:14.5px;color:#1a1d23;} .ib-ct small{font-size:11.5px;color:#62697a;}
+    .ib-panel{margin-top:14px;border:1px solid #e2e5ea;border-top:3px solid var(--c);border-radius:10px;padding:12px 14px;}
+    .ib-panel-h{display:flex;align-items:center;gap:6px;font-weight:800;font-size:15px;margin-bottom:10px;} .ib-panel-h .icon-btn{margin-right:auto;}
+    .ib-tbl{margin-bottom:12px;} .ib-pick{cursor:pointer;} .ib-pick.on td{background:#fff5f6;}
+    .ib-radio{display:inline-block;width:16px;height:16px;border-radius:50%;border:2px solid #b8bec8;vertical-align:middle;} .ib-radio.on{border:5px solid #c81e3a;}
+    .ib-req .ib-radio.on{border-color:#2f6fed;}
+    .ib-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:6px;}
+    .ib-reqs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;} .ib-req{display:flex;align-items:center;gap:10px;border:1.5px solid #2f6fed;background:#f5f8ff;border-radius:10px;padding:8px 12px;font-size:13px;}
+    .ib-sub{font-weight:800;font-size:13px;color:#62697a;margin:6px 0 8px;}
+    .ib-slots{display:flex;flex-direction:column;gap:6px;} .ib-slot{display:flex;align-items:center;gap:14px;border:1px solid #e2e5ea;border-radius:10px;padding:8px 12px;} .ib-slot > div{flex:1;}
+    .ib-grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;} .ib-grid2 .note-input,.ib-grid2 .text-input{width:100%;}
+    .ib-follow{background:#fffaf2;border:1px solid #fde3c4;border-radius:12px;padding:10px 12px;margin-bottom:12px;}
+    .ib-follow-h{display:flex;align-items:center;gap:6px;font-weight:800;color:#b45309;margin-bottom:6px;}
+    .ib-follow-r{display:flex;align-items:center;gap:12px;padding:7px 0;border-top:1px dashed #f3d9b5;font-size:13px;} .ib-follow-r > div{flex:1;}
+    .ib-late{color:#c81e3a;font-weight:700;font-size:12px;} .ib-close-f{display:inline-flex;gap:6px;align-items:center;}
+    .ib-maint{margin-top:14px;}
+    .br-modal{width:1280px;max-width:97vw;} .br-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center;} .br-filters .text-input{min-width:150px;width:auto;flex:0 0 auto;height:36px;padding:6px 10px;} .br-filters input.text-input[type=date]{min-width:140px;}
+    .br-date{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#62697a;white-space:nowrap;}
+    .br-tbl td{vertical-align:top;} .br-acts{white-space:nowrap;} .br-acts .ghost-btn{margin:0 0 4px 4px;font-size:12px;padding:3px 8px;}
+    .br-form-row td{background:#f7f9fc;} .br-form{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+    .ib-hist td{vertical-align:top;font-size:12.5px;}
+    .ib-purpose{margin-top:12px;} .ib-purpose-f{font-size:11.5px;color:#97a0ad;margin-top:8px;}
     .cr-badge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:800;border-radius:999px;padding:2px 10px;white-space:nowrap;} .cr-badge i{width:7px;height:7px;border-radius:50%;}
     .cr-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:8px;padding:7px 10px;border-radius:8px;background:#fffaf2;border:1px solid #fde3c4;font-size:12.5px;color:#5b6472;}
     .cr-line b{color:#1a1d23;} .ghost-btn.cr-req{color:#c81e3a;border-color:#f6c9d0;}
@@ -2730,7 +2765,7 @@ var S = {
   overlay:null, createDraft:null, govSearch:'', govDropdownOpen:false,
   detailTaskId:null, detailCaseSearch:'', detailMineOnly:true, detailBulkSelected:[],
   editingTarget:false, editingTargetValue:'',
-  addCasesMode:null, addCasesTab:'manual', addCasesSort:'waitDesc', addCasesSelected:[], addCasesPrio:[], poolOpen:null, poolSearch:'', poolSort:'', inbound:{q:'', pick:null, form:{}}, dashOpen:false, dashPeriod:'month', dashStep:0, dashAgent:'', addCasesFilters:emptyFilters(),
+  addCasesMode:null, addCasesTab:'manual', addCasesSort:'waitDesc', addCasesSelected:[], addCasesPrio:[], poolOpen:null, poolSearch:'', poolSort:'', inbound:{q:'', pick:null, form:{}, call:null, act:null, cx:{}, bk:{}, iq:{}}, inCalls:[], bookReqs:[], inquiries:[], dashOpen:false, dashPeriod:'month', dashStep:0, dashAgent:'', addCasesFilters:emptyFilters(),
   confirm:null,
   callOpen:null, callDraft:{}, logOpen:{}, bookTimes:{},
   queueAgent:'', capacityDay:null, capDraft:null,
@@ -2825,10 +2860,11 @@ function caseStatus(t, cid){
     var cf = S.confirmations[nextCallKey(t.id, cid)];
     return {key:'booked', label: cf && cf.status==='confirmed' ? 'محجوز – أكد الحضور' : 'تم الحجز بنجاح'};
   }
-  if (at && at !== t.id) return {key:'lockedElsewhere', label:'تم حجز الحالة في موعد آخر'};
+  if (at && at !== t.id && activeBooking(t.type, cid)) return {key:'lockedElsewhere', label:'تم حجز الحالة في موعد آخر'};   // a no-show booking does not lock the case
   var cs = t.callStatus[cid];
   if (cs === 'cancelled') return {key:'cancelled', label:'اعتذر عن الموعد'};
   if (cs === 'opsCancelled') return {key:'cancelled', label:'أُلغي الحجز بطلب العمليات'};
+  if (cs === 'caseCancelled') return {key:'cancelled', label:'ألغت الحالة الحجز (مكالمة واردة)'};
   if (cs === 'notInterested') return {key:'notInterested', label:'عدم رغبة الحالة'};
   if (isHardToReach(cid)) return {key:'hardToReach', label:'صعب الوصول'};
   if (cs === 'noAnswer') return {key:'noAnswer', label:'لم يتم الرد'};
@@ -3918,6 +3954,7 @@ var ACT = {
     var key = nextCallKey(t.id, cid);
     var wasHTR = isHardToReach(cid);
     var entry = {id:'L'+Date.now(), taskId:t.id, caseId:cid, agentId:S.agentId, at:now(), outcome:o, note:d.note.trim(), callType:d.callType};
+    if (d.inCall){ entry.inCall = d.inCall; entry.source = 'inbound'; }
     var msg = '';
     if (o==='booked'){
       var to = findTask(d.bookTid) || t;
@@ -3928,6 +3965,7 @@ var ACT = {
       if (d.bookTime) S.bookTimes[nextCallKey(to.id, cid)] = d.bookTime;
       delete S.nextCallAt[key]; delete t.callStatus[cid];
       entry.bookTid = to.id; entry.bookTime = d.bookTime;
+      if (d.ibBook && d.inCall){ ibLink(cid, 'book', null, 'حجز موعد ' + TASK_TYPES[to.type].short + ' ' + dayLabel(to.dateOffset), 'مصدر الحجز: مكالمة واردة · ' + locLabelFor(to)); d.ibBook = false; }
       msg = 'تم حجز ' + c.name + ' في ' + dayLabel(to.dateOffset) + (d.bookTime ? ' الساعة ' + fmtClock(d.bookTime) : '');
       if (S.settings.msgOn){ sendMsg('booking', to, cid).auto = true; msg += ' · أُرسلت رسالة ' + CHANNELS[S.settings.msgChannel]; }
     } else {
@@ -4195,7 +4233,7 @@ function renderCasePage(){
 }
 function renderApp(){
   if (CASE_PAGE) return renderCasePage();
-  var okTabs = ['book','committee','survey','follow'].concat(isSupervisor() ? ['cancels','routing','svforms'] : []);
+  var okTabs = ['book','committee','survey','follow'].concat(isSupervisor() ? ['cancels','inbound','routing','svforms'] : []);
   if (okTabs.indexOf(S.supTab)===-1) S.supTab = 'book';
   var h = '<div class="app" dir="rtl" lang="ar">';
   h += renderTopbar();
@@ -4237,6 +4275,7 @@ function renderTopbar(){
   h += '<div class="topbar-right">';
   if (isAdmin()) h += '<a class="top-btn" href="funding.html" style="text-decoration:none;"'+A('openFunding')+'>'+ic('send',14)+'صفحة التمويل</a>';
   if (isAdmin()){ var un = unreadFundNotes(); h += '<button class="top-btn notif-btn"'+A('openFundNotes')+' title="ملاحظات وإشعارات صفحة التمويل">'+ic('bell',14)+'إشعارات التمويل'+(un ? '<span class="notif-n">'+un+'</span>' : '')+'</button>'; }
+  if (isAdmin()){ var nbr = brOpenCount(); h += '<button class="top-btn notif-btn"'+A('openBookReqs')+' title="طلبات حجز من مركز الاتصال لا يوجد لها موعد">'+pathIc(IB_KINDS.book.path,14,null,1.9)+'طلبات الحجز الواردة'+(nbr ? '<span class="notif-n">'+nbr+'</span>' : '')+'</button>'; }
   if (canAssign()){
     h += '<button class="top-btn"'+A('openAudit')+'>'+ic('history',14)+'سجل التعديلات</button>';
   }
@@ -4260,6 +4299,7 @@ function supTabsList(){
   var rows = assignRows(), n = function(k){ return rows.filter(function(r){ return SUP_SCOPES[k].indexOf(r.cat)!==-1; }).length; };
   var l = [['book','الحجز', n('book')], ['committee','تبليغ اللجنة', n('committee')], ['survey','متابعة جودة الخدمة (Survey)', n('survey')], ['follow','المتابعات', n('follow')]];
   if (isSupervisor()) l.push(['cancels','إلغاء الحجوزات', n('cancels')]);
+  if (isSupervisor()) l.push(['inbound','المكالمات الواردة', ibAllCalls().filter(function(x){ return x.st==='follow'; }).length, true]);
   return l;
 }
 function supCfgTabs(){ return [['routing','توزيع أنواع المكالمات'], ['svforms','إدارة الاستبيان الأساسي']]; }
@@ -4689,6 +4729,7 @@ function renderQueue(){
   if (S.supTab==='survey') return '<div class="sup-wrap">'+renderAssign('survey')+'<div style="margin-top:26px;">'+renderSurveyReport()+'</div></div>';
   if (S.supTab==='follow') return '<div class="sup-wrap">'+renderAssign('follow')+(isSupervisor() ? '<div style="margin-top:26px;">'+renderFollowSup()+'</div>' : '')+'</div>';
   if (S.supTab==='routing' && isSupervisor()) return '<div class="sup-wrap">'+tabs+renderRouting()+'</div>';
+  if (S.supTab==='inbound' && isSupervisor()) return '<div class="sup-wrap">'+tabs+renderIbHistory()+'</div>';
   if (S.supTab==='cancels' && isSupervisor()) return '<div class="sup-wrap">'+tabs+renderAssign('cancels')+renderCrHistory()+'<div style="margin-top:26px;">'+renderCancelsReport()+'</div></div>';
   if (S.supTab==='svforms' && isSupervisor()){ if (SVE.id!=='base') svfOpen('base'); return '<div class="sup-wrap">'+tabs+svfEditorHtml()+'</div>'; }
   return '<div class="sup-wrap">'+tabs+renderLists()+'</div>';
@@ -4755,7 +4796,7 @@ function renderAgentFocus(){
   if (S.agentTab==='cancelBk') return h + renderCrTab() + '</div>';
   if (S.agentTab==='inbound'){
     if (canDo(S.agentId, 'emergency') && emgFor(todayOffset()).length) h += '<div class="emg-bar"><button class="link-btn"'+A('openEmgDay', todayOffset())+'>طوارئ اليوم ('+emgFor(todayOffset()).length+')</button></div>';
-    return h + (canDo(S.agentId, 'inbound') || canDo(S.agentId, 'emergency') ? renderInbound() + (S.inbound.pick ? renderInboundCase() : '') : '') + '</div>';
+    return h + (canDo(S.agentId, 'inbound') || canDo(S.agentId, 'emergency') ? renderInbound() : '') + '</div>';
   }
   if (S.justConfirmed) return h + renderConfirmedCard(S.justConfirmed) + '</div>';
   if (confNow.length) return h + renderConfirmCard(confNow[0], conf.length) + '</div>';
@@ -4980,6 +5021,7 @@ function renderOverlays(){
     case 'audit': return renderAudit();
     case 'holds': return renderHolds();
     case 'fundNotes': return renderFundNotes();
+    case 'bookReqs': return renderBookReqs();
   }
   return '';
 }
@@ -5235,7 +5277,7 @@ function renderAddCases(){
     pp.forEach(function(x, i){
       var c = x.c, on = sel.indexOf(c.id)!==-1;
       h += '<tr'+(on?' class="row-on"':'')+'><td><input type="checkbox"'+(on?' checked':'')+A('toggleCaseSel', c.id)+' title="إضافة للمهمة"/></td><td class="rank-num">'+(i+1)+'</td>'+
-        (hasCode ? '<td dir="ltr" style="text-align:right;font-weight:700;">'+(c.code||'—')+'</td>' : '')+'<td style="font-weight:700;">'+caseLink(c.id, c.name)+(on ? alarmPill('محددة للمهمة') : caseTaskMark(ctx.type, c.id))+'</td><td>'+esc(c.gov)+'</td><td>'+c.age+'</td><td>'+esc(c.level)+'</td>'+
+        (hasCode ? '<td dir="ltr" style="text-align:right;font-weight:700;">'+(c.code||'—')+'</td>' : '')+'<td style="font-weight:700;">'+caseLink(c.id, c.name)+(on ? alarmPill('محددة للمهمة') : caseTaskMark(ctx.type, c.id))+(brActive(c.id, ctx.type) ? ' <span class="prio-badge" title="'+esc(brActive(c.id, ctx.type).reason)+'">طلب حجز وارد</span>' : '')+'</td><td>'+esc(c.gov)+'</td><td>'+c.age+'</td><td>'+esc(c.level)+'</td>'+
         '<td>'+(c.funding && c.funding!=='بدون' ? esc(c.funding) : '<span class="field-hint" style="margin:0;">غير ممولة</span>')+'</td>'+
         '<td class="pp-td">'+ppCell(x)+'</td></tr>';
     });
@@ -8856,10 +8898,11 @@ var DASH_KPI = (function(){
     cx_ok:     ['حجوزات أُلغيت بعد إبلاغ الحالة', 'تم الإلغاء', 'طلب', 'green', 'period', 'تم إبلاغ الحالة وإلغاء الحجز وعادت للحصالة.', 'عدد المحاولات بنتيجة «تم إبلاغ الحالة وإلغاء الحجز».', 'محاولات مكالمات الإلغاء'],
     cx_na:     ['محاولات إلغاء دون رد', 'دون رد', 'محاولة', 'red', 'period', 'لم يرد أو الهاتف مغلق / غير متاح.', 'عدد المحاولات بنتيجة «لم يرد» أو «الهاتف مغلق».', 'محاولات مكالمات الإلغاء'],
     // ---- المكالمات الواردة
-    ib_book:   ['مكالمات حجز واردة', 'حجز', 'مكالمة', 'blue', 'period', 'مكالمات اتصلت فيها الحالة وسُجلت كمكالمة حجز (وارد) في سجل المكالمات.', 'عدد سجلات المكالمات من نوع «وارد» المرتبطة بمهمة حجز.', 'سجل المكالمات (callLog)'],
-    ib_maint:  ['طلبات صيانة واردة', 'طلب صيانة', 'مكالمة', 'orange', 'period', 'طلبات صيانة سُجلت من تاب «مكالمة واردة» ونوع مكالمتها «وارد».', 'عدد سجلات «تسجيل طلب صيانة» من نوع «وارد».', 'سجل المكالمات (callLog)'],
-    ib_emg:    ['حجوزات طوارئ', 'طوارئ', 'مكالمة', 'red', 'period', 'حجوزات الطوارئ المُسجَّلة من تاب «مكالمة واردة» (حتى لو أُلغيت بعد ذلك).', 'عدد حجوزات الطوارئ حسب وقت تسجيلها.', 'سجل حجوزات الطوارئ'],
-    ib_follow: ['مكالمات متابعة واردة', 'متابعة', 'مكالمة', 'blue', 'period', 'مكالمات متابعة اتصلت فيها الحالة بمركز الاتصال.', 'عدد سجلات المتابعة من نوع «وارد».', 'سجل المتابعات']
+    ib_maint:  ['طلبات صيانة من مكالمات واردة', 'طلبات الصيانة', 'إجراء', 'orange', 'period', 'طلبات الصيانة وحجوزات الطوارئ المُسجَّلة أثناء مكالمة واردة.', 'عدد إجراءات «طلب صيانة» المرتبطة بالمكالمات الواردة في الفترة.', 'سجل المكالمات الواردة'],
+    ib_cancel: ['حجوزات أُلغيت بطلب الحالة', 'إلغاء الحجوزات', 'إجراء', 'red', 'period', 'حجوزات ألغاها الموظف أثناء مكالمة واردة بطلب الحالة.', 'عدد إجراءات «إلغاء حجز» المرتبطة بالمكالمات الواردة في الفترة.', 'سجل المكالمات الواردة'],
+    ib_book:   ['طلبات حجز المواعيد', 'طلبات حجز المواعيد', 'إجراء', 'blue', 'period', 'حجز مباشر في موعد متاح، أو طلب حجز أُرسل للعمليات.', 'عدد إجراءات «طلب حجز موعد» المرتبطة بالمكالمات الواردة في الفترة.', 'سجل المكالمات الواردة'],
+    ib_inq:    ['الاستفسارات', 'الاستفسارات', 'إجراء', 'blue', 'period', 'استفسارات سُجلت أثناء مكالمة واردة (ومنها مكالمات المتابعة الواردة القديمة).', 'عدد إجراءات «استفسار» المرتبطة بالمكالمات الواردة في الفترة.', 'سجل المكالمات الواردة'],
+    ib_acts:   ['إجمالي الإجراءات', 'الإجراءات', 'إجراء', 'blue', 'period', 'كل ما نتج عن المكالمات الواردة؛ المكالمة الواحدة قد تحمل أكثر من إجراء.', 'مجموع الإجراءات المرتبطة بالمكالمات الواردة في الفترة (≥ عدد المكالمات).', 'سجل المكالمات الواردة']
   };
   // ---- the summary card of each section: [section, the calls (title), what one item is, when it is finished, where the open ones are]
   var C = 'الإجمالي = المُنفَّذ خلال الفترة + المُتبقّي الآن. المحاولات المُتكرِّرة لنفس المكالمة تُحسب مرة واحدة، والمحاولة دون رد لا تُعد تنفيذًا ما دامت المكالمة مفتوحة.';
@@ -8867,7 +8910,7 @@ var DASH_KPI = (function(){
    ['km','مكالمات التبليغ','تبليغ قرار لجنة لحالة','تم تبليغ الحالة بالقرار','لم تُبلّغ بعد (لم يُتصل بها أو لم ترد)', 'سجل التبليغ (commLog)'],
    ['sv','مكالمات الاستبيان','استبيان لحالة حضرت زيارة','اكتمل الاستبيان، أو أُغلق بعد استنفاد المحاولات دون رد','مفتوح الآن (لم يُتصل أو ينتظر إعادة الاتصال)', 'سجل الاستبيان (svLog)'],
    ['fu','مكالمات المتابعة','متابعة حالة في يوم (مرة واحدة لكل حالة في اليوم)','ردت الحالة وسُجلت نتيجة المتابعة','مهام متابعة اليوم التي لم تتم', 'سجل المتابعات'],
-   ['ib','المكالمات الواردة','مكالمة واردة مُسجَّلة (حجز، طلب صيانة، طوارئ، متابعة)','كل مكالمة واردة مُسجَّلة مُنفَّذة بطبيعتها','لا توجد حالة انتظار للمكالمات الواردة في النظام، فلا يوجد مُتبقٍّ', 'سجل المكالمات + حجوزات الطوارئ + سجل المتابعات'],
+   ['ib','المكالمات الواردة','مكالمة واردة واحدة برقم مرجعي (حتى لو نتج عنها أكثر من إجراء)','أُغلقت المكالمة: كل إجراءاتها اكتملت','قيد المتابعة: استفسار مفتوح أو طلب حجز للعمليات لم يُحسم بعد', 'سجل المكالمات + حجوزات الطوارئ + سجل المتابعات'],
    ['cx','طلبات إلغاء الحجز','طلب إلغاء حجز من العمليات (طلب واحد لكل حجز مهما تكررت المحاولات)','تم إبلاغ الحالة وإلغاء الحجز','طلب مفتوح (بانتظار الإسناد أو الاتصال أو إعادة الاتصال)', 'طلبات إلغاء الحجز'],
   ].forEach(function(x){
     var p = x[0], unit = 'مكالمة';
@@ -8877,6 +8920,9 @@ var DASH_KPI = (function(){
     d[p+'_wr'] = ['نسبة التنفيذ', 'نسبة التنفيذ', '%', 'green', 'work', 'نسبة المكالمات المُنفَّذة من الإجمالي.', 'المُنفَّذة ÷ (المُنفَّذة + المُتبقّية) × 100.', x[5]];
     d[p+'_wlr'] = ['نسبة المُتبقّي', 'نسبة المُتبقّي', '%', 'orange', 'work', 'نسبة المكالمات المُتبقّية من الإجمالي.', 'المُتبقّية ÷ (المُنفَّذة + المُتبقّية) × 100.', Q];
   });
+  d.ib_wd[0] = 'المكالمات المغلقة / المكتملة'; d.ib_wd[1] = 'مغلقة / مكتملة'; d.ib_wl[0] = 'المكالمات قيد المتابعة'; d.ib_wl[1] = 'قيد المتابعة';
+  d.ib_wl[6] = 'عدد مكالمات الفترة التي ما زال لها استفسار مفتوح أو طلب حجز لم يُحسم.'; d.ib_wl[4] = 'period'; d.ib_wd[4] = 'period';
+  d.ib_wr[0] = 'نسبة الإكمال'; d.ib_wr[1] = 'نسبة الإكمال'; d.ib_wlr[0] = 'نسبة المتبقي'; d.ib_wlr[1] = 'نسبة المتبقي';
   // cancellation requests are counted as requests, not calls
   d.cx_wt[0] = 'إجمالي طلبات إلغاء الحجز'; d.cx_wd[0] = 'طلبات الإلغاء المُنفَّذة'; d.cx_wl[0] = 'طلبات الإلغاء المُتبقّية';
   d.cx_wt[1] = 'إجمالي الطلبات'; ['cx_wt','cx_wd','cx_wl'].forEach(function(k){ d[k][2] = 'طلب'; });
@@ -8927,12 +8973,8 @@ function dashEvents(sec){
     return cx;
   }
   if (sec==='inbound'){
-    // the inbound records the system keeps: inbound calls in the call log (booking / maintenance request), emergency bookings, inbound follow-up calls
-    var ib = [];
-    S.callLog.forEach(function(l){ if (l.callType==='وارد') ib.push(dashEv(l.at, l.agentId, 'done', {ib: l.outcome==='maintRequest' ? 'maint' : 'book', raw:l.outcome, wkey:'L|'+l.id})); });
-    (S.emergencies||[]).forEach(function(e){ if (e.at) ib.push(dashEv(e.at, e.by, 'done', {ib:'emg', wkey:'E|'+e.id})); });
-    Object.keys(S.followUps).forEach(function(id){ followLog(id).forEach(function(e, i){ if (e.at && e.callType==='وارد') ib.push(dashEv(e.at, e.agentId, 'done', {ib:'follow', wkey:'F|'+id+'|'+i})); }); });
-    return ib;
+    // one record per inbound call (a call with several actions is still one call); legacy records without a call reference count as closed calls
+    return ibAllCalls().map(function(x){ return dashEv(x.at, x.agentId, x.st, {wkey:'I|'+x.id, open:x.st==='follow', acts:x.actions.map(function(a){ return a.kind; })}); });
   }
   return [];
 }
@@ -8955,7 +8997,7 @@ var DASH_CLOSING = {
   committee: function(e){ return e.res==='notified'; },
   survey: function(e){ return e.res==='done' || e.res==='closed'; },
   follow: function(e){ return e.res==='answered'; },
-  inbound: function(){ return true; },
+  inbound: function(e){ return !e.open; },
   cancels: function(e){ return e.res==='done'; }
 };
 function dashDone(sec, ev, openKeys){
@@ -9050,7 +9092,12 @@ function dashCalc(sec, ev, open, appts, done, cur){
   } else if (sec==='cancels'){
     v.cx_calls = ev.length; v.cx_ok = c(function(e){ return e.res==='done'; }); v.cx_na = v.cx_calls - v.cx_ok;
   } else {
-    ['book','maint','emg','follow'].forEach(function(k){ v['ib_'+k] = c(function(e){ return e.ib===k; }); });
+    // calls: closed / still in follow-up (any period); actions: what the calls generated, by purpose
+    v.ib_wt = ev.length; v.ib_wl = c(function(e){ return e.open; }); v.ib_wd = v.ib_wt - v.ib_wl;
+    v.ib_wr = [v.ib_wd, v.ib_wt]; v.ib_wlr = [v.ib_wl, v.ib_wt];
+    v.ib_acts = 0;
+    [['maint','ib_maint'],['cancel','ib_cancel'],['book','ib_book'],['inquiry','ib_inq']].forEach(function(q){
+      v[q[1]] = ev.reduce(function(s, e){ return s + (e.acts||[]).filter(function(k){ return k===q[0]; }).length; }, 0); v.ib_acts += v[q[1]]; });
   }
   return v;
 }
@@ -9140,9 +9187,10 @@ function dashOpenBreak(sec, v, skip){
 }
 function dkSummary(M){
   var p = DASH_P[M.sec], v = M.v, un = DASH_UN_KPI[M.sec];
-  return dkSplit({lBreak: M.sec==='inbound' ? null : dashOpenBreak(M.sec, v), dBreak: v[p+'_dbrk'],
-    foot: un && !M.ag && v[p+'_wl']!=null ? '<span data-tip="'+dashTip(un)+'">منها غير مُسنَدة إلى موظف <b'+(v[un] ? ' style="color:#d93644"' : '')+'>'+nfmt(v[un])+'</b></span>' : '',tId:p+'_wt', dId:p+'_wd', lId:p+'_wl', wt:v[p+'_wt'], wd:v[p+'_wd'], wl:v[p+'_wl'], unit:DASH_KPI[p+'_wt'].unit, dLbl:'تم التنفيذ', lLbl:'المُتبقّي',
-    na: M.sec==='inbound' ? 'لا ينطبق' : '', chip:'<span class="dk-sum-p"><span class="dk-ltr">'+M.R.label+'</span> · '+esc(M.ag ? agentName(M.ag) : 'كل الموظفين')+'</span>'});
+  var ibs = M.sec==='inbound';
+  return dkSplit({lBreak: ibs ? null : dashOpenBreak(M.sec, v), dBreak: v[p+'_dbrk'],
+    foot: un && !M.ag && v[p+'_wl']!=null ? '<span data-tip="'+dashTip(un)+'">منها غير مُسنَدة إلى موظف <b'+(v[un] ? ' style="color:#d93644"' : '')+'>'+nfmt(v[un])+'</b></span>' : '',tId:p+'_wt', dId:p+'_wd', lId:p+'_wl', wt:v[p+'_wt'], wd:v[p+'_wd'], wl:v[p+'_wl'], unit:DASH_KPI[p+'_wt'].unit, dLbl: ibs ? 'مغلقة / مكتملة' : 'تم التنفيذ', lLbl: ibs ? 'قيد المتابعة' : 'المُتبقّي',
+    na:'', chip:'<span class="dk-sum-p"><span class="dk-ltr">'+M.R.label+'</span> · '+esc(M.ag ? agentName(M.ag) : 'كل الموظفين')+'</span>'});
 }
 // a compact status list (open rows now / inbound by type)
 function dkList(title, chip, items, den, foot, period){
@@ -9169,7 +9217,7 @@ var DASH_TEAM_COLS = {
   committee:[['المكالمات', ['km_wt','km_wd','km_wl'], 'now'], ['المحاولات خلال الفترة', ['km_calls','km_na'], 'period']],
   survey:[['المكالمات', ['sv_wt','sv_wd','sv_wl'], 'now'], ['المحاولات خلال الفترة', ['sv_calls','sv_na','sv_alert'], 'period']],
   follow:[['المكالمات', ['fu_wt','fu_wd','fu_wl'], 'now'], ['المحاولات خلال الفترة', ['fu_calls','fu_na','fu_in'], 'period']],
-  inbound:[['المكالمات', ['ib_wt'], 'now'], ['حسب النوع', ['ib_book','ib_maint','ib_emg','ib_follow'], 'period']],
+  inbound:[['المكالمات الواردة', ['ib_wt','ib_wd','ib_wl'], 'now'], ['الإجراءات حسب الغرض', ['ib_maint','ib_cancel','ib_book','ib_inq'], 'period']],
   cancels:[['طلبات الإلغاء', ['cx_wt','cx_wd','cx_wl'], 'now'], ['المحاولات خلال الفترة', ['cx_calls','cx_na'], 'period']]
 };
 // outside today's view: no total / remaining / rate (only what was done)
@@ -9180,7 +9228,7 @@ function dashTeamCols(sec, cur){
 // the % under each number in the team table: of which column (or of the team total)
 var DASH_TEAM_PCT = {bkb_wd:'bkb_wt', bkb_wl:'bkb_wt', cfw_wd:'cfw_wt', cfw_wl:'cfw_wt', bk_ok:'bk_calls', bk_na:'bk_calls', at_att:['at_att','at_ns'],
   km_wd:'km_wt', km_wl:'km_wt', km_na:'km_calls', sv_wd:'sv_wt', sv_wl:'sv_wt', sv_na:'sv_calls', sv_alert:'sv_wd',
-  fu_wd:'fu_wt', fu_wl:'fu_wt', fu_na:'fu_calls', fu_in:'fu_calls', ib_book:'ib_wt', ib_maint:'ib_wt', ib_emg:'ib_wt', ib_follow:'ib_wt', cx_wd:'cx_wt', cx_wl:'cx_wt', cx_na:'cx_calls'};
+  fu_wd:'fu_wt', fu_wl:'fu_wt', fu_na:'fu_calls', fu_in:'fu_calls', ib_wd:'ib_wt', ib_wl:'ib_wt', ib_maint:'ib_acts', ib_cancel:'ib_acts', ib_book:'ib_acts', ib_inq:'ib_acts', cx_wd:'cx_wt', cx_wl:'cx_wt', cx_na:'cx_calls'};
 function dkTeamCell(id, vals, total, shown){
   var val = vals[id];
   if (val==null || typeof val!=='number') return dkCell(id, val);
@@ -9197,7 +9245,7 @@ function dkCell(id, val){
   return '<div class="dk-rate"><b>'+r+'%</b><span class="bar"><i style="width:'+Math.min(100, r)+'%"></i></span></div>';
 }
 var DASH_ST_COLORS = {due:'#c2410c', later:'#2f6fed', confirm:'#e0a106', htr:'#d93644', held:'#97a0ad', full:'#97a0ad', 'new':'#c2410c', retry:'#d93644'};
-var DASH_IB = [['book','ib_book','#2f6fed'], ['maint','ib_maint','#ff6a00'], ['emg','ib_emg','#d93644'], ['follow','ib_follow','#0d9488']];
+var DASH_IB = [['maint','ib_maint','#ff6a00'], ['cancel','ib_cancel','#c81e3a'], ['book','ib_book','#2f6fed'], ['inquiry','ib_inq','#0d9488']];
 
 // actual attendance: bookings, attended, did not attend
 function dkAttendCard(v){
@@ -9247,9 +9295,11 @@ function renderDash(){
   h += '<div class="dk-body">';
 
   // ---- top: the summary card + what is open now (or inbound by type)
-  var listHtml = sec==='inbound' ? dkList('حسب نوع المكالمة', '<span class="dk-ltr">'+R.label+'</span>', DASH_IB.map(function(x){ return {id:x[1], label:DASH_KPI[x[1]].short, n:v[x[1]], color:x[2]}; }), v.ib_wt, '', true) : '';
   if (sec==='book'){ var BC = dashBookCards(v, ag); h += '<div class="dk-top two">'+BC.book+BC.confirm+'</div>'; }
-  else h += '<div class="dk-top'+(listHtml ? '' : ' one')+'">'+dkSummary(M)+listHtml+'</div>';
+  else h += '<div class="dk-top one">'+dkSummary(M)+'</div>';
+  // inbound: what the calls generated, by purpose (actions ≠ calls: one call may carry several actions)
+  if (sec==='inbound') h += '<div class="dk-one ib-purpose">'+dkList('الإجراءات حسب غرض المكالمة', '<span data-tip="'+dashTip('ib_acts')+'"><b>'+nfmt(v.ib_acts)+'</b> إجراء من <b>'+nfmt(v.ib_wt)+'</b> مكالمة واردة</span>',
+    DASH_IB.map(function(x){ return {id:x[1], label:DASH_KPI[x[1]].short, n:v[x[1]], color:x[2]}; }), v.ib_acts, '<div class="ib-purpose-f">النسب من إجمالي الإجراءات؛ المكالمة التي تحمل أكثر من إجراء تُحسب مكالمة واحدة في البطاقة أعلاه.</div>', true)+'</div>';
 
   // ---- details of the period (compact)
   var det = '';
@@ -9275,9 +9325,9 @@ function renderDash(){
     var sts = {}; M.ev.forEach(function(e){ if (e.res==='answered' && e.status) sts[e.status] = (sts[e.status]||0) + 1; });
     bars = dkBars('نتائج المتابعات', 'من '+nfmt(v.fu_ans)+' مكالمة تم الرد عليها', v.fu_ans, Object.keys(sts).map(function(k){ return {label:fuStatusLabel(k), n:sts[k], color:'#0d9488'}; }), 'مكالمة');
   }
-  var okOf = {book:function(e){ return e.res==='booked'; }, committee:function(e){ return e.res==='notified'; }, survey:function(e){ return e.res==='done'; }, follow:function(e){ return e.res==='answered'; }, cancels:function(e){ return e.res==='done'; }}[sec];
+  var okOf = {book:function(e){ return e.res==='booked'; }, committee:function(e){ return e.res==='notified'; }, survey:function(e){ return e.res==='done'; }, follow:function(e){ return e.res==='answered'; }, cancels:function(e){ return e.res==='done'; }, inbound:function(e){ return !e.open; }}[sec];
   var trEv = sec==='book' ? M.ev.filter(function(e){ return e.kind==='book'; }) : M.ev;
-  var callsId = {book:'bk_calls', committee:'km_calls', survey:'sv_calls', follow:'fu_calls', inbound:'ib_wt', cancels:'cx_calls'}[sec], okId = {book:'bk_ok', committee:'km_ok', survey:'sv_done', follow:'fu_ans', cancels:'cx_ok'}[sec];
+  var callsId = {book:'bk_calls', committee:'km_calls', survey:'sv_calls', follow:'fu_calls', inbound:'ib_wt', cancels:'cx_calls'}[sec], okId = {book:'bk_ok', committee:'km_ok', survey:'sv_done', follow:'fu_ans', cancels:'cx_ok', inbound:'ib_wd'}[sec];
   var bks = dashBuckets(S.dashPeriod, R).map(function(b){ var be = trEv.filter(b.test); return {label:b.label, calls:be.length, ok: okOf ? be.filter(okOf).length : 0}; });
   var series = [{name:DASH_KPI[callsId].short + ' (' + DASH_KPI[callsId].unit + ')', color:'#2f6fed', values:bks.map(function(b){ return b.calls; })}];
   if (okId) series.push({name:DASH_KPI[okId].short + ' (' + DASH_KPI[okId].unit + ')', color:'#15803d', values:bks.map(function(b){ return b.ok; })});
@@ -9419,28 +9469,15 @@ function maintenanceClosed(id){
   return !!(att && att.status==='attended');
 }
 function openMaintenance(id){ var c = CASE_MAP[id]; return !!(c && (c.stage==='maintEval' || c.stage==='maintDelivery') && !maintenanceClosed(id)); }
+function ibFresh(q){ return {q:q||'', pick:null, form:emptyInboundForm(), call:null, act:null, cx:{}, bk:{}, iq:{}}; }
 function emptyInboundForm(){ return {date:isoDate(todayOffset()), callType:'وارد', place:'', notes:'', responsible:'', reason:'', showHist:false}; }
 
-function renderInbound(){
-  var ib = S.inbound, q = (ib.q||'').trim();
-  var h = '<div class="inb-bar"><div class="inb-title">'+ic('phone',15,'#2f6fed')+' مكالمة واردة</div>'+
-    '<input class="cms-input inb-search" placeholder="ابحث باسم الحالة أو الكود أو الهاتف" value="'+esc(ib.q)+'" data-k="inb-q" data-input="inboundSearch"/>';
-  if (q.length >= 2 && !ib.pick){
-    var qu = q.toUpperCase();
-    var res = DELIVERED.filter(function(d){ return d.name.indexOf(q)!==-1 || d.code.indexOf(qu)!==-1 || d.phone.indexOf(q)!==-1; }).slice(0, 8);
-    h += '<div class="inb-results">' + (res.length ? res.map(function(d){
-      return '<div class="inb-item"'+A('inboundPick', d.id)+'><div><b>'+caseLink(d.id, d.name)+'</b>'+'</div><span class="case-code" dir="ltr">'+d.code+'</span><span>'+esc(d.gov)+'</span><span dir="ltr">'+fmtPhone(d.phone)+phCopy(d.phone)+'</span>'+
-        (openMaintenance(d.id) ? '<span class="prio-badge">لديه طلب صيانة مفتوح</span>' : '<span class="inb-muted">استلم <span dir="ltr">'+d.delivered+'</span></span>')+'</div>';
-    }).join('') : '<div class="inb-empty">لم يتم العثور علي أي نتائج</div>') + '</div>';
-  }
-  return h + '</div>';
-}
 function profRow(k, v, ph){ return '<div class="pf-k">'+k+':</div><div class="pf-v">'+esc(v==null || v==='' ? '-' : v)+(ph ? phCopy(v) : '')+'</div>'; }
 function renderInboundCase(){
   var d = DELIVERED_MAP[S.inbound.pick]; if (!d) return '';
   var f = S.inbound.form, open = openMaintenance(d.id);
-  var h = '<div class="inb-case"><div class="cms-head"><div class="cms-title">'+ic('user',15,'#535252')+' '+caseLink(d.id, d.name)+' – طلب صيانة'+'</div>'+
-    '<button class="cms-close" title="رجوع إلى قائمتي"'+A('inboundClose')+'>'+ic('x',15,'#535252',2.4)+'</button></div><div class="cms-body">';
+  var h = '<div class="inb-case ib-maint"><div class="cms-head"><div class="cms-title">'+pathIc(IB_KINDS.maint.path,15,'#ff6a00',2)+' طلب صيانة – '+caseLink(d.id, d.name)+'</div>'+
+    '<button class="cms-close" title="رجوع"'+A('ibAct', 'none')+'>'+ic('x',15,'#535252',2.4)+'</button></div><div class="cms-body">';
   h += '<div class="pf-grid">'+
     profRow('كود الطرف', d.code)+'<div></div><div></div>'+
     profRow('رقم الهوية', d.nid)+profRow('اسم الحالة', d.name)+
@@ -9793,6 +9830,7 @@ Object.assign(ACT, {
     var rec = {id:'E'+Date.now(), cid:e.cid, kind:e.kind, details:e.details.trim(), visit:e.visit, dateOffset:e.dateOffset, time:e.time, note:e.note.trim(),
       by:S.agentId, byName:actorName(), at:now(), status:'booked'};
     if (S.settings.msgOn) rec.msg = {channel:S.settings.msgChannel, text:emgText(rec), at:now()};
+    if (S.inbound && S.inbound.pick===e.cid) rec.inCall = ibLink(e.cid, 'maint', null, 'حجز طوارئ – ' + e.kind, dayLabel(e.dateOffset) + (e.note.trim() ? ' · ' + e.note.trim() : '')).id;
     S.emergencies.push(rec);
     S.audit.unshift({at:now(), who:actorName(), action:'حجز طوارئ', tid:null, label:p.name, detail:e.kind + ' · ' + dayLabel(e.dateOffset)});
     S.emg = null;
@@ -9809,9 +9847,9 @@ Object.assign(ACT, {
   },
 });
 Object.assign(ACT, {
-  inboundSearch: function(v){ S.inbound.q = v; S.inbound.pick = null; render(); },
-  inboundPick: function(id){ S.inbound.pick = id; S.inbound.form = emptyInboundForm(); render(); },
-  inboundClose: function(){ S.inbound = {q:'', pick:null, form:emptyInboundForm()}; render(); },
+  inboundSearch: function(v){ S.inbound = ibFresh(v); render(); },
+  inboundPick: function(id){ S.inbound = ibFresh(S.inbound.q); S.inbound.pick = id; render(); },
+  inboundClose: function(){ var cur = ibCur(); S.inbound = ibFresh(''); if (cur && cur.actions.length) toast('انتهت المكالمة ' + cur.id + ' · ' + cur.actions.length + ' إجراء'); render(); },
   inboundField: function(v, field){ S.inbound.form[field] = v; render(); },
   inboundHist: function(){ S.inbound.form.showHist = !S.inbound.form.showHist; render(); },
   inboundAdd: function(){
@@ -9834,9 +9872,10 @@ Object.assign(ACT, {
       return t.type==='maintEval' && t.status==='published' && t.dateOffset>=tOff && taskBookedCount(t) < bookingGoal(t) &&
         (convoy ? (t.loc==='convoy' && t.gov===d.gov) : t.loc==='org');
     }).sort(function(a,b){ return a.dateOffset - b.dateOffset; })[0];
+    var rec = ibLink(c.id, 'maint', null, 'طلب صيانة – ' + f.reason, f.place + ' · ' + f.notes.trim());
     S.callLog.push({id:'L'+Date.now(), taskId: target ? target.id : null, caseId:c.id, agentId:S.agentId, at:now(), outcome:'maintRequest',
-      callType:f.callType, note:f.reason + ' – ' + f.notes.trim()});
-    S.inbound = {q:'', pick:null, form:emptyInboundForm()};
+      callType:f.callType, inCall:rec.id, note:f.reason + ' – ' + f.notes.trim()});
+    S.inbound.form = emptyInboundForm(); S.inbound.act = null;
     if (!target){
       toast('تم تسجيل طلب الصيانة وأُضيف إلى حصالة تقييم الصيانة – لا يوجد موعد تقييم صيانة متاح');
       return render();
@@ -9845,7 +9884,7 @@ Object.assign(ACT, {
     target.assignee[c.id] = S.agentId;
     target.priority = target.priority || {}; target.priority[c.id] = true;
     S.callOpen = {tid:target.id, cid:c.id};
-    S.callDraft = {callType:f.callType, outcome:'booked', bookTid:target.id, bookTime:'', note:''};
+    S.callDraft = {callType:f.callType, outcome:'booked', bookTid:target.id, bookTime:'', note:'', inCall:rec.id};
     toast('تم تسجيل طلب الصيانة – حدد الحجز');
     render();
   },
@@ -10177,12 +10216,12 @@ function renderCancelsReport(){
   var h = '<div class="q-title" style="margin-bottom:12px;">تقرير الإلغاءات والاعتذارات</div>';
   h += '<div class="kpi-row">'+[[list.filter(function(x){ return x.kind==='agent' && x.at > since; }).length,'إلغاء من الموظفين (30 يوم)'],[list.filter(function(x){ return x.kind==='apology' && x.at > since; }).length,'اعتذار من الحالات (30 يوم)']]
     .concat(AGENTS.map(function(a){ return [byAgent[a.id]||0, 'إلغاء – ' + a.name]; })).map(function(x){ return '<div class="kpi sv-kpi"><b>'+x[0]+'</b><span>'+esc(x[1])+'</span></div>'; }).join('')+'</div>';
-  h += '<div class="pool-tabs" style="padding:0;margin:12px 0;">'+[['','الكل'],['agent','إلغاء من الموظف'],['ops','بطلب العمليات'],['apology','اعتذار الحالة']].map(function(o){ return '<button class="'+(f===o[0]?'on':'')+'"'+A('setCancelF', o[0])+'>'+o[1]+'</button>'; }).join('')+'</div>';
+  h += '<div class="pool-tabs" style="padding:0;margin:12px 0;">'+[['','الكل'],['agent','إلغاء من الموظف'],['ops','بطلب العمليات'],['case','بطلب الحالة (وارد)'],['apology','اعتذار الحالة']].map(function(o){ return '<button class="'+(f===o[0]?'on':'')+'"'+A('setCancelF', o[0])+'>'+o[1]+'</button>'; }).join('')+'</div>';
   if (!shown.length) return h + '<div class="field-hint">لا يوجد إلغاءات</div>';
   return h + '<table class="cases-table"><thead><tr><th>التاريخ</th><th>الحالة</th><th>الزيارة</th><th>الموعد الملغى</th><th>النوع</th><th>الموظف</th><th>السبب</th><th>الملاحظات</th></tr></thead><tbody>'+shown.map(function(x){
     var c = caseById(x.cid), m = TASK_TYPES[x.type];
     return '<tr><td>'+fmtWhen(x.at)+'</td><td style="font-weight:700;">'+caseLink(x.cid, c ? c.name : x.cid)+'</td><td>'+(m ? '<span class="task-chip" style="background:'+m.tint+';color:'+m.color+';">'+m.short+'</span>' : '')+'</td>'+
-      '<td>'+dayLabel(x.day)+'</td><td><span class="cbk-kind '+x.kind+'">'+(x.kind==='agent' ? 'إلغاء من الموظف' : x.kind==='ops' ? 'بطلب العمليات' : 'اعتذار الحالة')+'</span></td><td>'+esc(agentName(x.agentId))+'</td><td>'+esc(x.reason||'—')+'</td><td>'+esc(x.note||'—')+'</td></tr>';
+      '<td>'+dayLabel(x.day)+'</td><td><span class="cbk-kind '+x.kind+'">'+(x.kind==='agent' ? 'إلغاء من الموظف' : x.kind==='ops' ? 'بطلب العمليات' : x.kind==='case' ? 'بطلب الحالة (وارد)' : 'اعتذار الحالة')+'</span></td><td>'+esc(agentName(x.agentId))+'</td><td>'+esc(x.reason||'—')+'</td><td>'+esc(x.note||'—')+'</td></tr>';
   }).join('')+'</tbody></table>';
 }
 Object.assign(ACT, {
@@ -10377,6 +10416,474 @@ Object.assign(ACT, {
   },
 });
 
+
+// =====================================================================
+// المكالمات الواردة – one inbound call = one reference (IC-…); every action taken during it is linked to that reference,
+// so a call that ends in two requests is still one inbound call. Actions: طلب صيانة / إلغاء حجز / طلب حجز موعد / استفسار
+// =====================================================================
+var IB_KINDS = {
+  maint:{label:'طلب صيانة', color:'#ff6a00', tint:'#fff1e6', path:'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z'},
+  cancel:{label:'إلغاء حجز', color:'#c81e3a', tint:'#fdecee', path:'M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM10 13l4 4M14 13l-4 4'},
+  book:{label:'طلب حجز موعد', color:'#2f6fed', tint:'#eaf1ff', path:'M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM12 12v6M9 15h6'},
+  inquiry:{label:'استفسار', color:'#0d9488', tint:'#e6f6f4', path:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01'}
+};
+var IB_CX_REASONS = ['ظروف صحية','ظروف سفر / انتقال','الموعد غير مناسب','لم يعد يحتاج الزيارة','أخرى'];
+var IB_BR_REASONS = ['لا يوجد موعد متاح','المواعيد المتاحة مكتملة','لا يوجد موعد في محافظة الحالة','الحالة تطلب موعدًا قريبًا','أخرى'];
+var IQ_CATS = ['استفسار عن موعد الحجز','استفسار عن جاهزية الطرف','استفسار عن نتيجة اللجنة','استفسار عن حالة الطلب','استفسار عن الصيانة','استفسار عن إجراءات المؤسسة','استفسار آخر'];
+var IQ_OUT = {answered:'تم الرد على الاستفسار', follow:'يحتاج إلى متابعة', dept:'يحتاج إلى مراجعة من إدارة أخرى'};
+var IQ_DEPTS = ['فريق العمليات','الإدارة الطبية','الورشة / التصنيع','التمويل','إدارة مركز الاتصال'];
+var BR_ST = {
+  'new':{label:'طلب حجز جديد', color:'#2563eb', tint:'#eaf1ff'}, review:{label:'قيد المراجعة', color:'#7c3aed', tint:'#f3edff'},
+  inTask:{label:'تم الإدراج في مهمة', color:'#0d9488', tint:'#e6f6f4'}, waitBook:{label:'بانتظار الحجز', color:'#b45309', tint:'#fdf1e0'},
+  booked:{label:'تم الحجز', color:'#15803d', tint:'#e9f7ee'}, deferred:{label:'مؤجل', color:'#64748b', tint:'#f1f5f9'}, rejected:{label:'مرفوض', color:'#c81e3a', tint:'#fdecee'}
+};
+function ibList(){ return S.inCalls || (S.inCalls = []); }
+function brList(){ return S.bookReqs || (S.bookReqs = []); }
+function iqList(){ return S.inquiries || (S.inquiries = []); }
+function ibSeq(k, pre){ S.ibSeq = S.ibSeq || {}; S.ibSeq[k] = (S.ibSeq[k] || 0) + 1; return pre + ('000' + S.ibSeq[k]).slice(-4); }
+function ibBadge(st){ return '<span class="cr-badge" style="background:'+st.tint+';color:'+st.color+';"><i style="background:'+st.color+'"></i>'+st.label+'</span>'; }
+function ibTypeChip(type){ var m = TASK_TYPES[type]; return m ? '<span class="task-chip" style="background:'+m.tint+';color:'+m.color+';">'+m.short+'</span>' : '—'; }
+// a stable national id for the cases that came without one (stands in for the CMS field)
+function ibNid(c){ var n = parseInt(String(c.id).replace(/\D/g,''),10) || 1, s = ''; for (var i=0;i<13;i++){ n = (n*7919 + 104729) % 1000003; s += n % 10; } return (c.age>=18 ? '2' : '3') + s; }
+// every case the call center may receive a call from: the operations cases + every case that received a limb
+function ibPeople(){
+  var seen = {}, out = [];
+  CASES.forEach(function(c){ var d = DELIVERED_MAP[c.id]; seen[c.id] = 1;
+    out.push({id:c.id, name:c.name, code:c.code, phone:c.phone, gov:c.gov, level:c.level, age:c.age, nid: d ? d.nid : (c.nid || (c.nid = ibNid(c))), c:c, d:d || null}); });
+  DELIVERED.forEach(function(d){ if (!seen[d.id]) out.push({id:d.id, name:d.name, code:d.code, phone:d.phone, gov:d.gov, level:d.level, age:d.age, nid:d.nid, c:null, d:d}); });
+  return out;
+}
+function ibPerson(id){ return ibPeople().filter(function(p){ return p.id===id; })[0] || null; }
+function ibName(id){ var c = CASE_MAP[id] || DELIVERED_MAP[id]; if (c) return c.name; var e = typeof emgPerson==='function' ? emgPerson(id) : null; return e && e.name || id; }
+function ibCode(id){ var c = CASE_MAP[id] || DELIVERED_MAP[id]; return c && c.code || ''; }
+function ibStageLabel(p){ return p.c && TASK_TYPES[p.c.stage] ? TASK_TYPES[p.c.stage].label : p.d ? 'استلم الطرف ' + p.d.delivered : '—'; }
+
+// ---- the call reference of the call in progress (made with the first action)
+function ibCur(){ var id = S.inbound && S.inbound.call; return id ? ibList().filter(function(x){ return x.id===id; })[0] || null : null; }
+function ibEnsureCall(cid){
+  var cur = ibCur(); if (cur && cur.cid===cid) return cur;
+  var rec = {id:ibSeq('call', 'IC-'), cid:cid, at:now(), agentId:S.agentId, actions:[]};
+  ibList().push(rec); S.inbound.call = rec.id; return rec;
+}
+function ibLink(cid, kind, ref, label, detail){
+  var rec = ibEnsureCall(cid);
+  rec.actions.push({kind:kind, ref:ref || null, label:label, detail:detail || '', at:now()}); return rec;
+}
+
+// ---- bookings the case can cancel: booked, not visited yet, today or later
+function ibBookings(cid){
+  var out = [], tOff = todayOffset();
+  Object.keys(TASK_TYPES).forEach(function(type){
+    var tid = (S.bookings[type]||{})[cid], t = tid && findTask(tid); if (!t) return;
+    var key = nextCallKey(t.id, cid); if (S.attendance[key] || t.dateOffset < tOff) return;
+    out.push({key:key, t:t, type:type});
+  });
+  return out;
+}
+// the shared booking cancellation (case asked in an inbound call)
+function ibCancelBooking(t, cid, reason, note, callId){
+  var key = nextCallKey(t.id, cid), c = caseById(cid);
+  if ((S.bookings[t.type]||{})[cid]===t.id) delete S.bookings[t.type][cid];
+  delete S.bookTimes[key]; t.callStatus[cid] = 'caseCancelled';
+  if (S.nextCallAt) delete S.nextCallAt[key];
+  var cf = S.confirmations[key]; if (cf) cf.status = 'cancelled';     // no confirmation call / reminder for a cancelled booking
+  // an operations request on the same booking is resolved here (no outbound cancellation call any more)
+  var r = crActive(t.id, cid);
+  if (r){ r.status = 'done'; r.doneAt = now(); r.doneBy = S.agentId; r.resolvedBy = 'inbound'; r.nextAt = null;
+    crHist(r, 'أُلغي الحجز بطلب الحالة في مكالمة واردة ' + callId + ' – لا حاجة لمكالمة الإلغاء', agentName(S.agentId)); }
+  (S.bookingCancels = S.bookingCancels || []).push({at:now(), kind:'case', agentId:S.agentId, cid:cid, tid:t.id, type:t.type, day:t.dateOffset, reason:reason, note:note, inCall:callId, crId: r ? r.id : null});
+  S.callLog.push({id:'L'+Date.now(), taskId:t.id, caseId:cid, agentId:S.agentId, at:now(), outcome:'bookingCancelled', callType:'وارد', inCall:callId, note:reason + (note ? ' – ' + note : '')});
+  audit('إلغاء الحجز بطلب الحالة (مكالمة واردة)', t, (c ? c.name : cid) + ' · ' + reason + (r ? ' · أُغلق طلب العمليات ' + r.id : ''));
+  return r;
+}
+
+// ---- طلبات الحجز الواردة (to operations when no suitable appointment exists)
+function brState(r){
+  if (r.status==='rejected') return 'rejected';
+  var ab = r.status!=='booked' && activeBooking(r.type, r.cid);   // a no-show booking left in the map is not a booking
+  if (ab){ var bt = findTask(ab.tid); r.status = 'booked'; r.bookedAt = now(); r.tid = ab.tid; r.history.push({at:now(), who:'النظام', what:'تم الحجز في ' + (bt ? TASK_TYPES[bt.type].short + ' ' + dayLabel(bt.dateOffset) : 'موعد')}); }
+  if (r.status==='booked') return 'booked';
+  if (r.status==='deferred') return 'deferred';
+  var tOff = todayOffset(), t = S.tasks.filter(function(x){ return x.type===r.type && x.dateOffset>=tOff && x.candidateIds.indexOf(r.cid)!==-1; })
+    .sort(function(a,b){ return (b.status==='published') - (a.status==='published') || a.dateOffset - b.dateOffset; })[0];
+  if (t){ if (r.tid!==t.id){ r.tid = t.id; r.history.push({at:now(), who:'النظام', what:'أُدرجت الحالة في مهمة ' + TASK_TYPES[t.type].short + ' ' + dayLabel(t.dateOffset)}); }
+    return t.status==='published' ? 'waitBook' : 'inTask'; }
+  return r.status;
+}
+function brActive(cid, type){ return brList().filter(function(r){ return r.cid===cid && r.type===type && ['booked','rejected'].indexOf(brState(r))===-1; })[0] || null; }
+function brOpenCount(){ return brList().filter(function(r){ var s = brState(r); return s==='new' || s==='review'; }).length; }
+
+// ---- استفسارات
+function iqOpen(r){ return r.status==='open'; }
+function iqMine(me){ return iqList().filter(function(r){ return iqOpen(r) && (r.owner===me || (r.ownerKind!=='agent' && r.by===me)); }); }
+
+// ---- the follow-up state of a call: open while any linked inquiry or booking request is unresolved
+function ibCallState(rec){
+  return rec.actions.some(function(a){
+    if (a.kind==='inquiry'){ var q = iqList().filter(function(x){ return x.id===a.ref; })[0]; return q && iqOpen(q); }
+    if (a.kind==='book' && a.ref && a.ref.indexOf('BR-')===0){ var b = brList().filter(function(x){ return x.id===a.ref; })[0]; return b && ['booked','rejected'].indexOf(brState(b))===-1; }
+    return false;
+  }) ? 'follow' : 'closed';
+}
+var IB_CALL_ST = {follow:{label:'قيد المتابعة', color:'#b45309', tint:'#fdf1e0'}, closed:{label:'مغلقة / مكتملة', color:'#15803d', tint:'#e9f7ee'}};
+// every inbound call: the new call records + the older inbound records that have no call reference
+function ibAllCalls(){
+  var out = ibList().filter(function(x){ return x.actions.length; }).map(function(x){ return {id:x.id, cid:x.cid, at:x.at, agentId:x.agentId, actions:x.actions, st:ibCallState(x)}; });
+  S.callLog.forEach(function(l){ if (l.callType!=='وارد' || l.inCall) return;
+    var k = l.outcome==='maintRequest' ? 'maint' : l.outcome==='bookingCancelled' ? 'cancel' : 'book';
+    out.push({id:'L-'+l.id, cid:l.caseId, at:l.at, agentId:l.agentId, legacy:true, st:'closed', actions:[{kind:k, label: k==='maint' ? 'طلب صيانة' : k==='cancel' ? 'إلغاء حجز' : 'حجز موعد', detail:l.note || ''}]}); });
+  (S.emergencies||[]).forEach(function(e){ if (e.at && !e.inCall) out.push({id:'E-'+e.id, cid:e.cid, at:e.at, agentId:e.by, legacy:true, st:'closed', actions:[{kind:'maint', label:'حجز طوارئ', detail:e.kind}]}); });
+  Object.keys(S.followUps).forEach(function(id){ followLog(id).forEach(function(e, i){ if (e.at && e.callType==='وارد')
+    out.push({id:'F-'+id+'-'+i, cid:id, at:e.at, agentId:e.agentId, legacy:true, st:'closed', actions:[{kind:'inquiry', label:'متابعة واردة', detail:e.note || ''}]}); }); });
+  return out.sort(function(a,b){ return b.at - a.at; });
+}
+function ibResult(x){
+  return x.actions.map(function(a){
+    if (a.kind==='inquiry' && a.ref){ var q = iqList().filter(function(r){ return r.id===a.ref; })[0]; return q ? (iqOpen(q) ? IQ_OUT[q.outcome] : 'أُغلق الاستفسار') : a.label; }
+    if (a.kind==='book' && a.ref && a.ref.indexOf('BR-')===0){ var b = brList().filter(function(r){ return r.id===a.ref; })[0]; return b ? 'طلب حجز للعمليات: ' + BR_ST[brState(b)].label : a.label; }
+    return a.kind==='cancel' ? 'تم إلغاء الحجز' : a.kind==='book' ? 'تم الحجز' : a.label==='حجز طوارئ' ? 'تم حجز طوارئ' : 'تم تسجيل طلب الصيانة';
+  }).join(' · ');
+}
+
+// =====================================================================
+// the agent: المكالمات الواردة
+// =====================================================================
+function renderInbound(){
+  var ib = S.inbound, q = (ib.q||'').trim(), me = S.agentId, mine = iqMine(me);
+  var h = '';
+  if (mine.length && !ib.pick){
+    h += '<div class="ib-follow"><div class="ib-follow-h">'+ic('clock',14,'#b45309')+' استفسارات تحتاج متابعة <span class="count">'+mine.length+'</span></div>'+mine.map(function(r){
+      var late = r.followAt && r.followAt < now();
+      return '<div class="ib-follow-r"><div><b>'+caseLink(r.cid, ibName(r.cid))+'</b> <span class="case-code" dir="ltr">'+esc(ibCode(r.cid))+'</span> · '+esc(r.cat)+'<div class="field-hint" style="margin:2px 0 0;">'+esc(r.details)+'</div></div>'+
+        '<span class="'+(late ? 'ib-late' : 'inb-muted')+'">متابعة '+(r.followAt ? fmtWhen(r.followAt) : '—')+' · '+esc(r.ownerKind==='agent' ? agentName(r.owner) : r.owner)+'</span>'+
+        (S.iqClose && S.iqClose.id===r.id ? '<span class="ib-close-f"><input class="text-input" placeholder="نتيجة المتابعة (إجباري)" value="'+esc(S.iqClose.note)+'" data-k="iqc-'+r.id+'" data-input="iqCloseNote"/>'+
+          '<button class="btn btn-primary btn-sm"'+A('iqCloseDo')+(S.iqClose.note.trim() ? '' : ' disabled')+'>إغلاق الاستفسار</button><button class="btn btn-secondary btn-sm"'+A('iqCloseAsk', '')+'>رجوع</button></span>'
+          : '<button class="btn btn-secondary btn-sm"'+A('iqCloseAsk', r.id)+'>'+ic('check',12)+' تم الحل</button>')+'</div>';
+    }).join('')+'</div>';
+  }
+  h += '<div class="inb-bar"><div class="inb-title">'+ic('phone',15,'#2f6fed')+' مكالمة واردة</div>'+
+    '<input class="cms-input inb-search" placeholder="ابحث باسم الحالة أو الكود أو رقم الهاتف أو الرقم القومي" value="'+esc(ib.q)+'" data-k="inb-q" data-input="inboundSearch"/>';
+  if (q.length >= 2 && !ib.pick){
+    var qu = q.toUpperCase();
+    var res = ibPeople().filter(function(d){ return d.name.indexOf(q)!==-1 || String(d.code).toUpperCase().indexOf(qu)!==-1 || d.phone.indexOf(q)!==-1 || (d.d && d.d.phone2 && d.d.phone2.indexOf(q)!==-1) || String(d.nid).indexOf(q)!==-1; }).slice(0, 10);
+    h += '<div class="inb-results">' + (res.length ? res.map(function(d){
+      var bk = ibBookings(d.id);
+      return '<div class="inb-item"'+A('inboundPick', d.id)+'><div><b>'+caseLink(d.id, d.name)+'</b></div><span class="case-code" dir="ltr">'+esc(d.code)+'</span><span>'+esc(d.gov)+'</span><span dir="ltr">'+fmtPhone(d.phone)+phCopy(d.phone)+'</span>'+
+        '<span class="inb-muted">'+esc(ibStageLabel(d))+'</span>'+(bk.length ? '<span class="ib-pill blue">محجوز '+dayLabel(bk[0].t.dateOffset)+'</span>' : '')+
+        (openMaintenance(d.id) ? '<span class="prio-badge">لديه طلب صيانة مفتوح</span>' : '')+'</div>';
+    }).join('') : '<div class="inb-empty">لم يتم العثور علي أي نتائج</div>') + '</div>';
+  }
+  h += '</div>';
+  if (ib.pick) h += renderIbCase();
+  return h;
+}
+function ibCardsState(p){
+  var c = p.c, bk = ibBookings(p.id), st = {};
+  st.maint = p.d ? {ok:true, hint: openMaintenance(p.id) ? 'لديه طلب صيانة مفتوح' : 'تسجيل طلب صيانة أو حجز طوارئ'} : {ok:false, hint:'الحالة لم تستلم طرفًا بعد'};
+  st.cancel = bk.length ? {ok:true, hint:bk.length + ' حجز قائم'} : {ok:false, hint:'لا يوجد حجز قائم'};
+  st.book = c && TASK_TYPES[c.stage] ? {ok:true, hint:TASK_TYPES[c.stage].label} : {ok:false, hint:'لا يوجد طلب تشغيلي قائم للحالة'};
+  st.inquiry = {ok:true, hint:'تسجيل استفسار والرد عليه'};
+  return st;
+}
+function renderIbCase(){
+  var ib = S.inbound, p = ibPerson(ib.pick); if (!p) return '';
+  var cur = ibCur(), st = ibCardsState(p), bk = ibBookings(p.id);
+  var h = '<div class="ib-case"><div class="ib-head"><div class="ib-who"><div class="ib-name">'+ic('user',16,'#2f6fed')+' '+caseLink(p.id, p.name)+' <span class="case-code" dir="ltr">'+esc(p.code)+'</span></div>'+
+    '<div class="ib-meta"><span>'+esc(p.gov)+'</span><span dir="ltr">'+fmtPhone(p.phone)+phCopy(p.phone)+'</span><span>'+esc(p.level||'')+'</span><span>'+(p.age!=null ? p.age+' سنة' : '')+'</span>'+
+      '<span>الرقم القومي: <b dir="ltr">'+esc(p.nid||'—')+'</b></span><span>المرحلة: <b>'+esc(ibStageLabel(p))+'</b></span>'+
+      (bk.length ? '<span>الحجز: <b>'+bk.map(function(x){ return TASK_TYPES[x.type].short + ' ' + dayLabel(x.t.dateOffset); }).join('، ')+'</b></span>' : '')+'</div></div>'+
+    '<div class="ib-callref">'+(cur ? '<span class="ib-ref">'+ic('phone',12,'#15803d')+' مكالمة <b dir="ltr">'+cur.id+'</b> · '+cur.actions.length+' إجراء</span>' : '<span class="inb-muted">يُنشأ رقم مرجعي للمكالمة مع أول إجراء</span>')+
+      '<button class="btn btn-secondary btn-sm"'+A('inboundClose')+'>'+ic('x',12,null,2.4)+' إنهاء المكالمة</button></div></div>';
+  if (cur && cur.actions.length) h += '<div class="ib-done">'+cur.actions.map(function(a){ var k = IB_KINDS[a.kind];
+    return '<span class="ib-pill" style="background:'+k.tint+';color:'+k.color+';">'+ic('check',11,k.color,2.6)+' '+esc(a.label)+(a.ref ? ' <b dir="ltr">'+esc(a.ref)+'</b>' : '')+'</span>'; }).join('')+'</div>';
+  h += '<div class="ib-cards">'+Object.keys(IB_KINDS).map(function(k){ var m = IB_KINDS[k], s = st[k];
+    return '<button class="ib-card'+(ib.act===k ? ' on' : '')+(s.ok ? '' : ' off')+'" style="--c:'+m.color+';--t:'+m.tint+';"'+(s.ok ? A('ibAct', k) : ' disabled')+'><span class="ib-ic">'+pathIc(m.path,20,m.color,1.9)+'</span>'+
+      '<span class="ib-ct"><b>'+m.label+'</b><small>'+esc(s.hint)+'</small></span></button>'; }).join('')+'</div>';
+  if (ib.act==='maint' && st.maint.ok) h += renderInboundCase();
+  else if (ib.act==='cancel' && st.cancel.ok) h += renderIbCancel(p);
+  else if (ib.act==='book' && st.book.ok) h += renderIbBook(p);
+  else if (ib.act==='inquiry') h += renderIbInquiry(p);
+  return h + '</div>';
+}
+function ibPanel(kind, body){ var m = IB_KINDS[kind];
+  return '<div class="ib-panel" style="--c:'+m.color+';"><div class="ib-panel-h">'+pathIc(m.path,16,m.color,2)+' '+m.label+'<button class="icon-btn"'+A('ibAct', 'none')+' title="رجوع">'+ic('x',14,null,2)+'</button></div>'+body+'</div>'; }
+function ibReqStar(){ return ' <span style="color:var(--danger);">*</span>'; }
+
+// ---- إلغاء حجز
+function renderIbCancel(p){
+  var x = S.inbound.cx, list = ibBookings(p.id), c = p.c;
+  if (list.length===1 && !x.key) x.key = list[0].key;
+  var h = '<table class="cases-table ib-tbl"><thead><tr><th style="width:34px;"></th><th>نوع الزيارة</th><th>كود الطلب</th><th>تاريخ وموعد الحجز</th><th>مكان الزيارة</th><th>المهمة المرتبطة</th><th>حالة الحجز</th></tr></thead><tbody>'+
+    list.map(function(b){ var t = b.t, r = crActive(t.id, p.id), on = x.key===b.key, tm = S.bookTimes[b.key] || (t.loc==='convoy' ? t.meetingTime : '');
+      return '<tr class="ib-pick'+(on ? ' on' : '')+'"'+A('ibSet', 'cx.key', b.key)+'><td><span class="ib-radio'+(on ? ' on' : '')+'"></span></td><td>'+ibTypeChip(b.type)+'</td><td dir="ltr" style="text-align:right;">'+esc(c ? c.code : p.code)+'</td>'+
+        '<td>'+dayLabel(t.dateOffset)+(tm ? ' · '+esc(tm) : '')+'</td><td>'+esc(locLabelFor(t))+'</td><td>'+TASK_TYPES[t.type].short+' – '+dayLabel(t.dateOffset)+' <span class="case-code" dir="ltr">'+t.id+'</span></td>'+
+        '<td>'+statusTag(caseStatus(t, p.id))+(r ? '<div style="margin-top:4px;">'+crBadge(r)+'</div><div class="field-hint" style="margin:2px 0 0;">يوجد طلب إلغاء من العمليات – سيُغلق مع الإلغاء</div>' : '')+'</td></tr>'; }).join('')+'</tbody></table>';
+  var reason = x.reason==='أخرى' ? (x.other||'').trim() : x.reason;
+  h += '<div class="field"><label class="field-label">سبب إلغاء الحجز'+ibReqStar()+'</label><div class="reason-pills">'+IB_CX_REASONS.map(function(r){ return '<button class="'+(x.reason===r?'on':'')+'"'+A('ibSet', 'cx.reason', r)+'>'+r+'</button>'; }).join('')+'</div>'+
+    (x.reason==='أخرى' ? '<input class="text-input" style="margin-top:8px;width:100%;" placeholder="اكتب السبب" value="'+esc(x.other||'')+'" data-k="ibcx-o" data-input="ibText" data-a="cx.other"/>' : '')+'</div>'+
+    '<div class="field"><label class="field-label">ملاحظات المكالمة</label><textarea class="note-input" rows="2" data-k="ibcx-n" data-input="ibText" data-a="cx.note">'+esc(x.note||'')+'</textarea></div>'+
+    '<div class="ib-foot"><span class="field-hint" style="margin:0;">يُلغى الحجز فورًا وتعود الحالة إلى حصالتها؛ لا تُنشأ مكالمة إلغاء صادرة.</span><button class="btn btn-danger" data-ib="cx-go"'+A('ibCancelAsk')+(x.key && reason ? '' : ' disabled')+'>'+ic('x',13,'#fff',2.4)+' إلغاء الحجز</button></div>';
+  return ibPanel('cancel', h);
+}
+// ---- طلب حجز موعد
+function ibSlots(c){
+  var tOff = todayOffset(), type = c.stage;
+  return S.tasks.filter(function(t){
+    return t.type===type && t.status==='published' && t.dateOffset>=tOff && taskBookedCount(t) < bookingGoal(t) && priorityOf(t, c).eligible;
+  }).sort(function(a,b){ return a.dateOffset - b.dateOffset; });
+}
+function renderIbBook(p){
+  var c = p.c, type = c.stage, m = TASK_TYPES[type], x = S.inbound.bk, me = S.agentId;
+  var h = '<div class="ib-reqs"><div class="ib-req on"><span class="ib-radio on"></span>'+ibTypeChip(type)+'<span>الطلب الحالي: <b>'+m.label+'</b></span><span class="case-code" dir="ltr">'+esc(c.code)+'</span>'+
+    '<span class="inb-muted">انتظار '+c.waitingDays+' يوم</span></div></div>';
+  var ab = activeBooking(type, c.id);
+  if (ab && !ab.attended){ var bt = findTask(ab.tid);
+    return ibPanel('book', h + '<div class="rule-hint">الحالة محجوزة بالفعل في '+m.short+' '+(bt ? dayLabel(bt.dateOffset)+' – '+esc(locLabelFor(bt)) : '')+'. لتغيير الموعد ألغِ الحجز أولًا من «إلغاء حجز».</div>'); }
+  var pr = priorityOf({id:'__ib', type:type, loc:'org', gov:null, dateOffset:todayOffset()}, c);
+  if (!pr.eligible) return ibPanel('book', h + '<div class="rule-hint warn">لا يمكن حجز موعد للحالة الآن: '+esc(pr.why)+'.</div>');
+  var br = brActive(c.id, type);
+  if (br) h += '<div class="rule-hint">يوجد طلب حجز للعمليات لهذا الطلب: <b dir="ltr">'+br.id+'</b> · '+ibBadge(BR_ST[brState(br)])+' · '+fmtWhen(br.at)+'</div>';
+  var slots = ibSlots(c), canBook = canDo(me, catOfType(type)) || canDo(me, 'inbound');
+  if (slots.length){
+    h += '<div class="ib-sub">المواعيد المتاحة ('+slots.length+')</div><div class="ib-slots">'+slots.map(function(t){
+      var free = bookingGoal(t) - taskBookedCount(t);
+      return '<div class="ib-slot"><div><b>'+dayLabel(t.dateOffset)+'</b>'+(t.loc==='convoy' && t.meetingTime ? ' · '+esc(t.meetingTime) : '')+'<div class="inb-muted">'+esc(locLabelFor(t))+'</div></div>'+
+        '<span class="ib-pill green">متاح '+free+' من '+bookingGoal(t)+'</span>'+
+        (canBook ? '<button class="btn btn-primary btn-sm"'+A('ibBook', t.id)+'>'+ic('check',12,'#fff',2.4)+' احجز</button>' : '<span class="field-hint" style="margin:0;">ليس ضمن صلاحيات الحجز</span>')+'</div>'; }).join('')+'</div>';
+    return ibPanel('book', h);
+  }
+  // no suitable appointment → a booking request to operations
+  h += '<div class="rule-hint warn">لا يوجد موعد منشور مناسب للحالة الآن (أو المواعيد مكتملة). أرسل طلب حجز لفريق العمليات.</div>';
+  if (br) return ibPanel('book', h);
+  var row = function(l, v){ return '<div><span>'+l+'</span><b>'+v+'</b></div>'; };
+  var reason = x.reason==='أخرى' ? (x.other||'').trim() : x.reason;
+  h += '<div class="cr-info" style="grid-template-columns:repeat(4,1fr);">'+row('اسم الحالة', esc(c.name))+row('كود الحالة', '<span dir="ltr">'+esc(c.id)+'</span>')+row('كود الطلب', '<span dir="ltr">'+esc(c.code)+'</span>')+
+    row('رقم الهاتف', '<span dir="ltr">'+fmtPhone(c.phone)+'</span>')+row('نوع الزيارة المطلوبة', m.label)+row('المرحلة الحالية', m.label)+row('تاريخ طلب الحجز', dayLabel(todayOffset()))+row('الموظف مستلم المكالمة', esc(agentName(me)))+'</div>'+
+    '<div class="field"><label class="field-label">سبب الطلب'+ibReqStar()+'</label><div class="reason-pills">'+IB_BR_REASONS.map(function(r){ return '<button class="'+(x.reason===r?'on':'')+'"'+A('ibSet', 'bk.reason', r)+'>'+r+'</button>'; }).join('')+'</div>'+
+    (x.reason==='أخرى' ? '<input class="text-input" style="margin-top:8px;width:100%;" placeholder="اكتب السبب" value="'+esc(x.other||'')+'" data-k="ibbk-o" data-input="ibText" data-a="bk.other"/>' : '')+'</div>'+
+    '<div class="field"><label class="field-label">ملاحظات الحالة</label><textarea class="note-input" rows="2" placeholder="مثال: تفضل موعدًا صباحيًا / داخل المؤسسة" data-k="ibbk-n" data-input="ibText" data-a="bk.note">'+esc(x.note||'')+'</textarea></div>'+
+    '<div class="ib-foot"><span></span><button class="btn btn-primary" data-ib="br-go"'+A('ibBookReq')+(reason ? '' : ' disabled')+'>'+ic('send',13,'#fff')+' إرسال طلب حجز للعمليات</button></div>';
+  return ibPanel('book', h);
+}
+// ---- استفسار
+function renderIbInquiry(p){
+  var x = S.inbound.iq, needs = x.outcome && x.outcome!=='answered';
+  var h = '<div class="ib-grid2"><div class="field"><label class="field-label">نوع الاستفسار'+ibReqStar()+'</label><select class="text-input" data-change="ibText" data-a="iq.cat"><option value="">اختر</option>'+
+      IQ_CATS.map(function(o){ return '<option'+(x.cat===o?' selected':'')+'>'+o+'</option>'; }).join('')+'</select></div>'+
+    '<div class="field"><label class="field-label">نتيجة المكالمة'+ibReqStar()+'</label><div class="reason-pills">'+Object.keys(IQ_OUT).map(function(k){ return '<button class="'+(x.outcome===k?'on':'')+'"'+A('ibSet', 'iq.outcome', k)+'>'+IQ_OUT[k]+'</button>'; }).join('')+'</div></div></div>'+
+    '<div class="ib-grid2"><div class="field"><label class="field-label">تفاصيل الاستفسار'+ibReqStar()+'</label><textarea class="note-input" rows="3" data-k="ibiq-d" data-input="ibText" data-a="iq.details">'+esc(x.details||'')+'</textarea></div>'+
+    '<div class="field"><label class="field-label">الرد على الحالة'+ibReqStar()+'</label><textarea class="note-input" rows="3" data-k="ibiq-r" data-input="ibText" data-a="iq.reply">'+esc(x.reply||'')+'</textarea></div></div>';
+  if (needs){
+    var opts = x.outcome==='follow' ? AGENTS.map(function(a){ return [a.id, a.name]; }).concat([[SUP_ID, agentName(SUP_ID)]]) : IQ_DEPTS.map(function(d){ return [d, d]; });
+    h += '<div class="ib-grid2"><div class="field"><label class="field-label">'+(x.outcome==='follow' ? 'الموظف المسؤول عن المتابعة' : 'الإدارة المسؤولة')+ibReqStar()+'</label><select class="text-input" data-change="ibText" data-a="iq.owner"><option value="">اختر</option>'+
+      opts.map(function(o){ return '<option value="'+esc(o[0])+'"'+(x.owner===o[0]?' selected':'')+'>'+esc(o[1])+'</option>'; }).join('')+'</select></div>'+
+      '<div class="field"><label class="field-label">تاريخ المتابعة'+ibReqStar()+'</label><input class="text-input" type="date" value="'+esc(x.followDate||'')+'" min="'+isoDate(todayOffset())+'" data-k="ibiq-f" data-change="ibText" data-a="iq.followDate"/></div></div>';
+  }
+  h += '<div class="field"><label class="field-label">ملاحظات إضافية</label><textarea class="note-input" rows="2" data-k="ibiq-n" data-input="ibText" data-a="iq.notes">'+esc(x.notes||'')+'</textarea></div>';
+  var ok = x.cat && (x.details||'').trim() && (x.reply||'').trim() && x.outcome && (!needs || (x.owner && x.followDate));
+  h += '<div class="ib-foot"><span class="field-hint" style="margin:0;">'+(needs ? 'يبقى الاستفسار مفتوحًا حتى يُغلق بعد الحل.' : '')+'</span><button class="btn btn-primary" data-ib="iq-go"'+A('ibInquiry')+(ok ? '' : ' disabled')+'>'+ic('check',13,'#fff',2.4)+' حفظ الاستفسار</button></div>';
+  return ibPanel('inquiry', h);
+}
+
+// =====================================================================
+// operations: طلبات الحجز الواردة
+// =====================================================================
+function brTasksFor(r){
+  var c = caseById(r.cid), tOff = todayOffset(); if (!c) return [];
+  return S.tasks.filter(function(t){ return t.type===r.type && t.dateOffset>=tOff && t.status!=='cancelled' && priorityOf(t, c).eligible && t.candidateIds.indexOf(c.id)===-1; })
+    .sort(function(a,b){ return a.dateOffset - b.dateOffset; });
+}
+function renderBookReqs(){
+  var f = S.brF = S.brF || {type:'', st:'', from:'', gov:'', by:''}, tOff = todayOffset();
+  var all = brList().slice().reverse(), list = all.filter(function(r){ var c = caseById(r.cid) || {};
+    return (!f.type || r.type===f.type) && (!f.st || brState(r)===f.st) && (!f.gov || c.gov===f.gov) && (!f.by || r.by===f.by) && (!f.from || isoDate(daysBetween(BASE_SUNDAY, new Date(r.at)))>=f.from); });
+  var sel = function(k, opts, all){ return '<select class="text-input" data-change="brFilter" data-a="'+k+'"><option value="">'+all+'</option>'+opts.map(function(o){ return '<option value="'+esc(o[0])+'"'+(f[k]===o[0]?' selected':'')+'>'+esc(o[1])+'</option>'; }).join('')+'</select>'; };
+  var govs = {}; all.forEach(function(r){ var c = caseById(r.cid); if (c) govs[c.gov] = 1; });
+  var h = '<div class="scrim"'+A('closePanel')+'></div><div class="modal br-modal">'+panelHead(pathIc(IB_KINDS.book.path,16,'#2f6fed',2)+' طلبات الحجز الواردة', all.length+' طلب · '+brOpenCount()+' جديد / قيد المراجعة')+'<div class="modal-body" data-scroll="breqs">';
+  h += '<div class="br-filters">'+sel('type', Object.keys(TASK_TYPES).map(function(k){ return [k, TASK_TYPES[k].label]; }), 'كل أنواع الزيارة')+sel('st', Object.keys(BR_ST).map(function(k){ return [k, BR_ST[k].label]; }), 'كل الحالات')+
+    '<label class="br-date">من تاريخ <input class="text-input" type="date" value="'+esc(f.from)+'" data-change="brFilter" data-a="from"/></label>'+sel('gov', Object.keys(govs).map(function(g){ return [g, g]; }), 'كل المحافظات')+
+    sel('by', AGENTS.map(function(a){ return [a.id, a.name]; }).concat([[SUP_ID, agentName(SUP_ID)]]), 'كل الموظفين')+'</div>';
+  if (!list.length) return h + '<div class="table-empty">لا توجد طلبات حجز مطابقة</div></div></div>';
+  h += '<table class="cases-table br-tbl"><thead><tr><th>الحالة</th><th>كود الطلب</th><th>نوع الزيارة</th><th>المرحلة الحالية</th><th>تاريخ الطلب</th><th>أيام الانتظار</th><th>مقدم الطلب</th><th>ملاحظات الحالة</th><th>حالة الطلب</th><th>الإجراء</th></tr></thead><tbody>';
+  list.forEach(function(r){
+    var c = caseById(r.cid), st = brState(r), wait = Math.max(0, tOff - daysBetween(BASE_SUNDAY, new Date(r.at))), active = ['booked','rejected'].indexOf(st)===-1, t = r.tid && findTask(r.tid);
+    var o = S.brOpen && S.brOpen.id===r.id ? S.brOpen : null;
+    h += '<tr><td style="font-weight:700;">'+caseLink(r.cid, c ? c.name : r.cid)+'<div class="inb-muted">'+esc(c ? c.gov : '')+' · <span dir="ltr">'+(c ? fmtPhone(c.phone) : '')+'</span></div></td><td dir="ltr" style="text-align:right;">'+esc(c ? c.code : '')+'</td><td>'+ibTypeChip(r.type)+'</td>'+
+      '<td>'+(c && TASK_TYPES[c.stage] ? TASK_TYPES[c.stage].short : '—')+'</td><td>'+fmtWhen(r.at)+'</td><td><b>'+wait+'</b> يوم</td><td>'+esc(agentName(r.by))+'<div class="inb-muted" dir="ltr">'+esc(r.inCall||'')+'</div></td>'+
+      '<td style="max-width:220px;">'+esc(r.reason)+(r.note ? '<div class="field-hint" style="margin:0;">'+esc(r.note)+'</div>' : '')+'</td>'+
+      '<td>'+ibBadge(BR_ST[st])+(t ? '<div class="inb-muted">'+TASK_TYPES[t.type].short+' '+dayLabel(t.dateOffset)+(t.status==='published' ? '' : ' (مسودة)')+'</div>' : '')+
+        (st==='deferred' ? '<div class="field-hint" style="margin:2px 0 0;">'+esc(r.deferReason||'')+'</div>' : st==='rejected' ? '<div class="field-hint" style="margin:2px 0 0;">'+esc(r.rejectReason||'')+'</div>' : '')+'</td><td class="br-acts">';
+    if (active && isAdmin()){
+      if (st==='new') h += '<button class="ghost-btn"'+A('brAct', r.id, 'review')+'>بدء المراجعة</button>';
+      if (st==='new' || st==='review' || st==='deferred') h += '<button class="ghost-btn"'+A('brOpen', r.id, 'task')+'>إدراج في مهمة</button>';
+      if (st==='deferred') h += '<button class="ghost-btn"'+A('brAct', r.id, 'reopen')+'>إعادة فتح</button>';
+      else if (st==='new' || st==='review') h += '<button class="ghost-btn"'+A('brOpen', r.id, 'defer')+'>تأجيل</button>';
+      h += '<button class="ghost-btn cr-req"'+A('brOpen', r.id, 'reject')+'>رفض / إغلاق</button>';
+    }
+    h += '</td></tr>';
+    if (o){
+      h += '<tr class="br-form-row"><td colspan="10">';
+      if (o.mode==='task'){
+        var ts = brTasksFor(r);
+        h += ts.length ? '<div class="br-form"><b>إدراج الحالة في مهمة '+TASK_TYPES[r.type].short+':</b><select class="text-input" data-change="brSetF" data-a="tid"><option value="">اختر المهمة</option>'+ts.map(function(t){
+            return '<option value="'+t.id+'"'+(o.tid===t.id?' selected':'')+'>'+dayLabel(t.dateOffset)+' – '+esc(locLabelFor(t))+' · '+(t.status==='published' ? 'منشورة' : 'مسودة')+' · محجوز '+taskBookedCount(t)+' من '+bookingGoal(t)+'</option>'; }).join('')+'</select>'+
+            '<button class="btn btn-primary btn-sm"'+A('brToTask')+(o.tid ? '' : ' disabled')+'>إدراج</button><button class="btn btn-secondary btn-sm"'+A('brOpen', '', '')+'>رجوع</button></div>'+
+            '<div class="field-hint">عند الإدراج في مهمة منشورة تدخل الحالة مكالمات الحجز ويسندها مشرف مركز الاتصال. يمكنك أيضًا إضافتها عند إنشاء مهمة جديدة من الحصالة (تظهر بعلامة «طلب حجز وارد»).</div>'
+          : '<div class="br-form"><span>لا توجد مهمة '+TASK_TYPES[r.type].short+' مناسبة للحالة الآن. أنشئ مهمة جديدة وأضف الحالة من الحصالة – تظهر بعلامة «طلب حجز وارد» ويُربط الطلب بالمهمة تلقائيًا.</span><button class="btn btn-secondary btn-sm"'+A('brOpen', '', '')+'>رجوع</button></div>';
+      } else {
+        h += '<div class="br-form"><b>'+(o.mode==='defer' ? 'سبب التأجيل' : 'سبب الرفض / الإغلاق')+' <span style="color:var(--danger);">*</span></b><input class="text-input" style="flex:1;" value="'+esc(o.reason||'')+'" data-k="br-r" data-input="brSetF" data-a="reason"/>'+
+          '<button class="btn '+(o.mode==='defer' ? 'btn-primary' : 'btn-danger')+' btn-sm" data-br="go"'+A('brAct', r.id, o.mode)+((o.reason||'').trim() ? '' : ' disabled')+'>'+(o.mode==='defer' ? 'تأجيل' : 'رفض')+'</button><button class="btn btn-secondary btn-sm"'+A('brOpen', '', '')+'>رجوع</button></div>';
+      }
+      h += '</td></tr>';
+    }
+  });
+  return h + '</tbody></table></div></div>';
+}
+
+// =====================================================================
+// supervisor: سجل المكالمات الواردة
+// =====================================================================
+function renderIbHistory(){
+  var f = S.ibF = S.ibF || {q:'', ag:'', kind:'', st:'', from:'', to:''};
+  var all = ibAllCalls(), q = f.q.trim(), qu = q.toUpperCase();
+  var list = all.filter(function(x){ var d = isoDate(daysBetween(BASE_SUNDAY, new Date(x.at)));
+    return (!q || ibName(x.cid).indexOf(q)!==-1 || ibCode(x.cid).toUpperCase().indexOf(qu)!==-1 || x.id.toUpperCase().indexOf(qu)!==-1) && (!f.ag || x.agentId===f.ag) && (!f.st || x.st===f.st) &&
+      (!f.kind || x.actions.some(function(a){ return a.kind===f.kind; })) && (!f.from || d>=f.from) && (!f.to || d<=f.to); });
+  var sel = function(k, opts, lbl){ return '<select class="text-input" data-change="ibFilter" data-a="'+k+'"><option value="">'+lbl+'</option>'+opts.map(function(o){ return '<option value="'+esc(o[0])+'"'+(f[k]===o[0]?' selected':'')+'>'+esc(o[1])+'</option>'; }).join('')+'</select>'; };
+  var nActs = list.reduce(function(s, x){ return s + x.actions.length; }, 0);
+  var h = '<div class="q-head" style="margin-bottom:10px;"><div><div class="q-title">سجل المكالمات الواردة</div><div class="q-sub">'+list.length+' مكالمة واردة · '+nActs+' إجراء · '+list.filter(function(x){ return x.st==='follow'; }).length+' قيد المتابعة</div></div></div>';
+  h += '<div class="br-filters"><input class="text-input" style="min-width:220px;" placeholder="الاسم أو الكود أو رقم المكالمة" value="'+esc(f.q)+'" data-k="ibf-q" data-input="ibFilter" data-a="q"/>'+
+    sel('ag', AGENTS.map(function(a){ return [a.id, a.name]; }).concat([[SUP_ID, agentName(SUP_ID)]]), 'كل الموظفين')+sel('kind', Object.keys(IB_KINDS).map(function(k){ return [k, IB_KINDS[k].label]; }), 'كل أسباب الاتصال')+
+    sel('st', [['follow','قيد المتابعة'],['closed','مغلقة / مكتملة']], 'كل حالات المتابعة')+
+    '<label class="br-date">من <input class="text-input" type="date" value="'+esc(f.from)+'" data-change="ibFilter" data-a="from"/></label><label class="br-date">إلى <input class="text-input" type="date" value="'+esc(f.to)+'" data-change="ibFilter" data-a="to"/></label></div>';
+  h += '<div class="assign-table"><table class="cases-table ib-hist"><thead><tr><th>رقم المكالمة</th><th>الحالة</th><th>كود الطلب</th><th>التاريخ والوقت</th><th>الموظف</th><th>النوع</th><th>سبب الاتصال</th><th>الإجراء المتخذ</th><th>نتيجة المكالمة</th><th>المتابعة</th><th>الملاحظات</th></tr></thead><tbody>'+
+    (list.length ? list.map(function(x){
+      var kinds = {}; x.actions.forEach(function(a){ kinds[a.kind] = 1; });
+      return '<tr><td dir="ltr" style="text-align:right;font-weight:700;">'+esc(x.legacy ? '—' : x.id)+'</td><td>'+caseLink(x.cid, ibName(x.cid))+'</td><td dir="ltr" style="text-align:right;">'+esc(ibCode(x.cid))+'</td><td>'+fmtWhen(x.at)+'</td><td>'+esc(agentName(x.agentId))+'</td><td>واردة</td>'+
+        '<td>'+Object.keys(kinds).map(function(k){ var m = IB_KINDS[k]; return '<span class="ib-pill" style="background:'+m.tint+';color:'+m.color+';">'+m.label+'</span>'; }).join(' ')+'</td>'+
+        '<td>'+x.actions.map(function(a){ return '<div>'+esc(a.label)+(a.ref ? ' <b dir="ltr">'+esc(a.ref)+'</b>' : '')+'</div>'; }).join('')+'</td><td>'+esc(ibResult(x))+'</td><td>'+ibBadge(IB_CALL_ST[x.st])+'</td>'+
+        '<td style="max-width:240px;">'+x.actions.map(function(a){ return a.detail ? '<div class="field-hint" style="margin:0;">'+esc(a.detail)+'</div>' : ''; }).join('')+'</td></tr>'; }).join('')
+      : '<tr><td colspan="11" class="table-empty">لا توجد مكالمات واردة مطابقة</td></tr>')+'</tbody></table></div>';
+  // open inquiries (closable by the supervisor)
+  var open = iqList().filter(iqOpen);
+  if (open.length){
+    h += '<div class="q-title" style="margin:22px 0 10px;font-size:16px;">استفسارات مفتوحة ('+open.length+')</div><div class="assign-table"><table class="cases-table"><thead><tr><th>الاستفسار</th><th>الحالة</th><th>نوع الاستفسار</th><th>التفاصيل</th><th>النتيجة</th><th>المسؤول</th><th>تاريخ المتابعة</th><th></th></tr></thead><tbody>'+
+      open.map(function(r){ return '<tr><td dir="ltr" style="text-align:right;">'+r.id+'</td><td>'+caseLink(r.cid, ibName(r.cid))+'</td><td>'+esc(r.cat)+'</td><td style="max-width:260px;">'+esc(r.details)+'</td><td>'+esc(IQ_OUT[r.outcome])+'</td>'+
+        '<td>'+esc(r.ownerKind==='agent' ? agentName(r.owner) : r.owner)+'</td><td>'+(r.followAt ? fmtWhen(r.followAt) : '—')+'</td><td>'+
+        (S.iqClose && S.iqClose.id===r.id ? '<span class="ib-close-f"><input class="text-input" placeholder="نتيجة المتابعة" value="'+esc(S.iqClose.note)+'" data-k="iqs-'+r.id+'" data-input="iqCloseNote"/><button class="btn btn-primary btn-sm"'+A('iqCloseDo')+(S.iqClose.note.trim() ? '' : ' disabled')+'>إغلاق</button></span>'
+          : '<button class="ghost-btn"'+A('iqCloseAsk', r.id)+'>إغلاق بعد الحل</button>')+'</td></tr>'; }).join('')+'</tbody></table></div>';
+  }
+  return h;
+}
+
+Object.assign(ACT, {
+  ibAct: function(k){ S.inbound.act = k==='none' ? null : k; render(); },
+  ibSet: function(path, v){ var p = path.split('.'); S.inbound[p[0]][p[1]] = v; render(); },
+  ibText: function(v, path){ var p = path.split('.'); S.inbound[p[0]][p[1]] = v;
+    // only the submit buttons change while typing (keeps the focus); selects re-render
+    if (p[0]==='iq' && (p[1]==='owner' || p[1]==='cat' || p[1]==='followDate')) return render();
+    var btn = document.querySelector('[data-ib="'+({cx:'cx-go', bk:'br-go', iq:'iq-go'})[p[0]]+'"]'); if (!btn) return;
+    var x = S.inbound[p[0]];
+    if (p[0]==='cx') btn.disabled = !(x.key && (x.reason==='أخرى' ? (x.other||'').trim() : x.reason));
+    else if (p[0]==='bk') btn.disabled = !(x.reason==='أخرى' ? (x.other||'').trim() : x.reason);
+    else { var needs = x.outcome && x.outcome!=='answered'; btn.disabled = !(x.cat && (x.details||'').trim() && (x.reply||'').trim() && x.outcome && (!needs || (x.owner && x.followDate))); }
+  },
+  ibCancelAsk: function(){
+    var x = S.inbound.cx, p = ibPerson(S.inbound.pick), b = p && ibBookings(p.id).filter(function(y){ return y.key===x.key; })[0];
+    var reason = x.reason==='أخرى' ? (x.other||'').trim() : x.reason; if (!b || !reason) return;
+    var r = crActive(b.t.id, p.id);
+    S.overlay = 'confirm';
+    S.confirm = {title:'تأكيد إلغاء الحجز بطلب الحالة', tone:'danger', confirmLabel:'نعم، ألغِ الحجز',
+      message:'سيُلغى الحجز الآن وتعود الحالة إلى ' + POOL_NAMES[b.type] + (r ? '، ويُغلق طلب الإلغاء المرسل من العمليات دون مكالمة صادرة.' : '.'),
+      items:[['الحالة', p.name], ['الحجز', TASK_TYPES[b.type].label + ' · ' + dayLabel(b.t.dateOffset) + ' · ' + locLabelFor(b.t)], ['السبب', reason]],
+      onConfirm:function(){ ACT.ibCancelDo(); }};
+    render();
+  },
+  ibCancelDo: function(){
+    var x = S.inbound.cx, p = ibPerson(S.inbound.pick), b = p && ibBookings(p.id).filter(function(y){ return y.key===x.key; })[0];
+    var reason = x.reason==='أخرى' ? (x.other||'').trim() : x.reason; if (!b || !reason){ toast('الحجز لم يعد قائمًا'); return render(); }
+    var rec = ibEnsureCall(p.id), r = ibCancelBooking(b.t, p.id, reason, (x.note||'').trim(), rec.id);
+    ibLink(p.id, 'cancel', null, 'إلغاء حجز ' + TASK_TYPES[b.type].short + ' ' + dayLabel(b.t.dateOffset), reason + ((x.note||'').trim() ? ' – ' + x.note.trim() : '') + (r ? ' · أُغلق طلب العمليات ' + r.id : ''));
+    S.inbound.cx = {}; S.inbound.act = null; S.overlay = null; S.confirm = null;
+    toast('أُلغي الحجز وعادت ' + p.name + ' إلى ' + POOL_NAMES[b.type] + (r ? ' · أُغلق طلب العمليات' : '')); render();
+  },
+  // booking during the call: the existing call window does the booking (same rules and messages)
+  ibBook: function(tid){
+    var p = ibPerson(S.inbound.pick), t = findTask(tid), c = p && p.c; if (!t || !c) return;
+    if (!ibSlots(c).some(function(x){ return x.id===tid; })){ toast('الموعد لم يعد متاحًا'); return render(); }
+    var rec = ibEnsureCall(c.id);
+    if (t.candidateIds.indexOf(c.id)===-1) t.candidateIds.push(c.id);
+    if (!t.assignee[c.id]) t.assignee[c.id] = S.agentId;
+    ACT.openCall(t.id, c.id);
+    S.callDraft.callType = 'وارد'; S.callDraft.outcome = 'booked'; S.callDraft.inCall = rec.id; S.callDraft.ibBook = true;
+    render();
+  },
+  ibBookReq: function(){
+    var p = ibPerson(S.inbound.pick), c = p && p.c, x = S.inbound.bk; if (!c) return;
+    var reason = x.reason==='أخرى' ? (x.other||'').trim() : x.reason; if (!reason) return;
+    var ab = activeBooking(c.stage, c.id); if (ab && !ab.attended){ toast('الحالة محجوزة بالفعل'); return render(); }
+    var pr = priorityOf({id:'__ib', type:c.stage, loc:'org', gov:null, dateOffset:todayOffset()}, c); if (!pr.eligible){ toast('لا يمكن طلب حجز: ' + pr.why); return render(); }
+    if (ibSlots(c).length){ toast('يوجد موعد متاح – احجز مباشرة'); return render(); }
+    if (brActive(c.id, c.stage)){ toast('يوجد طلب حجز مفتوح لهذا الطلب بالفعل'); return render(); }
+    var rec = ibEnsureCall(c.id);
+    var r = {id:ibSeq('br', 'BR-'), cid:c.id, type:c.stage, at:now(), reason:reason, note:(x.note||'').trim(), by:S.agentId, inCall:rec.id, status:'new', tid:null, history:[]};
+    r.history.push({at:now(), who:agentName(S.agentId), what:'طلب حجز من مكالمة واردة ' + rec.id + ' – ' + reason});
+    brList().push(r);
+    ibLink(c.id, 'book', r.id, 'طلب حجز للعمليات – ' + TASK_TYPES[c.stage].short, reason + (r.note ? ' – ' + r.note : ''));
+    S.audit.unshift({at:now(), who:actorName(), action:'طلب حجز وارد للعمليات', tid:null, label:c.name, detail:TASK_TYPES[c.stage].label + ' · ' + reason});
+    S.inbound.bk = {}; S.inbound.act = null;
+    toast('أُرسل طلب الحجز ' + r.id + ' إلى فريق العمليات'); render();
+  },
+  ibInquiry: function(){
+    var p = ibPerson(S.inbound.pick), x = S.inbound.iq; if (!p) return;
+    var needs = x.outcome && x.outcome!=='answered';
+    if (!(x.cat && (x.details||'').trim() && (x.reply||'').trim() && x.outcome && (!needs || (x.owner && x.followDate)))){ toast('أكمل الحقول الإجبارية'); return render(); }
+    var rec = ibEnsureCall(p.id);
+    var r = {id:ibSeq('iq', 'IQ-'), cid:p.id, cat:x.cat, details:x.details.trim(), reply:x.reply.trim(), outcome:x.outcome, notes:(x.notes||'').trim(),
+      owner: needs ? x.owner : '', ownerKind: x.outcome==='follow' ? 'agent' : x.outcome==='dept' ? 'dept' : '', followAt: needs ? new Date(x.followDate + 'T09:00:00').getTime() : null,
+      status: needs ? 'open' : 'closed', by:S.agentId, at:now(), inCall:rec.id, history:[]};
+    if (!needs){ r.closedAt = now(); r.closedBy = S.agentId; }
+    iqList().push(r);
+    ibLink(p.id, 'inquiry', r.id, x.cat, r.details + ' ← ' + r.reply + (r.notes ? ' · ' + r.notes : ''));
+    S.inbound.iq = {}; S.inbound.act = null;
+    toast(needs ? 'سُجل الاستفسار ' + r.id + ' – متابعة ' + (r.ownerKind==='agent' ? agentName(r.owner) : r.owner) + ' ' + fmtWhen(r.followAt) : 'سُجل الاستفسار وأُغلق'); render();
+  },
+  iqCloseAsk: function(id){ S.iqClose = id ? {id:id, note:''} : null; render(); },
+  iqCloseNote: function(v){ if (!S.iqClose) return; S.iqClose.note = v;
+    var b = document.querySelector('[data-act="iqCloseDo"]'); if (b) b.disabled = !v.trim(); },
+  iqCloseDo: function(){
+    var x = S.iqClose, r = x && iqList().filter(function(q){ return q.id===x.id; })[0]; if (!r || !x.note.trim()) return;
+    r.status = 'closed'; r.closedAt = now(); r.closedBy = isCC() ? S.agentId : actorName(); r.closeNote = x.note.trim();
+    r.history.push({at:now(), who:actorName(), what:'أُغلق الاستفسار – ' + r.closeNote});
+    S.iqClose = null; toast('أُغلق الاستفسار ' + r.id); render();
+  },
+  ibFilter: function(v, k){ S.ibF[k] = v; render(); },
+  // operations
+  openBookReqs: function(){ S.overlay = 'bookReqs'; S.brOpen = null; render(); },
+  brFilter: function(v, k){ S.brF[k] = v; render(); },
+  brOpen: function(id, mode){ S.brOpen = id ? {id:id, mode:mode, tid:'', reason:''} : null; render(); },
+  brSetF: function(v, k){ if (!S.brOpen) return; S.brOpen[k] = v;
+    if (k==='reason'){ var b = document.querySelector('[data-br="go"]'); if (b) b.disabled = !v.trim(); return; } render(); },
+  brAct: function(id, what){
+    var r = brList().filter(function(x){ return x.id===id; })[0]; if (!r) return;
+    var c = caseById(r.cid), o = S.brOpen, reason = o && o.id===id ? (o.reason||'').trim() : '';
+    if (what==='review'){ r.status = 'review'; r.history.push({at:now(), who:actorName(), what:'بدء المراجعة'}); }
+    else if (what==='reopen'){ r.status = 'review'; r.history.push({at:now(), who:actorName(), what:'إعادة فتح الطلب'}); }
+    else if (what==='defer'){ if (!reason) return; r.status = 'deferred'; r.deferReason = reason; r.history.push({at:now(), who:actorName(), what:'تأجيل – ' + reason}); }
+    else if (what==='reject'){ if (!reason) return; r.status = 'rejected'; r.rejectReason = reason; r.closedAt = now(); r.history.push({at:now(), who:actorName(), what:'رفض / إغلاق – ' + reason}); }
+    S.audit.unshift({at:now(), who:actorName(), action:'طلب حجز وارد: ' + ({review:'مراجعة', reopen:'إعادة فتح', defer:'تأجيل', reject:'رفض'})[what], tid:null, label:c ? c.name : r.cid, detail:r.id + (reason ? ' · ' + reason : '')});
+    S.brOpen = null; render();
+  },
+  brToTask: function(){
+    var o = S.brOpen, r = o && brList().filter(function(x){ return x.id===o.id; })[0], t = o && findTask(o.tid); if (!r || !t) return;
+    if (!brTasksFor(r).some(function(x){ return x.id===t.id; })){ toast('المهمة لم تعد مناسبة للحالة'); return render(); }
+    t.candidateIds.push(r.cid); t.priority = t.priority || {}; t.priority[r.cid] = true;
+    r.status = 'review'; r.tid = t.id; r.history.push({at:now(), who:actorName(), what:'إدراج في مهمة ' + TASK_TYPES[t.type].short + ' ' + dayLabel(t.dateOffset) + (t.status==='published' ? ' (منشورة – تدخل مكالمات الحجز)' : ' (مسودة)')});
+    audit('إدراج حالة من طلب حجز وارد', t, (caseById(r.cid)||{}).name + ' · ' + r.id);
+    S.brOpen = null; toast('أُدرجت الحالة في المهمة' + (t.status==='published' ? ' – بانتظار إسناد مكالمة الحجز' : '')); render();
+  }
+});
+
 // =====================================================================
 // The funding page ships inside this file, so the button always opens the matching version
 // (a downloaded copy is often saved as "funding (2).html" and the link would open an old one)
@@ -10410,6 +10917,10 @@ var PF_HOOKS = {
       out.push({at:new Date(BASE_SUNDAY.getTime() + t.dateOffset*86400000).getTime() + 10*3600000, kind:'visit', title:(a.status==='attended' ? 'حضر ' : 'لم يحضر ') + TASK_TYPES[t.type].label, sub:locLabelFor(t) + (a.timeIn ? ' · ' + a.timeIn : '')});
     });
     S.messages.forEach(function(m){ if (m.caseId===id) out.push({at:m.at, kind:'msg', title:MSG_KIND[m.kind] + ' – ' + CHANNELS[m.channel], sub:m.text.split('\n')[0], by:m.by ? agentName(m.by) : ''}); });
+    ibList().forEach(function(x){ if (x.cid!==id || !x.actions.length) return;
+      out.push({at:x.at, kind:'call', title:'مكالمة واردة ' + x.id + ' – ' + x.actions.map(function(a){ return a.label; }).join('، '), sub:ibResult(x) + ' · ' + IB_CALL_ST[ibCallState(x)].label, by:agentName(x.agentId)}); });
+    brList().forEach(function(r){ if (r.cid!==id) return; out.push({at:r.at, kind:'call', title:'طلب حجز وارد ' + r.id + ' – ' + TASK_TYPES[r.type].label, sub:r.reason + ' · ' + BR_ST[brState(r)].label + (r.history.length > 1 ? ' · ' + r.history[r.history.length-1].what : ''), by:agentName(r.by)}); });
+    iqList().forEach(function(r){ if (r.cid!==id) return; out.push({at:r.at, kind:'call', title:'استفسار ' + r.id + ' – ' + r.cat, sub:r.details + ' ← ' + r.reply + ' · ' + (r.status==='open' ? IQ_OUT[r.outcome] : 'مغلق' + (r.closeNote ? ' – ' + r.closeNote : '')), by:agentName(r.by)}); });
     crList().forEach(function(r){ if (r.cid!==id) return; var tt = TASK_TYPES[r.type].label + ' ' + dayLabel(r.day);
       out.push({at:r.reqAt, kind:'call', title:'طلب إلغاء الحجز – ' + tt, sub:r.reason + (r.note ? ' · ' + r.note : ''), by:r.reqBy});
       r.attempts.forEach(function(a){ out.push({at:a.at, kind:'call', title:'مكالمة إلغاء الحجز – ' + CR_RES[a.res], sub:a.note || '', by:agentName(a.agentId)}); }); });
