@@ -2972,13 +2972,12 @@ function renderBodyMap(id){
   var top = sel ? '<div class="bm-info bm-info-top"><div class="bm-kv"><span>مستوى البتر</span><b>'+esc(cur.level || 'غير محدد')+'</b>'+(cur.digits && /^أصابع (اليد|القدم)$/.test(cur.level) ? '<small class="bm-digits">'+esc(cur.digits)+'</small>' : '')+'</div>'+
     '<div class="bm-kv"><span>الطرف المبتور</span><b>'+esc(bmSideText(cur.side))+'</b></div></div>' : '';
   var conflict = Object.keys(data.conf).length > 0;
-  var info = '<div class="bm-info">' + (edit ? '<div class="bm-edhint">'+pathIc('M15 3l6 6-11 11H4v-6z',13,'#0b6db0',2.2)+'<span>اضغط على موضع البتر في المجسم لتحديد المستوى والجهة، واضغط على الجزء المحدد مرة أخرى لإلغائه. الأطراف الأخرى لا تُعدَّل من هنا. ثم اضغط «حفظ».</span></div>' : '');
+  var info = '<div class="bm-info">' + (edit ? '<div class="bm-edhint">'+pathIc('M15 3l6 6-11 11H4v-6z',13,'#0b6db0',2.2)+'<span>اضغط على موضع البتر لتحديده (ومرة أخرى لإلغائه)، ثم «حفظ».</span></div>' : '');
   if (sel){
     info += (bmSides(cur.side).length===2 ? '<div class="bm-warn">هذا الطلب مسجل على الطرفين. كل طلب يخص طرفًا واحدًا: اختر جهة واحدة واحفظ، ثم سجّل الطرف الآخر في طلب مستقل.</div>' : '')+
       (!cur.regions.length && cur.level ? '<div class="bm-warn">'+(bmLevelParts(cur.level) ? 'الجهة غير محددة، لذلك لا يمكن تلوين المنطقة. حدّد «الطرف المبتور» ثم احفظ.' : 'مستوى البتر غير مدعوم في الرسم بعد.')+'</div>' : '');
   }
   if (conflict) info += '<div class="bm-warn">يوجد تعارض: نفس الجزء مسجل في أكثر من طلب لنفس الشخص (محدد بإطار متقطع). راجع مستوى البتر والجهة.</div>';
-  if (!data.linked) info += '<div class="bm-note">هذا الطلب غير مرتبط بمعرّف شخص (person)، لذلك تظهر منطقة هذا الطلب فقط. لإتاحة التنقل بين طلبات نفس الشخص يجب إضافة حقل person (معرّف الشخص المشترك) لسجلات الطلبات المسلّمة.</div>';
   info += '</div>';
   if (info === '<div class="bm-info"></div>') info = '';
   return '<div class="bm-wrap'+(sel ? '' : ' bm-nosel')+(edit ? ' bm-edit' : '')+'">'+bar+'<div class="bm-fig bm-zoom'+(v.w < BM_W ? ' zoomed' : '')+'">'+svg+'</div>'+info+'</div>';
@@ -3347,7 +3346,7 @@ var MFG_DL_ACTIONS = {
     code = String(code || 'CASE').replace(/[^A-Za-z0-9_-]/g, '');
     var name = code + (kind==='design' ? '_socket.stl' : '_socket.gcode'), text;
     if (kind==='design') text = 'solid ' + code + '_socket\n  facet normal 0 0 1\n    outer loop\n      vertex 0 0 0\n      vertex 60 0 0\n      vertex 30 52 0\n    endloop\n  endfacet\n  facet normal 0 0 -1\n    outer loop\n      vertex 0 0 0\n      vertex 30 52 0\n      vertex 30 26 90\n    endloop\n  endfacet\nendsolid ' + code + '_socket\n';
-    else text = '; HandinHand – ملف الطباعة (نسخة تجريبية)\n; case: ' + code + '\n; material: PP\nG21 ; mm\nG90 ; absolute\nG28 ; home\nM104 S230\nM140 S80\nG1 Z0.2 F3000\nG1 X10 Y10 E0.5 F1500\nG1 X60 Y10 E2.0\nG1 X60 Y60 E3.5\nG1 X10 Y60 E5.0\nG1 X10 Y10 E6.5\nM104 S0\nM140 S0\nG28 X0\nM84\n';
+    else text = '; HandinHand – ملف الطباعة\n; case: ' + code + '\n; material: PP\nG21 ; mm\nG90 ; absolute\nG28 ; home\nM104 S230\nM140 S80\nG1 Z0.2 F3000\nG1 X10 Y10 E0.5 F1500\nG1 X60 Y10 E2.0\nG1 X60 Y60 E3.5\nG1 X10 Y60 E5.0\nG1 X10 Y10 E6.5\nM104 S0\nM140 S0\nG28 X0\nM84\n';
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type:'text/plain;charset=utf-8'})); a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
     toast('تم تحميل ' + name);
